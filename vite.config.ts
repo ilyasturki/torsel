@@ -47,10 +47,10 @@ export default defineConfig({
 							mode: 'auto',
 							directives: {
 								'default-src': ['self'],
-								'script-src': ['self', 'wasm-unsafe-eval'],
+								'script-src': ['self', 'wasm-unsafe-eval', 'https://analytics.ilyasturki.com'],
 								'style-src': ['self', 'unsafe-inline'],
 								'img-src': ['self', 'data:', 'blob:'],
-								'connect-src': ['self'],
+								'connect-src': ['self', 'https://analytics.ilyasturki.com'],
 								'object-src': ['none'],
 								'base-uri': ['self'],
 								'form-action': ['self'],
