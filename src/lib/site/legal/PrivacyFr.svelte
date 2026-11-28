@@ -106,16 +106,21 @@
 <LegalSection title="Cookies et suivi">
 	<p>
 		Il y a un seul cookie, <code class="font-mono text-sm">torsel_session</code>, posé à la
-		connexion pour que ta session reste ouverte. Torsel n’a ni mesure d’audience, ni publicité, ni
-		script tiers.
+		connexion pour que ta session reste ouverte. Torsel n’a ni publicité, ni script tiers.
+	</p>
+	<p>
+		Le site compte ses visites avec Umami, qui tourne sur le même serveur que Torsel et ne pose
+		aucun cookie. Il retient la page, le site d’où tu viens, ton navigateur, ton type d’appareil et
+		ton pays, jamais ton adresse IP. L’app Android ne lui envoie rien.
 	</p>
 </LegalSection>
 
 <LegalSection title="Hébergement et journaux">
 	<p>
-		Le serveur est hébergé chez Hetzner, en Allemagne. Le proxy inverse n’écrit aucun journal
-		d’accès. L’app journalise les erreurs pour les diagnostiquer et compte en mémoire les connexions
-		échouées par adresse IP pour freiner les tentatives sur les mots de passe.
+		Le serveur est hébergé chez Hetzner, en Finlande, et le trafic y passe par Cloudflare. Le proxy
+		inverse n’écrit aucun journal d’accès. L’app journalise les erreurs pour les diagnostiquer et
+		compte en mémoire les connexions échouées par adresse IP pour freiner les tentatives sur les
+		mots de passe.
 	</p>
 </LegalSection>
 

@@ -101,15 +101,20 @@
 <LegalSection title="Cookies and tracking">
 	<p>
 		There is one cookie, <code class="font-mono text-sm">torsel_session</code>, set when you sign in
-		and used to keep you signed in. Torsel has no analytics, no ads and no third-party scripts.
+		and used to keep you signed in. Torsel has no ads and no third-party scripts.
+	</p>
+	<p>
+		The website counts visits with Umami, which runs on the same server as Torsel and sets no
+		cookie. It records the page, the site you came from, your browser, your type of device and your
+		country, never your IP address. The Android app sends it nothing.
 	</p>
 </LegalSection>
 
 <LegalSection title="Hosting and logs">
 	<p>
-		The server runs at Hetzner in Germany. The reverse proxy writes no access logs. The app logs
-		errors for diagnosis, and it counts failed sign-ins by IP address in memory to slow down
-		password guessing.
+		The server runs at Hetzner in Finland, and Cloudflare carries the traffic to it. The reverse
+		proxy writes no access logs. The app logs errors for diagnosis, and it counts failed sign-ins by
+		IP address in memory to slow down password guessing.
 	</p>
 </LegalSection>
 
