@@ -42,7 +42,8 @@ export function claimAddress(db: Database, email: string, passwordHash: string |
 	}, WRITER);
 }
 
-export type Proof = { user: User; droppedPassword: boolean };
+/** `created`: this proof turned a claim into an account, which happens once per user. */
+export type Proof = { user: User; droppedPassword: boolean; created: boolean };
 
 /** Mail reaches the address, not the claimant: a password survives the first proof only with the claimant's nonce, or it was planted. */
 export function proveAddress(db: Database, userId: string, nonce: string | null): Proof | null {
@@ -52,7 +53,7 @@ export function proveAddress(db: Database, userId: string, nonce: string | null)
 			return null;
 		}
 		if (row.emailVerifiedAt !== null) {
-			return { user: row, droppedPassword: false };
+			return { user: row, droppedPassword: false, created: false };
 		}
 
 		const vouched =
@@ -70,12 +71,12 @@ export function proveAddress(db: Database, userId: string, nonce: string | null)
 			.returning()
 			.get();
 
-		return { user, droppedPassword };
+		return { user, droppedPassword, created: true };
 	}, WRITER);
 }
 
 export type GoogleOutcome =
-	| { outcome: 'signed-in'; user: User; droppedPassword: boolean }
+	| { outcome: 'signed-in'; user: User; droppedPassword: boolean; created: boolean }
 	| { outcome: 'closed' | 'conflict' };
 
 /** Google has verified the address, which is what makes linking it to an existing row safe. */
@@ -88,7 +89,7 @@ export function googleAccount(
 	return db.transaction((tx) => {
 		const linked = tx.select().from(users).where(eq(users.googleSub, sub)).get();
 		if (linked !== undefined) {
-			return { outcome: 'signed-in', user: linked, droppedPassword: false };
+			return { outcome: 'signed-in', user: linked, droppedPassword: false, created: false };
 		}
 
 		const found = findUserByEmail(tx, email);
@@ -110,7 +111,7 @@ export function googleAccount(
 				.where(eq(users.id, found.id))
 				.returning()
 				.get();
-			return { outcome: 'signed-in', user, droppedPassword };
+			return { outcome: 'signed-in', user, droppedPassword, created: false };
 		}
 
 		if (!signUpOpen) {
@@ -122,6 +123,6 @@ export function googleAccount(
 			googleSub: sub,
 			emailVerifiedAt: new Date()
 		});
-		return { outcome: 'signed-in', user, droppedPassword: false };
+		return { outcome: 'signed-in', user, droppedPassword: false, created: true };
 	}, WRITER);
 }

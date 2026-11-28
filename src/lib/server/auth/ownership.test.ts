@@ -103,6 +103,13 @@ describe('proveAddress', () => {
 		expect(findUserByEmail(db, EMAIL)?.claimNonceHash).toBeNull();
 	});
 
+	it('counts an account as created on its first proof only', async () => {
+		const { userId, nonce } = await claim();
+
+		expect(proveAddress(db, userId, nonce)?.created).toBe(true);
+		expect(proveAddress(db, userId, nonce)?.created).toBe(false);
+	});
+
 	it('answers null for a deleted user', () => {
 		expect(proveAddress(db, 'gone', null)).toBeNull();
 	});
@@ -118,6 +125,14 @@ describe('googleAccount', () => {
 		expect(result.user.emailVerifiedAt).not.toBeNull();
 		expect(result.user.passwordHash).toBeNull();
 		expect(result.user.googleSub).toBe('g1');
+		expect(result.created).toBe(true);
+	});
+
+	it('creates nothing on a second Google sign-in', () => {
+		googleAccount(db, EMAIL, 'g1', true);
+		const again = googleAccount(db, EMAIL, 'g1', true);
+
+		expect(again.outcome === 'signed-in' && again.created).toBe(false);
 	});
 
 	it('creates nothing while sign-up is closed', () => {

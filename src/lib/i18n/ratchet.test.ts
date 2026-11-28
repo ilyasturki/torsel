@@ -57,6 +57,7 @@ const CODE_CALLS = new Set([
 	'SyntaxError',
 	'describe',
 	'console',
+	'notify',
 	'ToolError',
 	'QueryError',
 	'SqlRefusal',

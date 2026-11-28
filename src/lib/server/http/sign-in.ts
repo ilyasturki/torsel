@@ -10,6 +10,7 @@ import { proveAddress } from '../auth/ownership.ts';
 import { siteOrigin } from '../config.ts';
 import type { Database } from '../db/client.ts';
 import { deliver, passwordNoticeMail, signInMail } from '../email.ts';
+import { notify } from '../notify.ts';
 import type { Client, Grant } from './grant.ts';
 import { grantCredential } from './grant.ts';
 import { errors } from '../../i18n/errors.ts';
@@ -71,6 +72,11 @@ export function finishProof(
 
 	if (proof.droppedPassword) {
 		void deliver(passwordNoticeMail(proof.user.email, 'dropped'));
+	}
+	if (proof.created) {
+		notify('New user', `Signed up with email from the ${client.kind === 'web' ? 'web' : 'app'}`, [
+			'tada'
+		]);
 	}
 
 	return grantResponse(grantCredential(db, proof.user, client, event), proof.droppedPassword);

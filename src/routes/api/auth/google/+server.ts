@@ -11,6 +11,7 @@ import { googleClient, signUpOpen } from '#lib/server/config.ts';
 import { getDatabase } from '#lib/server/db/client.ts';
 import { deliver, passwordNoticeMail } from '#lib/server/email.ts';
 import { grantCredential } from '#lib/server/http/grant.ts';
+import { notify } from '#lib/server/notify.ts';
 import { returnPath, returnTarget, signInPath } from '#lib/core/return-path.ts';
 
 import type { RequestHandler } from './$types';
@@ -69,6 +70,9 @@ async function callback(event: RequestEvent, code: string): Promise<never> {
 
 	if (result.droppedPassword) {
 		void deliver(passwordNoticeMail(result.user.email, 'dropped'));
+	}
+	if (result.created) {
+		notify('New user', 'Signed up with Google from the web', ['tada']);
 	}
 
 	grantCredential(db, result.user, { kind: 'web' }, event);
