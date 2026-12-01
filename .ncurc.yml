@@ -1,0 +1,3 @@
+reject:
+  # TypeScript 7 ships no JS compiler API, which SvelteKit and svelte-check need; drop once both support it.
+  - typescript
