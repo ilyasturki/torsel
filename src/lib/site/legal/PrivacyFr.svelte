@@ -57,9 +57,9 @@
 		compris pour les nouvelles lignes si tu le choisis. Quand une demande ou un remplissage a besoin
 		du web, il cherche avec la recherche web d’Anthropic, qui reçoit les mots cherchés. Selon les
 		<a class={link} href="https://www.anthropic.com/legal/commercial-terms">
-			conditions commerciales d’Anthropic</a
-		>, ce contenu ne sert pas à entraîner ses modèles. Si tu n’ouvres jamais l’assistant et ne fais
-		remplir aucun champ par l’IA, rien ne part chez Anthropic.
+			conditions commerciales d’Anthropic
+		</a>, ce contenu ne sert pas à entraîner ses modèles. Si tu n’ouvres jamais l’assistant et ne
+		fais remplir aucun champ par l’IA, rien ne part chez Anthropic.
 	</p>
 </LegalSection>
 

@@ -283,9 +283,9 @@
 					<span class="min-w-0 flex-1 truncate">
 						{(config.filters ?? []).map((item) => conditionText(app.ws, tableId, item)).join(', ')}
 					</span>
-					<Button variant="ghost" onclick={() => edit((next) => (next.filters = []))}
-						>{words.clearFilter}</Button
-					>
+					<Button variant="ghost" onclick={() => edit((next) => (next.filters = []))}>
+						{words.clearFilter}
+					</Button>
 				</div>
 			{/if}
 			<fieldset class="flex flex-col gap-1">
@@ -395,8 +395,10 @@
 						option.id
 							? 'bg-fill text-on-fill'
 							: 'bg-tint hover:bg-tint-2'}"
-						onclick={() => setChart('kind', option.id as 'bar' | 'line')}>{option.label}</button
+						onclick={() => setChart('kind', option.id as 'bar' | 'line')}
 					>
+						{option.label}
+					</button>
 				{/each}
 			</div>
 			<Field label={words.xAxis}>

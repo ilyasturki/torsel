@@ -99,8 +99,9 @@
 				<Empty text={words.empty}>
 					<Button onclick={() => (shell.addingField = true)}>{words.addField}</Button>
 					{#if app.canAddRows(tableId)}
-						<Button onclick={() => (shell.importing = { into: tableId })}>{words.importFile}</Button
-						>
+						<Button onclick={() => (shell.importing = { into: tableId })}>
+							{words.importFile}
+						</Button>
 					{/if}
 				</Empty>
 			</div>

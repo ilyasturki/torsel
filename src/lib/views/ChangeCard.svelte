@@ -149,12 +149,12 @@
 			: ''}"
 	>
 		{#each cells as cell (cell.field.id)}
-			<span class="inline-flex min-w-0 items-baseline gap-1.5"
-				><span class="text-ink-3">{cell.field.name}</span><CellValue
+			<span class="inline-flex min-w-0 items-baseline gap-1.5">
+				<span class="text-ink-3">{cell.field.name}</span><CellValue
 					field={cell.field}
 					value={cell.value}
-				/></span
-			>
+				/>
+			</span>
 		{/each}
 	</p>
 {/snippet}
@@ -170,8 +170,9 @@
 				<thead>
 					<tr>
 						{#each split.varying as field (field.id)}
-							<th class="py-0.5 pr-3 text-left align-bottom font-medium text-ink-3">{field.name}</th
-							>
+							<th class="py-0.5 pr-3 text-left align-bottom font-medium text-ink-3">
+								{field.name}
+							</th>
 						{/each}
 					</tr>
 				</thead>
@@ -204,11 +205,13 @@
 				: sign === 'removed'
 					? 'bg-removed text-removed-ink'
 					: 'bg-tint-2 text-ink-2'}"
-			aria-hidden="true">{sign === 'added' ? '+' : sign === 'removed' ? '−' : '~'}</span
+			aria-hidden="true"
 		>
-		<span class="min-w-0 flex-1 truncate font-medium {undone ? 'line-through' : ''}"
-			>{action.summary}</span
-		>
+			{sign === 'added' ? '+' : sign === 'removed' ? '−' : '~'}
+		</span>
+		<span class="min-w-0 flex-1 truncate font-medium {undone ? 'line-through' : ''}">
+			{action.summary}
+		</span>
 		{#if link !== null && onshow !== undefined}
 			<button
 				type="button"
@@ -216,8 +219,10 @@
 				onclick={() => {
 					markFresh(action);
 					onshow();
-				}}>{words.show}</button
+				}}
 			>
+				{words.show}
+			</button>
 		{:else if link !== null}
 			<a
 				class="inline-flex h-control items-center px-1 text-sm text-ink-2 underline hover:text-ink"
@@ -225,23 +230,29 @@
 				onclick={() => {
 					markFresh(action);
 					onopen?.();
-				}}>{words.show}</a
+				}}
 			>
+				{words.show}
+			</a>
 		{/if}
 		{#if action.status === 'applied'}
 			<button
 				type="button"
 				class="inline-flex h-control items-center px-1 text-sm text-ink-2 underline hover:text-ink"
 				aria-label={words.undoChange(action.summary)}
-				onclick={() => undoChange(action)}>{common.undo}</button
+				onclick={() => undoChange(action)}
 			>
+				{common.undo}
+			</button>
 		{:else if undone}
 			<button
 				type="button"
 				class="inline-flex h-control items-center px-1 text-sm text-ink-2 underline hover:text-ink"
 				aria-label={words.redoChange(action.summary)}
-				onclick={() => redoChange(action)}>{common.redo}</button
+				onclick={() => redoChange(action)}
 			>
+				{common.redo}
+			</button>
 		{/if}
 	</div>
 
@@ -250,11 +261,11 @@
 			{#if shown.length > 0}
 				<div class="flex flex-wrap gap-1">
 					{#each shown as item (item.id)}
-						<span class="rounded-box bg-added px-1.5 text-sm text-added-ink"
-							>{item.name}{#if item.note}<span class="opacity-70"
-									>{` · ${noteText(item.note)}`}</span
-								>{/if}</span
-						>
+						<span class="rounded-box bg-added px-1.5 text-sm text-added-ink">
+							{item.name}{#if item.note}<span class="opacity-70">
+									{` · ${noteText(item.note)}`}
+								</span>{/if}
+						</span>
 					{/each}
 				</div>
 			{/if}
@@ -263,17 +274,19 @@
 				<div class="flex flex-col gap-1">
 					<span
 						class="self-start rounded-box bg-removed px-1.5 text-sm text-removed-ink line-through"
-						>{item.name}{#if item.note}<span class="opacity-70">{` · ${noteText(item.note)}`}</span
-							>{/if}</span
 					>
+						{item.name}{#if item.note}<span class="opacity-70">
+								{` · ${noteText(item.note)}`}
+							</span>{/if}
+					</span>
 					{#if item.values.length > 0}
 						<div class="flex flex-col gap-0.5 text-sm">
 							{#each rows(item.values) as row (row.id)}
 								<p class="flex flex-wrap items-baseline gap-x-1.5">
 									<span class="text-ink-3">{row.title || words.row}</span>
-									<span class="rounded-box bg-removed px-1 text-removed-ink line-through"
-										><CellValue field={row.cells[0].field} value={row.cells[0].before} /></span
-									>
+									<span class="rounded-box bg-removed px-1 text-removed-ink line-through">
+										<CellValue field={row.cells[0].field} value={row.cells[0].before} />
+									</span>
 								</p>
 							{/each}
 						</div>
@@ -288,12 +301,13 @@
 							<span class="text-ink-3">{edit.name} · {words.labels[line.label] ?? line.label}</span>
 							{#if line.before}<span
 									class="rounded-box bg-removed px-1 text-removed-ink line-through"
-									>{shownText(line.before)}</span
-								>{/if}
+								>
+									{shownText(line.before)}
+								</span>{/if}
 							{#if line.before && line.after}<span class="text-ink-3">→</span>{/if}
-							{#if line.after}<span class="rounded-box bg-added px-1 text-added-ink"
-									>{shownText(line.after)}</span
-								>{/if}
+							{#if line.after}<span class="rounded-box bg-added px-1 text-added-ink">
+									{shownText(line.after)}
+								</span>{/if}
 						</p>
 					{/each}
 				</div>
@@ -310,15 +324,15 @@
 								<p class="flex flex-wrap items-baseline gap-x-1.5">
 									<span class="text-ink-3">{row.title || words.row} · {cell.field.name}</span>
 									{#if cell.before != null && cell.before !== ''}
-										<span class="rounded-box bg-removed px-1 text-removed-ink line-through"
-											><CellValue field={cell.field} value={cell.before} /></span
-										>
+										<span class="rounded-box bg-removed px-1 text-removed-ink line-through">
+											<CellValue field={cell.field} value={cell.before} />
+										</span>
 										<span class="text-ink-3">→</span>
 									{/if}
 									{#if cell.after != null && cell.after !== ''}
-										<span class="rounded-box bg-added px-1 text-added-ink"
-											><CellValue field={cell.field} value={cell.after} /></span
-										>
+										<span class="rounded-box bg-added px-1 text-added-ink">
+											<CellValue field={cell.field} value={cell.after} />
+										</span>
 									{:else}
 										<span class="text-ink-3">{words.empty}</span>
 									{/if}
@@ -336,8 +350,10 @@
 				<button
 					type="button"
 					class="self-start text-sm text-ink-2 underline hover:text-ink"
-					onclick={() => (open = !open)}>{open ? words.showLess : words.showAll(longest)}</button
+					onclick={() => (open = !open)}
 				>
+					{open ? words.showLess : words.showAll(longest)}
+				</button>
 			{/if}
 		</div>
 	{/if}

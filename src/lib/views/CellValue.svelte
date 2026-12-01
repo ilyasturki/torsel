@@ -55,9 +55,9 @@
 			<ImageThumb base={field.base} {image} />
 		{/each}
 		{#if images.length > SHOWN}
-			<span class="shrink-0 text-xs text-ink-3 tabular-nums"
-				>{imageWords.more(images.length - SHOWN)}</span
-			>
+			<span class="shrink-0 text-xs text-ink-3 tabular-nums">
+				{imageWords.more(images.length - SHOWN)}
+			</span>
 		{/if}
 	</span>
 {:else if field.type === 'check'}
@@ -74,8 +74,9 @@
 		target={field.type === 'url' ? '_blank' : undefined}
 		rel="noopener noreferrer"
 		class="{line} underline decoration-edge underline-offset-2 hover:decoration-ink"
-		>{formatValue(field, value)}</a
 	>
+		{formatValue(field, value)}
+	</a>
 {:else}
 	<span class={line}>{formatValue(field, value)}</span>
 {/if}

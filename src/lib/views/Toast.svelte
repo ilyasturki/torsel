@@ -40,8 +40,10 @@
 								{...props}
 								type="button"
 								class="h-full shrink-0 rounded-box px-2 font-semibold {focus}"
-								onclick={act}>{toast.action?.kind === 'redo' ? common.redo : common.undo}</button
+								onclick={act}
 							>
+								{toast.action?.kind === 'redo' ? common.redo : common.undo}
+							</button>
 						{/snippet}
 					</Tooltip>
 				{/if}

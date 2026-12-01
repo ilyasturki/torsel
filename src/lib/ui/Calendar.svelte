@@ -117,14 +117,16 @@
 				class="{chip} {chipOff} justify-center px-2 {large ? 'h-11' : ''} {picked === shortcut.day
 					? 'text-ink ring-1 ring-edge ring-inset'
 					: ''}"
-				onclick={() => onpick(shortcut.day)}>{shortcut.label}</button
+				onclick={() => onpick(shortcut.day)}
 			>
+				{shortcut.label}
+			</button>
 		{/each}
 	</div>
 	<div class="flex items-center gap-1 pl-2">
-		<span class="min-w-0 flex-1 truncate font-semibold capitalize" aria-live="polite"
-			>{monthName.format(month)}</span
-		>
+		<span class="min-w-0 flex-1 truncate font-semibold capitalize" aria-live="polite">
+			{monthName.format(month)}
+		</span>
 		<button
 			type="button"
 			class="flex motion {large
@@ -153,9 +155,9 @@
 		aria-label={monthName.format(month)}
 	>
 		{#each heads as head, at (at)}
-			<span class="flex h-6 items-center justify-center text-xs text-ink-3" aria-hidden="true"
-				>{head}</span
-			>
+			<span class="flex h-6 items-center justify-center text-xs text-ink-3" aria-hidden="true">
+				{head}
+			</span>
 		{/each}
 		{#each days as date (iso(date))}
 			{@const day = iso(date)}
@@ -177,8 +179,10 @@
 					? 'ring-1 ring-edge ring-inset'
 					: ''}"
 				onclick={() => onpick(day)}
-				{onkeydown}>{date.getDate()}</button
+				{onkeydown}
 			>
+				{date.getDate()}
+			</button>
 		{/each}
 	</div>
 </div>

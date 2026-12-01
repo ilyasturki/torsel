@@ -113,9 +113,9 @@
 	<Menu bind:open {anchor} label={table.name} align="end" onCloseAutoFocus={keepRenameFocus}>
 		<MenuSub icon="plus" label={viewWords.newView}>
 			{#each VIEW_TYPES as option (option.id)}
-				<MenuItem icon={option.icon} onSelect={() => run(() => addView(table.id, option.id))}
-					>{viewLabel(option.id)}</MenuItem
-				>
+				<MenuItem icon={option.icon} onSelect={() => run(() => addView(table.id, option.id))}>
+					{viewLabel(option.id)}
+				</MenuItem>
 			{/each}
 		</MenuSub>
 		<MenuItem icon="pencil" onSelect={rename}>{words.renameTable}</MenuItem>
@@ -131,9 +131,9 @@
 			<MenuItem icon="arrow-up" onSelect={() => run(exportHere)}>{words.exportCsv}</MenuItem>
 		{/if}
 		{#if publishable}
-			<MenuItem icon="link" onSelect={() => run(() => (publishing = true))}
-				>{publishWords.publish}</MenuItem
-			>
+			<MenuItem icon="link" onSelect={() => run(() => (publishing = true))}>
+				{publishWords.publish}
+			</MenuItem>
 		{/if}
 		<MenuSeparator />
 		<MenuItem icon="x" onSelect={remove}>{words.deleteTable}</MenuItem>
@@ -142,29 +142,37 @@
 	<Dialog bind:open title={table.name} onCloseAutoFocus={keepRenameFocus}>
 		<div class="-mx-2 flex flex-col items-stretch">
 			{#if onask !== undefined}
-				<Button variant="ghost" class="justify-start" onclick={() => run(onask)}
-					>{shellWords.ask}</Button
-				>
+				<Button variant="ghost" class="justify-start" onclick={() => run(onask)}>
+					{shellWords.ask}
+				</Button>
 			{/if}
 			{#if onviewsettings !== undefined}
-				<Button variant="ghost" class="justify-start" onclick={() => run(onviewsettings)}
-					>{viewWords.viewSettings}</Button
-				>
+				<Button variant="ghost" class="justify-start" onclick={() => run(onviewsettings)}>
+					{viewWords.viewSettings}
+				</Button>
 			{/if}
 			{#if onrules !== undefined && view !== undefined}
 				{@const filters = (view.config.filters ?? []).length}
 				{@const colors = (view.config.colors ?? []).length}
-				<Button variant="ghost" class="justify-start" onclick={() => run(() => onrules('filter'))}
-					><span class="flex-1 text-left">{ruleWords.filter}</span>{#if filters > 0}<span
-							class="text-ink-3 tabular-nums">{filters}</span
-						>{/if}</Button
-				>
+				<Button variant="ghost" class="justify-start" onclick={() => run(() => onrules('filter'))}>
+					<span class="flex-1 text-left">{ruleWords.filter}</span>{#if filters > 0}<span
+							class="text-ink-3 tabular-nums"
+						>
+							{filters}
+						</span>{/if}
+				</Button>
 				{#if view.type === 'grid'}
-					<Button variant="ghost" class="justify-start" onclick={() => run(() => onrules('colors'))}
-						><span class="flex-1 text-left">{ruleWords.colors}</span>{#if colors > 0}<span
-								class="text-ink-3 tabular-nums">{colors}</span
-							>{/if}</Button
+					<Button
+						variant="ghost"
+						class="justify-start"
+						onclick={() => run(() => onrules('colors'))}
 					>
+						<span class="flex-1 text-left">{ruleWords.colors}</span>{#if colors > 0}<span
+								class="text-ink-3 tabular-nums"
+							>
+								{colors}
+							</span>{/if}
+					</Button>
 				{/if}
 			{/if}
 			<span class="px-3 pt-2 text-sm text-ink-3" id="new-view">{viewWords.newView}</span>
@@ -181,34 +189,40 @@
 				{/each}
 			</div>
 			<Button variant="ghost" class="justify-start" onclick={rename}>{words.renameTable}</Button>
-			<Button variant="ghost" class="justify-start" onclick={() => run(duplicate)}
-				>{words.duplicateTable}</Button
-			>
+			<Button variant="ghost" class="justify-start" onclick={() => run(duplicate)}>
+				{words.duplicateTable}
+			</Button>
 			{#if view?.type === 'grid'}
-				<Button variant="ghost" class="justify-start" onclick={() => run(fitAll)}
-					>{words.fitAll}</Button
-				>
+				<Button variant="ghost" class="justify-start" onclick={() => run(fitAll)}>
+					{words.fitAll}
+				</Button>
 			{/if}
 			{#if adds}
-				<Button variant="ghost" class="justify-start" onclick={() => run(importHere)}
-					>{words.importHere}</Button
-				>
+				<Button variant="ghost" class="justify-start" onclick={() => run(importHere)}>
+					{words.importHere}
+				</Button>
 			{/if}
 			{#if view !== undefined}
-				<Button variant="ghost" class="justify-start" onclick={() => run(exportHere)}
-					>{words.exportCsv}</Button
-				>
+				<Button variant="ghost" class="justify-start" onclick={() => run(exportHere)}>
+					{words.exportCsv}
+				</Button>
 			{/if}
 			{#if publishable}
-				<Button variant="ghost" class="justify-start" onclick={() => run(() => (publishing = true))}
-					>{publishWords.publish}</Button
+				<Button
+					variant="ghost"
+					class="justify-start"
+					onclick={() => run(() => (publishing = true))}
 				>
+					{publishWords.publish}
+				</Button>
 			{/if}
 			<a
 				href={SETTINGS}
 				class="inline-flex h-control items-center rounded-box px-3 font-medium text-ink-2 transition-colors motion hover:bg-tint hover:text-ink"
-				onclick={() => (open = false)}>{shellWords.settings}</a
+				onclick={() => (open = false)}
 			>
+				{shellWords.settings}
+			</a>
 			<Button variant="ghost" class="justify-start" onclick={remove}>{words.deleteTable}</Button>
 		</div>
 	</Dialog>

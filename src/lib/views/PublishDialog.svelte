@@ -96,9 +96,9 @@
 	{#snippet footer()}
 		{#if token === null}
 			<div class="flex-1"></div>
-			<Button variant="primary" disabled={!loaded || busy} onclick={publishView}
-				>{words.publishNow}</Button
-			>
+			<Button variant="primary" disabled={!loaded || busy} onclick={publishView}>
+				{words.publishNow}
+			</Button>
 		{:else}
 			<Button variant="ghost" disabled={busy} onclick={unpublish}>{words.unpublish}</Button>
 			<div class="flex-1"></div>

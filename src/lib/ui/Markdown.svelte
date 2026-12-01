@@ -11,9 +11,9 @@
 	{#each parts as part, index (index)}
 		{#if part.kind === 'strong'}<strong class="font-semibold">{part.text}</strong>
 		{:else if part.kind === 'em'}<em>{part.text}</em>
-		{:else if part.kind === 'code'}<code class="rounded-box bg-tint px-1 font-mono text-sm"
-				>{part.text}</code
-			>
+		{:else if part.kind === 'code'}<code class="rounded-box bg-tint px-1 font-mono text-sm">
+				{part.text}
+			</code>
 		{:else}{part.text}{/if}
 	{/each}
 {/snippet}

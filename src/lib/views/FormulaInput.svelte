@@ -220,9 +220,9 @@
 	<p class="px-2 pb-1 text-sm text-ink" role="alert">{problem}</p>
 {:else if signature.length > 0}
 	<p class="truncate px-2 pb-1 font-mono text-sm text-ink-3" data-testid="formula-signature">
-		{#each signature as part, index (index)}<span class={part.current ? 'text-ink' : ''}
-				>{part.text}</span
-			>{/each}
+		{#each signature as part, index (index)}<span class={part.current ? 'text-ink' : ''}>
+				{part.text}
+			</span>{/each}
 	</p>
 {:else if hint !== ''}
 	<p class="px-2 pb-1 text-sm text-ink-3">{hint}</p>

@@ -65,9 +65,9 @@
 	<div class="flex min-w-0 flex-col gap-3">
 		<div class="flex items-baseline justify-between gap-3 text-sm text-ink-3">
 			<span class="min-w-0 truncate" title={preview.url}>{where}</span>
-			<span class="shrink-0 whitespace-nowrap"
-				>{words.found(preview.format.toUpperCase(), preview.count, preview.more)}</span
-			>
+			<span class="shrink-0 whitespace-nowrap">
+				{words.found(preview.format.toUpperCase(), preview.count, preview.more)}
+			</span>
 		</div>
 
 		<div class="max-h-72 overflow-auto rounded-box ring-1 ring-rule">
@@ -100,8 +100,10 @@
 										field.id
 									)
 										? 'opacity-40'
-										: ''}"><CellValue {field} value={coerce(field, item[field.id] ?? null)} /></td
+										: ''}"
 								>
+									<CellValue {field} value={coerce(field, item[field.id] ?? null)} />
+								</td>
 							{/each}
 						</tr>
 					{/each}

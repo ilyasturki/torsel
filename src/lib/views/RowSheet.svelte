@@ -193,9 +193,9 @@
 	{#snippet actions()}
 		{#if current !== null}
 			{#if walk.length > 1}
-				<span class="text-sm text-ink-3 tabular-nums max-sm:hidden"
-					>{words.position(at + 1, walk.length)}</span
-				>
+				<span class="text-sm text-ink-3 tabular-nums max-sm:hidden">
+					{words.position(at + 1, walk.length)}
+				</span>
 				<IconButton
 					icon="arrow-up"
 					label={words.previousRow}
@@ -238,9 +238,9 @@
 					<p id="row-{field.id}" class="flex min-h-control min-w-0 items-center gap-3 px-2">
 						<span class="truncate">{formatValue(field, computed?.[field.id] ?? null)}</span>
 						{#if field.expr}
-							<span class="ml-auto truncate text-sm text-ink-3"
-								>{toDisplay(field.expr, namesIn(app.ws, field.base))}</span
-							>
+							<span class="ml-auto truncate text-sm text-ink-3">
+								{toDisplay(field.expr, namesIn(app.ws, field.base))}
+							</span>
 						{/if}
 					</p>
 				{:else if locked.has(field.id)}
@@ -249,9 +249,9 @@
 						class="flex min-h-control min-w-0 items-center gap-3 px-2"
 						aria-readonly="true"
 					>
-						<span class="min-w-0 truncate"
-							><CellValue {field} value={stored?.data[field.id] ?? null} /></span
-						>
+						<span class="min-w-0 truncate">
+							<CellValue {field} value={stored?.data[field.id] ?? null} />
+						</span>
 						<Icon name="lock" class="ml-auto size-4 shrink-0 text-ink-3" />
 					</p>
 				{:else}

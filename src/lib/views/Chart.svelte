@@ -391,8 +391,10 @@
 							y={yPos(tick) + 4}
 							text-anchor="end"
 							font-size="11.5"
-							fill="var(--ink-3)">{amount(tick, true)}</text
+							fill="var(--ink-3)"
 						>
+							{amount(tick, true)}
+						</text>
 					{/each}
 
 					{#if config.kind === 'bar'}
@@ -461,8 +463,10 @@
 										? 'end'
 										: 'middle'}
 							font-size="11.5"
-							fill="var(--ink-3)">{label(xs[index])}</text
+							fill="var(--ink-3)"
 						>
+							{label(xs[index])}
+						</text>
 					{/each}
 				</svg>
 

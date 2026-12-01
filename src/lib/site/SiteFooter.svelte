@@ -25,7 +25,9 @@
 			class={item}
 			href={twin}
 			hreflang={locale === 'fr' ? 'en' : 'fr'}
-			lang={locale === 'fr' ? 'en' : 'fr'}>{t.otherLanguage}</a
+			lang={locale === 'fr' ? 'en' : 'fr'}
 		>
+			{t.otherLanguage}
+		</a>
 	</nav>
 </footer>

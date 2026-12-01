@@ -28,6 +28,8 @@
 		type="button"
 		class="absolute inset-y-0 right-0 flex w-control items-center justify-center text-ink-3 transition-colors motion hover:text-ink"
 		aria-label={revealed ? words.hidePassword : words.showPassword}
-		onclick={() => (revealed = !revealed)}><Icon name={revealed ? 'eye-off' : 'eye'} /></button
+		onclick={() => (revealed = !revealed)}
 	>
+		<Icon name={revealed ? 'eye-off' : 'eye'} />
+	</button>
 </span>

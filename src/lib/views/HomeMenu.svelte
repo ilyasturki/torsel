@@ -66,27 +66,29 @@
 	<IconButton icon="more" label={common.more} tooltip={false} onclick={() => (open = true)} />
 	<Dialog bind:open title={shellWords.tables}>
 		<div class="-mx-2 flex flex-col items-stretch">
-			<Button variant="ghost" class="justify-start" onclick={() => run(importFile)}
-				>{words.importFile}</Button
-			>
-			<Button variant="ghost" class="justify-start" onclick={() => run(() => (creating = true))}
-				>{words.newBase}</Button
-			>
+			<Button variant="ghost" class="justify-start" onclick={() => run(importFile)}>
+				{words.importFile}
+			</Button>
+			<Button variant="ghost" class="justify-start" onclick={() => run(() => (creating = true))}>
+				{words.newBase}
+			</Button>
 			<a
 				href={SETTINGS}
 				class="inline-flex h-control items-center rounded-box px-3 font-medium text-ink-2 transition-colors motion hover:bg-tint hover:text-ink"
-				onclick={() => (open = false)}>{shellWords.settings}</a
+				onclick={() => (open = false)}
 			>
+				{shellWords.settings}
+			</a>
 			{#each bases as base (base.id)}
 				<div class="flex flex-col pt-2" role="group" aria-labelledby="base-{base.id}">
 					<span class="px-3 text-sm text-ink-3" id="base-{base.id}">{base.name}</span>
 					<div class="flex flex-wrap">
-						<Button variant="ghost" onclick={() => run(() => startTable(base.id))}
-							>{words.newTable}</Button
-						>
-						<Button variant="ghost" onclick={() => run(() => (renaming = base))}
-							>{common.rename}</Button
-						>
+						<Button variant="ghost" onclick={() => run(() => startTable(base.id))}>
+							{words.newTable}
+						</Button>
+						<Button variant="ghost" onclick={() => run(() => (renaming = base))}>
+							{common.rename}
+						</Button>
 						<Button variant="ghost" onclick={() => run(() => remove(base))}>{common.delete}</Button>
 					</div>
 				</div>

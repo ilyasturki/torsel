@@ -87,8 +87,10 @@
 						type="button"
 						class="rounded-box px-1.5 text-sm max-sm:py-1.5 {secondary}"
 						onmousedown={(event) => event.preventDefault()}
-						onclick={() => insert(other.name)}>{other.name}</button
+						onclick={() => insert(other.name)}
 					>
+						{other.name}
+					</button>
 				{/each}
 			</div>
 		{/if}

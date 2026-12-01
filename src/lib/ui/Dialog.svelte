@@ -139,9 +139,9 @@
 			{onkeydown}
 		>
 			<div class="relative flex shrink-0 items-center gap-3 p-4 pb-2">
-				<Dialog.Title class="min-w-0 flex-1 truncate text-lg font-semibold tight"
-					>{title}</Dialog.Title
-				>
+				<Dialog.Title class="min-w-0 flex-1 truncate text-lg font-semibold tight">
+					{title}
+				</Dialog.Title>
 				{@render actions?.()}
 				<IconButton icon="x" label={common.close} tooltip={false} onclick={close} />
 				{#if confirming}
@@ -152,9 +152,9 @@
 					>
 						<span class="min-w-0 flex-1 font-medium sm:flex-none">{words.discardYours}</span>
 						<Button onclick={() => (open = false)}>{words.discard}</Button>
-						<Button {@attach (node: HTMLButtonElement) => node.focus()} onclick={keepEditing}
-							>{words.keepEditing}</Button
-						>
+						<Button {@attach (node: HTMLButtonElement) => node.focus()} onclick={keepEditing}>
+							{words.keepEditing}
+						</Button>
 					</div>
 				{/if}
 			</div>

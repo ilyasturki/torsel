@@ -62,20 +62,21 @@
 	<Dialog bind:open title={words.rows(rows)} {onCloseAutoFocus}>
 		<div class="-mx-2 flex flex-col items-stretch">
 			{#if !fixed}
-				<Button variant="ghost" class="justify-start" onclick={() => run(() => oninsert(false))}
-					>{words.insertAbove}</Button
-				>
-				<Button variant="ghost" class="justify-start" onclick={() => run(() => oninsert(true))}
-					>{words.insertBelow}</Button
-				>
-				<Button variant="ghost" class="justify-start" onclick={() => run(onduplicate)}
-					>{words.duplicateRows(rows)}</Button
-				>
+				<Button variant="ghost" class="justify-start" onclick={() => run(() => oninsert(false))}>
+					{words.insertAbove}
+				</Button>
+				<Button variant="ghost" class="justify-start" onclick={() => run(() => oninsert(true))}>
+					{words.insertBelow}
+				</Button>
+				<Button variant="ghost" class="justify-start" onclick={() => run(onduplicate)}>
+					{words.duplicateRows(rows)}
+				</Button>
 			{/if}
 			<Button variant="ghost" class="justify-start" onclick={() => run(oncopy)}>{copy}</Button>
 			{#if !fixed}
-				<Button variant="ghost" class="justify-start" onclick={() => run(ondelete)}>{remove}</Button
-				>
+				<Button variant="ghost" class="justify-start" onclick={() => run(ondelete)}>
+					{remove}
+				</Button>
 			{/if}
 		</div>
 	</Dialog>

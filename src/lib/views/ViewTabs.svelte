@@ -239,12 +239,14 @@
 									: drag
 										? 'transition-transform motion'
 										: 'transition-colors motion'}"
-								style={shift(at)}>{viewName(view)}</a
+								style={shift(at)}
 							>
+								{viewName(view)}
+							</a>
 						{/snippet}
-						<MenuItem icon="settings" onSelect={() => onsettings(view.id)}
-							>{words.viewSettings}</MenuItem
-						>
+						<MenuItem icon="settings" onSelect={() => onsettings(view.id)}>
+							{words.viewSettings}
+						</MenuItem>
 						<MenuItem icon="plus" onSelect={() => duplicate(view)}>{words.duplicateView}</MenuItem>
 						{#if isPublishable(view.type) && me.account}
 							<MenuItem
@@ -252,21 +254,27 @@
 								onSelect={() => {
 									publishing = view;
 									publishOpen = true;
-								}}>{publishWords.publish}</MenuItem
+								}}
 							>
+								{publishWords.publish}
+							</MenuItem>
 						{/if}
 						<MenuItem
 							icon="arrow-left"
 							shortcut={keys('mod', 'shift', '←')}
 							disabled={at === 0}
-							onSelect={() => void move(view, at - 1)}>{words.moveLeft}</MenuItem
+							onSelect={() => void move(view, at - 1)}
 						>
+							{words.moveLeft}
+						</MenuItem>
 						<MenuItem
 							icon="arrow-right"
 							shortcut={keys('mod', 'shift', '→')}
 							disabled={at === views.length - 1}
-							onSelect={() => void move(view, at + 1)}>{words.moveRight}</MenuItem
+							onSelect={() => void move(view, at + 1)}
 						>
+							{words.moveRight}
+						</MenuItem>
 						<MenuSeparator />
 						<MenuItem icon="x" onSelect={() => remove(view)}>{words.deleteView}</MenuItem>
 					</ContextMenu>
@@ -280,9 +288,9 @@
 				<IconButton {...props} icon="plus" label={words.newView} tooltip={false} />
 			{/snippet}
 			{#each VIEW_TYPES as option (option.id)}
-				<MenuItem icon={option.icon} onSelect={() => addView(table.id, option.id)}
-					>{viewLabel(option.id)}</MenuItem
-				>
+				<MenuItem icon={option.icon} onSelect={() => addView(table.id, option.id)}>
+					{viewLabel(option.id)}
+				</MenuItem>
 			{/each}
 		</Menu>
 	</span>

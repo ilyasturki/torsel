@@ -394,9 +394,9 @@
 			<div class="flex flex-col gap-1">
 				<span class="text-xs font-medium text-ink-3">{group.group}</span>
 				{#each group.names as name (name)}
-					<a href={anchor(name)} class="text-sm text-ink-2 transition-colors motion hover:text-ink"
-						>{name}</a
-					>
+					<a href={anchor(name)} class="text-sm text-ink-2 transition-colors motion hover:text-ink">
+						{name}
+					</a>
 				{/each}
 			</div>
 		{/each}
@@ -439,12 +439,16 @@
 						></span>
 						<span
 							class="flex h-control items-center rounded-box px-2 font-medium"
-							style="background: var(--d-{color}-bg); color: var(--d-{color}-fg)">{color}</span
+							style="background: var(--d-{color}-bg); color: var(--d-{color}-fg)"
 						>
+							{color}
+						</span>
 						<span
 							class="flex h-control items-center rounded-box px-2"
-							style="background: var(--d-{color}-tint)">row</span
+							style="background: var(--d-{color}-tint)"
 						>
+							row
+						</span>
 						<span class="flex h-control overflow-hidden rounded-box">
 							{#each [1, 2, 3, 4, 5] as step (step)}
 								<span class="block h-full w-3" style="background: var(--d-{color}-{step})"></span>
@@ -464,9 +468,9 @@
 					</Specimen>
 				{/each}
 				<Specimen label="text-ink-2, text-ink-3" wide>
-					<span class="flex gap-4"
-						><span class="text-ink-2">Secondary</span><span class="text-ink-3">Tertiary</span></span
-					>
+					<span class="flex gap-4">
+						<span class="text-ink-2">Secondary</span><span class="text-ink-3">Tertiary</span>
+					</span>
 				</Specimen>
 			</div>
 		</Section>
@@ -562,8 +566,9 @@
 							{...props}
 							type="button"
 							class="inline-flex h-control items-center rounded-box px-3 {secondary}"
-							>Hover me</button
 						>
+							Hover me
+						</button>
 					{/snippet}
 				</Tooltip>
 			</Specimen>
@@ -573,8 +578,10 @@
 						<button
 							{...props}
 							type="button"
-							class="inline-flex h-control items-center rounded-box px-3 {secondary}">Tables</button
+							class="inline-flex h-control items-center rounded-box px-3 {secondary}"
 						>
+							Tables
+						</button>
 					{/snippet}
 				</Tooltip>
 			</Specimen>
@@ -584,8 +591,10 @@
 						<button
 							{...props}
 							type="button"
-							class="inline-flex h-control items-center rounded-box px-3 {secondary}">Grid</button
+							class="inline-flex h-control items-center rounded-box px-3 {secondary}"
 						>
+							Grid
+						</button>
 					{/snippet}
 				</Tooltip>
 			</Specimen>
@@ -776,12 +785,12 @@
 					{#snippet trigger(props)}
 						<IconButton {...props} icon="more" label="More" tooltip={false} />
 					{/snippet}
-					<MenuItem icon="eye" onSelect={() => (menuChoice = 'View settings')}
-						>View settings</MenuItem
-					>
-					<MenuItem icon="plus" shortcut="Alt N" onSelect={() => (menuChoice = 'New view')}
-						>New view</MenuItem
-					>
+					<MenuItem icon="eye" onSelect={() => (menuChoice = 'View settings')}>
+						View settings
+					</MenuItem>
+					<MenuItem icon="plus" shortcut="Alt N" onSelect={() => (menuChoice = 'New view')}>
+						New view
+					</MenuItem>
 					<MenuSub label="Move to" icon="arrow-right">
 						<MenuItem checked onSelect={() => (menuChoice = 'Moved to Gym')}>Gym</MenuItem>
 						<MenuItem onSelect={() => (menuChoice = 'Moved to Money')}>Money</MenuItem>
@@ -792,9 +801,9 @@
 				</Menu>
 			</Specimen>
 			<Specimen label="last picked">
-				<span class="flex h-control items-center text-ink-2" data-testid="menu-choice"
-					>{menuChoice}</span
-				>
+				<span class="flex h-control items-center text-ink-2" data-testid="menu-choice">
+					{menuChoice}
+				</span>
 			</Specimen>
 		</Section>
 
@@ -809,12 +818,12 @@
 							Right-click here
 						</div>
 					{/snippet}
-					<MenuItem icon="arrow-up" onSelect={() => (menuChoice = 'Insert above')}
-						>Insert above</MenuItem
-					>
-					<MenuItem icon="arrow-down" onSelect={() => (menuChoice = 'Insert below')}
-						>Insert below</MenuItem
-					>
+					<MenuItem icon="arrow-up" onSelect={() => (menuChoice = 'Insert above')}>
+						Insert above
+					</MenuItem>
+					<MenuItem icon="arrow-down" onSelect={() => (menuChoice = 'Insert below')}>
+						Insert below
+					</MenuItem>
 					<MenuSeparator />
 					<MenuItem icon="x" onSelect={() => (menuChoice = 'Delete row')}>Delete row</MenuItem>
 				</ContextMenu>
@@ -1040,9 +1049,9 @@
 					{#each typed.fields as item (item.id)}
 						<Specimen label={item.type} wide>
 							<div class="flex w-full flex-col gap-1">
-								<label for="type-{item.id}" class="text-sm font-medium text-ink-2"
-									>{item.name}</label
-								>
+								<label for="type-{item.id}" class="text-sm font-medium text-ink-2">
+									{item.name}
+								</label>
 								<FieldInput
 									id="type-{item.id}"
 									field={item}

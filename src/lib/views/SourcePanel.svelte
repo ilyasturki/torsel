@@ -92,9 +92,9 @@
 				{/if}
 				<span class="truncate text-sm text-ink-2">{when}</span>
 			</div>
-			<Button onclick={() => void act(() => refreshLinked(table))} disabled={running}
-				><Icon name="sync" />{words.refresh}</Button
-			>
+			<Button onclick={() => void act(() => refreshLinked(table))} disabled={running}>
+				<Icon name="sync" />{words.refresh}
+			</Button>
 		</div>
 
 		{#if !running && source.problem !== null && problemText(source.problem) !== ''}
@@ -181,12 +181,14 @@
 					onclick={() => {
 						link = source?.url ?? '';
 						editing = true;
-					}}><Icon name="url" />{words.editLink}</button
+					}}
 				>
+					<Icon name="url" />{words.editLink}
+				</button>
 			{/if}
-			<button type="button" class="{menuItem} hover:bg-tint-2 {focus}" onclick={() => void stop()}
-				><Icon name="x" />{sure ? words.stopSure : words.stop}</button
-			>
+			<button type="button" class="{menuItem} hover:bg-tint-2 {focus}" onclick={() => void stop()}>
+				<Icon name="x" />{sure ? words.stopSure : words.stop}
+			</button>
 		</div>
 	{/if}
 

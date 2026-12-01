@@ -77,9 +77,9 @@
 				placeholder={source?.auth === 'basic' ? words.userPassword : words.key}
 				bind:value={key}
 			/>
-			<Button type="submit" variant="primary" disabled={key.trim() === '' || busy}
-				>{words.connect}</Button
-			>
+			<Button type="submit" variant="primary" disabled={key.trim() === '' || busy}>
+				{words.connect}
+			</Button>
 		</div>
 		{#if problem}
 			<p class="text-sm text-ink-2" role="alert">{problem}</p>

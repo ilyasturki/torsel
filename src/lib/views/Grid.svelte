@@ -1912,9 +1912,9 @@
 			style={paint?.color ? rowTint(paint.color) : undefined}
 		>
 			{#if readOnly}
-				<span class="absolute inset-0 flex items-center justify-end pr-2 text-xs text-ink-3"
-					>{r + 1}</span
-				>
+				<span class="absolute inset-0 flex items-center justify-end pr-2 text-xs text-ink-3">
+					{r + 1}
+				</span>
 			{:else}
 				<button
 					type="button"
@@ -1923,8 +1923,10 @@
 					onclick={() => {
 						rowId = row.id;
 						rowOpen = true;
-					}}>{r + 1}</button
+					}}
 				>
+					{r + 1}
+				</button>
 			{/if}
 		</td>
 		{#each fields as field, c (field.id)}
@@ -1964,9 +1966,9 @@
 				{#if group.value === null}
 					<span class="truncate">{viewWords.noValue}</span>
 				{:else}
-					<span class="flex min-w-0 items-center overflow-hidden"
-						><CellValue field={groupLook(groupField as FieldDef)} value={group.value} /></span
-					>
+					<span class="flex min-w-0 items-center overflow-hidden">
+						<CellValue field={groupLook(groupField as FieldDef)} value={group.value} />
+					</span>
 				{/if}
 				<span class="text-xs text-ink-3 tabular-nums">{formatNumber(group.rows.length)}</span>
 				{#if span === 1 && firstSum === 0}
@@ -1998,8 +2000,9 @@
 	<span
 		class="font-medium text-ink tabular-nums {extra}"
 		title={total === undefined ? undefined : ruleWords.total(ruleWords.totals[total], field.name)}
-		>{figure}</span
 	>
+		{figure}
+	</span>
 {/snippet}
 
 {#snippet dataCell(row: Rec | null, r: number, field: FieldDef, c: number)}
@@ -2214,9 +2217,9 @@
 							}
 						}}
 					/>
-					<Button variant="secondary" disabled={matches.length === 0} onclick={replaceAll}
-						>{words.replaceAll}</Button
-					>
+					<Button variant="secondary" disabled={matches.length === 0} onclick={replaceAll}>
+						{words.replaceAll}
+					</Button>
 				</div>
 			{/if}
 			<IconButton icon="x" label={common.close} class="sm:ml-auto" onclick={closeFind} />
@@ -2231,9 +2234,9 @@
 					allRows.length
 				)}
 			</span>
-			<Button variant="ghost" onclick={() => setConfig({ filters: [] }, words.filterCleared)}
-				>{words.clearFilter}</Button
-			>
+			<Button variant="ghost" onclick={() => setConfig({ filters: [] }, words.filterCleared)}>
+				{words.clearFilter}
+			</Button>
 		</div>
 	{/if}
 
@@ -2365,9 +2368,9 @@
 														class="size-3 shrink-0"
 													/>
 													{#if sortKeys.length > 1}
-														<span aria-hidden="true" class="text-xs text-ink-3 tabular-nums"
-															>{sortKey.level + 1}</span
-														>
+														<span aria-hidden="true" class="text-xs text-ink-3 tabular-nums">
+															{sortKey.level + 1}
+														</span>
 													{/if}
 												{/if}
 											</button>
@@ -2444,15 +2447,19 @@
 									onclick={() => {
 										rowId = null;
 										rowOpen = true;
-									}}><Icon name="plus" class="size-3" /></button
+									}}
 								>
+									<Icon name="plus" class="size-3" />
+								</button>
 							</td>
 							<td colspan={fields.length + 2} class="h-row border-b border-rule p-0">
 								<button
 									type="button"
 									class="sticky left-11 flex h-row items-center px-3 text-ink-3 transition-colors motion group-hover:text-ink-2 hover:text-ink {focus}"
-									onclick={openBlank}>{words.newRow}</button
+									onclick={openBlank}
 								>
+									{words.newRow}
+								</button>
 							</td>
 						</tr>
 					{:else if showBlank}
@@ -2468,8 +2475,10 @@
 									onclick={() => {
 										rowId = null;
 										rowOpen = true;
-									}}><Icon name="plus" class="size-3" /></button
+									}}
 								>
+									<Icon name="plus" class="size-3" />
+								</button>
 							</td>
 							{#each fields as field, c (field.id)}
 								{@render dataCell(null, rows.length, field, c)}
@@ -2515,17 +2524,18 @@
 										}}
 									>
 										{#if total !== undefined && figure !== undefined}
-											{#if widths[index] >= LABELLED_TOTAL}<span class="truncate"
-													>{ruleWords.totals[total]}</span
-												>{/if}
+											{#if widths[index] >= LABELLED_TOTAL}<span class="truncate">
+													{ruleWords.totals[total]}
+												</span>{/if}
 											<span class="font-medium text-ink tabular-nums">{figure}</span>
 										{:else}
 											<span
 												class="flex items-center gap-1 opacity-0 group-hover/total:opacity-100 group-focus-visible/total:opacity-100 pointer-coarse:opacity-100"
-												><Icon name="sigma" class="size-3.5" /><span class="pointer-coarse:hidden"
-													>{ruleWords.calculate}</span
-												></span
 											>
+												<Icon name="sigma" class="size-3.5" /><span class="pointer-coarse:hidden">
+													{ruleWords.calculate}
+												</span>
+											</span>
 										{/if}
 									</button>
 								</td>
@@ -2613,13 +2623,17 @@
 		<Menu bind:open={totalOpen} anchor={totalAnchor} label={field.name} side="top">
 			<MenuItem
 				checked={view.config.totals?.[field.id] === undefined}
-				onSelect={() => setTotal(field.id, null)}>{ruleWords.noTotal}</MenuItem
+				onSelect={() => setTotal(field.id, null)}
 			>
+				{ruleWords.noTotal}
+			</MenuItem>
 			{#each totalsFor(field) as option (option)}
 				<MenuItem
 					checked={view.config.totals?.[field.id] === option}
-					onSelect={() => setTotal(field.id, option)}>{ruleWords.totals[option]}</MenuItem
+					onSelect={() => setTotal(field.id, option)}
 				>
+					{ruleWords.totals[option]}
+				</MenuItem>
 			{/each}
 		</Menu>
 	{/if}

@@ -104,14 +104,18 @@
 						type="button"
 						class="absolute top-1/2 left-3 -translate-y-1/2 max-sm:hidden {control}"
 						aria-label={words.previous}
-						onclick={() => step(-1)}><Icon name="arrow-left" /></button
+						onclick={() => step(-1)}
 					>
+						<Icon name="arrow-left" />
+					</button>
 					<button
 						type="button"
 						class="absolute top-1/2 right-3 -translate-y-1/2 max-sm:hidden {control}"
 						aria-label={words.next}
-						onclick={() => step(1)}><Icon name="arrow-right" /></button
+						onclick={() => step(1)}
 					>
+						<Icon name="arrow-right" />
+					</button>
 					<p
 						class="absolute inset-x-0 bottom-5 text-center text-sm text-on-shade tabular-nums"
 						aria-live="polite"

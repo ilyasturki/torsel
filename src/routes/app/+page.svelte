@@ -73,9 +73,9 @@
 <div class="flex min-h-full flex-col">
 	{#if empty}
 		<Empty text={words.noTables}>
-			<Button variant="primary" onclick={() => (shell.importing = { into: null })}
-				>{words.importFile}</Button
-			>
+			<Button variant="primary" onclick={() => (shell.importing = { into: null })}>
+				{words.importFile}
+			</Button>
 		</Empty>
 	{:else}
 		<div class="grid grid-cols-tables gap-3 p-4">
@@ -102,9 +102,9 @@
 								<span class="truncate font-medium">{table.name}</span>
 								{#if grouped}<span class="truncate text-sm text-ink-3">{base.name}</span>{/if}
 							</span>
-							<span class="shrink-0 text-sm text-ink-3"
-								>{table.last === null ? '' : formatDate(table.last)}</span
-							>
+							<span class="shrink-0 text-sm text-ink-3">
+								{table.last === null ? '' : formatDate(table.last)}
+							</span>
 						</span>
 						<span class="flex min-w-0 flex-col gap-0.5">
 							<span class="text-xl font-semibold tight whitespace-nowrap">
@@ -112,8 +112,9 @@
 									{amount(figure)}
 								{:else if figure?.kind === 'check'}
 									{figure.done}
-									<span class="text-base font-normal text-ink-2">{words.ofTotal(figure.total)}</span
-									>
+									<span class="text-base font-normal text-ink-2">
+										{words.ofTotal(figure.total)}
+									</span>
 								{:else if table.rows === 0}
 									<span class="text-base font-normal text-ink-3">{words.empty}</span>
 								{:else}

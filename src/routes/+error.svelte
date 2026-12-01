@@ -33,13 +33,15 @@
 			<a
 				href="/app"
 				class="inline-flex h-cta items-center rounded-box bg-fill px-4 text-lg font-semibold text-on-fill transition-opacity motion hover:opacity-90"
-				>{words.openTorsel}</a
 			>
+				{words.openTorsel}
+			</a>
 			<a
 				href={localePath(locale(), '/')}
 				class="inline-flex h-cta items-center rounded-box px-4 text-lg font-medium text-ink-2 transition-colors motion hover:bg-tint hover:text-ink"
-				>{words.backHome}</a
 			>
+				{words.backHome}
+			</a>
 		</div>
 	</main>
 </div>

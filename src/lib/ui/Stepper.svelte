@@ -58,8 +58,9 @@
 		{#if size !== 'xs' && caption}
 			<span
 				class="absolute inset-x-0 top-2 truncate px-1 text-center text-sm font-medium text-ink-3"
-				>{label}</span
 			>
+				{label}
+			</span>
 		{/if}
 		<input
 			class="w-full min-w-0 bg-transparent text-center leading-none tighter text-ink outline-none placeholder:text-ink-3 {size ===

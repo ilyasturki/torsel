@@ -176,8 +176,10 @@
 		type="button"
 		class="-mt-1 inline-flex w-fit max-w-full items-center gap-1 text-ink-2 transition-colors motion hover:text-ink"
 		aria-label={words.otherEmail}
-		onclick={backToEmail}><Icon name="arrow-left" /><span class="truncate">{email}</span></button
+		onclick={backToEmail}
 	>
+		<Icon name="arrow-left" /><span class="truncate">{email}</span>
+	</button>
 {/snippet}
 
 {#snippet hiddenUsername()}
@@ -222,9 +224,9 @@
 			{#if inApp}
 				<p class="flex items-center gap-1 text-ink-2">
 					<span class="min-w-0 truncate">{words.server(base ?? '')}</span>
-					<button type="button" class="underline" onclick={() => (step = 'server')}
-						>{words.change}</button
-					>
+					<button type="button" class="underline" onclick={() => (step = 'server')}>
+						{words.change}
+					</button>
 				</p>
 			{/if}
 			<form
@@ -234,8 +236,8 @@
 					void submitEmail();
 				}}
 			>
-				<Field label={words.email}
-					><input
+				<Field label={words.email}>
+					<input
 						class={input}
 						type="email"
 						name="email"
@@ -244,8 +246,8 @@
 						spellcheck="false"
 						bind:value={email}
 						required
-					/></Field
-				>
+					/>
+				</Field>
 				<Button type="submit" variant="primary" disabled={busy}>{words.continue}</Button>
 				{@render alert()}
 			</form>
@@ -283,8 +285,10 @@
 								type="button"
 								class="underline"
 								disabled={busy}
-								onclick={() => void sendMail()}>{label}</button
+								onclick={() => void sendMail()}
 							>
+								{label}
+							</button>
 						{/snippet}
 					</Rich>
 				{/if}
@@ -293,8 +297,9 @@
 			<h1 class="text-lg font-semibold">{words.confirmEmail}</h1>
 			{@render back()}
 			<p class="text-ink-2">{words.notConfirmed}</p>
-			<Button variant="primary" disabled={busy} onclick={() => void sendMail()}>{emailLabel}</Button
-			>
+			<Button variant="primary" disabled={busy} onclick={() => void sendMail()}>
+				{emailLabel}
+			</Button>
 			{@render alert()}
 		{:else if found?.exists && found.hasPassword}
 			<h1 class="text-lg font-semibold">{words.signIn}</h1>
@@ -320,8 +325,9 @@
 			<h1 class="text-lg font-semibold">{words.signIn}</h1>
 			{@render back()}
 			{#if google && found.hasGoogle}{@render googleButton()}{/if}
-			<Button variant="primary" disabled={busy} onclick={() => void sendMail()}>{emailLabel}</Button
-			>
+			<Button variant="primary" disabled={busy} onclick={() => void sendMail()}>
+				{emailLabel}
+			</Button>
 			{@render alert()}
 		{:else if config?.signUp}
 			<h1 class="text-lg font-semibold">{words.createYours}</h1>

@@ -256,9 +256,9 @@
 				}}
 			/>
 			<div class="relative">
-				<span class="pointer-events-none absolute inset-y-0 left-2 flex items-center text-ink-3"
-					><Icon name="url" /></span
-				>
+				<span class="pointer-events-none absolute inset-y-0 left-2 flex items-center text-ink-3">
+					<Icon name="url" />
+				</span>
 				<input
 					class="{input} px-control"
 					aria-label={words.fileOrLink}
@@ -280,8 +280,10 @@
 					type="button"
 					class="absolute inset-y-0 right-0 flex w-control items-center justify-center text-ink-3 transition-colors motion hover:text-ink"
 					aria-label={words.chooseFile}
-					onclick={() => picker?.click()}><Icon name="attach" /></button
+					onclick={() => picker?.click()}
 				>
+					<Icon name="attach" />
+				</button>
 			</div>
 			{#if link.needsKey}
 				<p class="text-sm text-ink-2">{words.keyNeeded}</p>
@@ -321,9 +323,9 @@
 			{/if}
 
 			<div class="flex flex-col gap-2">
-				<span class="text-sm font-medium text-ink-2"
-					>{words.size(columns.length, rows.length - 1)}</span
-				>
+				<span class="text-sm font-medium text-ink-2">
+					{words.size(columns.length, rows.length - 1)}
+				</span>
 				<div class="flex flex-col gap-1">
 					{#each columns as column, index (index)}
 						{#if into === NEW_TABLE}
@@ -376,13 +378,13 @@
 			<Button variant="ghost" onclick={() => (linked = false)}>{common.back}</Button>
 			<Button variant="primary" disabled={link.busy} onclick={run}>{common.create}</Button>
 		{:else if !ready}
-			<Button variant="primary" disabled={!typed || link.busy || link.needsKey} onclick={run}
-				>{words.continue}</Button
-			>
+			<Button variant="primary" disabled={!typed || link.busy || link.needsKey} onclick={run}>
+				{words.continue}
+			</Button>
 		{:else}
-			<Button variant="primary" onclick={run}
-				>{records === null ? words.import : words.restore}</Button
-			>
+			<Button variant="primary" onclick={run}>
+				{records === null ? words.import : words.restore}
+			</Button>
 		{/if}
 	{/snippet}
 </Dialog>

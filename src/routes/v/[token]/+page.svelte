@@ -69,8 +69,9 @@
 				href={localePath(locale(), '/')}
 				data-sveltekit-reload
 				class="pt-1 text-ink-2 underline decoration-edge underline-offset-2 transition-colors motion hover:text-ink hover:decoration-ink {focus}"
-				>{words.toTorsel}</a
 			>
+				{words.toTorsel}
+			</a>
 		</main>
 	{:else if shown !== null && view !== undefined}
 		<header class="flex min-h-13 shrink-0 items-center gap-3 px-gutter py-2.5">

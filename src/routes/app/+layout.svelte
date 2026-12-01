@@ -293,8 +293,9 @@
 								<MenuItem
 									checked={option.id === view?.id}
 									onSelect={() => void goto(tableUrl(table.id, option.id))}
-									>{viewName(option)}</MenuItem
 								>
+									{viewName(option)}
+								</MenuItem>
 							{/each}
 						</Menu>
 					</div>
@@ -338,9 +339,9 @@
 						</Button>
 					{:else if !onSettings}
 						{#if !noTables}
-							<Button class="max-sm:hidden" onclick={() => (shell.importing = { into: null })}
-								>{homeWords.importFile}</Button
-							>
+							<Button class="max-sm:hidden" onclick={() => (shell.importing = { into: null })}>
+								{homeWords.importFile}
+							</Button>
 						{/if}
 						<Button
 							variant={noTables ? 'secondary' : 'primary'}
@@ -362,8 +363,10 @@
 										{...props}
 										class={asking ? 'bg-button-hover' : ''}
 										aria-pressed={asking}
-										onclick={() => (asking = !asking)}>{words.ask}</Button
+										onclick={() => (asking = !asking)}
 									>
+										{words.ask}
+									</Button>
 								{/snippet}
 							</Tooltip>
 						{/if}
@@ -377,12 +380,12 @@
 								if (onSettings && event.detail > 1) event.preventDefault();
 							}}
 						>
-							<span class="col-start-1 row-start-1 {onSettings ? 'invisible' : ''}"
-								>{words.settings}</span
-							>
-							<span class="col-start-1 row-start-1 {onSettings ? '' : 'invisible'}"
-								>{common.back}</span
-							>
+							<span class="col-start-1 row-start-1 {onSettings ? 'invisible' : ''}">
+								{words.settings}
+							</span>
+							<span class="col-start-1 row-start-1 {onSettings ? '' : 'invisible'}">
+								{common.back}
+							</span>
 						</a>
 					</div>
 				</div>

@@ -40,7 +40,8 @@
 		<a
 			href={HOME}
 			class="inline-flex h-control items-center rounded-box bg-fill px-3 font-semibold text-on-fill transition-opacity motion hover:opacity-90"
-			>{signedIn ? t.open : t.start}</a
 		>
+			{signedIn ? t.open : t.start}
+		</a>
 	</nav>
 </header>

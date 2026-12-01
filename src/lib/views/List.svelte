@@ -365,9 +365,9 @@
 					</span>
 					{#if wide.current}
 						{#each meta as field (field.id)}
-							<span class="truncate text-ink-3 {isNumeric(field.type) ? 'text-right' : ''}"
-								>{field.name}</span
-							>
+							<span class="truncate text-ink-3 {isNumeric(field.type) ? 'text-right' : ''}">
+								{field.name}
+							</span>
 						{/each}
 					{/if}
 				</svelte:element>

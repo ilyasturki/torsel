@@ -161,13 +161,15 @@
 					onSelect={() => {
 						samples.example = item;
 						typed = '';
-					}}>{item.table}</MenuItem
+					}}
 				>
+					{item.table}
+				</MenuItem>
 			{/each}
 		</Menu>
-		<span class="shrink-0 text-ink-3" data-testid="row-count"
-			>{shell.rowCount(samples.rowCount)}</span
-		>
+		<span class="shrink-0 text-ink-3" data-testid="row-count">
+			{shell.rowCount(samples.rowCount)}
+		</span>
 	</div>
 	<div
 		class="flex shrink-0 hide-scrollbar gap-1 overflow-x-auto border-b border-rule px-gutter max-sm:pr-2"
@@ -182,8 +184,10 @@
 				onclick={() => {
 					if (view.type === 'chart') void samples.warm();
 					show(view.id);
-				}}>{view.name}</button
+				}}
 			>
+				{view.name}
+			</button>
 		{/each}
 	</div>
 
@@ -227,15 +231,19 @@
 						type="button"
 						class="rounded-box bg-raised px-2.5 py-2 text-left font-medium shadow-raised transition-shadow motion hover:ring-1 hover:ring-ink-3 disabled:opacity-50"
 						disabled={busy || samples.tables === null}
-						onclick={() => void run(index)}>{prompt.text}</button
+						onclick={() => void run(index)}
 					>
+						{prompt.text}
+					</button>
 				{:else}
 					<button
 						type="button"
 						class="self-start px-1 py-1 text-sm text-ink-2 underline hover:text-ink disabled:text-ink-3"
 						disabled={busy}
-						onclick={startOver}>{t.startOver}</button
+						onclick={startOver}
 					>
+						{t.startOver}
+					</button>
 				{/each}
 			</div>
 
@@ -243,9 +251,9 @@
 				<p class="min-h-control min-w-0 flex-1 px-1 py-1.5 {typed === '' ? 'text-ink-3' : ''}">
 					{typed === '' ? assistant.prompt : typed}
 				</p>
-				<Button variant="primary" class="shrink-0" tabindex={-1} disabled={typed === ''}
-					>{assistant.send}</Button
-				>
+				<Button variant="primary" class="shrink-0" tabindex={-1} disabled={typed === ''}>
+					{assistant.send}
+				</Button>
 			</div>
 		</aside>
 	</div>

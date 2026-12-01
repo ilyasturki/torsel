@@ -37,9 +37,9 @@
 			</button>
 		{/snippet}
 		{#each options as option (option.value)}
-			<MenuItem checked={option.value === value} onSelect={() => onpick(option.value)}
-				>{option.label}</MenuItem
-			>
+			<MenuItem checked={option.value === value} onSelect={() => onpick(option.value)}>
+				{option.label}
+			</MenuItem>
 		{/each}
 	</Menu>
 {:else}

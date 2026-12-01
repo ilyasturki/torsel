@@ -515,15 +515,17 @@
 	}}
 >
 	<div class="flex h-11 shrink-0 items-center gap-1 pr-1.5 pl-4">
-		<span class="min-w-0 flex-1 truncate font-semibold" data-testid="thread-title"
-			>{assistant.title || words.ask}</span
-		>
+		<span class="min-w-0 flex-1 truncate font-semibold" data-testid="thread-title">
+			{assistant.title || words.ask}
+		</span>
 		<Button
 			variant="ghost"
 			class={assistant.listing ? 'bg-tint-2 text-ink' : ''}
 			aria-pressed={assistant.listing}
-			onclick={() => void showThreads()}>{words.history}</Button
+			onclick={() => void showThreads()}
 		>
+			{words.history}
+		</Button>
 		<IconButton icon="plus" label={words.newThread} onclick={newThread} />
 		<Tooltip text={common.close} shortcut={keys('mod', 'k')}>
 			{#snippet children(props)}
@@ -625,9 +627,9 @@
 								{#if item.files.length > 0}
 									<div class="flex flex-wrap gap-1">
 										{#each item.files as file (file.id)}
-											<span class="flex items-center gap-1 text-sm text-ink-2"
-												><Icon name="attach" class="size-3" />{file.name}</span
-											>
+											<span class="flex items-center gap-1 text-sm text-ink-2">
+												<Icon name="attach" class="size-3" />{file.name}
+											</span>
 										{/each}
 									</div>
 								{/if}
@@ -650,9 +652,9 @@
 									bind:this={nameField}
 								/>
 								<Button variant="ghost" onclick={() => (saving = null)}>{common.cancel}</Button>
-								<Button variant="primary" type="submit" disabled={savingName.trim() === ''}
-									>{common.save}</Button
-								>
+								<Button variant="primary" type="submit" disabled={savingName.trim() === ''}>
+									{common.save}
+								</Button>
 							</form>
 						{/if}
 					</div>
@@ -660,16 +662,18 @@
 					<Markdown text={item.text} />
 				{:else if item.kind === 'sources'}
 					<p class="flex flex-wrap items-center gap-x-3 text-sm text-ink-3" data-testid="sources">
-						<Icon name="search" class="size-3 shrink-0" /><span class="sr-only"
-							>{words.sources}</span
-						>
+						<Icon name="search" class="size-3 shrink-0" /><span class="sr-only">
+							{words.sources}
+						</span>
 						{#each item.sources as source (source.url)}
 							<a
 								class="underline hover:text-ink"
 								href={source.url}
 								target="_blank"
-								rel="noopener noreferrer">{source.title}</a
+								rel="noopener noreferrer"
 							>
+								{source.title}
+							</a>
 						{/each}
 					</p>
 				{:else if item.kind === 'change'}
@@ -682,8 +686,9 @@
 								type="button"
 								class="inline-flex h-control items-center px-1 text-sm text-ink-2 underline hover:text-ink"
 								onclick={() => (undone ? redoTurn(turn) : undoTurn(turn))}
-								>{undone ? words.redoAll : words.undoAll}</button
 							>
+								{undone ? words.redoAll : words.undoAll}
+							</button>
 						</div>
 					{/if}
 				{:else}
@@ -698,8 +703,10 @@
 							<button
 								type="button"
 								class="inline-flex h-control items-center px-1 text-sm text-ink-2 underline hover:text-ink"
-								onclick={() => void retry()}>{common.retry}</button
+								onclick={() => void retry()}
 							>
+								{common.retry}
+							</button>
 						{/if}
 					</div>
 				{/if}
@@ -712,11 +719,12 @@
 								type="button"
 								class="flex min-h-control w-full items-center gap-2 rounded-box px-2.5 py-1 text-left {secondary} {focus} transition-colors motion"
 								onclick={() => take(suggestion)}
-								><Icon
+							>
+								<Icon
 									name={suggestion.complete ? 'send' : 'pencil'}
 									class="size-4 shrink-0 text-ink-3"
-								/><span class="min-w-0 flex-1">{suggestion.text}</span></button
-							>
+								/><span class="min-w-0 flex-1">{suggestion.text}</span>
+							</button>
 						</li>
 					{/each}
 				</ul>
@@ -735,22 +743,24 @@
 						type="button"
 						class="min-h-control max-w-full truncate rounded-box px-2.5 text-left {secondary} {focus} transition-colors motion"
 						data-testid="follow-up"
-						onclick={() => take({ text: next, complete: true })}>{next}</button
+						onclick={() => take({ text: next, complete: true })}
 					>
+						{next}
+					</button>
 				</div>
 			{/if}
 			<div class="flex shrink-0 items-center gap-2 px-4 pb-1 text-sm text-ink-3">
 				{#if editing}
 					<span class="min-w-0 flex-1 truncate">{words.editingLast}</span>
-					<button type="button" class="shrink-0 underline" onclick={cancelEdit}
-						>{common.cancel}</button
-					>
+					<button type="button" class="shrink-0 underline" onclick={cancelEdit}>
+						{common.cancel}
+					</button>
 				{:else}
 					<span class="min-w-0 truncate" data-testid="context">{where}</span>
 					{#if selected.length > 0}
-						<button type="button" class="shrink-0 underline" onclick={clearSelection}
-							>{common.clear}</button
-						>
+						<button type="button" class="shrink-0 underline" onclick={clearSelection}>
+							{common.clear}
+						</button>
 					{/if}
 				{/if}
 			</div>
@@ -828,19 +838,20 @@
 							<li class="flex max-w-full items-center gap-1 rounded-box bg-tint px-2 text-sm">
 								<Icon name="attach" class="size-3 text-ink-3" />
 								<span class="min-w-0 truncate">{item.name}</span>
-								<span class="shrink-0 text-ink-3"
-									>{item.error ??
+								<span class="shrink-0 text-ink-3">
+									{item.error ??
 										(item.file === undefined
 											? `${Math.round((item.received / item.size) * 100)}%`
-											: size(item.size))}</span
-								>
+											: size(item.size))}
+								</span>
 								<button
 									type="button"
 									class="flex size-5 shrink-0 items-center justify-center text-ink-3 hover:text-ink"
 									aria-label={words.removeFile(item.name)}
 									onclick={() => (pending = pending.filter((other) => other.key !== item.key))}
-									><Icon name="x" class="size-3" /></button
 								>
+									<Icon name="x" class="size-3" />
+								</button>
 							</li>
 						{/each}
 					</ul>
@@ -865,8 +876,9 @@
 					{#if roomy.current && next !== ''}
 						<kbd
 							class="mb-2 shrink-0 rounded-box px-1 font-sans text-xs text-ink-3 ring-1 ring-edge ring-inset"
-							>{keys('tab')}</kbd
 						>
+							{keys('tab')}
+						</kbd>
 					{/if}
 					<input
 						bind:this={picker}
@@ -886,8 +898,10 @@
 						aria-label={words.attachFiles}
 						title={pending.length >= MAX_FILES ? words.maxFiles(MAX_FILES) : undefined}
 						disabled={pending.length >= MAX_FILES}
-						onclick={() => picker?.click()}><Icon name="attach" /></Button
+						onclick={() => picker?.click()}
 					>
+						<Icon name="attach" />
+					</Button>
 					{#if assistant.busy}
 						<Button class="shrink-0" onclick={stop}>{words.stop}</Button>
 					{:else}
@@ -897,8 +911,9 @@
 							type="submit"
 							title={uploading ? words.waitingUploads : undefined}
 							disabled={prompt.trim() === '' || uploading}
-							>{editing ? common.save : words.send}</Button
 						>
+							{editing ? common.save : words.send}
+						</Button>
 					{/if}
 				</div>
 			</form>

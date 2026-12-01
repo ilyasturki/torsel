@@ -136,12 +136,12 @@
 
 {#if field && wide.current}
 	<Menu bind:open {anchor} label={field.name} {onCloseAutoFocus}>
-		<MenuItem icon="arrow-up" checked={sorted === 'asc'} onSelect={() => onsort('asc')}
-			>{words.sortAscending}</MenuItem
-		>
-		<MenuItem icon="arrow-down" checked={sorted === 'desc'} onSelect={() => onsort('desc')}
-			>{words.sortDescending}</MenuItem
-		>
+		<MenuItem icon="arrow-up" checked={sorted === 'asc'} onSelect={() => onsort('asc')}>
+			{words.sortAscending}
+		</MenuItem>
+		<MenuItem icon="arrow-down" checked={sorted === 'desc'} onSelect={() => onsort('desc')}>
+			{words.sortDescending}
+		</MenuItem>
 		{#if addable}
 			<MenuItem icon="plus" onSelect={onaddsort}>{words.addSort}</MenuItem>
 		{/if}
@@ -150,19 +150,19 @@
 		{/if}
 		<div class="p-1">{@render filterInput(field)}</div>
 		<MenuSub label={ruleWords.calculate} icon="sigma">
-			<MenuItem checked={total === null} onSelect={() => ontotal(null)}
-				>{ruleWords.noTotal}</MenuItem
-			>
+			<MenuItem checked={total === null} onSelect={() => ontotal(null)}>
+				{ruleWords.noTotal}
+			</MenuItem>
 			{#each totalsFor(field) as option (option)}
-				<MenuItem checked={total === option} onSelect={() => ontotal(option)}
-					>{ruleWords.totals[option]}</MenuItem
-				>
+				<MenuItem checked={total === option} onSelect={() => ontotal(option)}>
+					{ruleWords.totals[option]}
+				</MenuItem>
 			{/each}
 		</MenuSub>
 		{#if field.type !== 'image'}
-			<MenuItem icon="view-list" onSelect={() => ongroup(!grouped)}
-				>{grouped ? words.ungroup : words.groupRows}</MenuItem
-			>
+			<MenuItem icon="view-list" onSelect={() => ongroup(!grouped)}>
+				{grouped ? words.ungroup : words.groupRows}
+			</MenuItem>
 		{/if}
 		<MenuSeparator />
 		<MenuItem icon="pencil" onSelect={() => onaction('rename')}>{common.rename}</MenuItem>
@@ -175,23 +175,25 @@
 						checked={option.value === field.type}
 						onSelect={() => {
 							if (option.value !== field.type) onretype(option.value);
-						}}>{option.label}</MenuItem
+						}}
 					>
+						{option.label}
+					</MenuItem>
 				{/each}
 			</MenuSub>
 		{/if}
 		{#if hidden.length > 0}
 			<MenuSub label={words.hiddenFields(hidden.length)} icon="eye">
 				{#each hidden as other (other.id)}
-					<MenuItem icon={fieldIcon(other.type)} onSelect={() => onshow([other.id])}
-						>{other.name}</MenuItem
-					>
+					<MenuItem icon={fieldIcon(other.type)} onSelect={() => onshow([other.id])}>
+						{other.name}
+					</MenuItem>
 				{/each}
 				{#if hidden.length > 1}
 					<MenuSeparator />
-					<MenuItem icon="eye" onSelect={() => onshow(hidden.map((other) => other.id))}
-						>{words.showAll}</MenuItem
-					>
+					<MenuItem icon="eye" onSelect={() => onshow(hidden.map((other) => other.id))}>
+						{words.showAll}
+					</MenuItem>
 				{/if}
 			</MenuSub>
 		{/if}
@@ -202,29 +204,31 @@
 				<MenuItem
 					icon={entry.icon}
 					shortcut={entry.shortcut}
-					onSelect={() => onaction(entry.action)}>{entry.label}</MenuItem
+					onSelect={() => onaction(entry.action)}
 				>
+					{entry.label}
+				</MenuItem>
 			{/if}
 		{/each}
 	</Menu>
 {:else if field}
 	<Dialog bind:open title={field.name} typeOnOpen={false} {onCloseAutoFocus}>
 		<div class="-mx-2 flex flex-col items-stretch">
-			<Button variant="ghost" class="justify-start" onclick={() => run(() => onsort('asc'))}
-				>{words.sortAscending}</Button
-			>
-			<Button variant="ghost" class="justify-start" onclick={() => run(() => onsort('desc'))}
-				>{words.sortDescending}</Button
-			>
+			<Button variant="ghost" class="justify-start" onclick={() => run(() => onsort('asc'))}>
+				{words.sortAscending}
+			</Button>
+			<Button variant="ghost" class="justify-start" onclick={() => run(() => onsort('desc'))}>
+				{words.sortDescending}
+			</Button>
 			{#if addable}
-				<Button variant="ghost" class="justify-start" onclick={() => run(onaddsort)}
-					>{words.addSort}</Button
-				>
+				<Button variant="ghost" class="justify-start" onclick={() => run(onaddsort)}>
+					{words.addSort}
+				</Button>
 			{/if}
 			{#if sorted !== null}
-				<Button variant="ghost" class="justify-start" onclick={() => run(() => onsort(null))}
-					>{words.clearSort}</Button
-				>
+				<Button variant="ghost" class="justify-start" onclick={() => run(() => onsort(null))}>
+					{words.clearSort}
+				</Button>
 			{/if}
 			<div class="px-2 py-1">{@render filterInput(field)}</div>
 			<div class="px-2 py-1">
@@ -243,25 +247,27 @@
 				/>
 			</div>
 			{#if field.type !== 'image'}
-				<Button variant="ghost" class="justify-start" onclick={() => run(() => ongroup(!grouped))}
-					>{grouped ? words.ungroup : words.groupRows}</Button
-				>
+				<Button variant="ghost" class="justify-start" onclick={() => run(() => ongroup(!grouped))}>
+					{grouped ? words.ungroup : words.groupRows}
+				</Button>
 			{/if}
-			<Button variant="ghost" class="justify-start" onclick={() => run(() => onaction('rename'))}
-				>{common.rename}</Button
-			>
+			<Button variant="ghost" class="justify-start" onclick={() => run(() => onaction('rename'))}>
+				{common.rename}
+			</Button>
 			{#each hidden as other (other.id)}
-				<Button variant="ghost" class="justify-start" onclick={() => run(() => onshow([other.id]))}
-					>{words.showField(other.name)}</Button
-				>
+				<Button variant="ghost" class="justify-start" onclick={() => run(() => onshow([other.id]))}>
+					{words.showField(other.name)}
+				</Button>
 			{/each}
 			{#each entries as entry, index (index)}
 				{#if entry !== 'gap'}
 					<Button
 						variant="ghost"
 						class="justify-start"
-						onclick={() => run(() => onaction(entry.action))}>{entry.label}</Button
+						onclick={() => run(() => onaction(entry.action))}
 					>
+						{entry.label}
+					</Button>
 				{/if}
 			{/each}
 		</div>

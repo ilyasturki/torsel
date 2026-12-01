@@ -87,8 +87,10 @@
 						: 'text-ink-2'}"
 					data-on={item.active === true}
 					aria-current={item.active ? 'page' : undefined}
-					onclick={item.onclick}>{item.label}</a
+					onclick={item.onclick}
 				>
+					{item.label}
+				</a>
 			{:else}
 				<button
 					type="button"
@@ -99,8 +101,10 @@
 						: 'text-ink-2'}"
 					data-on={item.active === true}
 					aria-pressed={item.active === true}
-					onclick={item.onclick}>{item.label}</button
+					onclick={item.onclick}
 				>
+					{item.label}
+				</button>
 			{/if}
 		{/each}
 	</div>

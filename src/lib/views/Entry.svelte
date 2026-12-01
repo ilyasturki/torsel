@@ -315,12 +315,16 @@
 							<span></span>
 							<span
 								class="flex h-row items-center border-b border-rule px-2 text-sm font-medium text-ink-3"
-								style="grid-column: span {columns.length}">{formatDate(plan.day)}</span
+								style="grid-column: span {columns.length}"
 							>
+								{formatDate(plan.day)}
+							</span>
 							<span
 								class="flex h-row items-center border-b border-l border-rule px-2 text-sm font-medium text-ink"
-								style="grid-column: span {columns.length}">{words.today}</span
+								style="grid-column: span {columns.length}"
 							>
+								{words.today}
+							</span>
 						{/if}
 						<span class="border-b border-rule"></span>
 						{#each roomy.current ? [...columns, ...columns] : columns as field, at (`${field.id}-${at}`)}
@@ -328,8 +332,10 @@
 								class="flex h-row items-center justify-end truncate border-b border-rule px-2 text-sm font-medium text-ink-3 {roomy.current &&
 								at === columns.length
 									? 'border-l'
-									: ''}">{field.name}</span
+									: ''}"
 							>
+								{field.name}
+							</span>
 						{/each}
 					</div>
 					{#each plan.groups as group (group.key)}
@@ -421,9 +427,9 @@
 									{#if lead !== undefined}<CellValue field={lead} value={row.data[lead.id]} />{/if}
 								</span>
 								{#each columns as field (field.id)}
-									<span class="w-14 shrink-0 truncate text-right tabular-nums"
-										><CellValue {field} value={row.data[field.id]} /></span
-									>
+									<span class="w-14 shrink-0 truncate text-right tabular-nums">
+										<CellValue {field} value={row.data[field.id]} />
+									</span>
 								{/each}
 							</button>
 						</li>
@@ -447,8 +453,10 @@
 						<button
 							type="button"
 							class="ml-auto shrink-0 rounded-box text-sm text-ink-3 transition-colors motion hover:text-ink {focus}"
-							onclick={() => line?.planned && open(line.planned)}>{formatDate(plan.day)}</button
+							onclick={() => line?.planned && open(line.planned)}
 						>
+							{formatDate(plan.day)}
+						</button>
 					</p>
 				{:else}
 					{#each items as field (field.id)}
@@ -466,8 +474,10 @@
 									<button
 										type="button"
 										class="rounded-box text-ink-2 underline decoration-edge underline-offset-2 transition-colors motion hover:text-ink hover:decoration-ink {focus}"
-										onclick={() => template && open(template)}>{label}</button
+										onclick={() => template && open(template)}
 									>
+										{label}
+									</button>
 								{/snippet}
 							</Rich>
 						</p>
@@ -550,8 +560,10 @@
 					size="cta"
 					class="sticky bottom-4 z-10 shrink-0 sm:h-control sm:self-end sm:px-3 sm:text-base sm:font-medium"
 					disabled={!ready}
-					onclick={commit}>{words.addRow}</Button
+					onclick={commit}
 				>
+					{words.addRow}
+				</Button>
 			</section>
 		{/if}
 	</div>

@@ -50,7 +50,9 @@
 			disabled={link.secret.trim() === '' ||
 				(named && (link.auth.name ?? '').trim() === '') ||
 				link.busy}
-			onclick={onretry}>{words.retry}</Button
+			onclick={onretry}
 		>
+			{words.retry}
+		</Button>
 	</div>
 </div>

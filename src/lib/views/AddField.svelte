@@ -130,9 +130,13 @@
 			{/if}
 			<div class="flex gap-2">
 				<Select class="flex-1" aria-label={words.fieldType} options={TYPES} bind:value={type} />
-				<Button variant="primary" disabled={name.trim() === '' || taken !== undefined} onclick={add}
-					>{common.add}</Button
+				<Button
+					variant="primary"
+					disabled={name.trim() === '' || taken !== undefined}
+					onclick={add}
 				>
+					{common.add}
+				</Button>
 			</div>
 		</Popover.Content>
 	</Popover.Portal>

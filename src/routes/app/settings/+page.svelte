@@ -245,15 +245,17 @@
 						class="text-sm font-medium underline"
 						href="{base ?? DEFAULT_SERVER}/docs/api"
 						target="_blank"
-						rel="noopener">{words.apiDocs}</a
+						rel="noopener"
 					>
+						{words.apiDocs}
+					</a>
 				</div>
 				{#if signInConnects}
 					<div class="flex flex-col items-start gap-2">
 						<code class="font-mono text-sm break-all">{addCommand}</code>
-						<Button onclick={() => void navigator.clipboard.writeText(addCommand)}
-							>{words.copyCommand}</Button
-						>
+						<Button onclick={() => void navigator.clipboard.writeText(addCommand)}>
+							{words.copyCommand}
+						</Button>
 					</div>
 				{/if}
 				<form
@@ -287,9 +289,9 @@
 					<div class="flex flex-col items-start gap-2 rounded-box bg-tint p-3">
 						<p class="font-medium">{words.copyNow}</p>
 						<code class="font-mono text-sm break-all">{command}</code>
-						<Button onclick={() => void navigator.clipboard.writeText(command)}
-							>{words.copyCommand}</Button
-						>
+						<Button onclick={() => void navigator.clipboard.writeText(command)}>
+							{words.copyCommand}
+						</Button>
 					</div>
 				{/if}
 				{#if tokens.length > 0}
@@ -320,9 +322,9 @@
 								<span class="truncate">{connected.clientName}</span>
 								<span class="text-sm text-ink-3">{appDetails(connected)}</span>
 							</span>
-							<Button variant="ghost" onclick={() => disconnect(connected.id)}
-								>{words.revoke}</Button
-							>
+							<Button variant="ghost" onclick={() => disconnect(connected.id)}>
+								{words.revoke}
+							</Button>
 						</div>
 					{/each}
 				</div>
