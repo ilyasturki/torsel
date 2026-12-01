@@ -39,6 +39,8 @@
 	let at = $state(0);
 	let dropping = $state(false);
 	let linking = $state(false);
+	// Plain, not $state: the close hook runs in a teardown, where $state reads the value from before the change.
+	let linkPicked = false;
 	let fetching = $state(false);
 	let mounted = true;
 
@@ -177,7 +179,13 @@
 			}}
 		/>
 	{:else if touch.current}
-		<Menu label={words.addImage}>
+		<Menu
+			label={words.addImage}
+			onCloseAutoFocus={(event) => {
+				if (linkPicked) event.preventDefault();
+				linkPicked = false;
+			}}
+		>
 			{#snippet trigger(props)}
 				<button {...props} type="button" class={tile}>
 					<Icon name="plus" />{words.add}
@@ -186,7 +194,15 @@
 			<MenuItem icon="camera" onSelect={() => camera?.click()}>{words.takePhoto}</MenuItem>
 			<MenuItem icon="image" onSelect={() => picker?.click()}>{words.chooseImage}</MenuItem>
 			{#if fetchesLinks()}
-				<MenuItem icon="url" onSelect={() => (linking = true)}>{words.fromLink}</MenuItem>
+				<MenuItem
+					icon="url"
+					onSelect={() => {
+						linkPicked = true;
+						linking = true;
+					}}
+				>
+					{words.fromLink}
+				</MenuItem>
 			{/if}
 		</Menu>
 	{:else}
