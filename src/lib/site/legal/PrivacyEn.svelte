@@ -106,7 +106,9 @@
 	<p>
 		The website counts visits with Umami, which runs on the same server as Torsel and sets no
 		cookie. It records the page, the site you came from, your browser, your type of device and your
-		country, never your IP address. The Android app sends it nothing.
+		country, never your IP address. The Android app sends it nothing. Torsel’s server also records a
+		few usage events there, such as an account created, a table created or rows added, tied to a
+		random account identifier and never to your email or IP address, to count how the app is used.
 	</p>
 </LegalSection>
 
