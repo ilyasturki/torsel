@@ -1,7 +1,13 @@
 import names from '../../src/lib/i18n/names.ts';
 import type { APIRequestContext } from '@playwright/test';
 
-import { createBase, createTable, defaultViews, insertRows } from '../../src/lib/core/actions.ts';
+import {
+	createBase,
+	createTable,
+	defaultViews,
+	insertRows,
+	updateRecord
+} from '../../src/lib/core/actions.ts';
 import { Hlc } from '../../src/lib/core/clock.ts';
 import type { Change, Rec } from '../../src/lib/core/model.ts';
 import { Workspace } from '../../src/lib/core/workspace.ts';
@@ -80,7 +86,7 @@ test('a Google sign-up from the web counts as one', async ({ page }) => {
 	]);
 });
 
-test('a synced table and its rows count once, and the same push again counts nothing', async ({
+test('a synced table and its rows count once, and the same push again or an edit counts nothing', async ({
 	context,
 	account
 }) => {
@@ -94,12 +100,10 @@ test('a synced table and its rows count once, and the same push again counts not
 	const table = createTable(ws, base.id, 'Lifts', [{ name: 'Name', type: 'text' }], () =>
 		defaultViews(names.en)
 	);
-	const push = [
-		...stamp(base.changes),
-		...stamp(table.changes),
-		...stamp(insertRows(ws, table.id, [{ [table.fieldIds[0]]: 'Squat' }]).changes),
-		...stamp(insertRows(ws, table.id, [{ [table.fieldIds[0]]: 'Bench' }]).changes)
-	];
+	const push = [...stamp(base.changes), ...stamp(table.changes)];
+	const squat = insertRows(ws, table.id, [{ [table.fieldIds[0]]: 'Squat' }]);
+	push.push(...stamp(squat.changes));
+	push.push(...stamp(insertRows(ws, table.id, [{ [table.fieldIds[0]]: 'Bench' }]).changes));
 	const sync = async (records: Rec[]) => {
 		const response = await request.post('/api/sync', {
 			...RETRY_RESET,
@@ -116,6 +120,7 @@ test('a synced table and its rows count once, and the same push again counts not
 		['rows_added', { via: 'device', accountId: id }]
 	]);
 
+	await sync(stamp(updateRecord(ws, squat.ids[0], { [table.fieldIds[0]]: 'Front squat' })));
 	await sync(stamp(insertRows(ws, table.id, [{ [table.fieldIds[0]]: 'Row' }]).changes));
 	expect(await namesSent(request, id, 3)).toEqual([
 		['table_created', { via: 'device', accountId: id }],
