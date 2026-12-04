@@ -1,4 +1,5 @@
 import names from '../../src/lib/i18n/names.ts';
+import { randomUUID } from 'node:crypto';
 import type { APIRequestContext } from '@playwright/test';
 
 import {
@@ -16,6 +17,7 @@ import { expect, freshEmail, mailTo, mint, RETRY_RESET, seedLifts, test } from '
 
 const UMAMI = process.env.TORSEL_TEST_UMAMI ?? '';
 const GOOGLE = process.env.TORSEL_TEST_GOOGLE ?? '';
+const LINKS = process.env.TORSEL_TEST_SOURCES ?? '';
 
 type Sent = { type: string; payload: Record<string, unknown> & { name: string; data: unknown } };
 
@@ -33,10 +35,12 @@ async function accountId(request: APIRequestContext, token?: string): Promise<st
 	return ((await session.json()) as { user: { id: string } }).user.id;
 }
 
-/** The names Umami got for this account, waiting until there are `count` of them. */
+/** What Umami got for this account, in no particular order, once there are `count` events. */
 async function namesSent(request: APIRequestContext, account: string, count: number) {
 	await expect.poll(async () => (await sentFor(request, account)).length).toBe(count);
-	return (await sentFor(request, account)).map(({ payload }) => [payload.name, payload.data]);
+	return (await sentFor(request, account))
+		.map(({ payload }) => [payload.name, payload.data])
+		.sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
 }
 
 test('an email sign-up from the app counts once, with no email in it', async ({ request }) => {
@@ -116,16 +120,16 @@ test('a synced table and its rows count once, and the same push again or an edit
 	await sync(push);
 	await sync(push);
 	expect(await namesSent(request, id, 2)).toEqual([
-		['table_created', { via: 'device', accountId: id }],
-		['rows_added', { via: 'device', accountId: id }]
+		['rows_added', { via: 'device', accountId: id }],
+		['table_created', { via: 'device', accountId: id }]
 	]);
 
 	await sync(stamp(updateRecord(ws, squat.ids[0], { [table.fieldIds[0]]: 'Front squat' })));
 	await sync(stamp(insertRows(ws, table.id, [{ [table.fieldIds[0]]: 'Row' }]).changes));
 	expect(await namesSent(request, id, 3)).toEqual([
-		['table_created', { via: 'device', accountId: id }],
 		['rows_added', { via: 'device', accountId: id }],
-		['rows_added', { via: 'device', accountId: id }]
+		['rows_added', { via: 'device', accountId: id }],
+		['table_created', { via: 'device', accountId: id }]
 	]);
 });
 
@@ -143,8 +147,42 @@ test('rows added through the REST API count as api', async ({ context, account }
 	});
 	expect(added.status()).toBe(201);
 
-	expect((await namesSent(request, id, 3)).at(-1)).toEqual([
+	expect(await namesSent(request, id, 3)).toContainEqual([
 		'rows_added',
 		{ via: 'api', accountId: id }
+	]);
+});
+
+test('a linked table counts as created, and the rows its connector fetches count nothing', async ({
+	context,
+	account
+}) => {
+	void account;
+	const { request } = context;
+	const key = randomUUID().slice(0, 8);
+	const served = await request.post(`${LINKS}/__set?key=${key}`, {
+		data: { '/movies.csv': { body: 'id,Title\n1,Alien\n2,Heat\n' } }
+	});
+	expect(served.ok()).toBe(true);
+	const url = `${LINKS}/${key}/movies.csv`;
+	const previewed = await request.post('/api/sources/preview', { data: { url } });
+	const preview = (await previewed.json()) as {
+		columns: unknown[];
+		rows: string;
+		suggested: Record<string, unknown>;
+	};
+	const { auth: _, ...suggested } = preview.suggested;
+	const made = await request.post('/api/sources', {
+		data: { ...suggested, url, rows: preview.rows || null, columns: preview.columns }
+	});
+	expect(made.status(), await made.text()).toBe(201);
+	expect(((await made.json()) as { outcome: { added: number } }).outcome.added).toBe(2);
+	const id = await accountId(request);
+
+	await seedLifts(request);
+	expect(await namesSent(request, id, 3)).toEqual([
+		['rows_added', { via: 'device', accountId: id }],
+		['table_created', { via: 'connector', accountId: id }],
+		['table_created', { via: 'device', accountId: id }]
 	]);
 });
