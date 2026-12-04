@@ -10,6 +10,7 @@ import { join } from 'node:path';
 
 import { DAILY_BUDGET, startFake } from '../tests/e2e/fake-anthropic.ts';
 import { startSources } from '../tests/e2e/fake-sources.ts';
+import { startUmami } from '../tests/e2e/fake-umami.ts';
 
 const args = process.argv.slice(2);
 const dev = args.includes('--dev');
@@ -111,6 +112,8 @@ const google = await startGoogleStub();
 
 const links = await startSources();
 
+const umami = await startUmami();
+
 function boot(
 	name: string,
 	command: string,
@@ -137,6 +140,7 @@ function boot(
 			GOOGLE_CLIENT_ID: 'e2e-client',
 			GOOGLE_CLIENT_SECRET: 'e2e-secret',
 			TORSEL_GOOGLE_ISSUER: google.url,
+			UMAMI_API_URL: umami.url,
 			...env
 		},
 		stdio: ['ignore', log, log],
@@ -317,6 +321,7 @@ try {
 				TORSEL_TEST_DEV: dev ? '1' : '',
 				TORSEL_TEST_FAKE: fake.url,
 				TORSEL_TEST_SOURCES: links.url,
+				TORSEL_TEST_UMAMI: umami.url,
 				TORSEL_TEST_OUTPUT: join(runDir, 'results')
 			},
 			stdio: 'inherit'
@@ -330,6 +335,7 @@ try {
 	shutdown();
 	google.close();
 	links.close();
+	umami.close();
 }
 if (exitCode === 0) {
 	rmSync(runDir, { recursive: true, force: true });

@@ -11,6 +11,7 @@ import { siteOrigin } from '../config.ts';
 import type { Database } from '../db/client.ts';
 import { deliver, passwordNoticeMail, signInMail } from '../email.ts';
 import { notify } from '../notify.ts';
+import { track } from '../track.ts';
 import type { Client, Grant } from './grant.ts';
 import { grantCredential } from './grant.ts';
 import { errors } from '../../i18n/errors.ts';
@@ -74,9 +75,9 @@ export function finishProof(
 		void deliver(passwordNoticeMail(proof.user.email, 'dropped'));
 	}
 	if (proof.created) {
-		notify('New user', `Signed up with email from the ${client.kind === 'web' ? 'web' : 'app'}`, [
-			'tada'
-		]);
+		const from = client.kind === 'web' ? 'web' : 'app';
+		notify('New user', `Signed up with email from the ${from}`, ['tada']);
+		track('signup', proof.user.id, { method: 'email', client: from });
 	}
 
 	return grantResponse(grantCredential(db, proof.user, client, event), proof.droppedPassword);

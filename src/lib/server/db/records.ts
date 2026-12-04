@@ -5,10 +5,11 @@ import { canWrite, lockedKeys } from '../../core/access.ts';
 import { Hlc } from '../../core/clock.ts';
 import { stampAll } from '../../core/diff.ts';
 import { latestClock, merge, sameRec } from '../../core/merge.ts';
-import type { Change, Rec } from '../../core/model.ts';
-import { CREATED, DELETED } from '../../core/model.ts';
+import type { Change, Kind, Rec } from '../../core/model.ts';
+import { CREATED, DELETED, isDeleted } from '../../core/model.ts';
 import type { Refusal, SyncRequest, SyncResponse } from '../../core/protocol.ts';
 import { Workspace } from '../../core/workspace.ts';
+import { track } from '../track.ts';
 import type { Database } from './client.ts';
 import { WRITER } from './client.ts';
 import { records } from './schema.ts';
@@ -97,12 +98,12 @@ function guarded(writer: Writer, existing: Rec | undefined, incoming: Rec, refus
 export function mergeRecord(
 	writer: Writer,
 	incoming: Rec
-): { rec: Rec; moved: boolean; refused: string[] } {
+): { rec: Rec; moved: boolean; refused: string[]; created: boolean } {
 	const { tx, actor } = writer;
 	const existing = writer.get(incoming.id);
 
 	if (existing !== undefined && existing.kind !== incoming.kind) {
-		return { rec: existing, moved: false, refused: [] };
+		return { rec: existing, moved: false, refused: [], created: false };
 	}
 
 	const keys = moving(existing, incoming);
@@ -117,7 +118,7 @@ export function mergeRecord(
 		refused.length === 0 ? merge(existing, incoming) : guarded(writer, existing, incoming, refused);
 
 	if (existing !== undefined && sameRec(existing, rec)) {
-		return { rec, moved: false, refused };
+		return { rec, moved: false, refused, created: false };
 	}
 
 	const seq = claimSeq(tx, actor.user);
@@ -129,11 +130,22 @@ export function mergeRecord(
 		.run();
 	writer.held.set(rec.id, rec);
 
-	return { rec, moved: true, refused };
+	return { rec, moved: true, refused, created: existing === undefined && !isDeleted(rec) };
+}
+
+/** Counts what one committed write created: a connector's scheduled rows are no one's action. */
+function trackCreated(actor: Actor, created: Kind[]): void {
+	for (const kind of created) {
+		if (kind === 'table') track('table_created', actor.user, { via: actor.path });
+	}
+	if (actor.path !== 'connector' && created.includes('row')) {
+		track('rows_added', actor.user, { via: actor.path });
+	}
 }
 
 export function syncExchange(db: Database, actor: Actor, request: SyncRequest): SyncResponse {
-	return db.transaction((tx) => {
+	const created: Kind[] = [];
+	const response = db.transaction((tx) => {
 		const writer = writerOf(tx, actor);
 		const out = new Map<string, Rec>();
 		const refused: Refusal[] = [];
@@ -142,6 +154,9 @@ export function syncExchange(db: Database, actor: Actor, request: SyncRequest): 
 		for (const incoming of request.push) {
 			const merged = mergeRecord(writer, incoming);
 
+			if (merged.created) {
+				created.push(merged.rec.kind);
+			}
 			if (merged.refused.length > 0) {
 				refused.push({ id: incoming.id, keys: merged.refused });
 			}
@@ -169,6 +184,8 @@ export function syncExchange(db: Database, actor: Actor, request: SyncRequest): 
 
 		return { records: [...out.values()], watermark, refused };
 	}, WRITER);
+	trackCreated(actor, created);
+	return response;
 }
 
 export function loadWorkspace(db: Database, userId: string, baseId?: string): Workspace {
@@ -198,10 +215,11 @@ export function writeUndoable(
 		const rec = ws.get(id);
 		return rec === undefined ? [] : [rec];
 	});
-	db.transaction((tx) => {
+	const created = db.transaction((tx) => {
 		const writer = writerOf(tx, actor);
-		for (const rec of touched) mergeRecord(writer, rec);
+		return touched.flatMap((rec) => (mergeRecord(writer, rec).created ? [rec.kind] : []));
 	}, WRITER);
+	trackCreated(actor, created);
 	return before;
 }
 
@@ -217,8 +235,13 @@ export function writeChanges(db: Database, actor: Actor, ws: Workspace, changes:
 
 	const stamped = changes.map((change) => ws.stamp(change, hlc.tick()).rec);
 
-	return db.transaction((tx) => {
+	const merged = db.transaction((tx) => {
 		const writer = writerOf(tx, actor);
-		return stamped.map((rec) => mergeRecord(writer, rec).rec);
+		return stamped.map((rec) => mergeRecord(writer, rec));
 	}, WRITER);
+	trackCreated(
+		actor,
+		merged.flatMap(({ rec, created }) => (created ? [rec.kind] : []))
+	);
+	return merged.map(({ rec }) => rec);
 }

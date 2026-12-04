@@ -66,7 +66,14 @@ const CODE_CALLS = new Set([
 ]);
 
 // Object keys whose string values are for the model or the protocol.
-const CODE_KEYS = new Set(['description', 'instructions', 'reason', 'mimeType', 'media_type']);
+const CODE_KEYS = new Set([
+	'description',
+	'instructions',
+	'reason',
+	'mimeType',
+	'media_type',
+	'User-Agent'
+]);
 
 function prose(text: string): boolean {
 	const value = text.trim();

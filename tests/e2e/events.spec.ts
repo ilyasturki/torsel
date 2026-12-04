@@ -1,0 +1,145 @@
+import names from '../../src/lib/i18n/names.ts';
+import type { APIRequestContext } from '@playwright/test';
+
+import { createBase, createTable, defaultViews, insertRows } from '../../src/lib/core/actions.ts';
+import { Hlc } from '../../src/lib/core/clock.ts';
+import type { Change, Rec } from '../../src/lib/core/model.ts';
+import { Workspace } from '../../src/lib/core/workspace.ts';
+import type { UmamiHit } from './fake-umami.ts';
+import { expect, freshEmail, mailTo, mint, RETRY_RESET, seedLifts, test } from './harness.ts';
+
+const UMAMI = process.env.TORSEL_TEST_UMAMI ?? '';
+const GOOGLE = process.env.TORSEL_TEST_GOOGLE ?? '';
+
+type Sent = { type: string; payload: Record<string, unknown> & { name: string; data: unknown } };
+
+async function sentFor(request: APIRequestContext, account: string): Promise<Sent[]> {
+	const response = await request.get(`${UMAMI}/__hits?account=${account}`);
+	const hits = (await response.json()) as UmamiHit[];
+	return hits.map(({ body }) => JSON.parse(body) as Sent);
+}
+
+async function accountId(request: APIRequestContext, token?: string): Promise<string> {
+	const session = await request.get('/api/auth/session', {
+		...RETRY_RESET,
+		headers: token === undefined ? {} : { authorization: `Bearer ${token}` }
+	});
+	return ((await session.json()) as { user: { id: string } }).user.id;
+}
+
+/** The names Umami got for this account, waiting until there are `count` of them. */
+async function namesSent(request: APIRequestContext, account: string, count: number) {
+	await expect.poll(async () => (await sentFor(request, account)).length).toBe(count);
+	return (await sentFor(request, account)).map(({ payload }) => [payload.name, payload.data]);
+}
+
+test('an email sign-up from the app counts once, with no email in it', async ({ request }) => {
+	const email = freshEmail();
+	const started = await request.post('/api/auth/signup', {
+		data: { email, client: 'device', label: 'Pixel' }
+	});
+	const { claim } = (await started.json()) as { claim: string };
+	const { code } = await mailTo(email);
+	const verified = await request.post('/api/auth/verify-code', {
+		data: { email, code, claim, client: 'device', label: 'Pixel' }
+	});
+	expect(verified.status()).toBe(201);
+	const { token } = (await verified.json()) as { token: string };
+	const account = await accountId(request, token);
+
+	await expect.poll(async () => (await sentFor(request, account)).length).toBe(1);
+	const response = await request.get(`${UMAMI}/__hits?account=${account}`);
+	const [hit] = (await response.json()) as UmamiHit[];
+	expect(hit.userAgent).toMatch(/^Mozilla\/5\.0 /u);
+	expect(hit.body).not.toContain(email);
+	expect(JSON.parse(hit.body)).toEqual({
+		type: 'event',
+		payload: {
+			website: '5835393c-f7c8-4233-9adc-7a69a5205b2a',
+			hostname: 'torsel.ilyasturki.com',
+			url: '/app',
+			name: 'signup',
+			data: { method: 'email', client: 'app', accountId: account }
+		}
+	});
+});
+
+test('a Google sign-up from the web counts as one', async ({ page }) => {
+	const email = freshEmail();
+	const profile = Buffer.from(JSON.stringify({ sub: email, email, email_verified: true }));
+	await page
+		.context()
+		.addCookies([{ name: 'profile', value: profile.toString('base64url'), url: GOOGLE }]);
+	await page.goto('/app/login');
+	await page.getByRole('link', { name: 'Continue with Google' }).click();
+	await expect(page).toHaveURL(/\/app$/u);
+
+	const account = await accountId(page.request);
+	expect(await namesSent(page.request, account, 1)).toEqual([
+		['signup', { method: 'google', client: 'web', accountId: account }]
+	]);
+});
+
+test('a synced table and its rows count once, and the same push again counts nothing', async ({
+	context,
+	account
+}) => {
+	void account;
+	const { request } = context;
+	const ws = new Workspace();
+	const hlc = new Hlc('e2e');
+	const stamp = (changes: Change[]): Rec[] =>
+		changes.map((change) => ws.stamp(change, hlc.tick()).rec);
+	const base = createBase(ws, 'Gym');
+	const table = createTable(ws, base.id, 'Lifts', [{ name: 'Name', type: 'text' }], () =>
+		defaultViews(names.en)
+	);
+	const push = [
+		...stamp(base.changes),
+		...stamp(table.changes),
+		...stamp(insertRows(ws, table.id, [{ [table.fieldIds[0]]: 'Squat' }]).changes),
+		...stamp(insertRows(ws, table.id, [{ [table.fieldIds[0]]: 'Bench' }]).changes)
+	];
+	const sync = async (records: Rec[]) => {
+		const response = await request.post('/api/sync', {
+			...RETRY_RESET,
+			data: { watermark: 0, push: records }
+		});
+		expect(response.ok()).toBe(true);
+	};
+	const id = await accountId(request);
+
+	await sync(push);
+	await sync(push);
+	expect(await namesSent(request, id, 2)).toEqual([
+		['table_created', { via: 'device', accountId: id }],
+		['rows_added', { via: 'device', accountId: id }]
+	]);
+
+	await sync(stamp(insertRows(ws, table.id, [{ [table.fieldIds[0]]: 'Row' }]).changes));
+	expect(await namesSent(request, id, 3)).toEqual([
+		['table_created', { via: 'device', accountId: id }],
+		['rows_added', { via: 'device', accountId: id }],
+		['rows_added', { via: 'device', accountId: id }]
+	]);
+});
+
+test('rows added through the REST API count as api', async ({ context, account }) => {
+	void account;
+	const { request } = context;
+	await seedLifts(request);
+	const id = await accountId(request);
+	await namesSent(request, id, 2);
+
+	const token = await mint(request);
+	const added = await request.post('/api/v1/bases/Gym/tables/Lifts/rows', {
+		headers: { authorization: `Bearer ${token}` },
+		data: { rows: [{ Exercise: 'Deadlift' }] }
+	});
+	expect(added.status()).toBe(201);
+
+	expect((await namesSent(request, id, 3)).at(-1)).toEqual([
+		'rows_added',
+		{ via: 'api', accountId: id }
+	]);
+});

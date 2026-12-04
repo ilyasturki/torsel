@@ -1,6 +1,7 @@
 import { LOCALES, type Locale } from '#lib/i18n/locale.ts';
 
 export const SITE_ORIGIN = 'https://torsel.ilyasturki.com';
+export const UMAMI_WEBSITE_ID = '5835393c-f7c8-4233-9adc-7a69a5205b2a';
 export const SITE_NAME = 'Torsel';
 export const REPOSITORY = 'https://github.com/ilyasturki/torsel';
 export const LEGAL_NAME = 'Ilyas Turki EI';

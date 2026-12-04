@@ -1,4 +1,5 @@
-const WEBSITE_ID = '5835393c-f7c8-4233-9adc-7a69a5205b2a';
+import { SITE_ORIGIN, UMAMI_WEBSITE_ID } from '#lib/site/site.ts';
+
 const ANALYTICS_ORIGIN = 'https://analytics.ilyasturki.com';
 
 // `data-domains`: a build served from any other host, a self-hosted one included, sends nothing.
@@ -10,7 +11,7 @@ export function loadAnalytics(): void {
 	const script = document.createElement('script');
 	script.src = `${ANALYTICS_ORIGIN}/script.js`;
 	script.defer = true;
-	script.dataset.websiteId = WEBSITE_ID;
-	script.dataset.domains = 'torsel.ilyasturki.com';
+	script.dataset.websiteId = UMAMI_WEBSITE_ID;
+	script.dataset.domains = new URL(SITE_ORIGIN).hostname;
 	document.head.append(script);
 }

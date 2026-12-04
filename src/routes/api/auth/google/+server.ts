@@ -12,6 +12,7 @@ import { getDatabase } from '#lib/server/db/client.ts';
 import { deliver, passwordNoticeMail } from '#lib/server/email.ts';
 import { grantCredential } from '#lib/server/http/grant.ts';
 import { notify } from '#lib/server/notify.ts';
+import { track } from '#lib/server/track.ts';
 import { returnPath, returnTarget, signInPath } from '#lib/core/return-path.ts';
 
 import type { RequestHandler } from './$types';
@@ -73,6 +74,7 @@ async function callback(event: RequestEvent, code: string): Promise<never> {
 	}
 	if (result.created) {
 		notify('New user', 'Signed up with Google from the web', ['tada']);
+		track('signup', result.user.id, { method: 'google', client: 'web' });
 	}
 
 	grantCredential(db, result.user, { kind: 'web' }, event);
