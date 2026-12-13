@@ -76,7 +76,7 @@ export function finishProof(
 	}
 	if (proof.created) {
 		const from = client.kind === 'web' ? 'web' : 'app';
-		notify('New user', `Signed up with email from the ${from}`, ['tada']);
+		notify('New user', `Signed up with email from the ${from}: ${proof.user.email}`, ['tada']);
 		track('signup', proof.user.id, { method: 'email', client: from });
 	}
 

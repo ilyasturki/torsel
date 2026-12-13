@@ -73,7 +73,7 @@ async function callback(event: RequestEvent, code: string): Promise<never> {
 		void deliver(passwordNoticeMail(result.user.email, 'dropped'));
 	}
 	if (result.created) {
-		notify('New user', 'Signed up with Google from the web', ['tada']);
+		notify('New user', `Signed up with Google from the web: ${result.user.email}`, ['tada']);
 		track('signup', result.user.id, { method: 'google', client: 'web' });
 	}
 
