@@ -41,4 +41,11 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Without it the WebView never fires `online` when the network returns. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- Without it the webview can't find the camera, and "Take a photo" opens the gallery. -->
+    <queries>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+    </queries>
 </manifest>
