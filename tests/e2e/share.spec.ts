@@ -647,13 +647,12 @@ test('an invitation is answered in French', async ({
 });
 
 test('a stranger’s formulas run out of time, and the guest’s app goes on', async ({
-	page,
 	context,
 	browser,
 	account,
 	pageErrors
 }) => {
-	const path = await seed(context.request, (ws, commit) => {
+	const table = await seed(context.request, (ws, commit) => {
 		const base = createBase(ws, 'Gym');
 		commit(base.changes);
 		const fields = [
@@ -663,26 +662,42 @@ test('a stranger’s formulas run out of time, and the guest’s app goes on', a
 		const table = createTable(ws, base.id, 'Sets', fields, () => defaultViews(names.en));
 		commit(table.changes);
 		const [exercise, kg] = table.fieldIds;
+		const long = "printf('%.*c', 190000, 'a')";
 		const formulas = {
-			Double: `{{${kg}}} * 2`,
+			Double: `{{${kg}}} * 2 /* a note */`,
 			Endless:
 				'(with recursive c(n) as (select 1 union all select n + 1 from c) select count(*) from c)',
 			Backtrack: "REGEXMATCH(REPT('a', 40) || 'b', '^(a+)+$')",
+			Cased: `REGEXMATCH({{${exercise}}}, '(?i:SQUAT)')`,
+			Like: `${long} like '%' || printf('%.*c', 90000, 'a') || 'b%'`,
+			Criterion: `(select COUNTIF(${long}, '*' || printf('%.*c', 90000, 'a') || 'b'))`,
 			Escape: `1) as x from ${table.id}; pragma query_only = on; select (1`
 		};
 		for (const [name, expr] of Object.entries(formulas)) {
 			commit(addField(ws, table.id, { name, type: 'formula', expr, result: 'number' }).changes);
 		}
 		commit(insertRows(ws, table.id, [{ [exercise]: 'Squat', [kg]: 100 }]).changes);
-		return tablePath(table.id);
+		return table.id;
 	});
 	const guest = await join(browser, pageErrors);
 	const own = await seedSets(guest.context);
-	await page.goto(path);
-	await invite(page, guest.account.email, 'Can view');
+	// By the API: on their owner's own page, formulas that never end run without end.
+	const invited = await context.request.put(`/api/shares/${table}`, {
+		data: { email: guest.account.email, role: 'viewer' }
+	});
+	expect(invited.ok(), 'inviting through the API').toBe(true);
 
 	await accept(guest.page);
 	const reader = guest.page;
+	await reader.evaluate(() => {
+		const seen = window as unknown as { gap: number };
+		let last = performance.now();
+		seen.gap = 0;
+		setInterval(() => {
+			seen.gap = Math.max(seen.gap, performance.now() - last);
+			last = performance.now();
+		}, 20);
+	});
 	await reader
 		.getByRole('list', { name: `Shared by ${account.email}` })
 		.getByRole('link')
@@ -692,12 +707,26 @@ test('a stranger’s formulas run out of time, and the guest’s app goes on', a
 	await expect(problems).toContainText("Endless can't be calculated: the formula takes too long");
 	await expect(problems).toContainText("Backtrack can't be calculated: the formula takes too long");
 	await expect(problems).toContainText("Escape can't be calculated: a formula is one expression");
+	await expect(problems).toContainText(
+		"Cased can't be calculated: its text pattern doesn't run in a shared table"
+	);
+	await expect(problems).toContainText("Like can't be calculated");
+	await expect(problems).toContainText("Criterion can't be calculated");
 	await expect(problems).not.toContainText('Double');
+	const gap = await reader.evaluate(() => (window as unknown as { gap: number }).gap);
+	expect(gap, 'the longest the page held still').toBeLessThan(5_000);
 
 	await reader.goto(own);
 	await editCell(reader, '100', '105');
 	await expect(cell(reader, '105')).toBeVisible();
 	await expect(reader.getByRole('alert')).toHaveCount(0);
+
+	await reader.goto(tablePath(table));
+	await tableMenu(reader, 'Leave table');
+	await dialog(reader, 'Leave “Sets”?').getByRole('button', { name: 'Leave table' }).click();
+	await expect(reader).toHaveURL(/\/app$/u);
+	await expect(reader.getByRole('list', { name: `Shared by ${account.email}` })).toHaveCount(0);
+	await guest.context.close();
 });
 
 test('the day’s mails to an address used up are said, and sending again is not offered', async ({
