@@ -194,10 +194,14 @@ describe('changing a field type', () => {
 		expect(ws.live(ids[0])?.data[made.id]).toBe(200);
 
 		const { changes, lost } = retypeField(ws, kg, { type: 'formula', expr: '2' });
-		expect(lost).toBe(0);
+		expect(lost).toBe(ws.rows(tableId).filter((row) => row.data[kg] != null).length);
+		expect(lost).toBeGreaterThan(0);
 		apply(changes);
 		expect(ws.field(kg)?.expr).toBe('2');
 		expect(ws.live(ids[0])?.data[kg]).toBe(null);
+		const results = new Map<string, Record<string, Value>>([[ids[0], { [kg]: 2 }]]);
+		const again = retypeField(ws, kg, { type: 'formula', expr: '3', decimals: 1 }, results);
+		expect(again.lost).toBe(0);
 	});
 });
 

@@ -893,6 +893,16 @@ describe('assistant tools', () => {
 			null
 		]);
 
+		expect(
+			await call('update_field', {
+				base: 'Tables',
+				table: 'Movies',
+				field: 'Score',
+				type: 'formula',
+				formula: '2'
+			})
+		).toEqual({ updated: field('Score')?.id, lost: 1 });
+
 		const query = (await call('query', {
 			base: 'Tables',
 			sql: `select count(*) as n from "Movies", json_each("Movies"."Genres") where json_each.value = 'Sci-fi'`

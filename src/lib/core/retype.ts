@@ -147,7 +147,7 @@ export function retypeField(
 		}
 
 		const next = convert(ws, field, to, value, titles);
-		if (next === null && to.type !== 'formula') {
+		if (next === null && !(field.type === 'formula' && to.type === 'formula')) {
 			lost += 1;
 		}
 		for (const name of typeof next === 'string' ? [next] : Array.isArray(next) ? next : []) {

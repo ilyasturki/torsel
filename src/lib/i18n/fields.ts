@@ -79,7 +79,11 @@ const en = {
 	description: 'Description',
 	moveLeft: 'Move left',
 	moveRight: 'Move right',
-	formulaTakesOver: 'The values here give way to the formula.',
+	formulaTakesOver: (count: number) =>
+		plural('en', count, {
+			one: 'The formula replaces # value, which will be cleared.',
+			other: 'The formula replaces # values, which will be cleared.'
+		}),
 	pickLinkTable: 'Pick the table to link to.',
 	allCarryOver: 'Every value carries over.',
 	valuesLost: (count: number, type: string) =>
@@ -233,7 +237,11 @@ const fr: typeof en = {
 	description: 'Description',
 	moveLeft: 'Déplacer à gauche',
 	moveRight: 'Déplacer à droite',
-	formulaTakesOver: 'La formule remplace les valeurs actuelles.',
+	formulaTakesOver: (count) =>
+		plural('fr', count, {
+			one: 'La formule remplace # valeur, qui sera effacée.',
+			other: 'La formule remplace # valeurs, qui seront effacées.'
+		}),
 	pickLinkTable: 'Choisis la table à lier.',
 	allCarryOver: 'Toutes les valeurs sont conservées.',
 	fetchesImages: (count) =>

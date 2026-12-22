@@ -211,7 +211,9 @@
 		void app.version;
 		const result = open ? conversion() : null;
 		if (result === null) return undefined;
-		if (type === 'formula') return words.formulaTakesOver;
+		if (type === 'formula') {
+			return result.lost === 0 ? undefined : words.formulaTakesOver(result.lost);
+		}
 		if (type === 'link' && target === '') return words.pickLinkTable;
 		const links = linksToFetch().length;
 		if (links > 0) return words.fetchesImages(links);
