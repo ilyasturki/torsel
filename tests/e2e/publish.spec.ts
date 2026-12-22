@@ -189,7 +189,7 @@ test('a published grid shows what its view shows, read only, until it is unpubli
 	expect(errors).toEqual([]);
 });
 
-test('a view still waiting to be published is the one that was asked for', async ({
+test('a view still waiting to be published stays private once the dialog is closed', async ({
 	page,
 	account
 }) => {
@@ -208,10 +208,6 @@ test('a view still waiting to be published is the one that was asked for', async
 		await freed.promise;
 		await route.continue();
 	});
-	const published = page.waitForResponse(
-		(response) =>
-			response.url().endsWith('/api/publications') && response.request().method() === 'POST'
-	);
 	await button.click();
 	await asked.promise;
 	await page.keyboard.press('Escape');
@@ -225,10 +221,11 @@ test('a view still waiting to be published is the one that was asked for', async
 	}, paths.chart);
 	await expect(page.getByRole('grid')).toHaveCount(0);
 	freed.resolve();
-	await published;
+	// Enabled again once the first has ended.
+	await tableMenu(page, 'Publish to web');
+	await expect(button).toBeEnabled();
 	const listed = await page.request.get('/api/publications');
-	const views = (await listed.json()) as { view: string }[];
-	expect(views.map(({ view }) => view)).toEqual([paths.grid.split('/').at(-1)]);
+	expect(await listed.json()).toEqual([]);
 });
 
 test('a published chart sends its figures, never its rows', async ({ page, browser, account }) => {

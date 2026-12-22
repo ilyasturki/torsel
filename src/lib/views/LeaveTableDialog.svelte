@@ -4,6 +4,7 @@
 
 	import { ApiError, request, sentence } from '#lib/client/api.ts';
 	import { app } from '#lib/client/app.svelte.ts';
+	import { tableBySlug } from '#lib/client/directory.svelte.ts';
 	import { HOME } from '#lib/client/nav.ts';
 	import { leaving, syncNow } from '#lib/client/sync.svelte.ts';
 	import { showToast } from '#lib/client/toast.svelte.ts';
@@ -25,9 +26,11 @@
 
 	async function leave(): Promise<void> {
 		if (busy) return;
-		// Another table can be on screen by the time the sync ends.
-		const { base } = table;
+		// By the time the sync ends, another table can be on screen, or this one under a new name.
+		const { id, base } = table;
 		const at = page.params.table;
+		const still = (): boolean =>
+			page.params.table === at || tableBySlug(page.params.table ?? '') === id;
 		busy = true;
 		problem = null;
 		try {
@@ -35,7 +38,7 @@
 			await syncNow();
 			leaving.add(base);
 			await request(`/api/invitations/${base}`, { method: 'DELETE' });
-			if (page.params.table === at) {
+			if (still()) {
 				open = false;
 				await goto(HOME);
 			}
@@ -46,7 +49,7 @@
 				error instanceof ApiError && error.status >= 400 && error.status < 500
 					? sentence(error.message)
 					: words.failed;
-			if (open && page.params.table === at) problem = said;
+			if (open && still()) problem = said;
 			else showToast(said);
 		} finally {
 			busy = false;

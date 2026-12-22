@@ -556,6 +556,22 @@ test('leaving a table while another opens leaves the one it was asked for', asyn
 	expect(await sharedWith(context, sets)).toEqual([]);
 	await expect(guest.page.getByRole('status')).toHaveText('You left “Sets”.');
 	await expect(cell(guest.page, 'Nobody else')).toBeVisible();
+
+	await tableMenu(guest.page, 'Leave table');
+	const again = await heldSync(guest.page);
+	await dialog(guest.page, 'Leave “Salaries”?')
+		.getByRole('button', { name: 'Leave table' })
+		.click();
+	await again.asked;
+	await page.goto(salaries);
+	await tableMenu(page, 'Rename table');
+	const name = page.getByRole('banner').getByRole('textbox', { name: 'Table name' });
+	await name.fill('Wages');
+	const renamed = synced(page);
+	await name.press('Enter');
+	await renamed;
+	again.free();
+	await expect(guest.page).toHaveURL(/\/app$/u);
 	await guest.context.close();
 });
 

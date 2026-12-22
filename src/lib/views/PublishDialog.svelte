@@ -64,6 +64,8 @@
 	const publishView = ({ id }: ViewDef) =>
 		run(id, async () => {
 			await syncNow();
+			// Closed meanwhile: nothing goes public unseen.
+			if (shown !== id) return;
 			const made = await request<{ token: string }>('/api/publications', {
 				method: 'POST',
 				body: { view: id }
