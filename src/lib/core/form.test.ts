@@ -3,9 +3,12 @@ import { describe, expect, it } from 'vitest';
 import {
 	counterField,
 	described,
+	doneBy,
 	lastLike,
 	measures,
+	mostUsed,
 	nextCount,
+	steady,
 	stepOf,
 	suggest,
 	titleOf
@@ -122,5 +125,49 @@ describe('what a table measures and how it names a row', () => {
 		expect(measures([kg, rpe], rows)).toEqual([kg]);
 		expect(titleOf([note, name], rows)).toBe(name);
 		expect(titleOf([note, name], [])).toBe(note);
+	});
+});
+
+describe('a row done by what the form measures', () => {
+	const kg = field('kg', 'number');
+	const side = field('side', 'text');
+	const rows = [row({ kg: 1, side: 'l' }), row({ kg: 2 }, 'b'), row({ side: 'r' }, 'c')];
+
+	it('asks for the numbers and nothing else', () => {
+		const done = doneBy([kg, side], rows);
+		expect(rows.map(done)).toEqual([true, true, false]);
+	});
+});
+
+describe('the choices offered first', () => {
+	const grip = field('grip', 'choices');
+
+	it('puts the most used first, then the newest', () => {
+		const rows = [row({ grip: ['b'] }), row({ grip: ['a', 'c'] }), row({ grip: ['c'] }, 'x')];
+		expect(mostUsed(rows, grip)).toEqual(['c', 'b', 'a']);
+	});
+});
+
+describe('the fields nobody changes from set to set', () => {
+	const kg = field('kg', 'number');
+	const grip = field('grip', 'choice');
+	const day = field('day', 'date');
+	const dayOf = (rec: Rec): string => String(rec.data.day);
+	const session = (date: string, ...sets: [number, string][]): Rec[] =>
+		sets.map(([weight, held], at) =>
+			row({ day: date, kg: weight, grip: held }, `${date}-${String(at)}`)
+		);
+	const rows = [
+		...session('2026-11-03', [80, 'wide'], [82, 'wide']),
+		...session('2026-11-02', [70, 'close'], [75, 'close']),
+		...session('2026-11-01', [60, 'wide'], [65, 'wide'])
+	];
+
+	it('keeps what varies within a session and folds what does not', () => {
+		expect([...steady([kg, grip], rows, [], dayOf)]).toEqual(['grip']);
+	});
+
+	it('folds nothing on too few sessions to tell', () => {
+		expect([...steady([kg, grip, day], rows.slice(0, 4), [], dayOf)]).toEqual([]);
 	});
 });

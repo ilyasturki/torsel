@@ -335,3 +335,127 @@ test.describe('in fr-FR', () => {
 		await expect(row(page, 'Weigh-ins')).toContainText('−0,5 kg en 30 j');
 	});
 });
+
+test('a set logged through a form that hides fields counts on the home at once', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const path = await seed(context.request, (ws, commit) => {
+		const base = createBase(ws, 'Gym');
+		commit(base.changes);
+		const choices = (list: string[]) => list.map((name) => ({ name, color: null }));
+		const sets = createTable(
+			ws,
+			base.id,
+			'Sets',
+			[
+				{ name: 'Date', type: 'date' },
+				{ name: 'Workout', type: 'choice', choices: choices(['Push', 'Pull']) },
+				{ name: 'Exercise', type: 'choice', choices: choices(['Bench', 'Row']) },
+				{ name: 'Set', type: 'number' },
+				{ name: 'Reps', type: 'number' },
+				{ name: 'Side', type: 'text' }
+			],
+			() => defaultViews(names.en).filter((view) => view.type !== 'entry')
+		);
+		commit(sets.changes);
+		const [date, workout, exercise, count, reps, side] = sets.fieldIds;
+		commit(
+			insertRows(
+				ws,
+				sets.id,
+				[
+					[daysAgo(9), 'Pull', 'Row'],
+					[daysAgo(7), 'Push', 'Bench']
+				].flatMap(([day, name, lift]) =>
+					[1, 2].map((at) => ({
+						[date]: day,
+						[workout]: name,
+						[exercise]: lift,
+						[count]: at,
+						[reps]: 8,
+						[side]: 'both'
+					}))
+				)
+			).changes
+		);
+		const entry = createView(ws, sets.id, {
+			name: 'Log',
+			type: 'entry',
+			config: { match: [workout, exercise], hidden: [side] }
+		});
+		commit(entry.changes);
+		return tablePath(sets.id, entry.id);
+	});
+	await page.goto(path);
+	await page.getByRole('button', { name: 'Log set' }).click();
+	await expect(page.getByText('5 rows')).toBeVisible();
+
+	await page.goto('/app');
+	await expect(row(page, 'Sets')).toContainText('Push');
+	await expect(row(page, 'Sets')).toContainText('1 set');
+	await expect(row(page, 'Sets')).toContainText('today');
+});
+
+test('the home shows the last weigh-in, its unit, and no figure for an unrated row', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	await seed(context.request, (ws, commit) => {
+		const base = createBase(ws, 'Mine');
+		commit(base.changes);
+		const make = (name: string, fields: Parameters<typeof createTable>[3], values: unknown[][]) => {
+			const table = createTable(ws, base.id, name, fields, () => defaultViews(names.en));
+			commit(table.changes);
+			commit(
+				insertRows(
+					ws,
+					table.id,
+					values.map(
+						(held) =>
+							Object.fromEntries(held.map((value, at) => [table.fieldIds[at], value])) as Record<
+								string,
+								Value
+							>
+					)
+				).changes
+			);
+		};
+		make(
+			'Body',
+			[
+				{ name: 'Date', type: 'date' },
+				{ name: 'kg', type: 'number' }
+			],
+			[
+				[daysAgo(3), 70],
+				[daysAgo(2), 70],
+				[daysAgo(1), 70],
+				[daysAgo(0), 73],
+				[daysAgo(0), 71]
+			]
+		);
+		make(
+			'Places',
+			[
+				{ name: 'Name', type: 'text' },
+				{ name: 'Seen', type: 'date' },
+				{ name: 'Price', type: 'currency' },
+				{ name: 'Rating', type: 'rating' }
+			],
+			[
+				['Old one', daysAgo(5), 9, 3],
+				['New one', daysAgo(0), 12, null]
+			]
+		);
+	});
+	await page.goto('/app');
+
+	await expect(row(page, 'Body')).toContainText('71 kg');
+	await expect(row(page, 'Places')).toContainText('New one');
+	await expect(row(page, 'Places')).not.toContainText('12');
+});

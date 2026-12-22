@@ -59,10 +59,15 @@ async function figureOf(
 			const only = config.filters && filteredRows(ws, tableId, config, new Map());
 			return chartData(engine, ws, tableId, config, only?.map((row) => row.id) ?? null);
 		},
+		kept: (config) =>
+			config.filters ? filteredRows(ws, tableId, config, new Map()).map((row) => row.id) : null,
 		computed: () => new Map(),
 		today
 	});
 }
+
+const apply = (at: ReturnType<typeof workspace>, made: { changes: Change[] }): void =>
+	at.apply(made.changes);
 
 function chart(
 	{ ws, apply }: ReturnType<typeof workspace>,
@@ -249,6 +254,87 @@ describe('table figure', () => {
 		const figure = await figureOf(at.ws, sets.id);
 		expect(figure).toMatchObject({ kind: 'session', count: 2 });
 		expect(figure?.kind === 'session' && figure.name).toBe('Push');
+	});
+
+	it('counts a set logged by a form that hides fields', async () => {
+		const at = workspace();
+		const sets = table(
+			at,
+			'Sets',
+			[
+				{ name: 'Date', type: 'date' },
+				{
+					name: 'Workout',
+					type: 'choice',
+					choices: ['Push', 'Pull'].map((name) => ({ name, color: null }))
+				},
+				{ name: 'Exercise', type: 'text' },
+				{ name: 'Set', type: 'number' },
+				{ name: 'kg', type: 'number' },
+				{ name: 'Side', type: 'text' }
+			],
+			[
+				['2026-10-24', 'Pull', 'Row', 1, 60, 'both'],
+				['2026-10-24', 'Pull', 'Row', 2, 60, 'both'],
+				['2026-10-26', 'Push', 'Bench', 1, 82, 'both'],
+				['2026-10-26', 'Push', 'Bench', 2, 82, 'both'],
+				['2026-10-28', 'Push', 'Bench', 1, 85, null]
+			]
+		);
+		const hidden = [sets.fieldIds[5]];
+		apply(at, createView(at.ws, sets.id, { name: 'Log', type: 'entry', config: { hidden } }));
+
+		expect(await figureOf(at.ws, sets.id)).toMatchObject({
+			kind: 'session',
+			name: 'Push',
+			count: 1,
+			sets: true
+		});
+	});
+
+	it('shows the last weigh-in of a day, not their average', async () => {
+		const at = workspace();
+		const weighIns = table(
+			at,
+			'Pesées',
+			[
+				{ name: 'Date', type: 'date' },
+				{ name: 'kg', type: 'number' }
+			],
+			[
+				['2026-10-25', 90],
+				['2026-10-26', 90],
+				['2026-10-27', 90],
+				['2026-10-28', 91],
+				['2026-10-28', 89]
+			]
+		);
+
+		expect(await figureOf(at.ws, weighIns.id)).toMatchObject({ kind: 'value', value: 89 });
+	});
+
+	it('keeps the title of a last row with no rating, and no other figure', async () => {
+		const at = workspace();
+		const shops = table(
+			at,
+			'Restos',
+			[
+				{ name: 'Name', type: 'text' },
+				{ name: 'Seen', type: 'date' },
+				{ name: 'Price', type: 'currency' },
+				{ name: 'Rating', type: 'rating' }
+			],
+			[
+				['Chez A', '2026-10-02', 9, 3],
+				['Chez B', '2026-10-28', 12, null]
+			]
+		);
+
+		expect(await figureOf(at.ws, shops.id)).toMatchObject({
+			kind: 'rating',
+			value: null,
+			title: 'Chez B'
+		});
 	});
 
 	it("reads the last row's rating and title", async () => {

@@ -747,7 +747,7 @@ class TorselApp {
 	}
 
 	/** The ids the filters keep, null without any filter. */
-	private kept(tableId: string, config: FilterConfig): string[] | null {
+	public kept(tableId: string, config: FilterConfig): string[] | null {
 		if ((config.filters ?? []).length === 0) return null;
 		return filteredRows(
 			this.ws,

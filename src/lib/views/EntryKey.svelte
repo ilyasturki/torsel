@@ -3,42 +3,48 @@
 	import { applyWithUndo } from '#lib/client/toast.svelte.ts';
 	import { updateRecord } from '#lib/core/actions.ts';
 	import type { FieldDef, Value } from '#lib/core/model.ts';
+	import { common } from '#lib/i18n/common.ts';
 	import { views as words } from '#lib/i18n/views.ts';
 	import Input from '#lib/ui/Input.svelte';
 	import { nextChoice, swatch } from '#lib/ui/colors.ts';
 	import Icon from '#lib/ui/Icon.svelte';
+	import { FEW, leading } from '#lib/ui/leading.ts';
 	import Select from '#lib/ui/Select.svelte';
 	import { chip, chipOff, chipOn } from '#lib/ui/styles.ts';
 
 	let {
 		field,
 		value,
-		recent,
+		used,
 		onpick
 	}: {
 		field: FieldDef;
 		value: Value;
-		recent: string[];
+		/** The values rows hold, the most used first. */
+		used: string[];
 		onpick: (value: Value) => void;
 	} = $props();
 
-	const MANY = 12;
+	const SEARCHED = 12;
 
+	let all = $state(false);
 	let search = $state('');
 	let adding = $state(false);
 	let fresh = $state('');
 
 	const choices = $derived.by(() => {
-		if (field.choices.length <= MANY) return field.choices;
-		const needle = search.trim().toLowerCase();
-		if (needle !== '') {
+		if (field.choices.length <= FEW) return field.choices;
+		if (all) {
+			const needle = search.trim().toLowerCase();
 			return field.choices.filter((choice) => choice.name.toLowerCase().includes(needle));
 		}
-		const byName = new Map(field.choices.map((choice) => [choice.name, choice]));
-		const names =
-			typeof value === 'string' && !recent.includes(value) ? [value, ...recent] : recent;
-		return names.map((name) => byName.get(name) ?? { name, color: null });
+		return leading(field.choices, used, typeof value === 'string' ? [value] : []);
 	});
+
+	function unfold(on: boolean): void {
+		all = on;
+		search = '';
+	}
 
 	const targets = $derived.by(() => {
 		void app.version;
@@ -62,6 +68,7 @@
 				words.choiceAdded(name)
 			);
 		}
+		unfold(false);
 		onpick(name);
 	}
 
@@ -84,7 +91,7 @@
 <div class="flex min-w-0 flex-col gap-1.5">
 	<span class="text-sm font-medium text-ink-2">{field.name}</span>
 	{#if field.type === 'choice'}
-		{#if field.choices.length > MANY}
+		{#if all && field.choices.length > SEARCHED}
 			<Input
 				bind:value={search}
 				placeholder={words.searchIn(field.name)}
@@ -92,7 +99,9 @@
 			/>
 		{/if}
 		<div
-			class="flex hide-scrollbar gap-1 max-lg:-mx-4 max-lg:overflow-x-auto max-lg:px-4 lg:flex-wrap"
+			class="flex hide-scrollbar gap-1 {all
+				? 'flex-wrap'
+				: 'max-lg:-mx-4 max-lg:overflow-x-auto max-lg:px-4 lg:flex-wrap'}"
 		>
 			{#each choices as choice (choice.name)}
 				{@const on = value === choice.name}
@@ -101,11 +110,24 @@
 					class="{chip} {on ? chipOn : chipOff}"
 					aria-pressed={on}
 					use:reveal={on}
-					onclick={() => onpick(on ? null : choice.name)}
+					onclick={() => {
+						unfold(false);
+						onpick(on ? null : choice.name);
+					}}
 				>
 					<span class="size-mark rounded-box" style={swatch(choice.color)}></span>{choice.name}
 				</button>
 			{/each}
+			{#if field.choices.length > FEW}
+				<button
+					type="button"
+					class="{chip} {all ? chipOn : chipOff}"
+					aria-expanded={all}
+					onclick={() => unfold(!all)}
+				>
+					{common.more}
+				</button>
+			{/if}
 			{#if adding}
 				<form
 					class="shrink-0"

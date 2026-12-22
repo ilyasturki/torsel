@@ -15,6 +15,11 @@
 	const shownAs = (field: FieldDef): FieldDef =>
 		field.type === 'formula' && field.result ? { ...field, type: field.result } : field;
 
+	// A field named by its unit ("kcal", "kg") and given none says it beside its number.
+	const UNIT = /^(k?cal|kj|mg|g|kg|lbs?|mm|cm|m|km|mi|ml|cl|l|min|h|bpm)$/iu;
+	const unitName = (field: FieldDef): string =>
+		field.type === 'number' && !field.unit && UNIT.test(field.name) ? field.name : '';
+
 	/** A figure's number apart from its unit, which is set smaller. */
 	function split(field: FieldDef, value: number, whole = false) {
 		const as = shownAs(field);
@@ -25,8 +30,10 @@
 			whole && as.type === 'currency'
 				? {}
 				: { decimals: as.decimals, grouping: as.grouping !== false };
+		const own = affixes(as);
 		return {
-			...affixes(as),
+			...own,
+			suffix: own.suffix || unitName(as),
 			number: formatNumber(whole && as.type === 'currency' ? Math.round(value) : value, style)
 		};
 	}
@@ -41,13 +48,18 @@
 			case 'session':
 				return { prefix: '', number: formatValue(figure.field, figure.name), suffix: '' };
 			case 'rating':
-				return { prefix: '', number: formatValue(figure.field, figure.value), suffix: '' };
+				return {
+					prefix: '',
+					number: figure.value === null ? '' : formatValue(figure.field, figure.value),
+					suffix: ''
+				};
 		}
 	});
 
 	const sub = $derived.by(() => {
 		if (figure.kind === 'session') {
-			return words.rows(figure.count, formatNumber(figure.count));
+			const word = figure.sets ? words.sets : words.rows;
+			return word(figure.count, formatNumber(figure.count));
 		}
 		if (figure.kind === 'rating') return formatValue(figure.titleField, figure.title);
 		if (figure.kind === 'month') {
@@ -66,7 +78,9 @@
 	const goal = $derived(
 		figure.kind === 'day' && figure.goal !== null
 			? {
-					shown: formatValue(shownAs(figure.field), figure.goal),
+					shown: [formatValue(shownAs(figure.field), figure.goal), unitName(shownAs(figure.field))]
+						.join(' ')
+						.trim(),
 					total: formatValue(shownAs(figure.field), figure.total),
 					scale: Math.max(figure.goal, figure.total)
 				}
@@ -77,15 +91,17 @@
 </script>
 
 <span class="flex min-w-0 flex-col items-end @4xl:items-start">
-	<span class="max-w-full truncate whitespace-nowrap">
-		{#if goal === null && big.prefix}<span class="text-sm text-ink-2">{big.prefix}</span>{/if}
-		<span class="text-figure font-semibold tight">{big.number}</span>
-		{#if goal !== null}
-			<span class="text-sm text-ink-2">/ {goal.shown}</span>
-		{:else if big.suffix}
-			<span class="text-sm text-ink-2">{big.suffix}</span>
-		{/if}
-	</span>
+	{#if big.number !== ''}
+		<span class="max-w-full truncate whitespace-nowrap">
+			{#if goal === null && big.prefix}<span class="text-sm text-ink-2">{big.prefix}</span>{/if}
+			<span class="text-figure font-semibold tight">{big.number}</span>
+			{#if goal !== null}
+				<span class="text-sm text-ink-2">/ {goal.shown}</span>
+			{:else if big.suffix}
+				<span class="text-sm text-ink-2">{big.suffix}</span>
+			{/if}
+		</span>
+	{/if}
 	{#if goal !== null && figure.kind === 'day'}
 		<span
 			class="mt-1.5 flex h-1.5 w-28 gap-px overflow-hidden rounded-box bg-tint-2 @4xl:w-full"

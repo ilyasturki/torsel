@@ -1,3 +1,4 @@
+import { doneRows } from './actions.ts';
 import { sameValue, blank } from './entry.ts';
 import type { FieldDef, Rec, Value } from './model.ts';
 
@@ -147,5 +148,54 @@ export function measures(fields: FieldDef[], rows: Rec[], counter?: FieldDef): F
 			(field.type === 'number' || field.type === 'currency' || field.type === 'duration') &&
 			field.id !== counter?.id &&
 			usualIn(field, rows)
+	);
+}
+
+/** Whether a row was done, judged on what the form's `fields` measure: a planned or skipped one leaves that blank. */
+export function doneBy(fields: FieldDef[], rows: Rec[], counter?: FieldDef): (row: Rec) => boolean {
+	const measured = measures(fields, rows, counter);
+	if (measured.length === 0) return doneRows(fields, rows);
+	return (row) => measured.every((field) => !blank(row.data[field.id]));
+}
+
+/** A field's values, the most used first; among equals, the one seen first in `newest`. */
+export function mostUsed(newest: Rec[], field: FieldDef): string[] {
+	const count = new Map<string, number>();
+	for (const row of newest) {
+		for (const value of [row.data[field.id]].flat()) {
+			if (typeof value === 'string' && value !== '') count.set(value, (count.get(value) ?? 0) + 1);
+		}
+	}
+	return [...count.keys()].toSorted((a, b) => (count.get(b) ?? 0) - (count.get(a) ?? 0));
+}
+
+/** The fields that keep one value from set to set over the last sessions, as a grip does. */
+export function steady(
+	fields: FieldDef[],
+	newest: Rec[],
+	keys: FieldDef[],
+	dayOf: (row: Rec) => string,
+	sessions = 10
+): Set<string> {
+	const days = new Set<string>();
+	const groups = new Map<string, Rec[]>();
+	for (const row of newest) {
+		const day = dayOf(row);
+		days.add(day);
+		if (days.size > sessions) break;
+		const key = JSON.stringify([day, ...keys.map((field) => row.data[field.id] ?? null)]);
+		const held = groups.get(key);
+		if (held === undefined) groups.set(key, [row]);
+		else held.push(row);
+	}
+	const several = [...groups.values()].filter((rows) => rows.length > 1);
+	// Too few groups to tell what never changes.
+	if (several.length < 3) return new Set();
+	const varies = (field: FieldDef): number =>
+		several.filter((rows) =>
+			rows.some((row) => !sameValue(row.data[field.id], rows[0].data[field.id]))
+		).length;
+	return new Set(
+		fields.filter((field) => varies(field) * 10 <= several.length).map((field) => field.id)
 	);
 }

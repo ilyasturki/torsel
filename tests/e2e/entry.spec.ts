@@ -9,7 +9,7 @@ import {
 	insertRows,
 	updateRecord
 } from '../../src/lib/core/actions.ts';
-import { expect, seed, tablePath, test } from './harness.ts';
+import { expect, seed, tablePath, test, viewSettings } from './harness.ts';
 
 const onPhone = (): boolean => test.info().project.name === 'phone';
 const press = (target: Locator): Promise<void> => (onPhone() ? target.tap() : target.click());
@@ -512,4 +512,229 @@ test('a value that cannot be read blocks the row, and a draft outlives a reload'
 	await expect(name).toHaveValue('');
 	await page.reload();
 	await expect(name).toHaveValue('');
+});
+
+const newRow = (page: Page): Locator => page.getByRole('group', { name: 'New row' });
+const top = async (target: Locator): Promise<number> => (await target.boundingBox())?.y ?? 0;
+
+test('the form starts with the name, and a long choice offers its most used and More', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const labels = ['rent', 'food', 'travel', 'health', 'books', 'games', 'gifts', 'bills'];
+	const path = await seed(context.request, (ws, commit) => {
+		const base = createBase(ws, 'Money');
+		commit(base.changes);
+		const spent = createTable(
+			ws,
+			base.id,
+			'Expenses',
+			[
+				{
+					name: 'Category',
+					type: 'choice',
+					choices: labels.map((name) => ({ name, color: null }))
+				},
+				{ name: 'Label', type: 'text' },
+				{ name: 'Amount', type: 'number' }
+			],
+			() => defaultViews(names.en)
+		);
+		commit(spent.changes);
+		const [category, label, amount] = spent.fieldIds;
+		commit(
+			insertRows(
+				ws,
+				spent.id,
+				['bills', 'bills', 'gifts'].map((name, at) => ({
+					[category]: name,
+					[label]: `item ${String(at)}`,
+					[amount]: 10 + at
+				}))
+			).changes
+		);
+		const entry = createView(ws, spent.id, {
+			name: 'Log',
+			type: 'entry',
+			config: { match: [category] }
+		});
+		commit(entry.changes);
+		return tablePath(spent.id, entry.id);
+	});
+	await page.goto(path);
+	const form = newRow(page);
+	const chip = (name: string): Locator => form.getByRole('button', { name, exact: true });
+
+	await expect(chip('bills')).toBeVisible();
+	expect(await top(form.getByRole('combobox', { name: 'Label' }))).toBeLessThan(
+		await top(chip('bills'))
+	);
+	await expect(chip('travel')).toHaveCount(1);
+	await expect(chip('games')).toHaveCount(0);
+
+	await press(chip('More'));
+	await expect(chip('games')).toBeVisible();
+	await press(chip('games'));
+	await expect(chip('games')).toHaveAttribute('aria-pressed', 'true');
+	await expect(chip('health')).toHaveCount(0);
+});
+
+test('a set log folds what nobody changes, and keeps the exercise after leaving', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const path = await seed(context.request, (ws, commit) => {
+		const base = createBase(ws, 'Gym');
+		commit(base.changes);
+		const choices = (list: string[]) => list.map((name) => ({ name, color: null }));
+		const sets = createTable(
+			ws,
+			base.id,
+			'Sets',
+			[
+				{ name: 'Session', type: 'choice', choices: choices(['push']) },
+				{ name: 'Date', type: 'date' },
+				{ name: 'Exercise', type: 'choice', choices: choices(['bench', 'dips']) },
+				{ name: 'Set', type: 'number' },
+				{ name: 'Reps', type: 'number' },
+				{ name: 'Kg', type: 'number' },
+				{ name: 'Grip', type: 'choice', choices: choices(['wide', 'close']) },
+				{ name: 'Done', type: 'check' }
+			],
+			() => defaultViews(names.en)
+		);
+		commit(sets.changes);
+		const [session, date, exercise, count, reps, kg, grip, done] = sets.fieldIds;
+		commit(
+			insertRows(
+				ws,
+				sets.id,
+				['2026-10-13', '2026-10-20', '2026-10-27'].flatMap((day) =>
+					['bench', 'dips'].flatMap((lift) =>
+						[1, 2].map((at) => ({
+							[session]: 'push',
+							[date]: day,
+							[exercise]: lift,
+							[count]: at,
+							[reps]: 8,
+							[kg]: 60 + at,
+							[grip]: 'wide',
+							[done]: true
+						}))
+					)
+				)
+			).changes
+		);
+		const entry = createView(ws, sets.id, {
+			name: 'Log',
+			type: 'entry',
+			config: { match: [session, exercise] }
+		});
+		commit(entry.changes);
+		return tablePath(sets.id, entry.id);
+	});
+	await page.goto(path);
+	const form = newRow(page);
+	const chip = (name: string): Locator => form.getByRole('button', { name, exact: true });
+	const logSet = page.getByRole('button', { name: 'Log set' });
+
+	await expect(chip('More')).toBeVisible();
+	await expect(chip('wide')).toHaveCount(0);
+	await expect(chip('Done')).toHaveCount(0);
+	await press(chip('More'));
+	await expect(chip('wide')).toBeVisible();
+	await expect(chip('Done')).toBeVisible();
+	await press(chip('More'));
+
+	for (const total of [13, 14, 15, 16]) {
+		await press(logSet);
+		await expect(page.getByText(`${String(total)} rows`)).toBeVisible();
+	}
+	await page.reload();
+	await expect(chip('dips')).toHaveAttribute('aria-pressed', 'true');
+	await expect(form.getByText('Set 3', { exact: true })).toBeVisible();
+	const button = await logSet.boundingBox();
+	expect((button?.y ?? 0) + (button?.height ?? 0)).toBeLessThanOrEqual(
+		page.viewportSize()?.height ?? 0
+	);
+});
+
+test('a form left open past midnight counts the new day', async ({ page, context, account }) => {
+	void account;
+	const night = new Date();
+	night.setHours(23, 59, 0, 0);
+	const { path } = await seedFood(context.request);
+	await page.clock.install({ time: night });
+	await page.goto(path);
+	const total = page.getByTestId('entry-total').locator('b');
+	const soup = plan(page).getByRole('listitem').filter({ hasText: 'Soup' });
+	await expect(total).toHaveText('200');
+	await expect(soup).toContainText('Today');
+
+	await page.clock.fastForward('02:00');
+	await expect(total).toHaveText('0');
+	await expect(soup).not.toContainText('Today');
+});
+
+test('on a phone, the row just added shows without scrolling, clear of the toast', async ({
+	page,
+	context,
+	account
+}) => {
+	test.skip(!onPhone(), 'a desk has the history beside the form');
+	void account;
+	const { path } = await seedFood(context.request);
+	await page.goto(path);
+	await page.getByRole('combobox', { name: 'Name' }).fill('Salad');
+	await box(page, 'kcal').fill('450');
+	await press(page.getByRole('button', { name: 'Add', exact: true }));
+
+	const row = await plan(page).getByRole('listitem').filter({ hasText: 'Salad' }).boundingBox();
+	const toast = await page.getByRole('status').filter({ hasText: 'Row added' }).boundingBox();
+	expect((row?.y ?? 0) + (row?.height ?? 0)).toBeLessThanOrEqual(toast?.y ?? 0);
+});
+
+test('an entry view saved without its photo field adds it in one tap', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const path = await seed(context.request, (ws, commit) => {
+		const base = createBase(ws, 'Food');
+		commit(base.changes);
+		const places = createTable(
+			ws,
+			base.id,
+			'Places',
+			[
+				{ name: 'Name', type: 'text' },
+				{ name: 'Photo', type: 'image' }
+			],
+			() => defaultViews(names.en)
+		);
+		commit(places.changes);
+		const entry = createView(ws, places.id, {
+			name: 'Log',
+			type: 'entry',
+			config: { fields: [places.fieldIds[0]] }
+		});
+		commit(entry.changes);
+		return tablePath(places.id, entry.id);
+	});
+	await page.goto(path);
+	const photo = newRow(page).getByRole('group', { name: 'Photo' });
+	await expect(page.getByRole('combobox', { name: 'Name' })).toBeVisible();
+	await expect(photo).toHaveCount(0);
+
+	await viewSettings(page);
+	const settings = page.getByRole('dialog', { name: 'View settings' });
+	await press(settings.getByRole('button', { name: 'Add photo fields' }));
+	await expect(settings.getByRole('button', { name: 'Add photo fields' })).toHaveCount(0);
+	await page.keyboard.press('Escape');
+	await expect(photo).toBeVisible();
 });

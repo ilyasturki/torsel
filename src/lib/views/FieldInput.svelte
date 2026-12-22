@@ -33,6 +33,7 @@
 		value = $bindable(),
 		computed = null,
 		id,
+		used,
 		onimages,
 		onfound
 	}: {
@@ -40,6 +41,8 @@
 		value?: Value;
 		computed?: Value;
 		id?: string;
+		/** A multi-choice's values, the most used first: given, only the leading ones show. */
+		used?: string[];
 		onimages?: (added: ImageRef[], shown: boolean) => void;
 		/** Given where a picked outside suggestion fills the row; without it the box suggests nothing. */
 		onfound?: (found: Found) => void;
@@ -115,6 +118,7 @@
 		value={Array.isArray(value) ? value.filter((name) => typeof name === 'string') : []}
 		onchange={(names) => (value = names.length === 0 ? null : names)}
 		oncreate={addChoice}
+		{used}
 	/>
 {:else if field.type === 'check'}
 	<Checkbox {id} checked={value === true} onchange={() => (value = value !== true)} />

@@ -5,9 +5,9 @@
 	import { lastTable } from '#lib/client/place.ts';
 	import { me } from '#lib/client/session.svelte.ts';
 	import { isTyping, logTo, shell, startTable } from '#lib/client/shell.svelte.ts';
+	import { currentDay } from '#lib/client/today.svelte.ts';
 	import { lastLogged, tableFigure } from '#lib/core/figure.ts';
 	import { signInPath } from '#lib/core/return-path.ts';
-	import { todayIso } from '#lib/core/values.ts';
 	import { home as words } from '#lib/i18n/home.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Empty from '#lib/ui/Empty.svelte';
@@ -19,7 +19,7 @@
 	const left = lastTable();
 	const inApp = import.meta.env.APP_BUILD;
 
-	let today = $state(todayIso());
+	const today = $derived(currentDay());
 
 	const bases = $derived.by(() => {
 		void app.version;
@@ -30,6 +30,7 @@
 				adds: app.canAddRows(table.id),
 				figure: tableFigure(app.ws, table.id, {
 					chart: (config) => app.chart(table.id, config),
+					kept: (config) => app.kept(table.id, config),
 					computed: () => app.computed(table.id),
 					today
 				})
@@ -64,8 +65,6 @@
 	// A new table's line pushes the others along: the second click of a double-click on New table lands here.
 	const twice = (event: MouseEvent): boolean => event.detail > 1;
 </script>
-
-<svelte:document onvisibilitychange={() => (today = todayIso())} />
 
 <div class="@container flex min-h-full flex-col">
 	{#if filled.length === 0}

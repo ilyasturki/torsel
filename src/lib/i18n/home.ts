@@ -3,6 +3,7 @@ import { area } from './runtime.ts';
 
 const en = {
 	rows: (count: number, shown: string) => (count === 1 ? `${shown} row` : `${shown} rows`),
+	sets: (count: number, shown: string) => (count === 1 ? `${shown} set` : `${shown} sets`),
 	baseDeleted: (name: string) => `Base "${name}" deleted`,
 	noTables: 'No tables yet. Drop a CSV here or paste cells.',
 	noTablesApp: 'No tables yet.',
@@ -53,6 +54,7 @@ const en = {
 
 const fr: typeof en = {
 	rows: (count, shown) => plural('fr', count, { one: `${shown} ligne`, other: `${shown} lignes` }),
+	sets: (count, shown) => plural('fr', count, { one: `${shown} série`, other: `${shown} séries` }),
 	baseDeleted: (name) => `Base « ${name} » supprimée`,
 	noTables: 'Aucune table. Dépose un CSV ici ou colle des cellules.',
 	noTablesApp: 'Aucune table.',

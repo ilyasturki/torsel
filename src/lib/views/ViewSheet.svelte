@@ -112,6 +112,22 @@
 			(field) => field.type === 'choice' || field.type === 'link' || field.type === 'text'
 		)
 	);
+	// A view saved before its form took photos is never rewritten by itself: one tap adds them.
+	const missingPhotos = $derived(
+		fillable
+			.filter((field) => field.type === 'image' && !fillIn.includes(field.id))
+			.map((field) => field.id)
+	);
+
+	function addPhotos(): void {
+		edit((next) => {
+			if (next.fields === undefined) {
+				next.hidden = next.hidden?.filter((id) => !missingPhotos.includes(id));
+			} else {
+				next.fields = [...next.fields, ...missingPhotos];
+			}
+		});
+	}
 	const fallbackMatch = $derived.by(() => {
 		void app.version;
 		return defaultMatch(entryFields(fields, config), app.ws.rows(tableId));
@@ -222,6 +238,11 @@
 		{:else if type === 'entry'}
 			<fieldset class="flex flex-col gap-1">
 				<legend class={legend}>{words.fieldsToFill}</legend>
+				{#if missingPhotos.length > 0}
+					<Button class="self-start" onclick={addPhotos}>
+						<Icon name="plus" />{words.addPhotoFields}
+					</Button>
+				{/if}
 				{#each fillable as field (field.id)}
 					<label class="flex min-h-control items-center gap-2">
 						<Checkbox

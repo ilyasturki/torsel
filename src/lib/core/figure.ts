@@ -1,5 +1,7 @@
-import { chartSetup, doneRows } from './actions.ts';
+import { chartSetup, defaultMatch, entryFields } from './actions.ts';
 import { type ChartData, stale } from './chart.ts';
+import { blank } from './entry.ts';
+import { counterField, doneBy } from './form.ts';
 import type { ChartConfig, FieldDef, FilterConfig, Rec, TableDef, Value } from './model.ts';
 import { isDated } from './model.ts';
 import { pad } from './values.ts';
@@ -30,11 +32,13 @@ export type Figure =
 			history: Point[];
 	  }
 	| { kind: 'month'; field: FieldDef; month: string; total: number }
-	| { kind: 'session'; field: FieldDef; name: Value; count: number }
-	| { kind: 'rating'; field: FieldDef; value: number; titleField: FieldDef; title: Value };
+	| { kind: 'session'; field: FieldDef; name: Value; count: number; sets: boolean }
+	| { kind: 'rating'; field: FieldDef; value: number | null; titleField: FieldDef; title: Value };
 
 export type Read = {
 	chart: (config: ChartConfig & FilterConfig) => ChartData | null;
+	/** The ids the filters leave, null when there are none. */
+	kept: (config: FilterConfig) => readonly string[] | null;
 	computed: () => ReadonlyMap<string, Readonly<Record<string, unknown>>>;
 	today: string;
 };
@@ -140,17 +144,36 @@ export function tableFigure(ws: Workspace, tableId: string, read: Read): Figure 
 					color: null,
 					rolling: null
 				})?.points ?? []);
-	const series = (agg: 'sum' | 'avg'): Point[] =>
-		chart(agg, 'day').map((point) => ({ day: point.x, y: point.y }));
+	const amounts = (): ((row: Rec) => unknown) => {
+		if (y?.type !== 'formula') return (row) => row.data[y?.id ?? ''];
+		const computed = read.computed();
+		return (row) => computed.get(row.id)?.[y.id];
+	};
+
+	/** Each day's last number, as typed: two weigh-ins are never averaged. */
+	const readings = (): Point[] => {
+		if (date === undefined || y === undefined) return [];
+		const kept = read.kept(config as ChartConfig & FilterConfig);
+		const passes = kept === null ? null : new Set(kept);
+		const amountOf = amounts();
+		const at = (row: Rec): string => String(row.data[date.id]);
+		return [...byDay.keys()].sort().flatMap((day) => {
+			const value = (byDay.get(day) ?? [])
+				.filter((row) => passes === null || passes.has(row.id))
+				.toSorted((a, b) => at(a).localeCompare(at(b)) || createdAt(a) - createdAt(b))
+				.map(amountOf)
+				.findLast((each) => typeof each === 'number');
+			return value === undefined ? [] : [{ day, y: value }];
+		});
+	};
 
 	const dayFigure = (against: number | null): Figure | null => {
 		if (date === undefined || y === undefined) return null;
-		const totals = new Map(series('sum').map((point) => [point.day, point.y]));
+		const totals = new Map(chart('sum', 'day').map((point) => [point.x, point.y]));
 		const day = against !== null || totals.has(read.today) ? read.today : [...totals.keys()].at(-1);
 		if (day === undefined || totals.size === 0) return null;
-		const computed = y.type === 'formula' ? read.computed() : null;
 		const parts = (byDay.get(day) ?? [])
-			.map((row) => (computed === null ? row.data[y.id] : computed.get(row.id)?.[y.id]))
+			.map(amounts())
 			.filter((value) => typeof value === 'number');
 		return {
 			kind: 'day',
@@ -172,11 +195,14 @@ export function tableFigure(ws: Workspace, tableId: string, read: Read): Figure 
 
 	const rating = fields.find((field) => field.type === 'rating');
 	const titleField = ws.primaryField(tableId);
-	if (rating !== undefined && titleField !== undefined) {
+	// A table that rates stays one: a last row not rated yet drops the figure, not the title.
+	const rates = rating !== undefined && rows.some((row) => typeof row.data[rating.id] === 'number');
+	if (rates && titleField !== undefined) {
 		const row = lastRows.at(-1);
-		const value = row?.data[rating.id];
-		if (typeof value === 'number') {
-			const title = row?.data[titleField.id] ?? null;
+		const rated = row?.data[rating.id];
+		const value = typeof rated === 'number' ? rated : null;
+		const title = row?.data[titleField.id] ?? null;
+		if (value !== null || !blank(title)) {
 			return { kind: 'rating', field: rating, value, titleField, title };
 		}
 	}
@@ -191,8 +217,17 @@ export function tableFigure(ws: Workspace, tableId: string, read: Read): Figure 
 	}
 
 	if (several) {
+		const form = ws.views(tableId).find((view) => view.type === 'entry');
+		const asked = entryFields(fields, form?.config ?? {});
+		const match = form?.config.match ?? defaultMatch(asked, rows);
+		const counter = counterField(
+			asked.filter((field) => !match.includes(field.id)),
+			asked.filter((field) => match.slice(match.length > 1 ? 1 : 0).includes(field.id)),
+			rows,
+			(row) => (date === undefined ? '' : dayOf(row.data[date.id]))
+		);
 		// Rows planned ahead or skipped are no part of the session done.
-		const done = doneRows(fields, rows);
+		const done = doneBy(asked, rows, counter);
 		const last = [...byDay.keys()]
 			.sort()
 			.reverse()
@@ -201,14 +236,14 @@ export function tableFigure(ws: Workspace, tableId: string, read: Read): Figure 
 		const field = sessionField(fields, [...byDay.values()]);
 		const name = field === undefined ? null : (last?.[0].data[field.id] ?? null);
 		if (last !== undefined && field !== undefined && name !== null && name !== '') {
-			return { kind: 'session', field, name, count: last.length };
+			return { kind: 'session', field, name, count: last.length, sets: counter !== undefined };
 		}
 	}
 
 	if (adds && set === 'sum' && daily) return dayFigure(null);
 	if (several) return null;
 
-	const history = series('avg');
+	const history = readings();
 	const last = history.at(-1);
 	if (y === undefined || last === undefined) return null;
 	const from = shiftDay(last.day, -30);

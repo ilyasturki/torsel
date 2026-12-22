@@ -14,22 +14,20 @@
 	import { choiceChanges, pickedValues } from '#lib/client/picked.ts';
 	import { loggedThrough } from '#lib/client/place.ts';
 	import { showToast } from '#lib/client/toast.svelte.ts';
-	import {
-		chartSetup,
-		defaultMatch,
-		doneRows,
-		entryFields,
-		insertRows
-	} from '#lib/core/actions.ts';
+	import { currentDay } from '#lib/client/today.svelte.ts';
+	import { chartSetup, defaultMatch, entryFields, insertRows } from '#lib/core/actions.ts';
 	import { blank, entryPlan, nextLine, sameValue } from '#lib/core/entry.ts';
 	import type { Plan, PlanLine } from '#lib/core/entry.ts';
 	import {
 		counterField,
 		described,
+		doneBy,
 		formOrder,
 		lastLike,
 		measures,
+		mostUsed,
 		nextCount,
+		steady,
 		stepOf,
 		suggest,
 		titleOf
@@ -41,6 +39,7 @@
 	import { createdAt } from '#lib/core/workspace.ts';
 	import { grid as gridWords } from '#lib/i18n/grid.ts';
 	import { table as tableWords } from '#lib/i18n/table.ts';
+	import { common } from '#lib/i18n/common.ts';
 	import { views as words } from '#lib/i18n/views.ts';
 	import Input from '#lib/ui/Input.svelte';
 	import Rows from '#lib/ui/Rows.svelte';
@@ -68,7 +67,6 @@
 
 	let { tableId, view }: { tableId: string; view: ViewDef } = $props();
 
-	const MANY = 12;
 	const PAGE = 20;
 	const FREE = 'free';
 	const BOXES = ':is(input,textarea)';
@@ -108,7 +106,7 @@
 		fields.filter((field) => !keyIds.has(field.id) && field.id !== dateField?.id)
 	);
 
-	const today = todayIso();
+	const today = $derived(currentDay());
 
 	function dayOf(row: Rec): string {
 		const value = dateField === undefined ? undefined : row.data[dateField.id];
@@ -124,10 +122,7 @@
 	const counter = $derived(counterField(others, items, logged, dayOf));
 	const title = $derived(titleOf(others, logged));
 	const measured = $derived(measures(others, logged, counter));
-	const done = $derived.by(() => {
-		if (measured.length === 0) return doneRows(others, ordered);
-		return (row: Rec): boolean => measured.every((field) => !blank(row.data[field.id]));
-	});
+	const done = $derived(doneBy(others, ordered, counter));
 
 	let edits = $state<Record<string, Value>>({});
 	let texts = $state<Record<string, string>>({});
@@ -139,6 +134,7 @@
 	let left = $state<Record<string, boolean>>({});
 	let showAll = $state(false);
 	let limit = $state(PAGE);
+	let unfolded = $state(false);
 	let flashed = $state<string | null>(null);
 	let rowOpen = $state(false);
 	let rowId = $state<string | null>(null);
@@ -199,11 +195,25 @@
 		return open ?? nextLine(plan);
 	});
 
+	// A log of sets: the keys are what is being done, and the numbers are what it measures.
+	const sets = $derived(plan !== null || counter !== undefined);
+
+	// The exercise under way, read from today's rows so that leaving the screen does not lose it.
+	const current = $derived.by((): Rec | undefined => {
+		if (!sets || line !== undefined) return undefined;
+		return ordered.find(
+			(row) =>
+				dayOf(row) === today &&
+				done(row) &&
+				(grouping === undefined || sameValue(row.data[grouping.id], groupValue))
+		);
+	});
+
 	function keyValue(field: FieldDef): Value {
 		if (field.id === grouping?.id) return groupValue;
 		if (field.id in edits) return edits[field.id] ?? null;
 		if (line?.planned != null) return line.planned.data[field.id] ?? null;
-		return sticky[field.id] ?? null;
+		return sticky[field.id] ?? current?.data[field.id] ?? null;
 	}
 
 	const picked = $derived(
@@ -246,16 +256,35 @@
 		return nextCount(counter, same);
 	});
 
-	// A log of sets: the keys are what is being done, and the numbers are what it measures.
-	const sets = $derived(plan !== null || counter !== undefined);
+	// A named thing leads with its name, its keys where the view puts them; sets lead with the keys.
+	const headed = $derived(title !== undefined && !sets);
+
+	// What nobody changes from set to set waits under "More".
+	const folded = $derived.by((): Set<string> => {
+		if (!sets) return new Set();
+		const rest = others.filter(
+			(field) =>
+				field.id !== counter?.id &&
+				field.id !== title?.id &&
+				field.type !== 'image' &&
+				!measured.includes(field)
+		);
+		return steady(rest, ordered, keys, dayOf);
+	});
+	const unfoldedOnly = (field: FieldDef): boolean =>
+		unfolded || !folded.has(field.id) || field.id in edits || field.id in texts;
+	const offered = $derived(others.filter(unfoldedOnly));
 
 	const choicesCarried = $derived(
-		others.filter(
+		offered.filter(
 			(field) => (field.type === 'choice' || field.type === 'check') && !blank(carried(field))
 		)
 	);
 	const inputs = $derived(
-		formOrder(others, title).filter(
+		formOrder(
+			headed ? fields.filter((field) => field.id !== dateField?.id) : offered,
+			title
+		).filter(
 			(field) =>
 				field.id !== counter?.id &&
 				field.type !== 'image' &&
@@ -264,9 +293,9 @@
 				!choicesCarried.includes(field)
 		)
 	);
-	const notes = $derived(others.filter((field) => field.type === 'longtext'));
+	const notes = $derived(offered.filter((field) => field.type === 'longtext'));
 	const pictures = $derived(others.filter((field) => field.type === 'image'));
-	const checks = $derived(others.filter((field) => field.type === 'check'));
+	const checks = $derived(offered.filter((field) => field.type === 'check'));
 
 	/** Numbers that follow each other share a row, two by two. */
 	const rows = $derived.by(() => {
@@ -420,7 +449,9 @@
 		all.filter((field) => field.id in filled && !fields.some((other) => other.id === field.id))
 	);
 
-	const stamp = (field: FieldDef): string => (field.type === 'datetime' ? nowIso() : todayIso());
+	// The default argument reads `today`, so a shown date turns over at midnight.
+	const stamp = (field: FieldDef, day: string = today): string =>
+		field.type === 'datetime' ? nowIso() : day;
 
 	const ready = $derived.by(() => {
 		if (invalid.length > 0) return false;
@@ -459,7 +490,9 @@
 		if (same === lastAdded.row && Date.now() - lastAdded.at < 500) return;
 		lastAdded = { at: Date.now(), row: same };
 
-		if (dateField !== undefined) put(dateField.id, edits[dateField.id] ?? stamp(dateField));
+		if (dateField !== undefined) {
+			put(dateField.id, edits[dateField.id] ?? stamp(dateField, todayIso()));
+		}
 		const { changes, ids } = insertRows(app.ws, tableId, [row]);
 		const group = app.apply([...choiceChanges(app.ws, row), ...changes], tableWords.rowAdded);
 		if (picking !== null && row[picking.field.id] === picking.found.title) {
@@ -530,14 +563,13 @@
 		rowOpen = true;
 	}
 
-	function recentOf(field: FieldDef): string[] {
-		const seen = new Set<string>();
-		for (const row of [...ordered.filter(done), ...ordered]) {
-			const value = row.data[field.id];
-			if (typeof value === 'string') seen.add(value);
-			if (seen.size >= MANY) break;
-		}
-		return [...seen];
+	/** Within the picked session where it has rows: its exercises, not every one. */
+	function usedOf(field: FieldDef): string[] {
+		const within =
+			grouping === undefined || field.id === grouping.id || blank(groupValue)
+				? []
+				: ordered.filter((row) => sameValue(row.data[grouping.id], groupValue));
+		return mostUsed(within.length > 0 ? within : ordered, field);
 	}
 
 	function listedDay(day: string): string {
@@ -675,10 +707,21 @@
 	{/if}
 {/snippet}
 
+{#snippet key(field: FieldDef)}
+	<EntryKey
+		{field}
+		value={keyValue(field)}
+		used={usedOf(field)}
+		onpick={(next) => pickKey(field, next)}
+	/>
+{/snippet}
+
 {#snippet control(field: FieldDef)}
 	{@const value = shown(field)}
 	<div class="flex min-w-0 flex-col gap-1">
-		{#if STEPPED.has(field.type)}
+		{#if keyIds.has(field.id)}
+			{@render key(field)}
+		{:else if STEPPED.has(field.type)}
 			{@const hint = placeholderOf(field)}
 			<span class="flex min-w-0 items-baseline justify-between gap-2 text-sm">
 				<label for="entry-{field.id}" class="truncate text-ink-3">{field.name}</label>
@@ -736,7 +779,7 @@
 				</div>
 			{/if}
 		{:else if field.type === 'choice'}
-			<EntryKey {field} {value} recent={recentOf(field)} onpick={(next) => set(field, next)} />
+			<EntryKey {field} {value} used={usedOf(field)} onpick={(next) => set(field, next)} />
 		{:else if field.type === 'url' || field.type === 'email' || field.type === 'phone'}
 			{@render label(field)}
 			<Input
@@ -754,6 +797,7 @@
 			<FieldInput
 				id="entry-{field.id}"
 				{field}
+				used={field.type === 'choices' ? usedOf(field) : undefined}
 				bind:value={() => shown(field), (next) => set(field, next ?? null)}
 			/>
 		{/if}
@@ -825,37 +869,29 @@
 					aria-label={words.newRow}
 					{onkeydown}
 				>
-					{#if grouping !== undefined}
-						<EntryKey
-							field={grouping}
-							value={groupValue}
-							recent={recentOf(grouping)}
-							onpick={(next) => pickKey(grouping, next)}
-						/>
-					{/if}
+					{#if !headed}
+						{#if grouping !== undefined}
+							{@render key(grouping)}
+						{/if}
 
-					{#if line?.planned != null}
-						<div class="flex items-baseline justify-between gap-2">
-							<h3 class="flex min-w-0 gap-2 truncate text-lg font-semibold">
-								{#each items as field (field.id)}
-									{@render named(field, line.planned.data[field.id])}
-								{/each}
-							</h3>
-							{#if counter !== undefined}
-								<span class="shrink-0 text-ink-3">{counter.name} {count}</span>
+						{#if line?.planned != null}
+							<div class="flex items-baseline justify-between gap-2">
+								<h3 class="flex min-w-0 gap-2 truncate text-lg font-semibold">
+									{#each items as field (field.id)}
+										{@render named(field, line.planned.data[field.id])}
+									{/each}
+								</h3>
+								{#if counter !== undefined}
+									<span class="shrink-0 text-ink-3">{counter.name} {count}</span>
+								{/if}
+							</div>
+						{:else}
+							{#each items as field (field.id)}
+								{@render key(field)}
+							{/each}
+							{#if counter !== undefined && picked.length === keys.length}
+								<p class="text-ink-3">{counter.name} {count}</p>
 							{/if}
-						</div>
-					{:else}
-						{#each items as field (field.id)}
-							<EntryKey
-								{field}
-								value={keyValue(field)}
-								recent={recentOf(field)}
-								onpick={(next) => pickKey(field, next)}
-							/>
-						{/each}
-						{#if counter !== undefined && picked.length === keys.length}
-							<p class="text-ink-3">{counter.name} {count}</p>
 						{/if}
 					{/if}
 
@@ -883,7 +919,7 @@
 						{/if}
 					{/each}
 
-					{#if pictures.length + notes.length + checks.length + choicesCarried.length > 0 || dateField !== undefined}
+					{#if pictures.length + notes.length + checks.length + choicesCarried.length + folded.size > 0 || dateField !== undefined}
 						<div class="flex flex-wrap items-start gap-1.5">
 							{#each pictures as field (field.id)}
 								<ImageInput
@@ -939,6 +975,16 @@
 									{/each}
 								</Menu>
 							{/each}
+							{#if folded.size > 0}
+								<button
+									type="button"
+									class="{chip} {unfolded ? chipOn : chipOff}"
+									aria-expanded={unfolded}
+									onclick={() => (unfolded = !unfolded)}
+								>
+									{common.more}
+								</button>
+							{/if}
 							{#if dateField !== undefined}
 								{@const day = dateField}
 								<DateInput
