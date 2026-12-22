@@ -166,7 +166,7 @@ test('a tick, a searched link and a new row’s photo are saved from the sheet',
 		name: 'sock.png',
 		mimeType: 'image/png',
 		buffer: Buffer.from(
-			'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWmIsgAAAABJRU5ErkJggg==',
+			'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
 			'base64'
 		)
 	});
