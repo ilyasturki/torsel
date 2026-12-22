@@ -47,6 +47,10 @@ A chart draws a count, sum or average by day, week or month, with a rolling aver
   <img src="docs/screenshots/chart-light.webp" alt="A line chart of body weight over ten weeks with a goal">
 </picture>
 
+## Share a table
+
+Invite someone by email to one table, to view it or to edit its rows. Nothing else in your account is shared.
+
 ## Talk to it from Claude
 
 Claude, ChatGPT or any other MCP client can read and write your tables. Each change appears in Torsel as a card, with Undo.

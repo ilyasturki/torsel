@@ -47,12 +47,12 @@
 	aria-labelledby="landing-keep"
 	data-testid="posters"
 >
-	<h2
-		id="landing-keep"
-		class="px-3 text-h2 leading-tight font-semibold tighter text-balance lg:px-5"
-	>
-		{t.keepTitle}
-	</h2>
+	<div class="grid gap-3 px-3 lg:px-5">
+		<h2 id="landing-keep" class="text-h2 leading-tight font-semibold tighter text-balance">
+			{t.keepTitle}
+		</h2>
+		<p class="text-lg font-medium text-balance text-ink-2">{t.keepLead}</p>
+	</div>
 	<div class="grid grid-cols-1 gap-2 max-lg:gap-1.5 lg:grid-cols-3">
 		{#each samples.posterList as poster (poster.id)}
 			{@const placed = samples.posters?.[poster.id]}

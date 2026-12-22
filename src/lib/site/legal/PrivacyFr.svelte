@@ -78,7 +78,8 @@
 
 <LegalSection title="E-mail et Google">
 	<p>
-		Les liens et codes de connexion passent par Brevo, qui reçoit ton adresse e-mail et le message.
+		Les liens et codes de connexion, et les invitations à une table partagée, passent par Brevo, qui
+		reçoit l’adresse du destinataire et le message.
 	</p>
 	<p>
 		Si tu choisis de te connecter avec Google, Google transmet à Torsel ton adresse e-mail et le
@@ -104,6 +105,22 @@
 		appareil. Une clé que tu donnes pour cette adresse est chiffrée sur le serveur et ne sert que
 		pour elle. Elle ne s’affiche plus jamais, et elle est supprimée quand tu arrêtes de synchroniser
 		la table ou supprimes ton compte.
+	</p>
+</LegalSection>
+
+<LegalSection title="Tables partagées">
+	<p>
+		Quand tu partages une table avec une adresse e-mail, le compte qui prouve que cette adresse est
+		à lui voit les champs, les vues, les lignes et les images de la table, ainsi que ton adresse
+		e-mail. Il peut modifier les lignes si tu le permets. L’e-mail d’invitation donne ton adresse et
+		le nom de la table. Le serveur garde l’adresse invitée jusqu’à ce que tu la retires de la table
+		ou que tu supprimes ton compte. Ce que cette personne copie ailleurs, ou fait lire à son
+		assistant ou à son client MCP, ne dépend plus de toi.
+	</p>
+	<p>
+		Quand tu retires quelqu’un, la table quitte ses appareils à leur prochaine synchronisation.
+		Quand tu supprimes une ligne d’une table partagée avec toi, son propriétaire voit ton adresse
+		e-mail à côté.
 	</p>
 </LegalSection>
 

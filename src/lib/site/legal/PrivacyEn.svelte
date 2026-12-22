@@ -73,8 +73,8 @@
 
 <LegalSection title="Email and Google">
 	<p>
-		Sign-in links and codes are sent through Brevo, which receives your email address and the
-		message.
+		Sign-in links and codes, and invitations to a shared table, are sent through Brevo, which
+		receives the address they go to and the message.
 	</p>
 	<p>
 		If you choose to sign in with Google, Google tells Torsel your email address and that it is
@@ -98,6 +98,20 @@
 		the schedule you choose. The site you link sees Torsel’s server, never your device. A key you
 		give for that address is stored encrypted on the server and used for that address alone. It is
 		never shown again, and it is deleted when you stop syncing the table or delete your account.
+	</p>
+</LegalSection>
+
+<LegalSection title="Shared tables">
+	<p>
+		When you share a table with an email address, the account that proves it owns that address can
+		see the table's fields, views, rows and images, and your email address. It can change the rows
+		if you allow it. The email that invites this person names you and the table. The server keeps
+		the invited address until you remove it from the table or delete your account. What this person
+		copies elsewhere, or has their assistant or MCP client read, is out of your hands.
+	</p>
+	<p>
+		Removing someone takes the table off their devices the next time they sync. When you delete a
+		row of a table shared with you, its owner sees your email address beside it.
 	</p>
 </LegalSection>
 

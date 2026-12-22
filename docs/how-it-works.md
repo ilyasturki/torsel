@@ -21,7 +21,17 @@ SQLite runs as WebAssembly on every device and on the server, so a formula gives
 
 A text field can suggest real things as you type a name, the pick filling other fields: places from OpenStreetMap, foods from Ciqual and Open Food Facts, books from Open Library, films from Wikidata.
 
-## Sharing a view
+## Sharing a table
+
+Share, in a table's menu, invites people by email, each to view the table or to edit its rows. The table shows on their home under the owner's name and works offline there like their own; an address without an account finds it once it signs up. The rows stay in the owner's account and its images count on the owner's storage.
+
+- Only the owner changes the table, its fields and its views. A guest's sorts, filters and column widths stay on their device.
+- A guest's assistant and MCP clients reach the table with the guest's rights.
+- Rows deleted by a guest are listed in the owner's Settings, with who deleted them.
+- Removing someone takes the table off their devices at their next sync. A guest can also leave it, from the table's menu.
+- A table with link fields, or a formula reading another table, can't be shared yet.
+
+## Publishing a view
 
 Publish to web, in a view's menu, makes a read-only link to a Grid, List or Chart, at `/v/<token>`. The server sends only what the view shows: the rows its filters keep and the fields it doesn't hide, formulas and chart figures already computed, fresh ids, and only the images the view names. The page asks search engines not to index it. Unpublish ends the link; the owner can copy it again until then.
 

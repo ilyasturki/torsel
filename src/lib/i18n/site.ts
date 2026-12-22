@@ -25,6 +25,7 @@ const en = {
 	tryLead:
 		'This is Torsel on sample tables. Edit a cell, ask for a chart. Nothing leaves your browser.',
 	keepTitle: 'One table for each thing you keep track of.',
+	keepLead: 'Keeping one with someone? Invite them by email.',
 	weighIns: (count: number) => (count === 1 ? '1 weigh-in' : `${count} weigh-ins`),
 	sets: (count: number) => (count === 1 ? '1 set' : `${count} sets`),
 	movies: (count: number) => (count === 1 ? '1 movie' : `${count} movies`),
@@ -79,6 +80,7 @@ const fr: typeof en = {
 	tryLead:
 		'Voici Torsel, sur des tables d’exemple. Modifie une cellule, demande un graphique. Rien ne sort de ton navigateur.',
 	keepTitle: 'Une table pour chaque chose que tu notes.',
+	keepLead: 'Tu en tiens une à plusieurs ? Invite les autres par email.',
 	weighIns: (count) => plural('fr', count, { one: '# pesée', other: '# pesées' }),
 	sets: (count) => plural('fr', count, { one: '# série', other: '# séries' }),
 	movies: (count) => plural('fr', count, { one: '# film', other: '# films' }),
