@@ -8,8 +8,10 @@
 	import type { ThreadAction } from '#lib/core/thread.ts';
 	import { changes as words } from '#lib/i18n/changes.ts';
 	import { common } from '#lib/i18n/common.ts';
+	import { defaultViewName } from '#lib/i18n/names.ts';
 	import { lookup as lookupWords } from '#lib/i18n/lookup.ts';
 	import { rules as ruleWords } from '#lib/i18n/rules.ts';
+	import { inLocale } from '#lib/client/summaries.ts';
 	import { isDataColor } from '#lib/ui/colors.ts';
 
 	import CellValue from './CellValue.svelte';
@@ -32,6 +34,7 @@
 	});
 
 	const undone = $derived(action.status === 'undone');
+	const summary = $derived(inLocale(action.summary));
 
 	const sign = $derived(
 		diff.gone.length > 0 || diff.tables.some((table) => table.removed.length > 0)
@@ -88,6 +91,9 @@
 	function shownText(value: Shown): string {
 		if (typeof value === 'string') return value;
 		if ('none' in value) return words.none;
+		if ('word' in value) return words.word(value.word);
+		if ('flag' in value) return value.flag ? words.yes : words.no;
+		if ('fill' in value) return words.filled(value.fill.prompt, value.fill.web, value.fill.auto);
 		if ('sort' in value)
 			return value.sort.map((key) => words.sorted(key.field, key.ascending)).join(', ');
 		if ('conditions' in value) return value.conditions.map(phraseText).join(', ');
@@ -111,6 +117,11 @@
 
 	function colorName(color: string): string {
 		return isDataColor(color) ? ruleWords.colorNames[color] : color;
+	}
+
+	// A view still called by its default name reads in the current language, as its tab does.
+	function nameOf(item: { kind: string; name: string }): string {
+		return item.kind === 'view' ? defaultViewName(item.name) : item.name;
 	}
 
 	function noteText(note: Note): string {
@@ -216,7 +227,7 @@
 			{sign === 'added' ? '+' : sign === 'removed' ? '−' : '~'}
 		</span>
 		<span class="min-w-0 flex-1 truncate font-medium {undone ? 'line-through' : ''}">
-			{action.summary}
+			{summary}
 		</span>
 		{#if link !== null && onshow !== undefined}
 			<button
@@ -245,7 +256,7 @@
 			<button
 				type="button"
 				class="inline-flex h-control items-center px-1 text-sm text-ink-2 underline hover:text-ink"
-				aria-label={words.undoChange(action.summary)}
+				aria-label={words.undoChange(summary)}
 				onclick={() => undoChange(action)}
 			>
 				{common.undo}
@@ -254,7 +265,7 @@
 			<button
 				type="button"
 				class="inline-flex h-control items-center px-1 text-sm text-ink-2 underline hover:text-ink"
-				aria-label={words.redoChange(action.summary)}
+				aria-label={words.redoChange(summary)}
 				onclick={() => redoChange(action)}
 			>
 				{common.redo}
@@ -268,7 +279,7 @@
 				<div class="flex flex-wrap gap-1">
 					{#each shown as item (item.id)}
 						<span class="rounded-box bg-added px-1.5 text-sm text-added-ink">
-							{item.name}{#if item.note}<span class="opacity-70">
+							{nameOf(item)}{#if item.note}<span class="opacity-70">
 									{` · ${noteText(item.note)}`}
 								</span>{/if}
 						</span>
@@ -281,7 +292,7 @@
 					<span
 						class="self-start rounded-box bg-removed px-1.5 text-sm text-removed-ink line-through"
 					>
-						{item.name}{#if item.note}<span class="opacity-70">
+						{nameOf(item)}{#if item.note}<span class="opacity-70">
 								{` · ${noteText(item.note)}`}
 							</span>{/if}
 					</span>
@@ -304,7 +315,9 @@
 				<div class="flex flex-col gap-0.5 text-sm">
 					{#each edit.lines as line, index (index)}
 						<p class="flex flex-wrap items-baseline gap-x-1.5">
-							<span class="text-ink-3">{edit.name} · {words.labels[line.label] ?? line.label}</span>
+							<span class="text-ink-3">
+								{nameOf(edit)} · {words.labels[line.label] ?? line.label}
+							</span>
 							{#if line.before}<span
 									class="rounded-box bg-removed px-1 text-removed-ink line-through"
 								>

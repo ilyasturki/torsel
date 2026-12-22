@@ -27,7 +27,61 @@ const labels: Record<string, string> = {
 	color: 'Split by',
 	rolling: 'Rolling average',
 	newChoices: 'New choices',
-	removedChoices: 'Removed choices'
+	removedChoices: 'Removed choices',
+	decimals: 'Decimals',
+	grouping: 'Thousands separator',
+	unit: 'Unit',
+	currency: 'Currency',
+	min: 'From',
+	max: 'To',
+	seconds: 'Seconds',
+	dateStyle: 'Date format',
+	result: 'Result',
+	fill: 'Filled by AI',
+	cover: 'Cover',
+	tall: 'Tall rows',
+	goal: 'Goal'
+};
+
+// A setting's stored value in words.
+const values: Record<string, string> = {
+	text: 'text',
+	longtext: 'long text',
+	number: 'number',
+	currency: 'amount',
+	percent: 'percentage',
+	rating: 'rating',
+	duration: 'duration',
+	date: 'date',
+	datetime: 'date and time',
+	choice: 'choice',
+	choices: 'multiple choice',
+	check: 'checkbox',
+	link: 'link',
+	url: 'URL',
+	email: 'email',
+	phone: 'phone',
+	image: 'photo',
+	formula: 'formula',
+	grid: 'grid',
+	entry: 'entry',
+	list: 'list',
+	chart: 'chart',
+	bar: 'bars',
+	line: 'line',
+	day: 'day',
+	week: 'week',
+	month: 'month',
+	count: 'count',
+	sum: 'sum',
+	avg: 'average',
+	max: 'maximum',
+	min: 'minimum',
+	short: 'short',
+	numeric: 'numeric',
+	weekday: 'with the weekday',
+	long: 'long',
+	iso: 'ISO'
 };
 
 const en = {
@@ -36,7 +90,12 @@ const en = {
 	sorted: (field: string, ascending: boolean) =>
 		`${field} ${ascending ? 'ascending' : 'descending'}`,
 	rows: (count: number) => (count === 1 ? '1 row' : `${count} rows`),
-	type: (type: string) => type,
+	type: (type: string) => values[type] ?? type,
+	word: (word: string) => values[word] ?? word,
+	yes: 'yes',
+	no: 'no',
+	filled: (prompt: string, web: boolean, auto: boolean) =>
+		`“${prompt}”${web ? ', with a web search' : ''}${auto ? ', on new rows' : ''}`,
 	show: 'Show',
 	undoChange: (summary: string) => `Undo ${summary}`,
 	redoChange: (summary: string) => `Redo ${summary}`,
@@ -46,7 +105,7 @@ const en = {
 	showAll: (count: number) => `Show all ${count}`
 };
 
-const FRENCH_TYPES: Record<string, string> = {
+const FRENCH_VALUES: Record<string, string> = {
 	text: 'texte',
 	longtext: 'texte long',
 	number: 'nombre',
@@ -63,11 +122,27 @@ const FRENCH_TYPES: Record<string, string> = {
 	url: 'URL',
 	email: 'email',
 	phone: 'téléphone',
+	image: 'photo',
 	formula: 'formule',
 	grid: 'grille',
 	entry: 'saisie',
 	list: 'liste',
-	chart: 'graphique'
+	chart: 'graphique',
+	bar: 'barres',
+	line: 'courbe',
+	day: 'jour',
+	week: 'semaine',
+	month: 'mois',
+	count: 'nombre',
+	sum: 'somme',
+	avg: 'moyenne',
+	max: 'maximum',
+	min: 'minimum',
+	short: 'court',
+	numeric: 'en chiffres',
+	weekday: 'avec le jour',
+	long: 'long',
+	iso: 'ISO'
 };
 
 const fr: typeof en = {
@@ -97,12 +172,30 @@ const fr: typeof en = {
 		color: 'Réparti par',
 		rolling: 'Moyenne mobile',
 		newChoices: 'Nouveaux choix',
-		removedChoices: 'Choix retirés'
+		removedChoices: 'Choix retirés',
+		decimals: 'Décimales',
+		grouping: 'Séparateur de milliers',
+		unit: 'Unité',
+		currency: 'Devise',
+		min: 'De',
+		max: 'À',
+		seconds: 'Secondes',
+		dateStyle: 'Format de date',
+		result: 'Résultat',
+		fill: 'Rempli par l’IA',
+		cover: 'Couverture',
+		tall: 'Lignes hautes',
+		goal: 'Objectif'
 	},
 	none: 'aucun',
 	sorted: (field, ascending) => `${field} ${ascending ? 'croissant' : 'décroissant'}`,
 	rows: (count) => plural('fr', count, { one: '# ligne', other: '# lignes' }),
-	type: (type) => FRENCH_TYPES[type] ?? type,
+	type: (type) => FRENCH_VALUES[type] ?? type,
+	word: (word) => FRENCH_VALUES[word] ?? word,
+	yes: 'oui',
+	no: 'non',
+	filled: (prompt, web, auto) =>
+		`« ${prompt} »${web ? ', avec une recherche web' : ''}${auto ? ', sur les nouvelles lignes' : ''}`,
 	show: 'Afficher',
 	undoChange: (summary) => `Annuler ${summary}`,
 	redoChange: (summary) => `Rétablir ${summary}`,

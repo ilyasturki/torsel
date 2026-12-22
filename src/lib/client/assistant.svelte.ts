@@ -19,6 +19,7 @@ import type {
 } from '../core/thread.ts';
 import { MAX_FILE_BYTES, UPLOAD_PART, droppedSeqs } from '../core/thread.ts';
 import { assistant as words } from '../i18n/assistant.ts';
+import { inLocale } from './summaries.ts';
 import { shell as shellWords } from '../i18n/shell.ts';
 import { locale } from '../i18n/runtime.ts';
 import { ApiError, NO_SERVER, OFFLINE, apiBase, deviceToken, request, streamLines } from './api.ts';
@@ -228,7 +229,7 @@ function applyAction(action: ThreadAction): void {
 
 /** Applies an action as a step of the history; a decision of its own when the write gate left nothing to apply. */
 function applyAs(action: ThreadAction, changes = plain(action.changes)): void {
-	const group = app.apply(changes, action.summary, 'ai', {
+	const group = app.apply(changes, inLocale(action.summary), 'ai', {
 		thread: assistant.id as string,
 		id: action.id
 	});
@@ -257,7 +258,7 @@ function undoOne(action: ThreadAction): void {
 		app.undo(group.id);
 		return;
 	}
-	if (app.apply(plain(action.before), words.undoSummary(action.summary)) === null) {
+	if (app.apply(plain(action.before), words.undoSummary(inLocale(action.summary))) === null) {
 		showToast(shellWords.syncedRefused);
 		return;
 	}

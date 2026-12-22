@@ -110,3 +110,20 @@ describe('diffOf', () => {
 		]);
 	});
 });
+
+describe('a setting in a card', () => {
+	it('words an AI fill, a type and a switch, never an object', () => {
+		const { ws, act, table, rating } = movies();
+		const [title] = table.fieldIds;
+		const fill = { prompt: `IMDb rating of {{${title}}}`, web: true, auto: true, since: 1 };
+		const lines = diffOf(
+			ws,
+			act('x', updateRecord(ws, rating, { fill, type: 'rating', grouping: true }))
+		).edits[0].lines;
+		expect(lines.map((line) => [line.label, line.after])).toEqual([
+			['fill', { fill: { prompt: 'IMDb rating of {Title}', web: true, auto: true } }],
+			['type', { word: 'rating' }],
+			['grouping', { flag: true }]
+		]);
+	});
+});

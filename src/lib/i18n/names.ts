@@ -27,8 +27,18 @@ export const names = area({ en, fr });
 
 /** A view still called by its type's default name, in any language and numbered or not, shows it in the current one; the stored name stays. */
 export function viewName(view: { name: string; type: ViewType }): string {
-	const [, stem = view.name, number] = /^(.*?)(?: (\d+))?$/u.exec(view.name) ?? [];
-	if (![en, fr].some((set) => set.views[view.type] === stem)) return view.name;
-	const shown = names.views[view.type];
+	return localized(view.name, [view.type]) ?? view.name;
+}
+
+/** `viewName` where the view's type is not known: a default name of any of them. */
+export function defaultViewName(name: string): string {
+	return localized(name, Object.keys(en.views) as ViewType[]) ?? name;
+}
+
+function localized(name: string, types: ViewType[]): string | null {
+	const [, stem = name, number] = /^(.*?)(?: (\d+))?$/u.exec(name) ?? [];
+	const type = types.find((type) => [en, fr].some((set) => set.views[type] === stem));
+	if (type === undefined) return null;
+	const shown = names.views[type];
 	return number === undefined ? shown : `${shown} ${number}`;
 }

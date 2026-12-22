@@ -1,10 +1,21 @@
 import type { Hlc } from './clock.ts';
 import type { ColorRule, Condition, Op, Total } from './conditions.ts';
+import { promptToDisplay } from './autofill.ts';
 import { namesIn, toDisplay } from './formula.ts';
 import type { LookupProvider } from './lookup.ts';
 import { lookupOf } from './lookup.ts';
 import { latestClock } from './merge.ts';
-import type { Change, Choice, FieldDef, Kind, Rec, SortKey, Value, ViewConfig } from './model.ts';
+import type {
+	Change,
+	Choice,
+	FieldDef,
+	FillSpec,
+	Kind,
+	Rec,
+	SortKey,
+	Value,
+	ViewConfig
+} from './model.ts';
 import { CREATED, DELETED, sortsOf } from './model.ts';
 import type { ThreadAction } from './thread.ts';
 import type { Workspace } from './workspace.ts';
@@ -36,7 +47,11 @@ export type Shown =
 			)[];
 	  }
 	| { totals: { field: string; total: Total }[] }
-	| { lookup: LookupProvider; near: string | null; fields: string[] };
+	| { lookup: LookupProvider; near: string | null; fields: string[] }
+	// A setting's own word (a type, a bucket, an aggregate): the card words it.
+	| { word: string }
+	| { flag: boolean }
+	| { fill: { prompt: string; web: boolean; auto: boolean } };
 
 /** A condition with its field named and its values as text; a formula's field is empty and its value the formula. */
 export type Phrase = { field: string; op: Op; value: string[] };
@@ -55,6 +70,9 @@ export type Diff = {
 };
 
 const HIDDEN_KEYS = new Set([DELETED, CREATED, 'order', 'widths', 'auto']);
+
+// Keys whose values are the app's own words, not data.
+const WORD_KEYS = new Set(['type', 'result', 'dateStyle', 'kind', 'bucket', 'agg']);
 
 function recOf(change: Change, data: Record<string, Value>): Rec {
 	return {
@@ -114,6 +132,8 @@ function phrase(condition: Condition, name: Namer): Phrase {
 
 function configText(key: string, value: Value | undefined, name: Namer): Shown {
 	if (value === undefined || value === null) return { none: true };
+	if (typeof value === 'boolean') return { flag: value };
+	if (typeof value === 'string' && WORD_KEYS.has(key)) return { word: value };
 	if (key === 'sort') {
 		const sort = sortsOf({ sort: value as SortKey[] });
 		return sort.length === 0
@@ -152,7 +172,8 @@ function configText(key: string, value: Value | undefined, name: Namer): Shown {
 			: value.map((item) => name.field(String(item))).join(', ');
 	}
 	if (typeof value === 'string') return value.startsWith('f_') ? name.field(value) : value;
-	return String(value);
+	// A shape this card has no words for shows as nothing rather than "[object Object]".
+	return typeof value === 'object' ? { none: true } : String(value);
 }
 
 function structureLines(
@@ -211,9 +232,20 @@ function structureLines(
 			const table = (value: Value | undefined): string =>
 				typeof value === 'string' ? nameOf(ws.get(value)?.data, value) : '';
 			lines.push({ label: key, before: table(prior), after: table(after) });
+		} else if (key === 'fill') {
+			const spec = (value: Value | undefined): Shown => {
+				if (value === undefined || value === null) return '';
+				const { prompt, web, auto } = value as unknown as FillSpec;
+				return { fill: { prompt: promptToDisplay(prompt, ws.fields(change.parent)), web, auto } };
+			};
+			lines.push({ label: key, before: spec(prior), after: spec(after) });
 		} else {
-			const text = (value: Value | undefined): string =>
-				value === undefined || value === null ? '' : String(value);
+			const text = (value: Value | undefined): Shown => {
+				if (value === undefined || value === null) return '';
+				if (typeof value === 'boolean') return { flag: value };
+				if (typeof value === 'object') return '';
+				return WORD_KEYS.has(key) ? { word: String(value) } : String(value);
+			};
 			lines.push({ label: key, before: text(prior), after: text(after) });
 		}
 	}

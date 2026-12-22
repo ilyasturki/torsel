@@ -45,6 +45,7 @@ const SAME = new Set([
 	'lookup.credits.openLibrary',
 	'lookup.credits.wikidata',
 	'changes.type',
+	'changes.word',
 	'fields.types.url',
 	'fields.types.email',
 	'fields.types.image',
