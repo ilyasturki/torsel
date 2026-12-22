@@ -99,7 +99,10 @@ test('a value written elsewhere survives a sheet left open on the row', async ({
 
 	await writtenElsewhere(context.request, 8, 5);
 	await page.evaluate(() => window.dispatchEvent(new Event('online')));
-	await expect(page.locator('td', { hasText: /^5$/u })).toHaveCount(1);
+	// The open sheet hides the grid from the accessibility tree.
+	await expect(
+		page.getByRole('gridcell', { name: '5', exact: true, includeHidden: true })
+	).toHaveCount(1);
 	await page.reload();
 
 	await expect(cell(page, 'Dune')).toBeVisible();
@@ -153,7 +156,7 @@ test('a tick, a searched link and a new row’s photo are saved from the sheet',
 	await page.reload();
 	await page.getByRole('button', { name: 'Open row' }).click();
 	await expect(sheet.getByLabel('Done')).toBeChecked();
-	await expect(sheet.getByLabel('Who')).toContainText('Ivy');
+	await expect(sheet.getByLabel('Who')).toHaveValue('Ivy');
 	await page.keyboard.press('Escape');
 
 	await page.getByRole('button', { name: 'Add row', exact: true }).first().click();
