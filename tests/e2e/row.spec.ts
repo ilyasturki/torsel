@@ -159,7 +159,7 @@ test('a tick, a searched link and a new row’s photo are saved from the sheet',
 	await expect(sheet.getByLabel('Who')).toHaveValue('Ivy');
 	await page.keyboard.press('Escape');
 
-	await page.getByRole('button', { name: 'Add row', exact: true }).first().click();
+	await page.getByRole('button', { name: 'New row', exact: true }).first().click();
 	const added = page.getByRole('dialog');
 	await added.getByLabel('Chore').fill('Laundry');
 	await added.locator('input[type="file"]:not([capture])').setInputFiles({
@@ -171,7 +171,7 @@ test('a tick, a searched link and a new row’s photo are saved from the sheet',
 		)
 	});
 	await expect(added.locator('img')).toBeVisible();
-	await added.getByRole('button', { name: 'Add row' }).click();
+	await added.getByRole('button', { name: 'Add', exact: true }).click();
 	await expect(added).toHaveCount(0);
 	await expect(cell(page, 'Laundry')).toBeVisible();
 });

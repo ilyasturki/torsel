@@ -338,10 +338,11 @@ test.describe('in a build', () => {
 			expect(loaded.filter((path) => !inBuild(CURRENT_BUILD)(path))).toEqual([]);
 			await context.setOffline(false);
 
-			if (info.project.name === 'phone') {
-				await oldTab.getByRole('button', { name: 'More' }).click();
-			}
-			await oldTab.getByRole('link', { name: 'Settings' }).click();
+			await oldTab.getByRole('banner').getByRole('button', { name: 'More' }).click();
+			await oldTab
+				.getByRole('menuitem', { name: 'Settings', exact: true })
+				.or(oldTab.getByRole('dialog').getByRole('link', { name: 'Settings' }))
+				.click();
 			await expect(oldTab.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
 		});
 	});

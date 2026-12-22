@@ -36,7 +36,7 @@ async function serverRecords(request: APIRequestContext): Promise<string> {
 
 const grid = (page: Page) => page.getByRole('gridcell').getByRole('textbox');
 const dialog = (page: Page) => page.getByRole('dialog');
-const addRow = (page: Page) => page.getByRole('button', { name: 'Add row', exact: true }).first();
+const addRow = (page: Page) => page.getByRole('button', { name: 'New row', exact: true }).first();
 const openRow = (page: Page) => page.getByRole('button', { name: 'Open row' }).click();
 
 let path: string;
@@ -98,10 +98,10 @@ for (const [name, leave] of Object.entries(LEAVES)) {
 		const next = await left(page, leave, pageErrors);
 		await expect(dialog(next).getByLabel('Exercise')).toHaveValue('Deadlift');
 		await expect(dialog(next).getByLabel('Kg')).toHaveValue('14x');
-		await dialog(next).getByRole('button', { name: 'Add row' }).click();
+		await dialog(next).getByRole('button', { name: 'Add', exact: true }).click();
 		await expect(next.getByText('"14x" isn\'t a number.')).toBeVisible();
 		await dialog(next).getByLabel('Kg').fill('140');
-		await dialog(next).getByRole('button', { name: 'Add row' }).click();
+		await dialog(next).getByRole('button', { name: 'Add', exact: true }).click();
 		await expect(cell(next, 'Deadlift')).toBeVisible();
 		await next.reload();
 		await expect(cell(next, '140')).toBeVisible();
