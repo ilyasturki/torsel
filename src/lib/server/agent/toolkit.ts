@@ -879,9 +879,12 @@ const VIEW_CONFIG = z
 			.boolean()
 			.optional()
 			.describe('grid: rows three times as tall, for larger images and text on three lines'),
-		fields: z.array(z.string()).optional().describe(
-			'entry: the fields to fill, in order; a new view keeps every field filled by hand, update_view narrows them'
-		),
+		fields: z
+			.array(z.string())
+			.optional()
+			.describe(
+				'entry: the fields to fill, in order; a new view keeps every field filled by hand, update_view narrows them'
+			),
 		match: z
 			.array(z.string())
 			.optional()
