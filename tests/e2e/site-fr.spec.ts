@@ -1,3 +1,4 @@
+import { LEGAL_UPDATED } from '../../src/lib/site/site.ts';
 import { expect, RETRY_RESET, test } from './harness.ts';
 
 const ORIGIN = 'https://torsel.ilyasturki.com';
@@ -78,7 +79,11 @@ test.describe('in french', () => {
 		await page.goto('/fr/privacy');
 		await expect(page.getByRole('heading', { name: 'Confidentialité', level: 1 })).toBeVisible();
 		await expect(page).toHaveTitle('Confidentialité · Torsel');
-		await expect(page.getByText('Mis à jour le 16 novembre 2026')).toBeVisible();
+		const updated = new Date(`${LEGAL_UPDATED}T12:00:00Z`).toLocaleDateString('fr-FR', {
+			dateStyle: 'long',
+			timeZone: 'UTC'
+		});
+		await expect(page.getByText(`Mis à jour le ${updated}`)).toBeVisible();
 		await page.getByRole('contentinfo').getByRole('link', { name: 'Conditions' }).click();
 		await expect(page).toHaveURL(/\/fr\/terms$/u);
 		await page.getByRole('article').getByRole('link', { name: 'confidentialité' }).click();
