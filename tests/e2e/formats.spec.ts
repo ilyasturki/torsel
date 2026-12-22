@@ -5,7 +5,7 @@ import publish from '../../src/lib/i18n/publish.ts';
 import type { APIRequestContext } from '@playwright/test';
 
 import { createBase, createTable, defaultViews, insertRows } from '../../src/lib/core/actions.ts';
-import { columnMenu, expect, pick, seed, tablePath, test } from './harness.ts';
+import { columnMenu, expect, pick, seed, tablePath, test, tableMenu } from './harness.ts';
 
 const FRENCH_MONTH =
 	/^(janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre) \d{4}$/u;
@@ -81,7 +81,7 @@ test.describe('French system languages in a browser whose own locale is en-US', 
 		void account;
 		const weighIns = await seedWeighIns(context.request, false);
 		await page.goto(weighIns.grid);
-		await columnMenu(page, 'Total', grid.fr.fieldSettings);
+		await columnMenu(page, 'Total', grid.fr.editField);
 		const sheet = page.getByRole('dialog', { name: fields.fr.field, exact: true });
 		await pick(sheet.getByRole('combobox').first(), fields.fr.types.currency);
 		const currency = sheet.getByRole('combobox', { name: fields.fr.currency });
@@ -94,11 +94,7 @@ test.describe('French system languages in a browser whose own locale is en-US', 
 		void account;
 		const weighIns = await seedWeighIns(context.request);
 		await page.goto(weighIns.grid);
-		await page.getByRole('button', { name: 'Plus', exact: true }).click();
-		await page
-			.getByRole('menuitem', { name: publish.fr.publish })
-			.or(page.getByRole('dialog').getByRole('button', { name: publish.fr.publish }))
-			.click();
+		await tableMenu(page, publish.fr.publish);
 		const dialog = page.getByRole('dialog', { name: publish.fr.publish });
 		await dialog.getByRole('button', { name: publish.fr.publishNow, exact: true }).click();
 		const link = dialog.getByRole('textbox', { name: publish.fr.link });

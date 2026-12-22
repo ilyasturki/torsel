@@ -265,7 +265,7 @@ test('a row added to a folded group opens it', async ({ page, context, account }
 	const blank = headers.filter({ hasText: 'No value' });
 	await blank.getByRole('button').click();
 	await expect(grid.getByRole('gridcell', { name: '20', exact: true })).toHaveCount(0);
-	await grid.getByRole('button', { name: 'New row' }).click();
+	await grid.getByRole('button').filter({ hasText: 'New row' }).click();
 	if (isPhone()) await page.keyboard.press('Escape');
 	await page.keyboard.press('ArrowRight');
 	await page.keyboard.type('72');
@@ -275,19 +275,22 @@ test('a row added to a folded group opens it', async ({ page, context, account }
 	await expect(grid.getByRole('gridcell', { name: '72', exact: true })).toBeVisible();
 });
 
-test('the view settings group the grid and take it back', async ({ page, context, account }) => {
+test('a grid is sorted and grouped from its columns, not from its view settings', async ({
+	page,
+	context,
+	account
+}) => {
 	void account;
 	const { table } = await seedSets(context.request);
 	await page.goto(tablePath(table));
 	await viewSettings(page);
 	const settings = page.getByRole('dialog', { name: 'View settings' });
-	await settings.getByRole('combobox', { name: 'Group by' }).click();
-	await page.getByRole('option', { name: 'Exercise', exact: true }).click();
-	const headers = page.getByRole('grid').locator('tr[data-group]');
-	await expect(headers).toHaveCount(4);
-	await settings.getByRole('combobox', { name: 'Group by' }).click();
-	await page.getByRole('option', { name: 'Nothing', exact: true }).click();
-	await expect(headers).toHaveCount(0);
+	await expect(settings.getByRole('group', { name: 'Fields shown' })).toBeVisible();
+	await expect(settings.getByRole('combobox')).toHaveCount(0);
+	await expect(settings.getByText('Sort by')).toHaveCount(0);
+
+	await settings.getByRole('button', { name: 'More' }).click();
+	await expect(settings.getByRole('combobox', { name: 'Row height' })).toBeVisible();
 });
 
 test.describe('in French', () => {

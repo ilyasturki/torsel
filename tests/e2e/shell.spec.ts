@@ -24,7 +24,9 @@ import {
 	tableMenu,
 	tablePath,
 	test,
-	viewSettings
+	viewSettings,
+	newRowButton,
+	nameTable
 } from './harness.ts';
 
 function seedTwoTables(request: APIRequestContext) {
@@ -91,18 +93,15 @@ test('the app shows the logo and serves its manifest and icons', async ({
 	await expect(page.getByRole('heading', { name: 'Tables' })).toBeVisible();
 });
 
-test('a first table takes one click, with no base to name', async ({ page, account }) => {
+test('a first table asks for its name, with no base to name', async ({ page, account }) => {
 	void account;
 	await page.goto('/app');
 	await expect(page.getByText('No tables yet.')).toBeVisible();
 
 	await page.getByRole('button', { name: 'New table' }).first().click();
 
+	await nameTable(page);
 	await expect(page).toHaveURL(/\/app\/t\//u);
-	await expect(page.getByRole('heading', { name: 'Table 1' })).toBeVisible();
-	const name = page.getByRole('textbox', { name: 'Table name' });
-	await expect(name).toBeFocused();
-	await name.blur();
 	await expectListed(page, 'Table 1');
 
 	await allTables(page).click();
@@ -268,7 +267,7 @@ test('a sheet focuses its first field and never drops a half-filled row', async 
 	const { lifts } = await seedTwoTables(context.request);
 	await page.goto(tablePath(lifts));
 
-	await page.getByRole('button', { name: 'Add row' }).click();
+	await newRowButton(page).click();
 	const dialog = page.getByRole('dialog');
 	// A phone's date opens a drawer, so the keyboard goes to the first field typed in.
 	const first = test.info().project.name === 'phone' ? 'Reps' : 'Date';
@@ -277,7 +276,7 @@ test('a sheet focuses its first field and never drops a half-filled row', async 
 	await page.keyboard.press('Escape');
 	await expect(dialog).toHaveCount(0);
 
-	await page.getByRole('button', { name: 'Add row' }).click();
+	await newRowButton(page).click();
 	await dialog.getByLabel('Reps').fill('12');
 
 	await page.keyboard.press('Escape');
@@ -338,9 +337,11 @@ test('a sheet and the assistant keep room under their buttons', async ({
 	).toBeGreaterThan(0);
 	await page.keyboard.press('Escape');
 
-	await page.getByRole('button', { name: 'Add row' }).click();
+	await newRowButton(page).click();
 	const sheet = page.getByRole('dialog');
-	expect(await gapBelow(sheet, sheet.getByRole('button', { name: 'Add row' }))).toBeGreaterThan(0);
+	expect(
+		await gapBelow(sheet, sheet.getByRole('button', { name: 'Add', exact: true }))
+	).toBeGreaterThan(0);
 });
 
 test('the table menu renames the table, opens view settings and adds a view', async ({
@@ -392,14 +393,13 @@ test('the table menu hangs from its button on desktop and is a sheet on a phone'
 
 	const menu = page.getByRole('menu');
 	await expect(menu.getByRole('menuitem')).toHaveText([
+		'View settings',
+		'Colours',
 		'New view',
 		'Rename table',
-		'Duplicate table',
-		'Fit all columns',
-		'Import into this table',
-		'Export as CSV',
-		'Publish to web',
-		'Delete table'
+		'More',
+		'Delete table',
+		'Settings'
 	]);
 	await expect(page.getByRole('dialog')).toHaveCount(0);
 	const [button, list] = await Promise.all([more.boundingBox(), menu.boundingBox()]);
@@ -408,6 +408,8 @@ test('the table menu hangs from its button on desktop and is a sheet on a phone'
 	).toBeLessThan(2);
 	expect(list?.y ?? 0).toBeGreaterThan(button?.y ?? 0);
 
+	await page.keyboard.press('ArrowDown');
+	await page.keyboard.press('ArrowDown');
 	await page.keyboard.press('ArrowDown');
 	await page.keyboard.press('Enter');
 	await expect(page.getByRole('menuitem', { name: 'Chart', exact: true })).toBeVisible();
@@ -462,10 +464,12 @@ test('settings opens from the home and a table, and its slot turns into Back in 
 	await expect(page).toHaveURL(/\/app$/u);
 
 	await page.goto(tablePath(lifts));
-	if (test.info().project.name === 'phone') {
-		await page.getByRole('button', { name: 'More' }).click();
-	}
-	await page.getByRole('link', { name: 'Settings' }).click();
+	await expect(header.getByRole('link', { name: 'Settings' })).toHaveCount(0);
+	await header.getByRole('button', { name: 'More' }).click();
+	await page
+		.getByRole('menuitem', { name: 'Settings', exact: true })
+		.or(page.getByRole('dialog').getByRole('link', { name: 'Settings' }))
+		.click();
 	await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
 	await back.click();
 	await expect(page).toHaveURL((url) => url.pathname.startsWith(tablePath('Lifts')));
@@ -527,11 +531,11 @@ test('a number typed in a sheet stays and is saved', async ({ page, context, acc
 	const { lifts } = await seedTwoTables(context.request);
 	await page.goto(tablePath(lifts));
 
-	await page.getByRole('button', { name: 'Add row' }).click();
+	await newRowButton(page).click();
 	const reps = page.getByRole('dialog').getByLabel('Reps');
 	await reps.pressSequentially('12');
 	await expect(reps).toHaveValue('12');
-	await page.getByRole('dialog').getByRole('button', { name: 'Add row' }).click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
 
 	await expect(page.getByRole('gridcell', { name: '12', exact: true })).toBeVisible();
 });

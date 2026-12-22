@@ -714,7 +714,7 @@ test.describe('image links', () => {
 		});
 		await page.goto(tablePath(table));
 
-		await columnMenu(page, 'Poster', 'Field settings');
+		await columnMenu(page, 'Poster', 'Edit field');
 		const sheet = page.getByRole('dialog', { name: 'Field', exact: true });
 		await pick(sheet.getByRole('combobox').first(), 'Image');
 		await expect(page.getByRole('status')).toContainText('Poster retyped, 1 value cleared');
@@ -745,6 +745,7 @@ test.describe('image links', () => {
 
 		await viewSettings(page);
 		const settings = page.getByRole('dialog', { name: 'View settings' });
+		await settings.getByRole('button', { name: 'More' }).click();
 		await pick(settings.getByRole('combobox', { name: 'Row height' }), 'Tall');
 		await page.keyboard.press('Escape');
 		await expect(settings).toBeHidden();

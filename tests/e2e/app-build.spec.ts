@@ -23,7 +23,8 @@ import {
 	passwordField,
 	passwordSignIn,
 	RETRY_RESET,
-	test
+	test,
+	nameTable
 } from './harness.ts';
 
 const SERVER = process.env.TORSEL_TEST_APP_SERVER ?? '';
@@ -66,7 +67,7 @@ test('a phone with no server stays silent and keeps its data', async ({ page }) 
 	await expect(main.getByRole('link')).toHaveAttribute('href', '/app/login?to=%2Fapp');
 	await expect(main.getByRole('button')).toHaveText([home.en.newTable, home.en.importFile]);
 	await page.getByRole('button', { name: 'New table' }).first().click();
-	await expect(page.getByRole('heading', { name: 'Table 1' })).toBeVisible();
+	await nameTable(page);
 	expect(
 		await page.evaluate(() =>
 			navigator.serviceWorker.getRegistrations().then((found) => found.length)
@@ -131,7 +132,7 @@ test('the server section collapses once connected, and data reaches the server',
 	const account = newAccount();
 	await page.goto('/app');
 	await page.getByRole('button', { name: 'New table' }).first().click();
-	await expect(page.getByRole('heading', { name: 'Table 1' })).toBeVisible();
+	await nameTable(page);
 
 	await connectAndSignIn(page, account);
 
@@ -348,7 +349,7 @@ test.describe('on a phone in French', () => {
 		await page.goto('/app');
 		await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
 		await page.getByRole('button', { name: home.fr.newTable }).first().click();
-		await expect(page.getByRole('heading', { name: names.fr.table(1) })).toBeVisible();
+		await nameTable(page, names.fr.table(1), home.fr.newTable);
 		await expect(page.getByRole('link', { name: shell.fr.allTables })).toBeVisible();
 	});
 });

@@ -16,7 +16,14 @@
 	import { AUTHORIZE, HOME, LOGIN, SETTINGS, tableUrl } from '#lib/client/nav.ts';
 	import { visitTable } from '#lib/client/place.ts';
 	import { me } from '#lib/client/session.svelte.ts';
-	import { isTyping, logTo, pastedCells, shell, startTable } from '#lib/client/shell.svelte.ts';
+	import {
+		createTable,
+		isTyping,
+		logTo,
+		pastedCells,
+		shell,
+		startTable
+	} from '#lib/client/shell.svelte.ts';
 	import { followOtherTabs, sendOnLeaving, sync } from '#lib/client/sync.svelte.ts';
 	import { redoChange, undoChange } from '#lib/client/toast.svelte.ts';
 	import { lastLogged } from '#lib/core/figure.ts';
@@ -24,6 +31,7 @@
 	import { markDocumentLocale } from '#lib/i18n/runtime.ts';
 	import { shell as words } from '#lib/i18n/shell.ts';
 	import { home as homeWords } from '#lib/i18n/home.ts';
+	import { table as tableWords } from '#lib/i18n/table.ts';
 	import { viewName } from '#lib/i18n/names.ts';
 	import { views as viewWords } from '#lib/i18n/views.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -40,6 +48,7 @@
 	import AskPanel from '#lib/views/AskPanel.svelte';
 	import HomeMenu from '#lib/views/HomeMenu.svelte';
 	import LogSheet from '#lib/views/LogSheet.svelte';
+	import NameSheet from '#lib/views/NameSheet.svelte';
 	import ImportSheet from '#lib/views/ImportSheet.svelte';
 	import { shownView } from '#lib/views/pin.svelte.ts';
 	import RowSheet from '#lib/views/RowSheet.svelte';
@@ -530,3 +539,22 @@
 		{/if}
 	{/if}
 {/if}
+
+<NameSheet
+	bind:open={
+		() => shell.askingTable !== null,
+		(open) => {
+			if (!open) shell.askingTable = null;
+		}
+	}
+	title={homeWords.newTable}
+	placeholder={tableWords.tableName}
+	onsave={(name) => createTable(name, shell.askingTable?.base)}
+	onpaste={(event) => {
+		const text = pastedCells(event);
+		if (text === null) return;
+		event.preventDefault();
+		shell.askingTable = null;
+		shell.importing = { text, into: null };
+	}}
+/>

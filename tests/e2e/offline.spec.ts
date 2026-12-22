@@ -9,7 +9,17 @@ import { join } from 'node:path';
 import type { APIRequestContext, Page } from '@playwright/test';
 
 import { createBase, createTable, defaultViews, insertRows } from '../../src/lib/core/actions.ts';
-import { cell, expect, RETRY_RESET, seed, tablePath, test, watchErrors } from './harness.ts';
+import {
+	cell,
+	expect,
+	RETRY_RESET,
+	seed,
+	tablePath,
+	test,
+	watchErrors,
+	newRowButton,
+	nameTable
+} from './harness.ts';
 
 const DEV = process.env.TORSEL_TEST_DEV === '1';
 const ROOT = join(import.meta.dirname, '../..');
@@ -72,7 +82,7 @@ function filledCaches(page: Page): Promise<string[]> {
 async function newLocalTable(page: Page): Promise<void> {
 	await page.goto('/app');
 	await page.getByRole('button', { name: 'New table' }).first().click();
-	await expect(page.getByRole('heading', { name: 'Table 1' })).toBeVisible();
+	await nameTable(page);
 }
 
 test.describe('in a build', () => {
@@ -98,7 +108,7 @@ test.describe('in a build', () => {
 			'the font came from the cache'
 		).toBe(true);
 
-		await page.getByRole('button', { name: 'Add row' }).click();
+		await newRowButton(page).click();
 		const sheet = page.getByRole('dialog');
 		await sheet.getByLabel('Exercise').fill('Deadlift');
 		await sheet.getByLabel('Kg').fill('140');
@@ -265,7 +275,7 @@ test.describe('in a build', () => {
 
 			await page.goto(`${base}/app`);
 			await page.getByRole('button', { name: 'New table' }).first().click();
-			await expect(page.getByRole('heading', { name: 'Table 1' })).toBeVisible();
+			await nameTable(page);
 			await precached(page);
 			const oldTab = await context.newPage();
 			await oldTab.goto(page.url());

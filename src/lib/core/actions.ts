@@ -1,4 +1,5 @@
 import { wallTime } from './clock.ts';
+import { numberedName } from './names.ts';
 import { newId } from './ids.ts';
 import type { LookupSpec } from './lookup.ts';
 import type {
@@ -121,7 +122,12 @@ export function blankTable(
 	wanted?: string
 ): { id: string; name: string; viewIds: string[]; changes: Change[] } {
 	const home = baseId === undefined ? homeBase(ws, names) : { id: baseId, changes: [] };
-	const name = wanted?.trim() || nextTableName(ws, names);
+	const name = wanted?.trim()
+		? numberedName(
+				ws.tables(home.id).map((table) => table.name),
+				wanted
+			)
+		: nextTableName(ws, names);
 	const made = createTable(
 		ws,
 		home.id,

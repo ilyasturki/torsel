@@ -1,4 +1,13 @@
-import { expect, newAccount, passwordField, passwordSignIn, RETRY_RESET, test } from './harness.ts';
+import {
+	expect,
+	newAccount,
+	passwordField,
+	passwordSignIn,
+	RETRY_RESET,
+	test,
+	newRowButton,
+	nameTable
+} from './harness.ts';
 
 test('signs in through the form and lands where it was going', async ({ page }) => {
 	const { email, password } = newAccount();
@@ -20,11 +29,11 @@ test('creates a table, adds a row and edits its cell', async ({ page, context, a
 	await page.goto('/app');
 
 	await page.getByRole('button', { name: 'New table' }).first().click();
-	await expect(page.getByRole('heading', { name: 'Table 1' })).toBeVisible();
+	await nameTable(page);
 
-	await page.getByRole('button', { name: 'Add row' }).click();
+	await newRowButton(page).click();
 	await page.getByRole('dialog').getByLabel('Name').fill('Squat');
-	await page.getByRole('dialog').getByRole('button', { name: 'Add row' }).click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
 	const cell = page.getByRole('gridcell', { name: 'Squat' });
 	await expect(cell).toBeVisible();
 

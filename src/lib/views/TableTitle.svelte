@@ -19,16 +19,10 @@
 	let editing = $state(false);
 	let heading: HTMLElement | undefined = $state();
 	let draft = $state('');
-	let naming = false;
 
 	$effect(() => {
-		if (shell.namingTable === table.id) {
-			shell.namingTable = null;
-			naming = true;
-			begin();
-		} else if (shell.renamingTable === table.id) {
+		if (shell.renamingTable === table.id) {
 			shell.renamingTable = null;
-			naming = false;
 			begin();
 		}
 	});
@@ -90,12 +84,9 @@
 				if (event.key === 'Enter') {
 					event.preventDefault();
 					commit();
-					if (naming && rows === 0) shell.addingField = true;
-					else void refocus();
-					naming = false;
+					void refocus();
 				} else if (event.key === 'Escape') {
 					editing = false;
-					naming = false;
 					void refocus();
 				}
 			}}

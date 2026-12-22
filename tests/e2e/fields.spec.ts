@@ -578,7 +578,7 @@ test.describe('the type picker', () => {
 		const movies = await seedMovies(context.request);
 		await page.goto(movies.grid);
 
-		await columnMenu(page, 'Score', 'Field settings');
+		await columnMenu(page, 'Score', 'Edit field');
 		const sheet = page.getByRole('dialog', { name: 'Field', exact: true });
 		const type = sheet.getByRole('combobox').first();
 		await expect(type).toHaveValue('Rating');

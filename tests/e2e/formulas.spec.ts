@@ -153,8 +153,8 @@ test.describe('formulas through links', () => {
 
 		await page.getByRole('columnheader').filter({ hasText: 'Muscle' }).getByRole('button').click();
 		await page
-			.getByRole('menuitem', { name: 'Field settings', exact: true })
-			.or(page.getByRole('dialog').getByRole('button', { name: 'Field settings', exact: true }))
+			.getByRole('menuitem', { name: 'Edit field', exact: true })
+			.or(page.getByRole('dialog').getByRole('button', { name: 'Edit field', exact: true }))
 			.click();
 		const sheet = page.getByRole('dialog');
 		const formula = sheet.getByRole('textbox', { name: 'Formula', exact: true });

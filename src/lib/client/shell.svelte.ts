@@ -18,7 +18,8 @@ export const shell = $state({
 	/** The table the home opens a row dialog for, when that table has no entry view. */
 	addingTo: null as string | null,
 	importing: null as ImportStart | null,
-	namingTable: null as string | null,
+	/** A table asked for and not yet named: nothing is created until it is. */
+	askingTable: null as { base?: string } | null,
 	addingField: false,
 	switching: false,
 	renamingTable: null as string | null,
@@ -39,20 +40,14 @@ export function pastedCells(event: ClipboardEvent): string | null {
 	return /[\t\n]/u.test(text.trim()) ? text : null;
 }
 
-let startedAt = 0;
+export function startTable(baseId?: string): void {
+	shell.askingTable = { base: baseId };
+}
 
-/** A named table goes straight to its fields; an unnamed one asks for its name first. */
-export function startTable(baseId?: string, name?: string): void {
-	// The second click of a double-click lands before the page has moved on: one table, not two.
-	if (Date.now() - startedAt < 500) return;
-	startedAt = Date.now();
+export function createTable(name: string, baseId?: string): void {
 	const made = blankTable(app.ws, names, baseId, name);
 	applyWithUndo(made.changes, words.tableCreated(made.name));
-	if (name?.trim()) {
-		shell.addingField = true;
-	} else {
-		shell.namingTable = made.id;
-	}
+	shell.addingField = true;
 	void goto(tableUrl(made.id, made.viewIds[0]));
 }
 

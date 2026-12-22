@@ -18,7 +18,8 @@ import {
 	syncFromSource,
 	tablePath,
 	test,
-	undo
+	undo,
+	columnMenu
 } from './harness.ts';
 
 const FAKE = process.env.TORSEL_TEST_FAKE ?? '';
@@ -91,7 +92,6 @@ test('a synced field takes no edit in the grid, and the table no new or deleted 
 	await expect(title).toBeVisible();
 	await expect(cell(page, '4')).toBeVisible();
 
-	await expect(page.getByRole('button', { name: 'Add row' })).toHaveCount(0);
 	await expect(page.getByRole('button', { name: 'New row' })).toHaveCount(0);
 
 	if (!isMobile) {
@@ -106,28 +106,18 @@ test('a synced field takes no edit in the grid, and the table no new or deleted 
 	await expect(cell(page, 'seen twice')).toBeVisible();
 });
 
-test('a synced field keeps its type, in the column menu and the field sheet', async ({
-	page,
-	context,
-	account,
-	isMobile
-}) => {
-	test.skip(isMobile, 'the anchored menu is the desktop one');
+test('a synced field keeps its type in the field sheet', async ({ page, context, account }) => {
 	const movies = await seedMovies(context.request);
 	syncFromSource(account, 'Movies', ['Title', 'Rating']);
 	await page.goto(tablePath(movies.table));
 
-	const header = (name: string) =>
-		page.getByRole('columnheader', { name, exact: true }).getByRole('button');
-	await header('Notes').click();
-	await expect(page.getByRole('menuitem', { name: 'Type' })).toBeVisible();
-	await page.keyboard.press('Escape');
-
-	await header('Title').click();
-	await expect(page.getByRole('menuitem', { name: 'Rename' })).toBeVisible();
-	await expect(page.getByRole('menuitem', { name: 'Type' })).toHaveCount(0);
-	await page.getByRole('menuitem', { name: 'Field settings' }).click();
+	await columnMenu(page, 'Notes', 'Edit field');
 	const sheet = page.getByRole('dialog');
+	await expect(sheet.getByText('Type', { exact: true })).toBeVisible();
+	await sheet.getByRole('button', { name: 'Close' }).click();
+	await expect(sheet).toHaveCount(0);
+
+	await columnMenu(page, 'Title', 'Edit field');
 	await expect(sheet.getByRole('textbox').first()).toHaveValue('Title');
 	await expect(sheet.getByText('Type', { exact: true })).toHaveCount(0);
 });

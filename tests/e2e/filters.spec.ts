@@ -297,13 +297,18 @@ test('the last row stays above the totals row when the keyboard reaches it', asy
 });
 
 /** The filter or colour editor: a popover from the header's icon, a drawer from the table "…" on a phone. */
+/** Filter is a header button on a desk; colours sit under the table's "…" everywhere. */
 async function openRules(page: Page, name: string, more = 'More'): Promise<Locator> {
-	if (isPhone()) {
-		await page.getByRole('button', { name: more, exact: true }).click();
-		await page.getByRole('dialog').getByRole('button', { name }).click();
-		return page.getByRole('dialog', { name });
+	const filter = name.startsWith('Filt');
+	if (isPhone() || !filter) {
+		await page.getByRole('banner').getByRole('button', { name: more, exact: true }).click();
+		await page
+			.getByRole('menuitem', { name: new RegExp(`^${name}`, 'u') })
+			.or(page.getByRole('dialog').getByRole('button', { name: new RegExp(`^${name}`, 'u') }))
+			.click();
+	} else {
+		await page.getByRole('button', { name: new RegExp(`^${name}`, 'u') }).click();
 	}
-	await page.getByRole('button', { name: new RegExp(`^${name}`, 'u') }).click();
 	return page.getByRole('dialog', { name });
 }
 

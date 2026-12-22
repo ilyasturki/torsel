@@ -79,7 +79,7 @@ test('a field set to fill with AI fills its empty cells from the column menu, in
 	]);
 	await page.goto(path);
 
-	await columnMenu(page, 'IMDb', 'Field settings');
+	await columnMenu(page, 'IMDb', 'Edit field');
 	const sheet = page.getByRole('dialog', { name: 'Field' });
 	await sheet.getByLabel('Fill with AI').check();
 	const prompt = sheet.getByLabel('Prompt');
@@ -150,7 +150,7 @@ test.describe('fr-FR', () => {
 			since: 0
 		});
 		await page.goto(path);
-		await columnMenu(page, 'IMDb', 'Réglages du champ');
+		await columnMenu(page, 'IMDb', 'Modifier le champ');
 		const sheet = page.getByRole('dialog');
 		await expect(sheet.getByLabel('Remplir avec l’IA')).toBeChecked();
 		await expect(sheet.getByLabel('Consigne')).toHaveValue('IMDb rating of {Title}');

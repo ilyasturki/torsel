@@ -20,7 +20,8 @@ import {
 	test,
 	toastButton,
 	undo,
-	writtenElsewhere
+	writtenElsewhere,
+	newRowButton
 } from './harness.ts';
 
 type Expenses = {
@@ -116,7 +117,7 @@ test.describe('the discard question', () => {
 		const close = sheet.getByRole('button', { name: 'Close' });
 		const question = sheet.getByRole('alertdialog', { name: 'Discard changes' });
 
-		await page.getByRole('button', { name: 'Add row' }).click();
+		await newRowButton(page).click();
 		await sheet.getByLabel('Note').fill('to the bakery');
 		const cross = await close.boundingBox();
 		expect(cross).not.toBeNull();
@@ -127,12 +128,12 @@ test.describe('the discard question', () => {
 		const asked = await question.boundingBox();
 		expect(asked && Math.abs(asked.y - (cross!.y + cross!.height))).toBeLessThan(24);
 		expect(await close.boundingBox()).toEqual(cross);
-		await expect(sheet.getByRole('button', { name: 'Add row' })).toBeVisible();
+		await expect(sheet.getByRole('button', { name: 'Add', exact: true })).toBeVisible();
 
 		await press(page, cross!);
 		await expect(sheet).toHaveCount(0);
 
-		await page.getByRole('button', { name: 'Add row' }).click();
+		await newRowButton(page).click();
 		await sheet.getByLabel('Note').fill('to the bakery');
 		await page.keyboard.press('Escape');
 		await expect(question).toBeVisible();
@@ -151,7 +152,7 @@ test.describe('field settings', () => {
 		const { path } = await seedExpenses(context.request);
 		await page.goto(path);
 
-		await columnMenu(page, 'Note', 'Field settings');
+		await columnMenu(page, 'Note', 'Edit field');
 		const sheet = page.getByRole('dialog', { name: 'Field' });
 		await expect(sheet.getByRole('button', { name: 'Save' })).toHaveCount(0);
 		await sheet.getByLabel('Name').fill('Shop');
@@ -209,7 +210,7 @@ test.describe('a price', () => {
 		const { path } = await seedExpenses(context.request);
 		await page.goto(path);
 
-		await page.getByRole('button', { name: 'Add row' }).click();
+		await newRowButton(page).click();
 		const sheet = page.getByRole('dialog');
 		await sheet.getByLabel('Price').fill('$12');
 		await expect(page.getByRole('status')).toContainText(grid.en.otherCurrency('euros'));
@@ -221,7 +222,7 @@ test.describe('a price', () => {
 		const { path } = await seedExpenses(context.request);
 		await page.goto(path);
 
-		await columnMenu(page, 'Note', 'Field settings');
+		await columnMenu(page, 'Note', 'Edit field');
 		const sheet = page.getByRole('dialog', { name: 'Field' });
 		await sheet.getByRole('combobox', { name: 'Type' }).click();
 		await page.getByRole('option', { name: 'Currency', exact: true }).click();

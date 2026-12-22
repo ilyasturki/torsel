@@ -323,7 +323,7 @@ test.describe('formula guard', () => {
 		void account;
 		const lifts = await seedLifts(context.request);
 		await page.goto(lifts.path);
-		await columnMenu(page, 'ƒ Pounds', 'Field settings');
+		await columnMenu(page, 'ƒ Pounds', 'Edit field');
 		const sheet = page.getByRole('dialog', { name: 'Field', exact: true });
 		const formula = sheet.getByRole('textbox', { name: 'Formula' });
 		await formula.fill('SUM("Kg")');
@@ -398,12 +398,12 @@ for (const { locale, fields: words, grid: gridWords, closeWord, day, pounds } of
 				timeZone: 'UTC'
 			}).format(new Date());
 
-			await columnMenu(page, 'Day', gridWords.fieldSettings);
+			await columnMenu(page, 'Day', gridWords.editField);
 			await pick(sheet.getByRole('combobox', { name: words.format }), long);
 			await close.click();
 			await expect(cell(page, day)).toBeVisible();
 
-			await columnMenu(page, 'ƒ Pounds', gridWords.fieldSettings);
+			await columnMenu(page, 'ƒ Pounds', gridWords.editField);
 			await pick(sheet.getByRole('combobox', { name: words.shownAs }), words.types.number);
 			await pick(sheet.getByRole('combobox', { name: words.decimals }), '1');
 			await close.click();

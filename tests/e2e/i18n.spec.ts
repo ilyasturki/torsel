@@ -9,7 +9,7 @@ import login from '../../src/lib/i18n/login.ts';
 import names from '../../src/lib/i18n/names.ts';
 import shell from '../../src/lib/i18n/shell.ts';
 import views from '../../src/lib/i18n/views.ts';
-import { expect, freshEmail, seedLifts, test } from './harness.ts';
+import { expect, freshEmail, seedLifts, test, nameTable, tableMenu } from './harness.ts';
 
 function pasteText(text: string): void {
 	const data = new DataTransfer();
@@ -71,12 +71,8 @@ test.describe('in fr-FR', () => {
 		void account;
 		await page.goto('/app');
 		await page.getByRole('button', { name: home.fr.newTable }).first().click();
-		if (test.info().project.name === 'phone') {
-			await page.getByRole('banner').getByRole('button', { name: common.fr.more }).click();
-			await page.getByRole('dialog').getByRole('button', { name: views.fr.viewSettings }).click();
-		} else {
-			await page.getByRole('button', { name: views.fr.viewSettings, exact: true }).click();
-		}
+		await nameTable(page, 'Table 1', home.fr.newTable);
+		await tableMenu(page, views.fr.viewSettings);
 		const picker = page.getByRole('group', { name: views.fr.viewType });
 		await expect(picker.getByRole('button')).toHaveCount(4);
 		const clipped = await picker
@@ -93,6 +89,7 @@ test.describe('in fr-FR', () => {
 		void account;
 		await page.goto('/app');
 		await page.getByRole('button', { name: home.fr.newTable }).first().click();
+		await nameTable(page, 'Table 1', home.fr.newTable);
 		await expect(
 			page.getByRole('banner').getByText(shell.fr.rowCount(0), { exact: true })
 		).toBeVisible();

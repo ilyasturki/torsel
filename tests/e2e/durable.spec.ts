@@ -20,7 +20,8 @@ import {
 	tablePath,
 	test,
 	undo,
-	watchErrors
+	watchErrors,
+	newRowButton
 } from './harness.ts';
 
 /** The page stops dead right after the task that made the change: none of its callbacks ever run again. */
@@ -61,13 +62,14 @@ const KINDS: Kind[] = [
 		undone: (page) => expect(cell(page, 'Squat')).toBeVisible()
 	},
 	{
-		name: 'Add row',
+		name: 'a new row',
 		serverHolds: 'Deadlift',
 		async prepare(page) {
-			await page.getByRole('button', { name: 'Add row' }).click();
+			await newRowButton(page).click();
 			await page.getByRole('dialog').getByLabel('Exercise').fill('Deadlift');
 		},
-		change: (page) => page.getByRole('dialog').getByRole('button', { name: 'Add row' }).click(),
+		change: (page) =>
+			page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click(),
 		reopened: (page) => expect(cell(page, 'Deadlift')).toBeVisible(),
 		undone: (page) => expect(cell(page, 'Deadlift')).toHaveCount(0)
 	},

@@ -110,7 +110,6 @@ const en = {
 		return `${delta} vs ${partial ? `the same days ${before}` : before}`;
 	},
 	noData: 'No data yet. Add a row and it shows up here.',
-	addARow: 'Add a row',
 	noRows: 'No rows yet.',
 	showMore: 'Show more',
 	none: 'None',
@@ -123,7 +122,6 @@ const en = {
 	newRow: 'New row',
 	add: 'Add',
 	logSet: 'Log set',
-	addRow: 'Add row',
 	alreadyLogged: 'Already logged',
 	todayShort: 'Today',
 	ratedBefore: (rating: string) => `already rated ${rating}`,
@@ -234,7 +232,6 @@ const fr: typeof en = {
 		return `${delta} par rapport ${week ? 'à la' : 'au'} ${before}`;
 	},
 	noData: 'Pas encore de données. Ajoute une ligne pour la voir ici.',
-	addARow: 'Ajouter une ligne',
 	noRows: 'Aucune ligne pour l’instant.',
 	showMore: 'Afficher plus',
 	none: 'Aucun',
@@ -247,7 +244,6 @@ const fr: typeof en = {
 	newRow: 'Nouvelle ligne',
 	add: 'Ajouter',
 	logSet: 'Valider la série',
-	addRow: 'Ajouter la ligne',
 	alreadyLogged: 'Déjà noté',
 	todayShort: 'Auj.',
 	ratedBefore: (rating) => `déjà noté ${rating}`,

@@ -618,7 +618,7 @@
 			text={empty ? words.noData : xField === undefined ? words.chartNoAxis : words.chartUnset}
 		>
 			{#if adds && empty}
-				<Button variant="primary" onclick={() => (shell.newRow = true)}>{words.addARow}</Button>
+				<Button variant="primary" onclick={() => (shell.newRow = true)}>{words.newRow}</Button>
 			{/if}
 		</Empty>
 	{:else}
@@ -681,7 +681,7 @@
 		{#if all === null || all.points.length === 0}
 			<Empty text={words.noData}>
 				{#if adds}
-					<Button variant="primary" onclick={() => (shell.newRow = true)}>{words.addARow}</Button>
+					<Button variant="primary" onclick={() => (shell.newRow = true)}>{words.newRow}</Button>
 				{/if}
 			</Empty>
 		{:else}

@@ -81,9 +81,24 @@ export async function passwordSignIn(page: Page, account: Account): Promise<void
 export const cell = (page: Page, name: string): Locator =>
 	page.getByRole('gridcell', { name, exact: true });
 
+// What a table's "…" and a column's menu keep under their "More".
+const UNDER_MORE =
+	/^(Insert |Duplicate|Fill empty|Find and replace|Fit all|Edit formula|Publish|Import into|Export|New list|Publier)/u;
+
+export async function openMore(page: Page): Promise<void> {
+	await page
+		.getByRole('menuitem', { name: /^(More|Plus)$/u })
+		.or(page.getByRole('dialog').getByRole('button', { name: /^(More|Plus)$/u }))
+		.click();
+}
+
 /** Picks from the table's "…": an anchored menu from `sm` up, a sheet on a phone. */
 export async function tableMenu(page: Page, item: string): Promise<void> {
-	await page.getByRole('button', { name: 'More' }).click();
+	await page
+		.getByRole('banner')
+		.getByRole('button', { name: /^(More|Plus)$/u })
+		.click();
+	if (UNDER_MORE.test(item)) await openMore(page);
 	await page
 		.getByRole('menuitem', { name: item })
 		.or(page.getByRole('dialog').getByRole('button', { name: item }))
@@ -139,26 +154,25 @@ export async function expectViewListed(page: Page, name: string, count = 1): Pro
 	}
 }
 
-/** Opens the current view's settings: its icon in the header from `sm` up, the table's sheet on a phone. */
+/** Opens the current view's settings, under the table's "…". */
 export async function viewSettings(page: Page): Promise<void> {
-	if (base.info().project.name === 'phone') {
-		await page.getByRole('banner').getByRole('button', { name: 'More' }).click();
-		await page.getByRole('dialog').getByRole('button', { name: 'View settings' }).click();
-	} else {
-		await page.getByRole('button', { name: 'View settings', exact: true }).click();
-	}
+	await tableMenu(page, 'View settings');
 }
 
-/** Adds a view of a type: the "+" by the view tabs from `sm` up, the table's sheet on a phone. */
+/** Adds a view of a type from the table's "…"; the list view sits under its "More". */
 export async function newView(
 	page: Page,
 	type: 'Grid' | 'Entry' | 'List' | 'Chart'
 ): Promise<void> {
-	if (base.info().project.name === 'phone') {
-		await page.getByRole('button', { name: 'More' }).click();
+	await page.getByRole('banner').getByRole('button', { name: 'More' }).click();
+	const phone = base.info().project.name === 'phone';
+	if (type === 'List') {
+		await openMore(page);
+		await menuItem(page, 'New list view').click();
+	} else if (phone) {
 		await page.getByRole('button', { name: `New ${type.toLowerCase()} view` }).click();
 	} else {
-		await page.getByRole('button', { name: 'New view' }).click();
+		await page.getByRole('menuitem', { name: 'New view' }).click();
 		await page.getByRole('menuitem', { name: type, exact: true }).click();
 	}
 }
@@ -169,6 +183,21 @@ export async function chartSettings(page: Page): Promise<void> {
 	await page.locator('[aria-controls="chart-settings"][aria-expanded="false"]').click();
 }
 
+/** Names the table "New table" asks about, then leaves the field it offers to add. */
+export async function nameTable(page: Page, name = 'Table 1', asks = 'New table'): Promise<void> {
+	const field = page.getByRole('dialog', { name: asks }).getByRole('textbox');
+	await expect(field).toBeFocused();
+	await field.fill(name);
+	await field.press('Enter');
+	await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+}
+
+/** The "+" beside the grid's blank line, which opens a new row's dialog. */
+export const newRowButton = (page: Page, name = 'New row'): Locator =>
+	page.getByRole('rowheader').getByRole('button', { name, exact: true });
+
 /** An item of an anchored menu from `sm` up, a sheet's button on a phone. */
 export const menuItem = (page: Page, item: string): Locator =>
 	page
@@ -178,6 +207,7 @@ export const menuItem = (page: Page, item: string): Locator =>
 /** Picks from a column header's menu. */
 export async function columnMenu(page: Page, column: string, item: string): Promise<void> {
 	await page.getByRole('columnheader', { name: column, exact: true }).getByRole('button').click();
+	if (UNDER_MORE.test(item)) await openMore(page);
 	await menuItem(page, item).click();
 }
 

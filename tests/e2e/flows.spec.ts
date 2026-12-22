@@ -34,7 +34,9 @@ import {
 	test,
 	toastButton,
 	undo,
-	viewSettings
+	viewSettings,
+	newRowButton,
+	nameTable
 } from './harness.ts';
 
 const header = (page: Page, name: string): Locator =>
@@ -53,7 +55,7 @@ async function editCell(page: Page, from: string, to: string): Promise<void> {
 }
 
 async function openField(page: Page, name: string): Promise<Locator> {
-	await columnMenu(page, name, 'Field settings');
+	await columnMenu(page, name, 'Edit field');
 	return page.getByRole('dialog', { name: 'Field', exact: true });
 }
 
@@ -127,10 +129,10 @@ async function pasteText(page: Page, text: string): Promise<void> {
 	}, text);
 }
 
-/** From an empty home: New table, then its name typed into the title. */
+/** From an empty home: New table, then the name it asks for. */
 async function nameFirstTable(page: Page, name: string): Promise<void> {
 	await page.getByRole('main').getByRole('button', { name: 'New table' }).click();
-	const title = page.getByRole('textbox', { name: 'Table name' });
+	const title = page.getByRole('dialog').getByRole('textbox');
 	await expect(title).toBeFocused();
 	await title.fill(name);
 	await title.press('Enter');
@@ -177,7 +179,7 @@ test.describe('the first table', () => {
 		await expect(header(page, 'Kg')).toBeVisible();
 		await expect(page.getByText('This table is empty.')).toBeVisible();
 
-		await page.getByRole('button', { name: 'Add row' }).click();
+		await newRowButton(page).click();
 		const sheet = page.getByRole('dialog');
 		await sheet.getByLabel('Day').fill('30/10/2026');
 		await sheet.getByLabel('Kg').fill('81,5');
@@ -188,14 +190,19 @@ test.describe('the first table', () => {
 		await expect(page.getByText('This table is empty.')).toHaveCount(0);
 	});
 
-	test('the plus gives a sheet whose title you type over', async ({ page, account }) => {
+	test('a new table asks for its name before it exists', async ({ page, account }) => {
 		void account;
 		await page.goto('/app');
 		await page.getByRole('button', { name: 'New table' }).last().click();
 
-		const title = page.getByRole('textbox', { name: 'Table name' });
-		await expect(title).toBeFocused();
-		await expect(title).toHaveValue('Table 1');
+		const dialog = page.getByRole('dialog', { name: 'New table' });
+		await expect(dialog.getByRole('textbox')).toBeFocused();
+		await expect(dialog.getByRole('button', { name: 'Create' })).toBeDisabled();
+		await page.keyboard.press('Escape');
+		await expect(page.getByText('No tables yet.')).toBeVisible();
+
+		await page.getByRole('button', { name: 'New table' }).last().click();
+		await expect(dialog.getByRole('textbox')).toBeFocused();
 		await page.keyboard.type('Expenses');
 		await page.keyboard.press('Enter');
 
@@ -205,7 +212,7 @@ test.describe('the first table', () => {
 		await expectListed(page, 'Expenses');
 
 		await undo(page);
-		await expect(page.getByRole('heading', { name: 'Table 1' })).toBeVisible();
+		await expect(page.getByText('No tables yet.')).toBeVisible();
 	});
 
 	test('a type chosen on the spot sticks, and one that needs more opens the field sheet', async ({
@@ -232,11 +239,11 @@ test.describe('the first table', () => {
 		await sheet.getByRole('textbox', { name: 'Add a choice' }).press('Enter');
 		await expect(header(page, 'Genre')).toBeVisible();
 
-		await page.getByRole('button', { name: 'Add row' }).click();
+		await newRowButton(page).click();
 		const row = page.getByRole('dialog', { name: 'New row' });
 		await row.getByLabel('Code').fill('0612');
 		await pick(row.getByLabel('Genre'), 'Novel');
-		await row.getByRole('button', { name: 'Add row' }).click();
+		await row.getByRole('button', { name: 'Add', exact: true }).click();
 		await expect(cell(page, '0612')).toBeVisible();
 		await expect(cell(page, 'Novel')).toBeVisible();
 	});
@@ -322,7 +329,7 @@ test.describe('the first table', () => {
 		void account;
 		await page.goto('/app');
 		await page.getByRole('button', { name: 'New table' }).last().click();
-		await expect(page.getByRole('textbox', { name: 'Table name' })).toBeFocused();
+		await nameTable(page);
 		await expect(page.getByText('This table is empty.')).toBeVisible();
 
 		await pasteText(page, 'exercise\tkg\nSquat\t100');
@@ -452,14 +459,15 @@ test.describe('adding and correcting rows', () => {
 		});
 		const phone = test.info().project.name === 'phone';
 
+		const header = page.getByRole('button', { name: 'New row' });
 		for (const [view, button] of [
-			[grid, 'Add row'],
-			[list, 'New row'],
-			[chart, 'New row']
-		]) {
+			[grid, newRowButton(page)],
+			[list, header],
+			[chart, header]
+		] as const) {
 			await page.goto(tablePath(table, view));
 			const taps = await countTaps(page);
-			await page.getByRole('button', { name: button }).click();
+			await button.click();
 			const date = sheet.getByLabel('Date', { exact: true });
 			if (phone) await expect(date).toHaveText(today);
 			else await expect(date).toHaveValue(today);
@@ -487,7 +495,7 @@ test.describe('adding and correcting rows', () => {
 
 		for (const view of [list, chart]) {
 			await page.goto(tablePath(table, view));
-			await page.getByRole('button', { name: 'Add a row' }).click();
+			await page.getByRole('main').getByRole('button', { name: 'New row' }).click();
 			await expect(page.getByRole('dialog', { name: 'New row' })).toBeVisible();
 			await page.keyboard.press('Escape');
 		}
@@ -603,7 +611,7 @@ test.describe('fields and views', () => {
 		await expect(views).toHaveText(['Grid', 'Entry', 'Volume', 'Sets']);
 	});
 
-	test('sort lives in view settings and can be removed', async ({ page, context, account }) => {
+	test('sort is set and removed from the column', async ({ page, context, account }) => {
 		void account;
 		const { path } = await seedGym(context.request);
 		await page.goto(path);
@@ -613,46 +621,20 @@ test.describe('fields and views', () => {
 		await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
 
 		const firstRow = page.locator('tbody tr').first();
-		const openSettings = async (): Promise<Locator> => {
-			await viewSettings(page);
-			return page.getByRole('dialog', { name: 'View settings' });
-		};
-
-		let sheet = await openSettings();
-		await pick(sheet.getByRole('combobox', { name: 'Add a sort' }), 'Kg');
-		await pick(sheet.getByRole('combobox', { name: 'Order' }), 'Descending');
+		await columnMenu(page, 'Kg', 'Sort descending');
 		await expect(firstRow).toContainText('100');
 		await expect(header(page, 'Kg').locator('svg')).toBeVisible();
-		await page.keyboard.press('Escape');
-		await expect(sheet).toHaveCount(0);
 
-		await undo(page);
-		await expect(firstRow).not.toContainText('100');
 		await undo(page);
 		await expect(header(page, 'Kg').locator('svg')).toHaveCount(0);
 		await redo(page);
 		await expect(header(page, 'Kg').locator('svg')).toBeVisible();
 
-		sheet = await openSettings();
-		await expect(sheet.getByRole('combobox', { name: 'Sort field 1' })).toHaveValue('Kg');
-		await pick(sheet.getByRole('combobox', { name: 'Add a sort' }), 'Exercise');
-		// A mouse left on the next row's button opens its tooltip, which takes the first Escape; a finger hovers nothing.
-		const remove = sheet.getByRole('button', { name: 'Remove sort' }).first();
-		if (onPhone()) await remove.tap();
-		else await remove.click();
-		await expect(sheet.getByRole('combobox', { name: 'Sort field 1' })).toHaveValue('Exercise');
-		await page.keyboard.press('Escape');
-		await expect(sheet).toHaveCount(0);
+		await columnMenu(page, 'Exercise', 'Add to sort');
+		await columnMenu(page, 'Kg', 'Clear sort');
 		await expect(header(page, 'Kg').locator('svg')).toHaveCount(0);
 		await expect(firstRow).toContainText('Bench');
-
-		sheet = await openSettings();
-		await sheet.getByRole('button', { name: 'Remove sort' }).click();
-		await expect(sheet.getByRole('combobox', { name: 'Add a sort' })).toHaveAttribute(
-			'placeholder',
-			'None, oldest first'
-		);
-		await page.keyboard.press('Escape');
+		await columnMenu(page, 'Exercise', 'Clear sort');
 		await expect(header(page, 'Exercise').locator('svg')).toHaveCount(0);
 	});
 
@@ -739,7 +721,7 @@ test.describe('fields and views', () => {
 		await page.goto(path);
 		const dialog = page.getByRole('dialog');
 
-		await page.getByRole('button', { name: 'Add row' }).click();
+		await newRowButton(page).click();
 		await dialog.getByLabel('Reps').fill('9');
 		await dialog.getByLabel('Reps').press('Enter');
 		await expect(dialog).toHaveCount(0);
@@ -988,7 +970,7 @@ test.describe('the audit’s core jobs, at or below their old count, two dearer 
 		const taps = await countTaps(page);
 
 		await page.getByRole('button', { name: 'New table' }).last().click();
-		await expect(page.getByRole('textbox', { name: 'Table name' })).toBeFocused();
+		await expect(page.getByRole('dialog').getByRole('textbox')).toBeFocused();
 		expect(await taps()).toBeLessThanOrEqual(3);
 		expect(await taps()).toBe(1);
 	});
@@ -1000,7 +982,7 @@ test.describe('the audit’s core jobs, at or below their old count, two dearer 
 		await expect(page.getByText('2 rows')).toBeVisible();
 		let taps = await countTaps(page);
 
-		await page.getByRole('button', { name: 'Add row' }).click();
+		await newRowButton(page).click();
 		await page.keyboard.press('Enter');
 		await expect(page.getByText('3 rows')).toBeVisible();
 		expect(await taps()).toBe(1);
@@ -1122,7 +1104,8 @@ test.describe('the audit’s core jobs, at or below their old count, two dearer 
 			await page.getByRole('button', { name: 'More' }).click();
 			await page.getByRole('button', { name: 'New grid view' }).click();
 		} else {
-			await page.getByRole('button', { name: 'New view' }).click();
+			await page.getByRole('button', { name: 'More' }).click();
+			await page.getByRole('menuitem', { name: 'New view' }).click();
 			await page.getByRole('menuitem', { name: 'Grid', exact: true }).click();
 		}
 		await expectView(page, 'Grid 2');

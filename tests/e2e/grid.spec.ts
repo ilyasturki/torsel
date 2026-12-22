@@ -10,7 +10,16 @@ import {
 } from '../../src/lib/core/actions.ts';
 import type { FieldSpec } from '../../src/lib/core/actions.ts';
 import { toStored } from '../../src/lib/core/formula.ts';
-import { columnMenu, expect, seed, tableMenu, tablePath, test, toastButton } from './harness.ts';
+import {
+	columnMenu,
+	expect,
+	seed,
+	tableMenu,
+	tablePath,
+	test,
+	toastButton,
+	newRowButton
+} from './harness.ts';
 
 const LONG = 'A value far longer than any column could ever show on one line of a grid';
 
@@ -148,7 +157,8 @@ const at = (page: Page, row: number, col: number): Locator =>
 const grid = (page: Page): Locator => page.getByRole('grid');
 
 /** The line under the last row that opens the blank row to type in. */
-const newRowLine = (page: Page): Locator => grid(page).getByRole('button', { name: 'New row' });
+const newRowLine = (page: Page): Locator =>
+	grid(page).getByRole('button').filter({ hasText: 'New row' });
 
 const selected = (page: Page): Locator => page.locator('td[aria-selected="true"]');
 
@@ -632,7 +642,7 @@ test.describe('new rows', () => {
 		void account;
 		await open(page, (await seedPlain(context.request, 300)).path);
 
-		await page.getByRole('button', { name: 'New row' }).click();
+		await page.getByRole('banner').getByRole('button', { name: 'New row' }).click();
 		await expect(at(page, 300, 0)).toBeInViewport();
 		await expect(grid(page)).toBeFocused();
 		await page.keyboard.type('Row 301');
@@ -1322,7 +1332,7 @@ test.describe('columns, by hand', () => {
 			.toBeLessThan(200);
 	});
 
-	test('a column menu renames in place, retypes, inserts, hides and deletes', async ({
+	test('a column menu renames in place, inserts, hides and deletes', async ({
 		page,
 		context,
 		account
@@ -1352,15 +1362,6 @@ test.describe('columns, by hand', () => {
 
 		await columnMenu(page, 'Done', 'Delete');
 		await expect(names).toHaveText(['Lift', 'Sets', 'Kg', 'Style', 'ƒ Volume']);
-
-		if (!isPhone()) {
-			await header(page, 'Kg').click({ button: 'right' });
-			await page.getByRole('menuitem', { name: 'Type' }).hover();
-			await page.getByRole('menuitem', { name: 'Text', exact: true }).click();
-			await expect(page.getByRole('status')).toContainText('Kg retyped');
-			await expect(at(page, 0, 2)).toHaveText('10');
-			await expect(at(page, 0, 2).locator('div').first()).not.toHaveClass(/justify-end/u);
-		}
 	});
 
 	test('the blank row and the editors show each field name until filled', async ({
@@ -1381,7 +1382,7 @@ test.describe('columns, by hand', () => {
 		await expect(editor(page)).toHaveAttribute('placeholder', 'Exercise');
 		await editor(page).press('Escape');
 
-		await page.getByRole('button', { name: 'Add row' }).click();
+		await newRowButton(page).click();
 		const sheet = page.getByRole('dialog', { name: 'New row' });
 		await expect(sheet.getByPlaceholder('Kg', { exact: true })).toBeVisible();
 	});
@@ -1473,7 +1474,7 @@ test.describe('rows, by hand', () => {
 		await expect(grid(page)).toBeFocused();
 
 		await page.keyboard.press('Alt+ArrowDown');
-		await page.getByRole('menuitem', { name: 'Field settings' }).click();
+		await page.getByRole('menuitem', { name: 'Edit field' }).click();
 		await page
 			.getByRole('dialog', { name: 'Field' })
 			.getByRole('button', { name: 'Close' })

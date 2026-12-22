@@ -162,6 +162,21 @@
 		<MenuItem icon="pencil" onSelect={() => onaction('rename')}>{common.rename}</MenuItem>
 		<MenuItem icon="settings" onSelect={() => onaction('settings')}>{words.editField}</MenuItem>
 		<MenuItem icon="eye-off" onSelect={() => onaction('hide')}>{words.hide}</MenuItem>
+		{#if hidden.length > 0}
+			<MenuSub label={words.hiddenFields(hidden.length)} icon="eye">
+				{#each hidden as other (other.id)}
+					<MenuItem icon={fieldIcon(other.type)} onSelect={() => onshow([other.id])}>
+						{other.name}
+					</MenuItem>
+				{/each}
+				{#if hidden.length > 1}
+					<MenuSeparator />
+					<MenuItem icon="eye" onSelect={() => onshow(hidden.map((other) => other.id))}>
+						{words.showAll}
+					</MenuItem>
+				{/if}
+			</MenuSub>
+		{/if}
 		<MenuSeparator />
 		<MenuSub icon="more" label={common.more}>
 			{#each rare as entry (entry.action)}
@@ -173,40 +188,19 @@
 					{entry.label}
 				</MenuItem>
 			{/each}
-			{#if hidden.length > 0}
-				<MenuSeparator />
-				{#each hidden as other (other.id)}
-					<MenuItem icon="eye" onSelect={() => onshow([other.id])}>
-						{words.showField(other.name)}
-					</MenuItem>
-				{/each}
-				{#if hidden.length > 1}
-					<MenuItem icon="eye" onSelect={() => onshow(hidden.map((other) => other.id))}>
-						{words.showAll}
-					</MenuItem>
-				{/if}
-			{/if}
 		</MenuSub>
 		<MenuItem icon="x" onSelect={() => onaction('delete')}>{common.delete}</MenuItem>
 	</Menu>
 {:else if field}
 	<Dialog bind:open title={field.name} typeOnOpen={false} {onCloseAutoFocus}>
 		<div class="-mx-2 flex flex-col items-stretch">
-			<Button variant="ghost" class="justify-start" onclick={() => run(() => onsort('asc'))}>
-				{words.sortAscending}
-			</Button>
-			<Button variant="ghost" class="justify-start" onclick={() => run(() => onsort('desc'))}>
-				{words.sortDescending}
-			</Button>
+			{@render item(words.sortAscending, () => onsort('asc'))}
+			{@render item(words.sortDescending, () => onsort('desc'))}
 			{#if addable}
-				<Button variant="ghost" class="justify-start" onclick={() => run(onaddsort)}>
-					{words.addSort}
-				</Button>
+				{@render item(words.addSort, onaddsort)}
 			{/if}
 			{#if sorted !== null}
-				<Button variant="ghost" class="justify-start" onclick={() => run(() => onsort(null))}>
-					{words.clearSort}
-				</Button>
+				{@render item(words.clearSort, () => onsort(null))}
 			{/if}
 			<div class="px-2 py-1">{@render filterInput(field)}</div>
 			<div class="px-2 py-1">
@@ -225,20 +219,18 @@
 				/>
 			</div>
 			{#if field.type !== 'image'}
-				<Button variant="ghost" class="justify-start" onclick={() => run(() => ongroup(!grouped))}>
-					{grouped ? words.ungroup : words.groupRows}
-				</Button>
+				{@render item(grouped ? words.ungroup : words.groupRows, () => ongroup(!grouped))}
 			{/if}
 			{@render item(common.rename, () => onaction('rename'))}
 			{@render item(words.editField, () => onaction('settings'))}
 			{@render item(words.hide, () => onaction('hide'))}
+			{#each hidden as other (other.id)}
+				{@render item(words.showField(other.name), () => onshow([other.id]))}
+			{/each}
 			<Disclosure bind:open={more}>
 				<div class="flex flex-col items-stretch pl-3">
 					{#each rare as entry (entry.action)}
 						{@render item(entry.label, () => onaction(entry.action))}
-					{/each}
-					{#each hidden as other (other.id)}
-						{@render item(words.showField(other.name), () => onshow([other.id]))}
 					{/each}
 				</div>
 			</Disclosure>

@@ -2474,7 +2474,7 @@
 								<button
 									type="button"
 									class="absolute inset-0 flex items-center justify-end pr-2 text-ink-3 transition-colors motion group-hover:bg-tint hover:text-ink"
-									aria-label={words.addRow}
+									aria-label={words.newRow}
 									onclick={() => {
 										rowId = null;
 										rowOpen = true;
@@ -2502,7 +2502,7 @@
 								<button
 									type="button"
 									class="absolute inset-0 flex items-center justify-end pr-2 text-ink-3 transition-colors motion group-hover:bg-tint hover:text-ink"
-									aria-label={words.addRow}
+									aria-label={words.newRow}
 									onclick={() => {
 										rowId = null;
 										rowOpen = true;

@@ -33,7 +33,8 @@ import {
 	toastButton,
 	undo,
 	viewSettings,
-	writtenElsewhere
+	writtenElsewhere,
+	newRowButton
 } from './harness.ts';
 
 function seedLifts(request: APIRequestContext) {
@@ -89,7 +90,7 @@ async function undoAndRedoInToast(page: Page, before: Locator, after: Locator): 
 }
 
 async function openField(page: Page, name: string): Promise<Locator> {
-	await columnMenu(page, name, 'Field settings');
+	await columnMenu(page, name, 'Edit field');
 	return page.getByRole('dialog', { name: 'Field', exact: true });
 }
 
@@ -129,9 +130,9 @@ test('a row edited in its sheet, and a new row', async ({ page }) => {
 		page.getByRole('gridcell', { name: '120' })
 	);
 
-	await page.getByRole('button', { name: 'Add row' }).click();
+	await newRowButton(page).click();
 	await sheet.getByLabel('Exercise').fill('Deadlift');
-	await sheet.getByRole('button', { name: 'Add row' }).click();
+	await sheet.getByRole('button', { name: 'Add', exact: true }).click();
 	const added = page.getByRole('gridcell', { name: 'Deadlift' });
 	await expect(added).toBeVisible();
 	await toastButton(page, 'Undo').click();

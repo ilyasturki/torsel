@@ -275,7 +275,7 @@
 
 {#snippet adding()}
 	<div class="flex-1"></div>
-	<Button variant="primary" onclick={submit}>{words.addRow}</Button>
+	<Button variant="primary" onclick={submit}>{common.add}</Button>
 {/snippet}
 
 <Dialog

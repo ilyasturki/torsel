@@ -71,7 +71,7 @@ test("a field's settings refuse a name another field has", async ({ page, contex
 	void account;
 	await page.goto(await seedGym(context.request));
 
-	await columnMenu(page, 'Kg', 'Field settings');
+	await columnMenu(page, 'Kg', 'Edit field');
 	const sheet = page.getByRole('dialog', { name: 'Field', exact: true });
 	await sheet.getByRole('textbox').first().fill('exercise');
 	await sheet.getByRole('textbox').first().press('Enter');

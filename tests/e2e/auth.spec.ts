@@ -17,7 +17,9 @@ import {
 	signIn,
 	tablePath,
 	test,
-	watchErrors
+	watchErrors,
+	newRowButton,
+	nameTable
 } from './harness.ts';
 
 const GOOGLE = process.env.TORSEL_TEST_GOOGLE ?? '';
@@ -30,7 +32,7 @@ async function continueWithEmail(page: Page, email: string): Promise<void> {
 
 async function makeTable(page: Page, name = 'Table 1'): Promise<void> {
 	await page.getByRole('button', { name: 'New table' }).first().click();
-	await expect(page.getByRole('heading', { name })).toBeVisible();
+	await nameTable(page, name);
 }
 
 function seedLifts(page: Page) {
@@ -602,7 +604,7 @@ test.describe('headers', () => {
 		expect(headers['permissions-policy']).toContain('camera=()');
 
 		await makeTable(page);
-		await page.getByRole('button', { name: 'Add row' }).click();
+		await newRowButton(page).click();
 		await expect(page.getByRole('dialog')).toBeVisible();
 	});
 

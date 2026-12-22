@@ -329,7 +329,7 @@
 		{:else}
 			<Empty text={words.noRows}>
 				{#if adds}
-					<Button variant="primary" onclick={() => (shell.newRow = true)}>{words.addARow}</Button>
+					<Button variant="primary" onclick={() => (shell.newRow = true)}>{words.newRow}</Button>
 				{/if}
 			</Empty>
 		{/each}
@@ -387,7 +387,7 @@
 			<div class="col-span-full">
 				<Empty text={words.noRows}>
 					{#if adds}
-						<Button variant="primary" onclick={() => (shell.newRow = true)}>{words.addARow}</Button>
+						<Button variant="primary" onclick={() => (shell.newRow = true)}>{words.newRow}</Button>
 					{/if}
 				</Empty>
 			</div>

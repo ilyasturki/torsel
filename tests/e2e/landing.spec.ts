@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 
-import { expect, switchView, test } from './harness.ts';
+import { expect, switchView, test, nameTable } from './harness.ts';
 
 function wasmRequests(page: Page): string[] {
 	const seen: string[] = [];
@@ -106,7 +106,7 @@ test('the call to action reaches a working app with no account', async ({ page }
 	await page.getByRole('main').getByRole('link', { name: 'Start now' }).first().click();
 	await expect(page).toHaveURL(/\/app$/u);
 	await page.getByRole('button', { name: 'New table' }).first().click();
-	await expect(page.getByRole('heading', { name: 'Table 1' })).toBeVisible();
+	await nameTable(page);
 });
 
 test.describe('with its worker', () => {
@@ -121,7 +121,7 @@ test.describe('with its worker', () => {
 
 		await page.goto('/app');
 		await page.getByRole('button', { name: 'New table' }).first().click();
-		await expect(page.getByRole('heading', { name: 'Table 1' })).toBeVisible();
+		await nameTable(page);
 		await switchView(page, 'Entry');
 		await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
 

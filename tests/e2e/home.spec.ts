@@ -9,7 +9,7 @@ import {
 	insertRows
 } from '../../src/lib/core/actions.ts';
 import type { Value } from '../../src/lib/core/model.ts';
-import { expect, seed, tablePath, test, toastButton } from './harness.ts';
+import { expect, seed, tablePath, test, toastButton, nameTable } from './harness.ts';
 
 const onPhone = (): boolean => test.info().project.name === 'phone';
 
@@ -172,7 +172,7 @@ test('a line’s + opens the entry view, or a new row where the table has none',
 	await page.getByRole('button', { name: 'Add to Films' }).click();
 	const dialog = page.getByRole('dialog');
 	await dialog.getByRole('textbox', { name: 'Title' }).fill('Arrival');
-	await dialog.getByRole('button', { name: 'Add row' }).click();
+	await dialog.getByRole('button', { name: 'Add', exact: true }).click();
 	await expect(row(page, 'Films')).toContainText('today');
 	await expect(page).toHaveURL(/\/app$/u);
 });
@@ -211,11 +211,10 @@ test('a new table comes from "…" on a phone, from its button on a desk', async
 		await page.getByRole('dialog').getByRole('button', { name: 'New table' }).click();
 	} else {
 		await expect(banner(page).getByRole('button', { name: 'More' })).toHaveCount(0);
-		// The second click of a double-click lands on the home before the new table shows.
+		// The second click of a double-click must not dismiss what the first one opened.
 		await button.dblclick();
 	}
-	await expect(page.getByRole('textbox', { name: 'Table name' })).toBeFocused();
-	await page.keyboard.press('Escape');
+	await nameTable(page, 'Drinks');
 	await page.getByRole('link', { name: 'All tables' }).click();
 	await expect(rows(page)).toHaveCount(5);
 });
@@ -317,7 +316,7 @@ test('an empty home offers a new table and an import', async ({ page, account })
 	await expect(page.getByRole('dialog')).toBeVisible();
 	await page.keyboard.press('Escape');
 	await main.getByRole('button', { name: 'New table' }).click();
-	await expect(page.getByRole('textbox', { name: 'Table name' })).toBeFocused();
+	await expect(page.getByRole('dialog', { name: 'New table' }).getByRole('textbox')).toBeFocused();
 });
 
 test.describe('in fr-FR', () => {
