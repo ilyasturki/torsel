@@ -15,7 +15,17 @@ import { loadWorkspace, writeChanges } from '../db/records.ts';
 import { toItems } from '../../core/thread.ts';
 import type { McpCaller } from './mcp.ts';
 import { serveMcp } from './mcp.ts';
-import { listThreads, readActions, readRows } from './threads.ts';
+import {
+	deleteThread,
+	findThread,
+	holdsThread,
+	listDeletedThreads,
+	listThreads,
+	purgeThreads,
+	readActions,
+	readRows,
+	restoreThread
+} from './threads.ts';
 
 type Database = ReturnType<typeof createDatabase>;
 
@@ -270,6 +280,48 @@ describe('mcp', () => {
 			'Note'
 		]);
 		expect(after.rows(String(made.id))).toHaveLength(1);
+	});
+
+	it('keeps the undo of a deleted conversation for 30 days, and restores it', async () => {
+		const { db, userId, caller } = await account();
+		const add = (title: string): Promise<unknown> =>
+			serveMcp(
+				db,
+				caller,
+				call('add_rows', { base: 'Films', table: 'Movies', rows: [{ Title: title }] }),
+				'test'
+			).then(result);
+		for (const title of ['Heat', 'Alien', 'Dune']) await add(title);
+		const [thread] = listThreads(db, userId);
+		expect(readActions(db, thread.id)).toHaveLength(3);
+
+		const deletedAt = new Date();
+		const later = (days: number): Date => new Date(deletedAt.getTime() + days * 86_400_000);
+		deleteThread(db, thread.id, deletedAt);
+		expect(listThreads(db, userId)).toEqual([]);
+		expect(findThread(db, userId, thread.id)).toBeUndefined();
+		expect(holdsThread(db, userId, thread.id)).toBe(true);
+		expect(holdsThread(db, 'someone else', thread.id)).toBe(false);
+		expect(listDeletedThreads(db, userId, later(29))).toEqual([
+			{ id: thread.id, title: thread.title, deletedAt: deletedAt.getTime() }
+		]);
+		expect(purgeThreads(db, later(29))).toBe(0);
+
+		await add('Ran');
+		const [next] = listThreads(db, userId);
+		expect(next.id).not.toBe(thread.id);
+		expect(readActions(db, next.id)).toHaveLength(1);
+
+		expect(restoreThread(db, 'someone else', thread.id)).toBe(false);
+		expect(restoreThread(db, userId, thread.id)).toBe(true);
+		expect(listThreads(db, userId)).toHaveLength(2);
+		expect(readActions(db, thread.id)).toHaveLength(3);
+		expect(purgeThreads(db, later(400))).toBe(0);
+
+		deleteThread(db, thread.id, deletedAt);
+		expect(listDeletedThreads(db, userId, later(30))).toEqual([]);
+		expect(purgeThreads(db, later(30))).toBe(1);
+		expect(readActions(db, thread.id)).toEqual([]);
 	});
 
 	it("shows each write as an undoable change in the token's own conversation, reads none", async () => {

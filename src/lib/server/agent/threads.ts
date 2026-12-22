@@ -1,18 +1,19 @@
 import { randomUUID } from 'node:crypto';
 
-import { and, desc, eq, inArray, isNull, lt, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNull, lt, lte, ne, sql } from 'drizzle-orm';
 
 import type { Change } from '../../core/model.ts';
 import type {
 	ActionStatus,
 	Attachment,
+	DeletedThread,
 	EventContent,
 	RowMeta,
 	ThreadAction,
 	ThreadRow,
 	ThreadSummary
 } from '../../core/thread.ts';
-import { fitTitle, titleOf } from '../../core/thread.ts';
+import { fitTitle, KEPT_THREAD_MS, titleOf } from '../../core/thread.ts';
 import type { Database } from '../db/client.ts';
 import { WRITER } from '../db/client.ts';
 import { threadActions, threadFiles, threadMessages, threads } from '../db/schema.ts';
@@ -86,7 +87,10 @@ export function recordToolChange(
 		let threadId = tx
 			.select({ id: threads.id })
 			.from(threads)
-			.where(and(eq(threads.userId, userId), eq(threads.source, source.id)))
+			.where(
+				and(eq(threads.userId, userId), eq(threads.source, source.id), isNull(threads.deletedAt))
+			)
+			.orderBy(desc(threads.updatedAt))
 			.get()?.id;
 		if (threadId === undefined) {
 			const now = new Date();
@@ -153,7 +157,7 @@ export function listThreads(db: Database, userId: string): ThreadSummary[] {
 	return db
 		.select(SUMMARY)
 		.from(threads)
-		.where(eq(threads.userId, userId))
+		.where(and(eq(threads.userId, userId), isNull(threads.deletedAt)))
 		.orderBy(desc(threads.updatedAt))
 		.limit(LISTED)
 		.all()
@@ -164,9 +168,36 @@ export function findThread(db: Database, userId: string, id: string): ThreadSumm
 	const thread = db
 		.select(SUMMARY)
 		.from(threads)
-		.where(and(eq(threads.id, id), eq(threads.userId, userId)))
+		.where(and(eq(threads.id, id), eq(threads.userId, userId), isNull(threads.deletedAt)))
 		.get();
 	return thread && summary(thread);
+}
+
+/** Whether the thread is the person's, a deleted one included: its changes can still be undone elsewhere. */
+export function holdsThread(db: Database, userId: string, id: string): boolean {
+	return (
+		db
+			.select({ id: threads.id })
+			.from(threads)
+			.where(and(eq(threads.id, id), eq(threads.userId, userId)))
+			.get() !== undefined
+	);
+}
+
+const keptSince = (now: Date): Date => new Date(now.getTime() - KEPT_THREAD_MS);
+
+export function listDeletedThreads(
+	db: Database,
+	userId: string,
+	now: Date = new Date()
+): DeletedThread[] {
+	return db
+		.select({ id: threads.id, title: threads.title, deletedAt: threads.deletedAt })
+		.from(threads)
+		.where(and(eq(threads.userId, userId), gt(threads.deletedAt, keptSince(now))))
+		.orderBy(desc(threads.deletedAt))
+		.all()
+		.map(({ id, title, deletedAt }) => ({ id, title, deletedAt: (deletedAt as Date).getTime() }));
 }
 
 export function renameThread(db: Database, threadId: string, title: string): void {
@@ -176,8 +207,29 @@ export function renameThread(db: Database, threadId: string, title: string): voi
 		.run();
 }
 
-export function deleteThread(db: Database, threadId: string): void {
-	db.delete(threads).where(eq(threads.id, threadId)).run();
+export function deleteThread(db: Database, threadId: string, now: Date = new Date()): void {
+	db.update(threads).set({ deletedAt: now }).where(eq(threads.id, threadId)).run();
+}
+
+/** Whether there was a deleted thread to bring back. */
+export function restoreThread(db: Database, userId: string, threadId: string): boolean {
+	return (
+		db
+			.update(threads)
+			.set({ deletedAt: null })
+			.where(and(eq(threads.id, threadId), eq(threads.userId, userId)))
+			.run().changes > 0
+	);
+}
+
+/** Deletes for good the threads no list offers anymore; returns how many went. */
+export function purgeThreads(db: Database, now: Date = new Date()): number {
+	return Number(
+		db
+			.delete(threads)
+			.where(lte(threads.deletedAt, keptSince(now)))
+			.run().changes
+	);
 }
 
 export function readRows(db: Database, threadId: string): ThreadRow[] {

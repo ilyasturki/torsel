@@ -21,6 +21,7 @@ import {
 	rpc,
 	seed,
 	signIn,
+	tableMenu,
 	tablePath,
 	test,
 	viewSettings
@@ -156,6 +157,27 @@ test('an image from a file shows in its cell whole, and Space opens it', async (
 	await expect(posterCell(page, 'Dune').getByRole('img')).toBeVisible();
 
 	await expect.poll(() => serverValue(context.request, movies.rows[0])).toHaveLength(1);
+});
+
+test('a deleted table comes back from Settings with its photo', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const films = createBase(new Workspace(), 'Films');
+	const poster = (await upload(context.request, films.id, POSTER)).ref as ImageRef;
+	const movies = await seedFor(context.request, films, [{ ...poster, name: 'dune.jpg' }]);
+	await page.goto(movies.grid);
+	await expectPosterShape(posterCell(page, 'Dune').getByRole('img'), 1.5);
+	await tableMenu(page, 'Delete table');
+	await expect(page).toHaveURL(/\/app$/u);
+
+	await page.goto('/app/settings');
+	await page.getByRole('button', { name: 'Restore Movies' }).click();
+	await expect(page.getByText('"Movies" restored')).toBeVisible();
+	await page.goto(movies.grid);
+	await expectPosterShape(posterCell(page, 'Dune').getByRole('img'), 1.5);
 });
 
 test('a pasted image lands in the selected cell, and in the row sheet', async ({

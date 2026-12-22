@@ -31,6 +31,7 @@
 	import { input } from '#lib/ui/styles.ts';
 	import BaseSettings from '#lib/views/BaseSettings.svelte';
 	import LeaveDialog from '#lib/views/LeaveDialog.svelte';
+	import RecentlyDeleted from '#lib/views/RecentlyDeleted.svelte';
 	import ServerForm from '#lib/views/ServerForm.svelte';
 
 	let base = $state(apiBase());
@@ -372,6 +373,8 @@
 			<Button onclick={downloadBackup}>{words.export}</Button>
 		</div>
 	</section>
+
+	<RecentlyDeleted class={row} nameClass={rowName} />
 
 	{#if me.account === null}
 		<section class="{row} max-sm:flex-row max-sm:items-center">

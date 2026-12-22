@@ -8,6 +8,7 @@ import { untouched } from '../core/untouched.ts';
 import type { Step } from '../core/untouched.ts';
 import type {
 	Attachment,
+	DeletedThread,
 	Effect,
 	EventKind,
 	ThreadAction,
@@ -23,8 +24,7 @@ import { MAX_FILE_BYTES, UPLOAD_PART, droppedSeqs } from '../core/thread.ts';
 import { assistant as words } from '../i18n/assistant.ts';
 import { inLocale } from './summaries.ts';
 import { shell as shellWords } from '../i18n/shell.ts';
-import { locale } from '../i18n/runtime.ts';
-import { ApiError, NO_SERVER, OFFLINE, apiBase, deviceToken, request, streamLines } from './api.ts';
+import { ApiError, NO_SERVER, OFFLINE, apiBase, request, streamLines } from './api.ts';
 import type { Group } from './app.svelte.ts';
 import { app } from './app.svelte.ts';
 import { limitMessage, limitOf } from './limit.ts';
@@ -453,7 +453,7 @@ function onEvent(event: TurnEvent): void {
 	}
 }
 
-function problemOf(error: unknown): string {
+export function problemOf(error: unknown): string {
 	if (error instanceof ApiError) {
 		const limit = error.status === 429 ? limitOf(error.payload) : null;
 		if (limit !== null) {
@@ -691,38 +691,23 @@ export async function renameThread(id: string, title: string): Promise<void> {
 	if (assistant.id === id) assistant.title = renamed.title;
 }
 
-// As long as the toast offering its undo stays up.
-const DELETE_AFTER_MS = 6000;
-
-const deleting = new Map<string, ReturnType<typeof setTimeout>>();
-
-function sendDelete(id: string, keepalive = false): void {
-	deleting.delete(id);
-	const base = apiBase();
-	const token = deviceToken();
-	if (base === null) return;
-	// Plain fetch: only it outlives the page, and a reload must not bring the thread back.
-	void fetch(`${base}/api/ai/threads/${id}`, {
+export async function removeThread(id: string): Promise<void> {
+	await request(`/api/ai/threads/${id}`, {
 		method: 'DELETE',
-		keepalive,
-		headers: {
-			'content-type': 'application/json',
-			'accept-language': locale(),
-			...(token === null ? {} : { authorization: `Bearer ${token}` })
-		}
-	}).catch(() => undefined);
-}
-
-if (typeof window !== 'undefined') {
-	window.addEventListener('pagehide', () => {
-		for (const [id, timer] of deleting) {
-			clearTimeout(timer);
-			sendDelete(id, true);
-		}
+		// It outlives the page: a reload must not bring the thread back.
+		fetch: (url, init) => fetch(url, { ...init, keepalive: true })
 	});
 }
 
-/** Leaves the list at once, and the server once the toast's undo has passed. */
+export function deletedThreads(): Promise<DeletedThread[]> {
+	return request<DeletedThread[]>('/api/ai/threads?deleted');
+}
+
+export async function restoreThread(id: string): Promise<void> {
+	await request(`/api/ai/threads/${id}/restore`, { method: 'POST' });
+}
+
+/** Leaves the list at once; the server keeps it for the toast's undo and for "Recently deleted". */
 export function deleteThread(id: string): void {
 	const at = assistant.threads.findIndex((thread) => thread.id === id);
 	const removed = assistant.threads[at];
@@ -733,19 +718,35 @@ export function deleteThread(id: string): void {
 		newThread();
 		assistant.listing = true;
 	}
-	deleting.set(
-		id,
-		setTimeout(() => sendDelete(id), DELETE_AFTER_MS)
-	);
-	showToast(words.threadDeleted, () => {
-		clearTimeout(deleting.get(id));
-		deleting.delete(id);
+	const putBack = (): void => {
 		assistant.threads = [
 			...assistant.threads.slice(0, at),
 			removed,
 			...assistant.threads.slice(at)
 		];
-		if (wasOpen) void openThread(id).then(() => (assistant.listing = true));
+	};
+	const sent = removeThread(id).then(
+		() => true,
+		(error: unknown) => {
+			putBack();
+			showToast(problemOf(error));
+			return false;
+		}
+	);
+	showToast(words.threadDeleted, () => {
+		void sent.then(async (gone) => {
+			if (!gone) return;
+			try {
+				await restoreThread(id);
+				putBack();
+				if (wasOpen) {
+					await openThread(id);
+					assistant.listing = true;
+				}
+			} catch (error) {
+				showToast(problemOf(error));
+			}
+		});
 	});
 }
 

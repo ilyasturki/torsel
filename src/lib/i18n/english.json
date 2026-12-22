@@ -1,7 +1,6 @@
 [
 	"src/lib/client/api.ts\tBearer {token}",
 	"src/lib/client/app.svelte.ts\tselect id, {formulas.map((field) => field.id).join(', ')} from v_{tableId}",
-	"src/lib/client/assistant.svelte.ts\tBearer {token}",
 	"src/lib/client/summaries.ts\t(?<count>\\d+)",
 	"src/lib/core/autofill.ts\ta date as YYYY-MM-DD",
 	"src/lib/core/autofill.ts\ta link starting with https://",

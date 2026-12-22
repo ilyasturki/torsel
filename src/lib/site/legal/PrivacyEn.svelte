@@ -40,7 +40,8 @@
 	<p>
 		With an account, an image you add is copied to the server so your devices can show it. If you
 		add it from a web address, Torsel’s server downloads it once: the site sees the server, never
-		your device. An image no row uses anymore is deleted from the server 30 days later.
+		your device. An image taken out of its row is deleted from the server 30 days later. A deleted
+		row or table keeps its images, so it can be restored with them.
 	</p>
 </LegalSection>
 
@@ -55,7 +56,8 @@
 			Anthropic's commercial terms
 		</a>
 		that content is not used to train its models. If you never open the assistant or set a field to fill
-		with AI, nothing goes to Anthropic.
+		with AI, nothing goes to Anthropic. A thread you delete can be restored for 30 days, then the server
+		deletes it.
 	</p>
 </LegalSection>
 

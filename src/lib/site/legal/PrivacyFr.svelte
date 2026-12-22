@@ -43,8 +43,9 @@
 	<p>
 		Avec un compte, une image que tu ajoutes est copiée sur le serveur, pour que tes appareils la
 		voient. Si tu l’ajoutes depuis une adresse web, le serveur de Torsel la télécharge une fois : le
-		site voit le serveur, jamais ton appareil. Une image que plus aucune ligne n’utilise est
-		supprimée du serveur 30 jours plus tard.
+		site voit le serveur, jamais ton appareil. Une image retirée de sa ligne est supprimée du
+		serveur 30 jours plus tard. Une ligne ou une table supprimée garde ses images, pour être
+		restaurée avec elles.
 	</p>
 </LegalSection>
 
@@ -59,7 +60,8 @@
 		<a class={link} href="https://www.anthropic.com/legal/commercial-terms">
 			conditions commerciales d’Anthropic
 		</a>, ce contenu ne sert pas à entraîner ses modèles. Si tu n’ouvres jamais l’assistant et ne
-		fais remplir aucun champ par l’IA, rien ne part chez Anthropic.
+		fais remplir aucun champ par l’IA, rien ne part chez Anthropic. Une conversation que tu
+		supprimes peut être restaurée pendant 30 jours, puis le serveur l’efface.
 	</p>
 </LegalSection>
 

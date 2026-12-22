@@ -1,46 +1,43 @@
 import { and, eq } from 'drizzle-orm';
 
-import { imagesOf } from '../../core/images.ts';
-import type { Workspace } from '../../core/workspace.ts';
+import { imagesIn } from '../../core/images.ts';
+import type { Rec } from '../../core/model.ts';
 import type { Database } from '../db/client.ts';
 import { WRITER } from '../db/client.ts';
-import { loadWorkspace } from '../db/records.ts';
-import { blobs } from '../db/schema.ts';
+import { blobs, records } from '../db/schema.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// Undoing a removal, a row's, a field's or a base's deletion finds the bytes for this long.
+// Undoing an image's removal from its cell finds the bytes for this long.
 export const KEPT_UNNAMED_MS = 30 * DAY_MS;
-
-const STARTUP_MS = 60_000;
 
 const key = (baseId: string, id: string): string => `${baseId}/${id}`;
 
-/** Images a live row names in a live image field of a live table of a live base. */
-export function namedImages(ws: Workspace): Set<string> {
+/** The images any row names, deleted ones included: a deleted row or table comes back with its photos. */
+function namedImages(rows: Rec[]): Set<string> {
 	const named = new Set<string>();
-	for (const base of ws.bases()) {
-		for (const table of ws.tables(base.id)) {
-			const fields = ws.fields(table.id).filter((field) => field.type === 'image');
-			if (fields.length === 0) continue;
-			for (const row of ws.rows(table.id)) {
-				for (const field of fields) {
-					for (const ref of imagesOf(row.data[field.id])) {
-						named.add(key(base.id, ref.id));
-					}
-				}
-			}
+	for (const rec of rows) {
+		if (rec.kind !== 'row') continue;
+		for (const ref of imagesIn(rec)) {
+			named.add(key(rec.base, ref.id));
 		}
 	}
 	return named;
 }
 
-/** Deletes each image nothing live has named for 30 days; returns how many went. */
+/** Deletes each image no row has named for 30 days; returns how many went. */
 export function sweepImages(db: Database, now: Date = new Date()): number {
 	const users = db.selectDistinct({ userId: blobs.userId }).from(blobs).all();
 	let deleted = 0;
 	for (const { userId } of users) {
-		const named = namedImages(loadWorkspace(db, userId));
+		const named = namedImages(
+			db
+				.select({ record: records.record })
+				.from(records)
+				.where(eq(records.userId, userId))
+				.all()
+				.map((row) => row.record)
+		);
 		const stored = db
 			.select({ baseId: blobs.baseId, id: blobs.id, unnamedSince: blobs.unnamedSince })
 			.from(blobs)
@@ -67,22 +64,4 @@ export function sweepImages(db: Database, now: Date = new Date()): number {
 		}, WRITER);
 	}
 	return deleted;
-}
-
-let timer: ReturnType<typeof setInterval> | undefined;
-
-/** Once a day, and a minute after start; the timers never keep the process alive. */
-export function startImageSweep(db: Database): void {
-	if (timer !== undefined) return;
-	const run = (): void => {
-		try {
-			const deleted = sweepImages(db);
-			if (deleted > 0) console.info(`image sweep: ${deleted} deleted`);
-		} catch (error) {
-			console.error('image sweep failed:', error);
-		}
-	};
-	timer = setInterval(run, DAY_MS);
-	timer.unref();
-	setTimeout(run, STARTUP_MS).unref();
 }

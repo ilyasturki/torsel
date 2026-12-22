@@ -11,15 +11,16 @@ import {
 	insertRows,
 	updateRecord
 } from '../../core/actions.ts';
+import { restoreDeleted } from '../../core/deleted.ts';
 import type { ImageRef } from '../../core/images.ts';
 import type { Change } from '../../core/model.ts';
 import { Workspace } from '../../core/workspace.ts';
 import { insertUser } from '../auth/accounts.ts';
 import { createDatabase } from '../db/client.ts';
 import { runMigrations } from '../db/migrate.ts';
-import { writeChanges, writeUndoable } from '../db/records.ts';
+import { writeUndoable } from '../db/records.ts';
 import { imageInfo, receiveImagePart } from './store.ts';
-import { KEPT_UNNAMED_MS, sweepImages } from './sweep.ts';
+import { sweepImages } from './sweep.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -80,11 +81,11 @@ function setup() {
 		return sweepImages(db, new Date(now));
 	};
 
-	return { db, ws, base, table, poster, store, kept, row, write, sweepAfter, actor };
+	return { ws, base, table, poster, store, kept, row, write, sweepAfter };
 }
 
 describe('sweepImages', () => {
-	it('keeps every image a live row names, however long', () => {
+	it('keeps every image a row names, however long', () => {
 		const { store, kept, row, sweepAfter } = setup();
 		const dune = store(342);
 		row(dune);
@@ -107,31 +108,32 @@ describe('sweepImages', () => {
 		expect(kept(dune)).toBe(false);
 	});
 
-	it('frees the images of a deleted row, field or base', () => {
-		for (const target of ['row', 'field', 'base'] as const) {
-			const { store, kept, row, write, ws, base, poster, sweepAfter } = setup();
+	it('keeps the images of a deleted row, field, table or base as long as it can come back', () => {
+		for (const target of ['row', 'field', 'table', 'base'] as const) {
+			const { store, kept, row, write, ws, base, table, poster, sweepAfter } = setup();
 			const dune = store(342);
-			const id = row(dune);
-			write(deleteRecords(ws, [target === 'row' ? id : target === 'field' ? poster : base.id]));
+			const ids = { row: row(dune), field: poster, table: table.id, base: base.id };
+			write(deleteRecords(ws, [ids[target]]));
 
 			sweepAfter(0);
-			expect(sweepAfter(KEPT_UNNAMED_MS / DAY), target).toBe(1);
-			expect(kept(dune), target).toBe(false);
+			expect(sweepAfter(31), target).toBe(0);
+			expect(sweepAfter(400), target).toBe(0);
+			expect(kept(dune), target).toBe(true);
 		}
 	});
 
-	it('keeps an image whose deletion is undone within 30 days', () => {
-		const { store, kept, row, ws, db, actor, sweepAfter } = setup();
+	it('gives a table restored after a month its photos back', () => {
+		const { store, kept, row, write, ws, table, poster, sweepAfter } = setup();
 		const dune = store(342);
 		const id = row(dune);
-		const undo = writeUndoable(db, actor, ws, deleteRecords(ws, [id]));
-
+		write(deleteRecords(ws, [table.id]));
 		sweepAfter(0);
-		sweepAfter(20);
-		writeChanges(db, actor, ws, undo);
-		sweepAfter(1);
+		sweepAfter(31);
 
-		expect(sweepAfter(40)).toBe(0);
+		write(restoreDeleted(ws, table.id));
+
+		expect(ws.rows(table.id).map((rec) => rec.id)).toEqual([id]);
+		expect(ws.live(id)?.data[poster]).toEqual([dune]);
 		expect(kept(dune)).toBe(true);
 	});
 

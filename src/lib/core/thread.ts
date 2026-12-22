@@ -114,6 +114,11 @@ export type ThreadSummary = {
 	updatedAt: number;
 };
 
+export type DeletedThread = { id: string; title: string; deletedAt: number };
+
+// How long a deleted thread can be restored, its undo cards with it.
+export const KEPT_THREAD_MS = 30 * 24 * 60 * 60 * 1000;
+
 /** What the app does on the screen for the assistant: no record changes. */
 export type Effect =
 	| { kind: 'open'; table: string; view: string | null }

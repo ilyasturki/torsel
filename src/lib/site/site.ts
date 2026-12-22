@@ -7,7 +7,7 @@ export const REPOSITORY = 'https://github.com/ilyasturki/torsel';
 export const LEGAL_NAME = 'Ilyas Turki EI';
 export const LEGAL_REGISTRATION = 'SIREN 939 590 527';
 export const CONTACT = 'me@ilyasturki.com';
-export const LEGAL_UPDATED = '2026-11-16';
+export const LEGAL_UPDATED = '2026-12-22';
 
 export const SITE_DESCRIPTION =
 	'A spreadsheet you just ask. Say what you need and Torsel writes the formula, adds the rows and draws the chart. It works offline and its code is open.';
