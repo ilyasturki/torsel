@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 
 	import { app } from '#lib/client/app.svelte.ts';
 	import { pastedCells, shell } from '#lib/client/shell.svelte.ts';
@@ -56,7 +56,7 @@
 
 	function select(node: HTMLInputElement): void {
 		// `bind:value` fills the input after this runs, and an empty input selects nothing.
-		node.value = draft;
+		node.value = untrack(() => draft);
 		node.focus();
 		node.select();
 	}
