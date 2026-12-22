@@ -142,6 +142,9 @@ test.describe('grid keys', () => {
 		const kgs = column(page, 1);
 		await expect(kgs).toHaveText(['50', '50', '80', '100']);
 		await expect(page.getByRole('status')).toContainText('Filled 2 cells');
+		await keys.type('50');
+		await keys.press('Control+Enter');
+		await expect(page.getByRole('status')).not.toContainText('Filled 0 cells');
 		await undo(page);
 		await expect(kgs).toHaveText(['70', '90', '80', '100']);
 

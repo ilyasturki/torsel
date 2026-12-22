@@ -1073,7 +1073,8 @@
 		editing = null;
 		const filled = words.filled(paste.rows * paste.cols - paste.skipped - paste.kept);
 		const group = app.apply(paste.changes, filled);
-		showToast(leftOut(paste) ?? filled, group?.id ?? null);
+		const note = leftOut(paste);
+		if (group !== null || note !== null) showToast(note ?? filled, group?.id ?? null);
 		table?.focus({ preventScroll: true });
 	}
 
