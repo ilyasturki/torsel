@@ -2577,7 +2577,7 @@ const ALL: Tool[] = [
 		name: 'undo',
 		title: TITLES.undo,
 		description:
-			'Takes back the last change made with this connection: rows added, changed or deleted, a table, field or view. Call it again for the one before. What was changed since, in the app or elsewhere, stays and is listed in kept.',
+			'Takes back the last write made with this connection: rows added, changed or deleted, a table, field or view. Call it again for the one before: a request that took several writes needs one call each, and earlier lists the writes made just before. What was changed since, in the app or elsewhere, stays and is listed in kept.',
 		input: z.strictObject({}),
 		output: UNDONE,
 		kind: 'write',
@@ -2594,7 +2594,11 @@ const ALL: Tool[] = [
 			}
 			const { changes, kept } = revert(ctx.ws, last);
 			ctx.commit({ summary: last.summary, changes, undoes: last.id });
-			return { undone: last.summary, ...(kept.length === 0 ? {} : { kept }) };
+			return {
+				undone: last.summary,
+				...(last.earlier?.length ? { earlier: last.earlier } : {}),
+				...(kept.length === 0 ? {} : { kept })
+			};
 		}
 	},
 	{

@@ -13,6 +13,7 @@ import { createDatabase } from '../db/client.ts';
 import { runMigrations } from '../db/migrate.ts';
 import { loadWorkspace, writeChanges } from '../db/records.ts';
 import { toItems } from '../../core/thread.ts';
+import { callTool } from './mcp.fixture.test.ts';
 import type { McpCaller } from './mcp.ts';
 import { serveMcp } from './mcp.ts';
 import {
@@ -219,7 +220,10 @@ describe('mcp', () => {
 		});
 		await run('delete_rows', { table: 'Movies', ids: [ran] });
 
-		expect(await run('undo', {})).toMatchObject({ undone: 'Delete 1 row from Movies' });
+		expect(await run('undo', {})).toMatchObject({
+			undone: 'Delete 1 row from Movies',
+			earlier: ['Change 1 row in Movies', 'Add 2 rows to Movies']
+		});
 		expect(await run('undo', {})).toMatchObject({ written: [{ _id: heat, Title: 'Heat' }] });
 		expect(await titles()).toEqual([
 			['Heat', 'crime'],
@@ -299,6 +303,27 @@ describe('mcp', () => {
 		const ws = loadWorkspace(db, userId);
 		const table = ws.tables(ws.bases()[0].id)[0].id;
 		expect(ws.rows(table).map((row) => ws.rowTitle(row.id))).toEqual(['Heat', 'Ran']);
+	});
+
+	it('lists as earlier only the writes made just before, not older ones', async () => {
+		const { db, caller } = await account();
+		const run = async (name: string, args: unknown) =>
+			JSON.parse((await callTool(db, caller, name, args)).text);
+		const add = (title: string) => run('add_rows', { table: 'Movies', rows: [{ Title: title }] });
+
+		vi.useFakeTimers({ toFake: ['Date'], now: Date.now() });
+		try {
+			await add('Heat');
+			vi.advanceTimersByTime(5 * 60_000);
+			await add('Ran');
+			vi.advanceTimersByTime(20_000);
+			await add('Alien');
+
+			expect((await run('undo', {})).earlier).toEqual(['Add 1 row to Movies']);
+			expect(await run('undo', {})).not.toHaveProperty('earlier');
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it('keeps a table it made once that table holds rows of someone else', async () => {

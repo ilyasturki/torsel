@@ -4062,7 +4062,7 @@ exports[`lists the same tools in every era 1`] = `
       "openWorldHint": false,
       "readOnlyHint": false,
     },
-    "description": "Takes back the last change made with this connection: rows added, changed or deleted, a table, field or view. Call it again for the one before. What was changed since, in the app or elsewhere, stays and is listed in kept.",
+    "description": "Takes back the last write made with this connection: rows added, changed or deleted, a table, field or view. Call it again for the one before: a request that took several writes needs one call each, and earlier lists the writes made just before. What was changed since, in the app or elsewhere, stays and is listed in kept.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
@@ -4074,6 +4074,13 @@ exports[`lists the same tools in every era 1`] = `
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
       "properties": {
+        "earlier": {
+          "description": "writes made just before that one, last first, likely the same request: to take all of it back, call undo once for each",
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
         "kept": {
           "description": "left as they are, having been changed since: tell the person",
           "items": {

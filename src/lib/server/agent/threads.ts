@@ -133,26 +133,62 @@ export function recordToolChange(
 	}, WRITER);
 }
 
+// Writes further apart than this are read as different requests.
+const TOGETHER_MS = 60_000;
+
+/** The connected tool's last standing change, and the summaries of those written just before it. */
 export function lastToolChange(
 	db: Database,
 	userId: string,
 	source: string
-): (ThreadAction & { thread: string }) | undefined {
-	return (
-		db
-			.select({ ...ACTION_COLUMNS, thread: threadActions.threadId })
-			.from(threadActions)
-			.innerJoin(threads, eq(threads.id, threadActions.threadId))
-			.where(
-				and(
-					eq(threads.userId, userId),
-					eq(threads.source, source),
-					eq(threadActions.status, 'applied')
-				)
+): (ThreadAction & { thread: string; earlier: string[] }) | undefined {
+	const standing = db
+		.select({
+			id: threadActions.id,
+			thread: threadActions.threadId,
+			summary: threadActions.summary,
+			at: threadMessages.createdAt
+		})
+		.from(threadActions)
+		.innerJoin(threads, eq(threads.id, threadActions.threadId))
+		.innerJoin(
+			threadMessages,
+			and(
+				eq(threadMessages.threadId, threadActions.threadId),
+				eq(threadMessages.seq, threadActions.turn)
 			)
-			// `seq` starts over in each thread, and a deleted thread leaves the tool with a second one.
-			.orderBy(desc(sql`thread_actions.rowid`))
-			.get()
+		)
+		.where(
+			and(
+				eq(threads.userId, userId),
+				eq(threads.source, source),
+				eq(threadActions.status, 'applied')
+			)
+		)
+		// `seq` starts over in each thread, and a deleted thread leaves the tool with a second one.
+		.orderBy(desc(sql`thread_actions.rowid`))
+		.limit(50)
+		.all();
+	const [last] = standing;
+	if (last === undefined) return undefined;
+	let together = 1;
+	while (
+		together < standing.length &&
+		standing[together - 1].at.getTime() - standing[together].at.getTime() <= TOGETHER_MS
+	) {
+		together += 1;
+	}
+	const action = db
+		.select(ACTION_COLUMNS)
+		.from(threadActions)
+		.where(and(eq(threadActions.threadId, last.thread), eq(threadActions.id, last.id)))
+		.get();
+	return (
+		action && {
+			...action,
+			thread: last.thread,
+			earlier: standing.slice(1, together).map((other) => other.summary)
+		}
 	);
 }
 

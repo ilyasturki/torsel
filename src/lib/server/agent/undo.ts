@@ -7,12 +7,24 @@ import { compositeOf, partsMoved, partsWritten } from '../../core/parts.ts';
 import type { Workspace } from '../../core/workspace.ts';
 
 /** A change that still stands, as its caller's history holds it. */
-export type Undoable = { id: string; summary: string; changes: Change[]; before: Change[] };
+export type Undoable = {
+	id: string;
+	summary: string;
+	changes: Change[];
+	before: Change[];
+	earlier?: string[];
+};
 
 export type History = { last(): Undoable | undefined };
 
 export const UNDONE = z.strictObject({
 	undone: z.string().describe('the change taken back'),
+	earlier: z
+		.array(z.string())
+		.optional()
+		.describe(
+			'writes made just before that one, last first, likely the same request: to take all of it back, call undo once for each'
+		),
 	kept: z
 		.array(z.string())
 		.optional()
