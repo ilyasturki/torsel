@@ -6,7 +6,7 @@ export function keepFieldInView(): () => void {
 		height = innerHeight;
 		const field = document.activeElement;
 		if (!shrunk || !matchMedia('(pointer: coarse)').matches) return;
-		if (field?.matches('input, textarea, [contenteditable="true"]')) {
+		if (field?.matches(':read-write')) {
 			requestAnimationFrame(() => field.scrollIntoView({ block: 'center' }));
 		}
 	};
