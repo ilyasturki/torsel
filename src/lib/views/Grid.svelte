@@ -72,7 +72,7 @@
 	import MenuItem from '#lib/ui/MenuItem.svelte';
 	import { wide } from '#lib/ui/media.svelte.ts';
 	import Rating from '#lib/ui/Rating.svelte';
-	import { focus } from '#lib/ui/styles.ts';
+	import { coverRules, focus } from '#lib/ui/styles.ts';
 	import Tooltip from '#lib/ui/Tooltip.svelte';
 
 	import AddField from './AddField.svelte';
@@ -2117,7 +2117,7 @@
 			{:else}
 				<button
 					type="button"
-					class="absolute inset-0 flex items-center justify-end pr-2 text-xs text-ink-3 transition-colors motion group-hover:bg-tint hover:text-ink"
+					class="absolute inset-0 flex items-center justify-end pr-2 text-xs text-ink-3 transition-colors motion group-hover:bg-tint hover:text-ink {coverRules}"
 					aria-label={words.openRow}
 					onclick={() => {
 						rowId = row.id;
@@ -2598,7 +2598,7 @@
 													}
 												})}
 												type="button"
-												class="absolute inset-0 flex items-center gap-1 px-3 whitespace-nowrap transition-colors motion hover:text-ink {numeric
+												class="absolute inset-0 flex items-center gap-1 px-3 whitespace-nowrap transition-colors motion hover:text-ink {coverRules} {numeric
 													? 'justify-end'
 													: field.type === 'check'
 														? 'justify-center'
@@ -2648,7 +2648,7 @@
 								<AddField
 									{tableId}
 									bind:open={shell.addingField}
-									class="absolute inset-0 flex items-center justify-center text-ink-3 transition-colors motion hover:text-ink"
+									class="absolute inset-0 flex items-center justify-center text-ink-3 transition-colors motion hover:text-ink {coverRules}"
 									onmore={(name, type, at) => {
 										fieldId = null;
 										preset = { name, type, at };
@@ -2687,7 +2687,7 @@
 							>
 								<button
 									type="button"
-									class="absolute inset-0 flex items-center justify-end pr-2 text-ink-3 transition-colors motion group-hover:bg-tint hover:text-ink"
+									class="absolute inset-0 flex items-center justify-end pr-2 text-ink-3 transition-colors motion group-hover:bg-tint hover:text-ink {coverRules}"
 									aria-label={words.newRow}
 									onclick={() => {
 										rowId = null;
@@ -2715,7 +2715,7 @@
 							>
 								<button
 									type="button"
-									class="absolute inset-0 flex items-center justify-end pr-2 text-ink-3 transition-colors motion group-hover:bg-tint hover:text-ink"
+									class="absolute inset-0 flex items-center justify-end pr-2 text-ink-3 transition-colors motion group-hover:bg-tint hover:text-ink {coverRules}"
 									aria-label={words.newRow}
 									onclick={() => {
 										rowId = null;

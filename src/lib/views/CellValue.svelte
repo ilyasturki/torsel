@@ -87,7 +87,7 @@
 		{formatValue(field, value)}
 	</a>
 {:else if (field.type === 'text' || field.type === 'longtext' || field.type === 'formula') && isAddress(value)}
-	<AddressLink href={value} class={touchArea} />
+	<AddressLink href={value} class="{touchArea} pointer-coarse:-mx-1 pointer-coarse:px-1" />
 {:else}
 	<span class={line}>{formatValue(field, value)}</span>
 {/if}
