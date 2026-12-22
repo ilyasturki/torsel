@@ -219,7 +219,11 @@
 		>
 			{sign === 'added' ? '+' : sign === 'removed' ? '−' : '~'}
 		</span>
-		<span class="min-w-0 flex-1 truncate font-medium {undone ? 'line-through' : ''}">
+		<span
+			class="min-w-0 flex-1 font-medium max-sm:py-1 max-sm:wrap-break-word sm:truncate {undone
+				? 'line-through'
+				: ''}"
+		>
 			{summary}
 		</span>
 		{#if link !== null && onshow !== undefined}
