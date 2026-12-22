@@ -158,6 +158,13 @@
 	let waiting = $state<string[]>([]);
 
 	$effect(() => {
+		void shownTable;
+		return () => {
+			resuming = false;
+		};
+	});
+
+	$effect(() => {
 		const id = shownTable;
 		if (id === undefined || !askable) return;
 		waiting = untrack(() =>
