@@ -313,6 +313,50 @@ test('a change the server refuses keeps back only what it could show', async ({
 	await publish(page);
 });
 
+test('a view is not published while a row it links to is held back', async ({ page, account }) => {
+	void account;
+	const paths = await seed(page.request, (ws, commit) => {
+		const base = createBase(ws, 'Shed');
+		commit(base.changes);
+		const pots = createTable(ws, base.id, 'Pots', [{ name: 'Pot', type: 'text' }], () => []);
+		commit(pots.changes);
+		const made = insertRows(ws, pots.id, [{ [pots.fieldIds[0]]: 'Terracotta' }]);
+		commit(made.changes);
+		const potGrid = createView(ws, pots.id, { name: 'All pots', type: 'grid' });
+		commit(potGrid.changes);
+		const plants = createTable(
+			ws,
+			base.id,
+			'Plants',
+			[
+				{ name: 'Name', type: 'text' },
+				{ name: 'In', type: 'link', target: pots.id }
+			],
+			() => []
+		);
+		commit(plants.changes);
+		const [name, pot] = plants.fieldIds;
+		commit(insertRows(ws, plants.id, [{ [name]: 'Basil', [pot]: made.ids[0] }]).changes);
+		const grid = createView(ws, plants.id, { name: 'Public', type: 'grid' });
+		commit(grid.changes);
+		return { plants: tablePath(plants.id, grid.id), pots: tablePath(pots.id, potGrid.id) };
+	});
+	await page.route('**/api/sync', async (route) => {
+		const { push } = route.request().postDataJSON() as { push: unknown[] };
+		if (push.length > 0) await route.fulfill({ status: 413 });
+		else await route.continue();
+	});
+	await page.goto(paths.pots);
+	await editCell(page, 'Terracotta', 'Plastic');
+
+	await page.goto(paths.plants);
+	await tableMenu(page, 'Publish to web');
+	const dialog = page.getByRole('dialog', { name: 'Publish to web' });
+	await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
+	await expect(dialog.getByRole('alert')).toHaveText('This view isn’t synced yet');
+	expect(await (await page.request.get('/api/publications')).json()).toEqual([]);
+});
+
 test('a published chart sends its figures, never its rows', async ({ page, browser, account }) => {
 	void account;
 	const paths = await seedGarden(page.request);

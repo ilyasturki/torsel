@@ -5,6 +5,7 @@
 	import { sync, syncNow } from '#lib/client/sync.svelte.ts';
 	import { showToast } from '#lib/client/toast.svelte.ts';
 	import type { ViewDef } from '#lib/core/model.ts';
+	import { formulaTables } from '#lib/core/sql.ts';
 	import { common } from '#lib/i18n/common.ts';
 	import { viewName } from '#lib/i18n/names.ts';
 	import { publish as words } from '#lib/i18n/publish.ts';
@@ -75,9 +76,17 @@
 			// Closed meanwhile, even if open again: nothing goes public unasked.
 			if (shown !== id || opening !== at) return;
 			// The server publishes what it holds: a filter, a hidden field or a row it lacks would not apply.
+			const read = new Set([
+				of.table,
+				...app.ws.fields(of.table).flatMap((field) => field.target ?? []),
+				...formulaTables(app.ws, of.table)
+			]);
 			const lacks = app
 				.dirtyRecords()
-				.some((rec) => rec.id === id || (rec.parent === of.table && rec.kind !== 'view'));
+				.some(
+					(rec) =>
+						rec.id === id || read.has(rec.id) || (read.has(rec.parent) && rec.kind !== 'view')
+				);
 			if (sync.status !== 'idle' || lacks) {
 				problem = words.notSynced;
 				return;

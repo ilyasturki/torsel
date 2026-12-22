@@ -640,6 +640,71 @@ test('an edit the server refuses for good does not keep a guest in the table', a
 	await guest.context.close();
 });
 
+test('a photo once refused keeps a guest in while it is still being tried', async ({
+	page,
+	context,
+	browser,
+	account,
+	pageErrors
+}) => {
+	void account;
+	const path = await seed(context.request, (ws, commit) => {
+		const base = createBase(ws, 'Gym');
+		commit(base.changes);
+		const table = createTable(
+			ws,
+			base.id,
+			'Sets',
+			[
+				{ name: 'Exercise', type: 'text' },
+				{ name: 'Photo', type: 'image' }
+			],
+			() => defaultViews(names.en)
+		);
+		commit(table.changes);
+		commit(insertRows(ws, table.id, [{ [table.fieldIds[0]]: 'Squat' }]).changes);
+		return tablePath(table.id);
+	});
+	const guest = await join(browser, pageErrors);
+	await page.goto(path);
+	await invite(page, guest.account.email, 'Can edit rows');
+	await accept(guest.page);
+	await guest.page.goto(path);
+
+	let status = 413;
+	const tried: number[] = [];
+	await guest.page.route('**/api/blobs/**', async (route) => {
+		if (route.request().method() !== 'POST') return route.continue();
+		tried.push(status);
+		await route.fulfill({ status });
+	});
+	await guest.page
+		.getByRole('row')
+		.filter({ hasText: 'Squat' })
+		.locator('td[aria-colindex="3"]')
+		.click();
+	await guest.page.keyboard.press('Enter');
+	const sheet = guest.page.getByRole('dialog', { name: 'Photo' });
+	await sheet.locator('input[type="file"]:not([capture])').setInputFiles({
+		name: 'squat.jpg',
+		mimeType: 'image/jpeg',
+		buffer: readFileSync(pathOf(import.meta.dirname, 'images/still.jpg'))
+	});
+	await expect(sheet.getByRole('button', { name: 'squat.jpg', exact: true })).toBeVisible();
+	await guest.page.keyboard.press('Escape');
+	await expect.poll(() => tried).toContain(413);
+
+	status = 429;
+	await guest.page.reload();
+	await expect.poll(() => tried).toContain(429);
+	await tableMenu(guest.page, 'Leave table');
+	const leaving = dialog(guest.page, 'Leave “Sets”?');
+	await leaving.getByRole('button', { name: 'Leave table' }).click();
+	await expect(leaving.getByRole('alert')).toContainText('Not synced yet');
+	expect(await sharedWith(context, path)).toHaveLength(1);
+	await guest.context.close();
+});
+
 const people = (page: Page) => dialog(page).getByRole('list', { name: 'Shared with' });
 
 test('an editor who loses the right to write, or a row, offline reads what was not kept', async ({

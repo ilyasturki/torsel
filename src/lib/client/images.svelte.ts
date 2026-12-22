@@ -380,6 +380,8 @@ export async function flushOutbox(): Promise<void> {
 					await markOutbox(db, item, { aside: true });
 					continue;
 				}
+			} else if (item.refused) {
+				await markOutbox(db, item, { refused: false });
 			}
 			problem = told;
 			failed = { base, ref };
