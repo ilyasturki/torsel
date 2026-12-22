@@ -130,6 +130,54 @@ describe('assistant tools', () => {
 		});
 	});
 
+	it('links to a row by its title whatever the type of its main field, and makes a chart without settings', async () => {
+		const { call } = session();
+		await call('create_base', { name: 'Food' });
+		await call('create_table', {
+			base: 'Food',
+			name: 'Days',
+			fields: [
+				{ name: 'Day', type: 'date' },
+				{ name: 'Goal', type: 'number' }
+			]
+		});
+		await call('create_table', {
+			base: 'Food',
+			name: 'Meals',
+			fields: [
+				{ name: 'Dish', type: 'text' },
+				{ name: 'Day', type: 'link', target: 'Days' }
+			]
+		});
+		const days = (await call('add_rows', {
+			table: 'Days',
+			rows: [{ Day: '2026-12-22', Goal: 2000 }]
+		})) as { added: string[] };
+
+		await call('add_rows', {
+			table: 'Meals',
+			rows: [
+				{ Dish: 'soup', Day: '2026-12-22' },
+				{ Dish: 'rice', Day: days.added[0] }
+			]
+		});
+		const read = (await call('query', {
+			sql: 'select "Dish", "Day" from "Meals" order by "Dish"'
+		})) as { rows: unknown[][] };
+		expect(read.rows).toEqual([
+			['rice', '2026-12-22'],
+			['soup', '2026-12-22']
+		]);
+		expect(await call('add_rows', { table: 'Meals', rows: [{ Day: '2026-12-23' }] })).toEqual({
+			error:
+				'no row "2026-12-23" in Days, which "Day" links to; give its title or its _id, which query lists'
+		});
+
+		expect(
+			await call('create_view', { table: 'Days', name: 'Trend', type: 'chart' })
+		).toHaveProperty('id');
+	});
+
 	it('applies what it writes and reads back its own changes', async () => {
 		const { ctx, actions, call } = session();
 

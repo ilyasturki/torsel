@@ -126,7 +126,7 @@ const CONTRACTS: Record<string, Contract> = {
 			],
 			[
 				() => ({ base: 'Gym', table: 'Sets', rows: [{ Exercise: 'Squat' }] }),
-				/^no row "Squat" in Exercises, which "Exercise" links to$/u
+				/^no row "Squat" in Exercises, which "Exercise" links to; /u
 			],
 			[() => ({ base: 'Gym', table: 'Sets', rows: [] }), /^rows: /u]
 		]

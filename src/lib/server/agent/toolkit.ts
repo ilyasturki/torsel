@@ -257,9 +257,31 @@ export function findField(ws: Workspace, tableId: string, ref: string): FieldDef
 	return resolve(ws.fields(tableId), ref, 'field', `in ${ws.table(tableId)?.name ?? tableId}`);
 }
 
-function findTitled(ws: Workspace, tableId: string, ref: string): { id: string; name: string } {
-	const rows = ws.rows(tableId).map((row) => ({ id: row.id, name: ws.rowTitle(row.id) }));
-	return resolve(rows, ref, 'row', `in ${ws.table(tableId)?.name ?? tableId}`);
+/** The row an id or a title stands for, the title read whatever the type of the table's main field. */
+function findTitled(ws: Workspace, tableId: string, ref: string, linked = ''): string {
+	const live = ws.live(ref);
+	if (live?.kind === 'row' && live.parent === tableId) return ref;
+
+	const rows = ws.rows(tableId).map((row) => ({ id: row.id, title: ws.rowTitle(row.id) }));
+	const titles = rows.map((row) => row.title);
+	const primary = ws.primaryField(tableId);
+	const typed = primary === undefined ? null : coerce(primary, ref);
+	const title =
+		matchName(titles, ref) ?? (typed === null ? undefined : matchName(titles, String(typed)));
+	const matches = title === undefined ? [] : rows.filter((row) => sameName(row.title, title));
+	const table = ws.table(tableId)?.name ?? tableId;
+
+	if (matches.length === 0) {
+		throw new ToolError(
+			`no row "${ref}" in ${table}${linked}; give its title or its _id, which query lists`
+		);
+	}
+	if (matches.length > 1) {
+		throw new ToolError(
+			`${matches.length} rows of ${table} read "${ref}" (${matches.map((row) => row.id).join(', ')}); give the _id`
+		);
+	}
+	return matches[0].id;
 }
 
 function findView(ws: Workspace, table: TableDef, ref: string): ViewDef {
@@ -397,7 +419,7 @@ const CELL = z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(z.s
 export const ROW_VALUES = z
 	.record(z.string(), CELL)
 	.describe(
-		'values by field name: text; a number (an amount for currency, points for percent: 25 for 25%, a score on the scale for rating); "h:mm:ss" or seconds for a duration; a YYYY-MM-DD date, YYYY-MM-DDTHH:MM for a datetime; a boolean for a check; the choice text; an array of choice texts for choices; the main text of the linked row; a URL, email or phone as text; for an image, a link to it, an attached file\'s id or a stored image\'s id, or an array of them'
+		'values by field name: text; a number (an amount for currency, points for percent: 25 for 25%, a score on the scale for rating); "h:mm:ss" or seconds for a duration; a YYYY-MM-DD date, YYYY-MM-DDTHH:MM for a datetime; a boolean for a check; the choice text; an array of choice texts for choices; the title (main field) or _id of the linked row; a URL, email or phone as text; for an image, a link to it, an attached file\'s id or a stored image\'s id, or an array of them'
 	);
 
 const FORMAT = {
@@ -684,7 +706,7 @@ function conditionOf(ws: Workspace, tableId: string, input: z.infer<typeof CONDI
 	}
 	if (shape !== 'list') return { field: field.id, op: input.op, value };
 	if (kind === 'link') {
-		const ids = items.map((item) => findTitled(ws, field.target ?? '', String(item)).id);
+		const ids = items.map((item) => findTitled(ws, field.target ?? '', String(item)));
 		return { field: field.id, op: input.op, value: ids };
 	}
 	if (kind === 'choice' || kind === 'choices') {
@@ -961,7 +983,7 @@ function expected(field: FieldDef): string {
 		case 'choices':
 			return 'choices (an array of their texts)';
 		case 'link':
-			return 'a link (the main text or the _id of a row)';
+			return 'a link (the title or the _id of a row)';
 		case 'url':
 			return 'a URL';
 		case 'email':
@@ -991,7 +1013,7 @@ function readable(field: FieldDef, value: unknown): boolean {
 		return parseCheck(value) !== null;
 	}
 	if (field.type === 'link') {
-		return typeof value === 'string';
+		return typeof value === 'string' || typeof value === 'number';
 	}
 	if (field.type === 'choices' && Array.isArray(value)) {
 		return value.every((name) => typeof name === 'string' || typeof name === 'number');
@@ -1000,34 +1022,10 @@ function readable(field: FieldDef, value: unknown): boolean {
 }
 
 function linkValue(ws: Workspace, field: FieldDef, value: unknown): unknown {
-	if (field.type !== 'link' || field.target === null || typeof value !== 'string') {
+	if (field.type !== 'link' || field.target === null || blank(value)) {
 		return value;
 	}
-	const target = field.target;
-	if (ws.live(value)?.kind === 'row' && ws.live(value)?.parent === target) {
-		return value;
-	}
-
-	const primary = ws.fields(target).find((candidate) => candidate.type === 'text');
-	const matches = ws
-		.rows(target)
-		.filter(
-			(row) =>
-				primary !== undefined &&
-				typeof row.data[primary.id] === 'string' &&
-				sameName(String(row.data[primary.id]), value)
-		);
-	const table = ws.table(target)?.name ?? target;
-
-	if (matches.length === 0) {
-		throw new ToolError(`no row "${value}" in ${table}, which "${field.name}" links to`);
-	}
-	if (matches.length > 1) {
-		throw new ToolError(
-			`${matches.length} rows of ${table} read "${value}" (${matches.map((row) => row.id).join(', ')}); give the _id`
-		);
-	}
-	return matches[0].id;
+	return findTitled(ws, field.target, String(value), `, which "${field.name}" links to`);
 }
 
 // Fetching stores bytes, whatever the call ends with: a call fetches this many links at most.
@@ -1892,7 +1890,9 @@ const ALL: Tool[] = [
 			table: TABLE,
 			name: z.string().min(1),
 			type: z.enum(VIEW_TYPES),
-			config: VIEW_CONFIG
+			config: VIEW_CONFIG.optional().describe(
+				'leave it out for a default view: the app picks the fields, as when the person adds one'
+			)
 		}),
 		output: ID,
 		run: async (
@@ -1902,13 +1902,13 @@ const ALL: Tool[] = [
 				table: string;
 				name: string;
 				type: (typeof VIEW_TYPES)[number];
-				config: z.infer<typeof VIEW_CONFIG>;
+				config?: z.infer<typeof VIEW_CONFIG>;
 			}
 		) => {
 			const base = findBase(ctx.ws, input.base);
 			const table = findTable(ctx.ws, base.id, input.table);
 			const name = givenName(input.name, 'view');
-			const config = viewConfig(ctx.ws, table.id, input.config);
+			const config = viewConfig(ctx.ws, table.id, input.config ?? {});
 			await validateConditions(ctx.ws, table.id, config);
 			const made = createView(ctx.ws, table.id, { name, type: input.type, config });
 			ctx.commit({
