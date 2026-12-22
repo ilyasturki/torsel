@@ -38,6 +38,7 @@ type Structure = Exclude<Kind, 'row'>;
 /** A config value as the card words it: plain text, or a shape whose words are the reader's. */
 export type Shown =
 	| string
+	| { number: number }
 	| { none: true }
 	| { sort: { field: string; ascending: boolean }[] }
 	| { conditions: Phrase[] }
@@ -69,7 +70,7 @@ export type Diff = {
 	tables: TableRows[];
 };
 
-const HIDDEN_KEYS = new Set([DELETED, CREATED, 'order', 'widths', 'auto']);
+const HIDDEN_KEYS = new Set([DELETED, CREATED, 'order', 'widths', 'auto', 'goalBy']);
 
 // Keys whose values are the app's own words, not data.
 const WORD_KEYS = new Set(['type', 'result', 'dateStyle', 'kind', 'bucket', 'agg']);
@@ -172,6 +173,7 @@ function configText(key: string, value: Value | undefined, name: Namer): Shown {
 			: value.map((item) => name.field(String(item))).join(', ');
 	}
 	if (typeof value === 'string') return value.startsWith('f_') ? name.field(value) : value;
+	if (typeof value === 'number') return { number: value };
 	// A shape this card has no words for shows as nothing rather than "[object Object]".
 	return typeof value === 'object' ? { none: true } : String(value);
 }

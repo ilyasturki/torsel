@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { markFresh, redoChange, undoChange } from '#lib/client/assistant.svelte.ts';
 	import { app } from '#lib/client/app.svelte.ts';
+	import { formatNumber } from '#lib/client/format.ts';
 	import { tableUrl } from '#lib/client/nav.ts';
 	import type { Note, RowDiff, Shown } from '#lib/core/diff.ts';
 	import { diffOf } from '#lib/core/diff.ts';
@@ -94,6 +95,7 @@
 		if ('word' in value) return words.word(value.word);
 		if ('flag' in value) return value.flag ? words.yes : words.no;
 		if ('fill' in value) return words.filled(value.fill.prompt, value.fill.web, value.fill.auto);
+		if ('number' in value) return formatNumber(value.number);
 		if ('sort' in value)
 			return value.sort.map((key) => words.sorted(key.field, key.ascending)).join(', ');
 		if ('conditions' in value) return value.conditions.map(phraseText).join(', ');

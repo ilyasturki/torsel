@@ -5,6 +5,7 @@ import {
 	createBase,
 	createTable,
 	defaultViews,
+	createView,
 	deleteRecords,
 	insertRows,
 	updateRecord,
@@ -96,6 +97,20 @@ describe('diffOf', () => {
 		const removed = act('Delete 1 row', deleteRecords(ws, inserted.ids));
 		expect(diffOf(ws, removed).tables[0].removed[0]).toMatchObject({ title: 'Alien' });
 		expect(removed.before[0].set).toMatchObject({ [title]: 'Alien', _del: null });
+	});
+
+	it('gives a chart goal as a number, and not the grouping kept with it', () => {
+		const { ws, act, table } = movies();
+		const view = createView(ws, table.id, { name: 'Chart', type: 'chart', config: { goal: 2200 } });
+		act('add', view.changes);
+		const goalBy = { x: null, bucket: null, agg: 'count', y: null } as const;
+		const set = act(
+			'Change view',
+			updateRecord(ws, view.id, { config: { goal: 2000, goalBy: { ...goalBy } } })
+		);
+		expect(diffOf(ws, set).edits[0].lines).toEqual([
+			{ label: 'goal', before: { number: 2200 }, after: { number: 2000 } }
+		]);
 	});
 
 	it('words a renamed field and its new choices', () => {
