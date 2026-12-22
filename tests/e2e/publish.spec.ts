@@ -9,6 +9,7 @@ import { newId } from '../../src/lib/core/ids.ts';
 import type { ImageRef } from '../../src/lib/core/images.ts';
 import {
 	RETRY_RESET,
+	editCell,
 	expect,
 	newAddress,
 	openMore,
@@ -286,6 +287,30 @@ test('a view is not published while the device cannot sync', async ({ page, acco
 	await page.unroute('**/api/sync');
 	await button.click();
 	await expect(dialog.getByRole('button', { name: 'Copy link' })).toBeVisible();
+});
+
+test('a change the server refuses keeps back only what it could show', async ({
+	page,
+	account
+}) => {
+	void account;
+	const paths = await seedGarden(page.request);
+	const shelf = await seedShelf(page.request);
+	await page.route('**/api/sync', async (route) => {
+		const { push } = route.request().postDataJSON() as { push: unknown[] };
+		if (push.length > 0) await route.fulfill({ status: 413 });
+		else await route.continue();
+	});
+	await page.goto(paths.grid);
+	await editCell(page, 'Basil', 'Private');
+	await tableMenu(page, 'Publish to web');
+	const dialog = page.getByRole('dialog', { name: 'Publish to web' });
+	await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
+	await expect(dialog.getByRole('alert')).toHaveText('This view isn’t synced yet');
+	await page.keyboard.press('Escape');
+
+	await page.goto(shelf.wall);
+	await publish(page);
 });
 
 test('a published chart sends its figures, never its rows', async ({ page, browser, account }) => {

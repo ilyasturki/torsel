@@ -5,7 +5,7 @@
 	import { ApiError, request, sentence } from '#lib/client/api.ts';
 	import { app } from '#lib/client/app.svelte.ts';
 	import { tableBySlug } from '#lib/client/directory.svelte.ts';
-	import { unsentImages } from '#lib/client/images.svelte.ts';
+	import { sendableImages } from '#lib/client/images.svelte.ts';
 	import { HOME } from '#lib/client/nav.ts';
 	import { leaving, sendable, sync, syncNow } from '#lib/client/sync.svelte.ts';
 	import { showToast } from '#lib/client/toast.svelte.ts';
@@ -41,7 +41,7 @@
 			const unsent =
 				sync.status !== 'idle' ||
 				sendable().some((rec) => rec.base === base) ||
-				(await unsentImages(base)) > 0;
+				(await sendableImages(base));
 			if (unsent) {
 				if (open && still()) problem = words.notSynced;
 				else showToast(words.notSynced);

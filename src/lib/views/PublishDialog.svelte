@@ -74,9 +74,11 @@
 			await syncNow();
 			// Closed meanwhile, even if open again: nothing goes public unasked.
 			if (shown !== id || opening !== at) return;
-			// The server publishes what it holds: an unsent filter or hidden field would not apply.
-			const hides = app.dirtyRecords().some((rec) => rec.base === of.base && rec.kind !== 'row');
-			if (sync.status !== 'idle' || hides) {
+			// The server publishes what it holds: a filter, a hidden field or a row it lacks would not apply.
+			const lacks = app
+				.dirtyRecords()
+				.some((rec) => rec.id === id || (rec.parent === of.table && rec.kind !== 'view'));
+			if (sync.status !== 'idle' || lacks) {
 				problem = words.notSynced;
 				return;
 			}
