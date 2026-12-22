@@ -24,6 +24,7 @@ import {
 	tableMenu,
 	tablePath,
 	test,
+	toastButton,
 	viewSettings
 } from './harness.ts';
 
@@ -876,4 +877,52 @@ test('a photo the server refuses stays queued and is told until it goes', async 
 	const [ref] = (await serverValue(context.request, movies.rows[0])) ?? [];
 	const stored = await context.request.get(`/api/blobs/${movies.base}/${ref.id}`, RETRY_RESET);
 	expect(stored.status()).toBe(200);
+});
+
+test('a photo the server refused can be discarded, and leaves with its deleted row', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const movies = await seedMovies(context.request);
+	await page.goto(movies.grid);
+	await page.route(`**/api/blobs/${movies.base}/**`, (route) =>
+		route.request().method() === 'POST'
+			? route.fulfill({ status: 422, json: { message: 'No room left' } })
+			: route.fallback()
+	);
+	const attach = async (name: string): Promise<void> => {
+		await posterCell(page, 'Dune').click();
+		await page.keyboard.press('Enter');
+		const sheet = page.getByRole('dialog', { name: 'Poster' });
+		await sheet
+			.locator('input[type="file"]:not([capture])')
+			.setInputFiles({ name, mimeType: 'image/jpeg', buffer: POSTER });
+		await expect(sheet.getByRole('img', { name })).toBeVisible();
+		await page.keyboard.press('Escape');
+	};
+	const told = page.getByText('Couldn’t send dune.jpg. No room left.');
+	const discard = page.getByRole('button', { name: 'Discard' });
+
+	await attach('dune.jpg');
+	await expect(told).toBeVisible();
+	await discard.click();
+	await expect(told).toHaveCount(0);
+	await expect(posterCell(page, 'Dune').getByRole('img')).toHaveCount(0);
+	await toastButton(page, 'Undo').click();
+	await expect(posterCell(page, 'Dune').getByRole('img')).toBeVisible();
+	await expect(told).toBeVisible();
+
+	await page
+		.getByRole('row')
+		.filter({ hasText: 'Dune' })
+		.getByRole('button', { name: 'Open row' })
+		.click();
+	await page.getByRole('dialog').getByRole('button', { name: 'More' }).click();
+	await page.getByRole('menuitem', { name: 'Delete row' }).click();
+	await page.reload();
+	await expect(posterCell(page, 'Alien')).toBeVisible();
+	await expect(discard).toHaveCount(0);
+	await expect(told).toHaveCount(0);
 });

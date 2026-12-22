@@ -1,13 +1,21 @@
+import { updateRecord } from '../core/actions.ts';
 import type { ImageRef, ImageType } from '../core/images.ts';
-import { MAX_IMAGES, MAX_IMAGE_BYTES, MAX_IMAGE_PIXELS, isImageType } from '../core/images.ts';
+import {
+	MAX_IMAGES,
+	MAX_IMAGE_BYTES,
+	MAX_IMAGE_PIXELS,
+	imagesOf,
+	imagesValue,
+	isImageType
+} from '../core/images.ts';
 import { UPLOAD_PART } from '../core/thread.ts';
 import { images as words } from '../i18n/images.ts';
 import { ApiError, OFFLINE, apiBase, request, requestBlob, sentence } from './api.ts';
 import { app } from './app.svelte.ts';
 import { me } from './session.svelte.ts';
-import type { LocalDb } from './local.ts';
-import { keepImage, readImage, readOutbox, sent } from './local.ts';
-import { showToast } from './toast.svelte.ts';
+import type { LocalDb, Outgoing } from './local.ts';
+import { keepImage, markOutbox, readImage, readOutbox, sent } from './local.ts';
+import { applyWithUndo, showToast } from './toast.svelte.ts';
 
 // Readable for a receipt, and a poster's long side twice over.
 const LONG_SIDE = 2048;
@@ -19,11 +27,62 @@ const KEPT_URLS = 300;
 export const imageStore = $state({ version: 0 });
 
 /** Photos kept here that the server doesn't hold yet, and why the last one that failed did. */
-export const outbox = $state({ waiting: 0, problem: null as string | null });
+export const outbox = $state({
+	waiting: 0,
+	problem: null as string | null,
+	// The photo `problem` is about.
+	failed: null as Outgoing | null
+});
+
+/** The cells of `base` that hold this image, and whether only deleted ones do. */
+function holders({ base, ref }: Outgoing): {
+	cells: { row: string; field: string; rest: ImageRef[] }[];
+	deleted: boolean;
+} {
+	const cells: { row: string; field: string; rest: ImageRef[] }[] = [];
+	let held = false;
+	for (const rec of app.ws.baseRecords(base)) {
+		if (rec.kind !== 'row') continue;
+		for (const [field, value] of Object.entries(rec.data)) {
+			const images = imagesOf(value);
+			if (!images.some((image) => image.id === ref.id)) continue;
+			held = true;
+			if (
+				app.ws.live(rec.id) !== undefined &&
+				app.ws.table(rec.parent) !== undefined &&
+				app.ws.field(field) !== undefined
+			) {
+				cells.push({ row: rec.id, field, rest: images.filter((image) => image.id !== ref.id) });
+			}
+		}
+	}
+	return { cells, deleted: held && cells.length === 0 };
+}
+
+/** No row shows it and it was given up, or refused and then deleted with its row. */
+function setAside(item: Outgoing): boolean {
+	if (!item.refused && !item.dropped) return false;
+	const { cells, deleted } = holders(item);
+	return cells.length === 0 && (item.dropped === true || deleted);
+}
 
 export async function countOutbox(): Promise<void> {
 	const db = await app.store();
-	if (db !== undefined) outbox.waiting = await db.count('outbox');
+	if (db === undefined) return;
+	outbox.waiting = (await db.getAll('outbox')).filter((item) => !setAside(item)).length;
+}
+
+/** Gives up the photo the server refused: it leaves its cells, undoably, and the queue. */
+export async function dropRefused(): Promise<void> {
+	const item = outbox.failed;
+	const db = await app.store();
+	if (item === null || db === undefined) return;
+	await markOutbox(db, $state.snapshot(item) as Outgoing, { dropped: true });
+	const changes = holders(item).cells.flatMap(({ row, field, rest }) =>
+		updateRecord(app.ws, row, { [field]: imagesValue(rest) })
+	);
+	if (changes.length > 0) applyWithUndo(changes, words.dropped);
+	await flushOutbox();
 }
 
 export class ImageProblem extends Error {}
@@ -278,11 +337,15 @@ export async function flushOutbox(): Promise<void> {
 	if (db === undefined) return;
 	let flushed = false;
 	let problem: string | null = null;
-	for (const { base, ref, blob } of await readOutbox(db)) {
+	let failed: Outgoing | null = null;
+	for (const item of await readOutbox(db)) {
+		if (setAside(item)) continue;
+		const { base, ref, blob } = item;
 		const key = `${base}/${ref.id}`;
 		const before = refused.get(key);
 		if (before !== undefined) {
 			problem = before;
+			failed = { base, ref };
 			continue;
 		}
 		try {
@@ -301,14 +364,21 @@ export async function flushOutbox(): Promise<void> {
 			}
 			// One image the server can't take waits without holding back the rest.
 			const message = error instanceof Error ? sentence(error.message) : words.unreadable;
-			problem = words.notSent(ref.name ?? 'image', message);
-			if (error instanceof ApiError && FINAL.has(error.status)) refused.set(key, problem);
+			const told = words.notSent(ref.name ?? 'image', message);
+			if (error instanceof ApiError && FINAL.has(error.status)) {
+				refused.set(key, told);
+				await markOutbox(db, item, { refused: true });
+				if (setAside({ ...item, refused: true })) continue;
+			}
+			problem = told;
+			failed = { base, ref };
 			continue;
 		}
 		await sent(db, base, ref.id);
 		flushed = true;
 	}
 	outbox.problem = problem;
+	outbox.failed = failed;
 	await countOutbox();
 	if (flushed) {
 		imageStore.version += 1;

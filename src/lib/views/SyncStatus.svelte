@@ -3,11 +3,12 @@
 
 	import { app } from '#lib/client/app.svelte.ts';
 	import { syncedLine } from '#lib/client/format.ts';
-	import { outbox, retryRefused } from '#lib/client/images.svelte.ts';
+	import { dropRefused, outbox, retryRefused } from '#lib/client/images.svelte.ts';
 	import { me } from '#lib/client/session.svelte.ts';
 	import { asideText, resolveSession, sync, syncNow } from '#lib/client/sync.svelte.ts';
 	import { signInPath } from '#lib/core/return-path.ts';
 	import { common } from '#lib/i18n/common.ts';
+	import { images as imageWords } from '#lib/i18n/images.ts';
 	import Rich from '#lib/i18n/Rich.svelte';
 	import { settings as settingsWords } from '#lib/i18n/settings.ts';
 	import { shell as words } from '#lib/i18n/shell.ts';
@@ -70,6 +71,9 @@
 		{:else if sync.status === 'idle' && outbox.problem !== null}
 			<span>{outbox.problem}</span>
 			<button type="button" class={action} onclick={retryPhotos}>{common.retry}</button>
+			<button type="button" class="ml-2 {action}" onclick={() => void dropRefused()}>
+				{imageWords.drop}
+			</button>
 		{:else if sync.status === 'other-account'}
 			<Rich text={words.otherAccount}>
 				{#snippet erase(label: string)}

@@ -28,7 +28,14 @@ export const shareKey = (base: string): string => `${SHARE}${base}`;
 const shareKeys = (): IDBKeyRange => IDBKeyRange.bound(SHARE, `${SHARE}\uffff`);
 
 /** An image not yet on the server, under `outboxKey`; its bytes stay in `images`. */
-export type Outgoing = { base: string; ref: ImageRef };
+export type Outgoing = {
+	base: string;
+	ref: ImageRef;
+	// The server will not take it as it is.
+	refused?: boolean;
+	// Given up by hand: it waits again only if a row holds it again.
+	dropped?: boolean;
+};
 
 export const outboxKey = (base: string, id: string): string => `${base}/${id}`;
 
@@ -205,7 +212,8 @@ export async function handOver(db: LocalDb, owner: string): Promise<boolean> {
 	const tx = db.transaction(ALL, 'readwrite');
 	const stored = await tx.objectStore('records').getAll();
 	const decisions = await tx.objectStore('meta').count(decisionKeys());
-	const outgoing = await tx.objectStore('outbox').count();
+	const queued = await tx.objectStore('outbox').getAll();
+	const outgoing = queued.filter((item) => !item.dropped).length;
 	if (decisions > 0 || outgoing > 0 || stored.some((entry) => entry.dirty)) {
 		tx.commit();
 		await tx.done;
@@ -276,6 +284,18 @@ export async function readOutbox(db: LocalDb): Promise<(Outgoing & { blob: Blob 
 		const blob = blobs[at];
 		return blob === undefined ? [] : [{ ...item, blob }];
 	});
+}
+
+export async function markOutbox(
+	db: LocalDb,
+	{ base, ref }: Outgoing,
+	mark: Pick<Outgoing, 'refused' | 'dropped'>
+): Promise<void> {
+	const tx = db.transaction('outbox', 'readwrite');
+	const key = outboxKey(base, ref.id);
+	const kept = await tx.store.get(key);
+	if (kept !== undefined) await tx.store.put({ ...kept, ...mark }, key);
+	await tx.done;
 }
 
 export async function sent(db: LocalDb, base: string, id: string): Promise<void> {
