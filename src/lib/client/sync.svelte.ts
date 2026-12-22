@@ -147,6 +147,9 @@ async function exchange(): Promise<boolean> {
 	return refused;
 }
 
+/** The network left during an exchange whose answer still came through. */
+let dropped = false;
+
 export async function syncNow(): Promise<void> {
 	if (blocked || !me.account) {
 		return;
@@ -160,9 +163,10 @@ export async function syncNow(): Promise<void> {
 		await app.load();
 		do {
 			again = false;
+			dropped = false;
 			try {
 				if (await exchange()) showToast(words.syncedRefused);
-				sync.status = 'idle';
+				sync.status = dropped ? 'offline' : 'idle';
 				sync.at = Date.now();
 				retryMissing();
 				app.onSynced?.();
@@ -250,6 +254,7 @@ let started = false;
 
 /** The browser knows before a request fails: what needs the server says so at once. */
 function lostConnection(): void {
+	dropped = true;
 	if (me.account && (sync.status === 'idle' || sync.status === 'error')) sync.status = 'offline';
 }
 
@@ -261,7 +266,10 @@ export function startSync(): void {
 	started = true;
 
 	app.onChange = () => scheduleSync();
-	window.addEventListener('online', () => void syncNow());
+	window.addEventListener('online', () => {
+		dropped = false;
+		void syncNow();
+	});
 	window.addEventListener('offline', lostConnection);
 	if (!navigator.onLine) lostConnection();
 	document.addEventListener('visibilitychange', () => {

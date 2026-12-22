@@ -211,6 +211,36 @@ test('a new table is asked its name, and nothing is made without one', async ({ 
 	await expect(page.getByRole('heading', { name: 'Loans' })).toBeVisible();
 });
 
+test('a network lost while a sync is answered still turns Ask off', async ({ page }) => {
+	test.skip(onPhone(), 'Ask sits in the menu there');
+	const ask = banner(page).getByRole('button', { name: 'Ask', exact: true });
+	await expect(ask).toBeEnabled();
+	let release = (): void => undefined;
+	const held = new Promise<void>((resolve) => (release = resolve));
+	let asked = (): void => undefined;
+	const reached = new Promise<void>((resolve) => (asked = resolve));
+	await page.route('**/api/sync', async (route) => {
+		asked();
+		await held;
+		await route.continue();
+	});
+	const fire = (name: string) =>
+		page.evaluate((event) => window.dispatchEvent(new Event(event)), name);
+
+	await fire('online');
+	await reached;
+	await fire('offline');
+	await expect(ask).toBeDisabled();
+	const answered = page.waitForResponse('**/api/sync');
+	release();
+	await (await answered).finished();
+	await page.waitForTimeout(500);
+	await expect(ask).toBeDisabled();
+
+	await fire('online');
+	await expect(ask).toBeEnabled();
+});
+
 test('offline, Ask stays and says why it is off', async ({ page, context }) => {
 	await context.setOffline(true);
 	// Before anything fails to save.
