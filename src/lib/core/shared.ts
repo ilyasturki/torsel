@@ -29,7 +29,7 @@ export function plainName(name: string): string {
 /** Who deleted a row that isn't theirs, under the clock of that deletion. */
 export const DELETED_BY = '_by';
 
-/** Set on a row that a guest added to its owner's table. */
+/** Set on a row of the owner's table that a guest added or wrote in. */
 export const BY_GUEST = '_guest';
 
 const TABLE = /^t_([0-9a-z]{1,32})$/u;

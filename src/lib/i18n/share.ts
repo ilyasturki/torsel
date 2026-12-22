@@ -41,6 +41,8 @@ const en = {
 		`“${table}” is no longer shared with you.${unsentEn(unsent)}`,
 	readOnly: (table: string, unsent: number) =>
 		`You can now only view “${table}”.${unsentEn(unsent)}`,
+	rowUnadded: (row: string) => `The new row “${row}” couldn’t be added.`,
+	rowsUnadded: (count: number) => `${count} new rows couldn’t be added.`,
 	rowDeleted: (row: string) =>
 		`The row “${row}” was deleted in the meantime. Your change to it wasn’t kept.`,
 	rowsDeleted: (count: number) =>
@@ -108,6 +110,8 @@ const fr: typeof en = {
 		`«\u00a0${table}\u00a0» n’est plus partagée avec toi.${unsentFr(unsent)}`,
 	readOnly: (table, unsent) =>
 		`«\u00a0${table}\u00a0» est passée en lecture seule.${unsentFr(unsent)}`,
+	rowUnadded: (row) => `La nouvelle ligne «\u00a0${row}\u00a0» n’a pas pu être ajoutée.`,
+	rowsUnadded: (count) => `${count} nouvelles lignes n’ont pas pu être ajoutées.`,
 	rowDeleted: (row) =>
 		`La ligne «\u00a0${row}\u00a0» a été supprimée entre-temps. Ta modification n’a pas été gardée.`,
 	rowsDeleted: (count) =>

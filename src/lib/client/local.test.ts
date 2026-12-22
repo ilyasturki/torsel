@@ -103,6 +103,8 @@ describe('erase', () => {
 		await save(db, [entry('a', true)], {
 			cursor: { watermark: 9 },
 			history: { undo: [], redo: [] },
+			invitations: [{ id: 's_a', owner: 'someone', table: 'Sets', role: 'viewer' }],
+			sharedOut: ['t_a'],
 			owner: 'one',
 			node: 'n',
 			[decisionKey('x')]: undone
@@ -113,6 +115,8 @@ describe('erase', () => {
 		expect(await records()).toEqual([]);
 		expect(await readMeta(db, 'cursor')).toBeUndefined();
 		expect(await readMeta(db, 'history')).toBeUndefined();
+		expect(await readMeta(db, 'invitations')).toBeUndefined();
+		expect(await readMeta(db, 'sharedOut')).toBeUndefined();
 		expect(await readMeta(db, 'owner')).toBeUndefined();
 		expect(await readDecisions(db)).toEqual([]);
 		expect(await readMeta(db, 'node')).toBe('n');

@@ -120,7 +120,13 @@ function added(before: Unsent[], more: Unsent[]): Unsent[] {
 	return [...all.values()];
 }
 
-function tell({ gone, readOnly, deleted, refused }: TakenBack): void {
+const untold: string[] = [];
+
+function showUntold(): void {
+	showToast(untold.splice(0).join(' '));
+}
+
+function tell({ gone, readOnly, deleted, unadded, refused }: TakenBack): void {
 	const left = new Set(gone.map(({ base }) => base));
 	const said = [
 		...gone.map(({ name, unsent }) => shareWords.gone(name, unsent)),
@@ -128,21 +134,34 @@ function tell({ gone, readOnly, deleted, refused }: TakenBack): void {
 			.filter(({ base }) => !left.has(base))
 			.map(({ name, unsent }) => shareWords.readOnly(name, unsent))
 	];
+	if (unadded.length > 1) said.push(shareWords.rowsUnadded(unadded.length));
+	else if (unadded.length > 0) {
+		said.push(shareWords.rowUnadded(short(unadded[0]) || words.untitled));
+	}
 	if (deleted.length > 1) said.push(shareWords.rowsDeleted(deleted.length));
 	else if (deleted.length > 0) {
 		said.push(shareWords.rowDeleted(short(deleted[0]) || words.untitled));
 	}
 	if (said.length === 0 && refused) said.push(words.syncedRefused);
 	if (said.length === 0) return;
-	const show = (): void => showToast(said.join(' '));
+	untold.push(...said);
 	// Said to nobody, the loss of what they wrote would go unnoticed.
-	if (document.hidden) document.addEventListener('visibilitychange', show, { once: true });
-	else show();
+	if (document.hidden) document.addEventListener('visibilitychange', showUntold, { once: true });
+	else showUntold();
 }
 
 async function exchange(): Promise<void> {
 	sync.aside = sync.aside.filter(({ id, clock }) => latestClock(app.ws.get(id)) === clock);
-	const taken: TakenBack = { gone: [], readOnly: [], deleted: [], refused: false };
+	const taken: TakenBack = { gone: [], readOnly: [], deleted: [], unadded: [], refused: false };
+	try {
+		await rounds(taken);
+	} finally {
+		// What an answer took back is gone from the store by now: no later sync finds it again.
+		tell(taken);
+	}
+}
+
+async function rounds(taken: TakenBack): Promise<void> {
 	let whole = false;
 	let found: string[] = [];
 	// Before the records, so another device seldom gets a ref ahead of its bytes.
@@ -185,6 +204,7 @@ async function exchange(): Promise<void> {
 		taken.gone.push(...settled.gone);
 		taken.readOnly = added(taken.readOnly, settled.readOnly);
 		taken.deleted.push(...settled.deleted);
+		taken.unadded.push(...settled.unadded);
 		taken.refused ||= settled.refused;
 		found = (response.shared ?? [])
 			.map(({ base }) => base.id)
@@ -195,7 +215,6 @@ async function exchange(): Promise<void> {
 		}
 	}
 	if (whole || taken.gone.length + taken.readOnly.length > 0) await sendImages();
-	tell(taken);
 }
 
 /** The network left during an exchange whose answer still came through. */

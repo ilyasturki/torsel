@@ -513,6 +513,28 @@ describe('the owner’s allowance', () => {
 	});
 });
 
+describe('a row the owner left empty', () => {
+	it('is not filled on the owner’s allowance from what an editor writes in it', async () => {
+		const fill = { prompt: `Weight of {{${exercise}}}`, web: false, auto: true, since: 0 };
+		owner.act(updateRecord(owner.ws, weight, { fill }));
+		const blank = insertRows(owner.ws, table, [{}]);
+		owner.act(blank.changes);
+		await owner.sync();
+		await invite('editor');
+		await guest.sync();
+		const field = owner.ws.field(weight) as FieldDef;
+		const fresh = () =>
+			newRows(field, field.fill as FillSpec, owner.ws.rows(table)).map((rec) => rec.id);
+		expect(fresh()).toContain(blank.ids[0]);
+
+		guest.act(updateRecord(guest.ws, blank.ids[0], { [exercise]: 'Theirs' }));
+		await guest.sync();
+		await owner.sync();
+		expect(owner.ws.get(blank.ids[0])?.data[exercise]).toBe('Theirs');
+		expect(fresh()).not.toContain(blank.ids[0]);
+	});
+});
+
 describe('a row an editor fills', () => {
 	const push = (data: Record<string, Value>, id = row) =>
 		guest.send({ push: [forged(guest.hlc, id, data)] });
@@ -630,6 +652,25 @@ describe('a row an editor fills', () => {
 
 		expect(answer.refused).toEqual([{ id: row, keys: [exercise, weight] }]);
 		expect(storedRec(owner, row)).toEqual(before);
+	});
+});
+
+describe('a row both deleted', () => {
+	it('stays deleted by its owner, though the guest deleted it last', async () => {
+		await invite('editor');
+		await guest.sync();
+		owner.act(deleteRecords(owner.ws, [row]));
+		await new Promise((resolve) => setTimeout(resolve, 5));
+		guest.act(deleteRecords(guest.ws, [row]));
+		await guest.sync();
+		expect(deletedBy(storedRec(owner, row) as Rec)).toBe(guest.email);
+		await owner.sync();
+		expect(deletedBy(storedRec(owner, row) as Rec)).toBeNull();
+
+		await guest.send({ push: [forged(guest.hlc, row, { _del: null })] });
+		expect(storedRec(owner, row)?.data._del).toBe(true);
+		await owner.sync();
+		expect(owner.ws.live(row)).toBeUndefined();
 	});
 });
 

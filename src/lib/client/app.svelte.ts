@@ -15,7 +15,7 @@ import type { Published } from '../core/published.ts';
 import { openPublished as publishedChanges } from '../core/published.ts';
 import { lacking, nodeOf, redated, settled, takeShared } from '../core/replica.ts';
 import type { Invitation, Role } from '../core/shared.ts';
-import { isSharedBase, ownClock, roleOf, sharedTableId } from '../core/shared.ts';
+import { isSharedBase, ownClock, plainName, roleOf, sharedTableId } from '../core/shared.ts';
 import type { FormulaProblems, SqlRow, SqlValue } from '../core/sql.ts';
 import {
 	SLOW_FOR,
@@ -26,7 +26,7 @@ import {
 	materializeTable,
 	withoutFormulas
 } from '../core/sql.ts';
-import { DELETED } from '../core/model.ts';
+import { CREATED, DELETED } from '../core/model.ts';
 import { staying, takeBack } from '../core/untouched.ts';
 import type { Step } from '../core/untouched.ts';
 import { Workspace } from '../core/workspace.ts';
@@ -81,6 +81,7 @@ export type TakenBack = {
 	gone: Unsent[];
 	readOnly: Unsent[];
 	deleted: string[];
+	unadded: string[];
 	refused: boolean;
 };
 
@@ -702,7 +703,7 @@ class TorselApp {
 
 	private nameOf(table: string): string {
 		const name = this.ws.get(table)?.data.name;
-		return typeof name === 'string' ? name : '';
+		return typeof name === 'string' ? plainName(name) : '';
 	}
 
 	/** Of what the server refused: what a table now only to read lost, and the rows deleted since, whose `titles` were read before the answer. */
@@ -717,15 +718,17 @@ class TorselApp {
 		);
 		const lost = new Map([...viewed].filter((id) => editable.has(id)).map((id) => [id, 0]));
 		const deleted: string[] = [];
+		const unadded: string[] = [];
 		let other = false;
-		for (const { id } of refused) {
+		for (const { id, keys } of refused) {
 			const base = sent.get(id)?.base;
 			// Gone with its table, which says so itself.
 			if (base === undefined || (isSharedBase(base) && this.ws.get(base) === undefined)) continue;
 			const title = titles.get(id);
 			if (viewed.has(base)) lost.set(base, (lost.get(base) ?? 0) + 1);
-			else if (title !== undefined && this.ws.live(id) === undefined) deleted.push(title);
-			else other = true;
+			else if (title !== undefined && this.ws.live(id) === undefined) {
+				(keys.includes(CREATED) ? unadded : deleted).push(title);
+			} else other = true;
 		}
 		const readOnly: Unsent[] = [];
 		for (const [base, rows] of lost) {
@@ -733,7 +736,7 @@ class TorselApp {
 			const name = this.nameOf(sharedTableId(base) ?? '');
 			readOnly.push({ base, name, unsent: Math.max(rows, images) });
 		}
-		return { readOnly, deleted, refused: other };
+		return { readOnly, deleted, unadded, refused: other };
 	}
 
 	private settleShared(shared: SharedTable[], sent: ReadonlyMap<string, Rec>): boolean {

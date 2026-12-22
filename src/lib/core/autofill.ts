@@ -97,7 +97,7 @@ export function waitingRows(ws: Workspace, field: FieldDef, spec: FillSpec, rows
 	);
 }
 
-/** Rows made since the fill turned on whose cell nobody wrote after creating it: a fill undone or a cell emptied stays empty. A guest's are left out: each fill is on the owner's allowance. */
+/** Rows made since the fill turned on whose cell nobody wrote after creating it: a fill undone or a cell emptied stays empty. One a guest wrote in is left out: each fill is on the owner's allowance. */
 export function newRows(field: FieldDef, spec: FillSpec, rows: Rec[]): Rec[] {
 	return rows.filter((row) => {
 		const at = row.data[CREATED];

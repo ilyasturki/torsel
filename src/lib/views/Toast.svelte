@@ -76,7 +76,7 @@
 					? 'pr-3'
 					: 'pr-1'}"
 			>
-				<span class="my-2 line-clamp-4 wrap-anywhere">{toast.text}</span>
+				<span class="my-2 line-clamp-6 wrap-anywhere">{toast.text}</span>
 				{#if toast.action !== null}
 					<Tooltip
 						side="top"

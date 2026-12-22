@@ -128,6 +128,14 @@ function bounded(writer: Writer, existing: Rec | undefined, incoming: Rec): Rec 
 	};
 }
 
+/** The owner's own deletion of a row takes the place of a guest's, even one made after it: only the owner undoes theirs. */
+function outranking(writer: Writer, existing: Rec | undefined, incoming: Rec): Rec {
+	if (existing === undefined || deletedBy(existing) === null) return incoming;
+	if (!isDeleted(incoming) || deletedBy(incoming) !== null) return incoming;
+	const clock = clockOf(writer.account).tick(latestClock(existing, [DELETED]));
+	return { ...incoming, clocks: { ...incoming.clocks, [DELETED]: clock } };
+}
+
 type Merged = { rec: Rec; refused: string[]; created: boolean };
 
 function store({ tx, account, held }: Writer, rec: Rec): void {
@@ -145,7 +153,7 @@ function store({ tx, account, held }: Writer, rec: Rec): void {
 function mergeOwn(writer: Writer, pushed: Rec): Merged {
 	const { actor } = writer;
 	const existing = writer.get(pushed.id);
-	const incoming = bounded(writer, existing, pushed);
+	const incoming = outranking(writer, existing, bounded(writer, existing, pushed));
 
 	if (existing !== undefined && existing.kind !== incoming.kind) {
 		return { rec: existing, refused: [], created: false };
@@ -275,9 +283,10 @@ function mergeShared(guest: Guest, pushed: Rec): Omit<Merged, 'rec'> & { rec: Re
 			),
 			clocks: Object.fromEntries(keys.map((key) => [key, pushed.clocks[key]]))
 		});
-		if (existing === undefined) {
+		const written = keys.find((key) => key !== DELETED);
+		if (written !== undefined && existing?.data[BY_GUEST] === undefined) {
 			incoming.data[BY_GUEST] = true;
-			incoming.clocks[BY_GUEST] = incoming.clocks[CREATED];
+			incoming.clocks[BY_GUEST] = incoming.clocks[written];
 		}
 		if (DELETED in incoming.data) {
 			const deleted = incoming.data[DELETED] === true;

@@ -179,7 +179,7 @@ function wipe(
 		meta.delete(shareKeys()),
 		tx.done
 	];
-	for (const key of ['cursor', 'history', ...drop]) {
+	for (const key of ['cursor', 'history', 'invitations', 'sharedOut', ...drop]) {
 		writes.push(meta.delete(key));
 	}
 	if (owner !== undefined) {

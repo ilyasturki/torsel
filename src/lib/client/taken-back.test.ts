@@ -99,6 +99,7 @@ describe('an editor who may now only read', () => {
 			gone: [],
 			readOnly: [{ base: BASE, name: 'Sets', unsent: 2 }],
 			deleted: [],
+			unadded: [],
 			refused: false
 		});
 		expect(app.ws.rowTitle('r_squat')).toBe('Squat');
@@ -130,7 +131,13 @@ describe('a row its owner deleted under an edit', () => {
 			answer('editor', [later(table[3], { [DELETED]: true })], push.map(refusal)),
 			[BASE]
 		);
-		expect(taken).toEqual({ gone: [], readOnly: [], deleted: ['Bench press'], refused: false });
+		expect(taken).toEqual({
+			gone: [],
+			readOnly: [],
+			deleted: ['Bench press'],
+			unadded: [],
+			refused: false
+		});
 		expect(isDeleted(app.ws.get('r_bench') as Rec)).toBe(true);
 	});
 
@@ -141,7 +148,25 @@ describe('a row its owner deleted under an edit', () => {
 			answer('editor', [later(table[3], { [DELETED]: true })]),
 			[BASE]
 		);
-		expect(taken).toEqual({ gone: [], readOnly: [], deleted: [], refused: false });
+		expect(taken).toEqual({ gone: [], readOnly: [], deleted: [], unadded: [], refused: false });
+	});
+});
+
+it('a new row the table never took is not said to be deleted', async () => {
+	app.apply(insertRows(app.ws, 't_sets', [{ f_name: 'Row' }]).changes, 'Add');
+	const [added] = app.dirtyRecords();
+	const back = { ...added, data: { [DELETED]: true }, clocks: { [DELETED]: `9${AT}` } };
+	const taken = await app.settle(
+		[added],
+		answer('editor', [back], [{ id: added.id, keys: ['_at', 'f_name'] }]),
+		[BASE]
+	);
+	expect(taken).toEqual({
+		gone: [],
+		readOnly: [],
+		deleted: [],
+		unadded: ['Row'],
+		refused: false
 	});
 });
 
@@ -151,7 +176,7 @@ it('any other refusal stays one', async () => {
 	const taken = await app.settle(push, answer('editor', [later(table[2])], push.map(refusal)), [
 		BASE
 	]);
-	expect(taken).toEqual({ gone: [], readOnly: [], deleted: [], refused: true });
+	expect(taken).toEqual({ gone: [], readOnly: [], deleted: [], unadded: [], refused: true });
 });
 
 it('a table no longer shared counts its own losses alone', async () => {
@@ -166,6 +191,7 @@ it('a table no longer shared counts its own losses alone', async () => {
 		gone: [{ base: BASE, name: 'Sets', unsent: 1 }],
 		readOnly: [],
 		deleted: [],
+		unadded: [],
 		refused: false
 	});
 });
