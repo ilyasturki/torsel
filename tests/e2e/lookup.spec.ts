@@ -54,7 +54,7 @@ async function fakeProvider(page: Page): Promise<void> {
 
 type Seeded = { path: string; entry: string };
 
-function seedPlaces(request: APIRequestContext, set = true): Promise<Seeded> {
+function seedPlaces(request: APIRequestContext, set = true, nameLast = false): Promise<Seeded> {
 	return seed(request, (ws, commit) => {
 		const base = createBase(ws, 'Outings');
 		commit(base.changes);
@@ -82,7 +82,7 @@ function seedPlaces(request: APIRequestContext, set = true): Promise<Seeded> {
 		const view = createView(ws, table.id, {
 			name: 'Add',
 			type: 'entry',
-			config: { fields: [name, address, city] }
+			config: { fields: nameLast ? [address, city, name] : [name, address, city] }
 		});
 		commit(view.changes);
 		return { path: tablePath(table.id), entry: tablePath(table.id, view.id) };
@@ -98,7 +98,6 @@ const gridText = (page: Page, name: string): Locator =>
 
 async function editCell(page: Page, target: Locator): Promise<Locator> {
 	if (onPhone()) {
-		await target.tap();
 		await target.tap();
 	} else {
 		await target.dblclick();
@@ -238,7 +237,8 @@ test('without an answer there is no list, and the typed name saves', async ({
 test('the list opens above a box with no room under it', async ({ page, context, account }) => {
 	test.skip(!onPhone(), 'a keyboard takes the room on a phone');
 	void account;
-	const { entry } = await seedPlaces(context.request);
+	// Low enough in the form that the whole list has room above it.
+	const { entry } = await seedPlaces(context.request, true, true);
 	await fakeProvider(page);
 	await page.goto(entry);
 	const name = page.getByRole('combobox', { name: 'Name' });
