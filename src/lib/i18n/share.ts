@@ -21,6 +21,7 @@ const en = {
 	sharedBy: (owner: string) => `Shared by ${owner}`,
 	gone: (table: string, unsent: number) =>
 		`“${table}” is no longer shared with you.${unsent === 0 ? '' : ` ${plural('en', unsent, { one: '1 change', other: `${unsent} changes` })} made here couldn’t be sent.`}`,
+	unshared: 'This table is no longer shared with you.',
 	leave: 'Leave table',
 	leaveTitle: (table: string) => `Leave “${table}”?`,
 	leaveMeans: (owner: string) =>
@@ -54,6 +55,7 @@ const fr: typeof en = {
 	sharedBy: (owner) => `Partagé par ${owner}`,
 	gone: (table, unsent) =>
 		`«\u00a0${table}\u00a0» n’est plus partagée avec toi.${unsent === 0 ? '' : ` ${plural('fr', unsent, { one: '1 modification faite ici n’a pas pu être envoyée', other: `${unsent} modifications faites ici n’ont pas pu être envoyées` })}.`}`,
+	unshared: 'Cette table n’est plus partagée avec toi.',
 	leave: 'Quitter la table',
 	leaveTitle: (table) => `Quitter «\u00a0${table}\u00a0»\u00a0?`,
 	leaveMeans: (owner) =>

@@ -419,6 +419,7 @@ test('the table menu hangs from its button on desktop and is a sheet on a phone'
 		'Colours',
 		'New view',
 		'Rename table',
+		'Share',
 		'More',
 		'Delete table',
 		'Settings'

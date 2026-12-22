@@ -146,10 +146,14 @@ test('two accounts edit one table, and it leaves the guest once taken back', asy
 		.click();
 	await expect(dialog(page).getByRole('list')).toHaveCount(0);
 	await guest.context.setOffline(false);
-	await expect(guest.page.getByRole('status')).toContainText(
-		'“Sets” is no longer shared with you. 1 change made here couldn’t be sent.'
-	);
-	await expect(guest.page).toHaveURL(/\/app$/u);
+	await expect(
+		guest.page
+			.getByRole('status')
+			.filter({
+				hasText: '“Sets” is no longer shared with you. 1 change made here couldn’t be sent.'
+			})
+	).toBeVisible();
+	await expect(guest.page.getByText('This table is no longer shared with you.')).toBeVisible();
 	await guest.page.reload();
 	await expect(guest.page.getByText('No tables', { exact: false }).first()).toBeVisible();
 	await page.keyboard.press('Escape');
@@ -300,7 +304,7 @@ test('a viewer reads and sorts, with nothing that would be refused', async ({
 	});
 	await expect(
 		guest.page.getByRole('dialog', { name: 'Import' }).getByRole('combobox', { name: 'Into' })
-	).toContainText('A new table');
+	).toHaveValue('A new table');
 	await guest.context.close();
 });
 

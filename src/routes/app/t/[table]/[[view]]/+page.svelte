@@ -12,6 +12,7 @@
 	import { showToast } from '#lib/client/toast.svelte.ts';
 	import { BARE_AGGREGATE } from '#lib/core/formula.ts';
 	import { fields as fieldWords } from '#lib/i18n/fields.ts';
+	import { share as shareWords } from '#lib/i18n/share.ts';
 	import { table as words } from '#lib/i18n/table.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Empty from '#lib/ui/Empty.svelte';
@@ -50,12 +51,14 @@
 
 	// The address a table was last shown at: losing it there is not landing on an unknown one.
 	let shown: string | undefined;
+	let theirs = $state(false);
 	let lost = $state(false);
 	$effect(() => {
 		const segment = page.params.table;
 		lost = false;
 		if (table !== undefined) {
 			shown = segment;
+			theirs = app.guest(table.id) !== null;
 		} else if (segment === shown) {
 			lost = true;
 		} else if (app.ready && caughtUp()) {
@@ -80,7 +83,7 @@
 
 {#if table === undefined}
 	{#if lost}
-		<Empty text={words.gone}>
+		<Empty text={theirs ? shareWords.unshared : words.gone}>
 			<a href={HOME} class="underline">{words.seeTables}</a>
 		</Empty>
 	{/if}
