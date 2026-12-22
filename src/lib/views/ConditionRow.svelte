@@ -278,13 +278,15 @@
 							</div>
 						{:else if past !== null}
 							<div class="flex min-w-0 gap-2">
-								<input
-									class="{input} w-20 shrink-0"
-									aria-label={words.pastCount}
-									inputmode="numeric"
-									value={past.count}
-									onchange={(event) => typePast(at, past, event.currentTarget)}
-								/>
+								<div class="w-20 shrink-0">
+									<input
+										class={input}
+										aria-label={words.pastCount}
+										inputmode="numeric"
+										value={past.count}
+										onchange={(event) => typePast(at, past, event.currentTarget)}
+									/>
+								</div>
 								<Select
 									class="min-w-0 flex-1"
 									aria-label={words.pastUnit}

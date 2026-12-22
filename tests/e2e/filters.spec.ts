@@ -398,6 +398,13 @@ test('a date filter takes the last so many days, weeks or months', async ({
 	await pick(row, 'Value', 'the past…');
 	await expect(page.getByText('Day is the past 7 days: 2 of 4')).toBeVisible();
 
+	const [around, unit] = await Promise.all(
+		[row, row.getByRole('combobox', { name: 'Unit' })].map((part) => part.boundingBox())
+	);
+	expect(unit!.x + unit!.width, 'the unit stays in its row').toBeLessThanOrEqual(
+		around!.x + around!.width
+	);
+
 	const count = row.getByRole('textbox', { name: 'How many' });
 	await count.fill('2');
 	await count.press('Enter');
