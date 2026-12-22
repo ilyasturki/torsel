@@ -688,8 +688,9 @@ test('a set log folds what nobody changes, and keeps the exercise after leaving'
 
 test('a form left open past midnight counts the new day', async ({ page, context, account }) => {
 	void account;
-	const night = new Date();
-	night.setHours(23, 59, 0, 0);
+	const now = new Date();
+	// The seeded day, a minute before it ends in the browser, which runs in UTC.
+	const night = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59);
 	const { path } = await seedFood(context.request);
 	await page.clock.install({ time: night });
 	await page.goto(path);

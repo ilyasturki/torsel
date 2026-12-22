@@ -109,6 +109,34 @@ test.describe('no account', () => {
 		await makeTable(page);
 	});
 
+	test('an erase cut short by leaving the page finishes at the next start', async ({ page }) => {
+		await page.goto('/app');
+		await makeTable(page);
+		await page.goto('/app/settings');
+		await page.getByRole('button', { name: 'Erase this device' }).click();
+		// Another transaction over every store: the erase waits behind it until the page is gone.
+		await page.evaluate(
+			() =>
+				new Promise<void>((held) => {
+					const opening = indexedDB.open('torsel');
+					opening.onsuccess = () => {
+						const stores = [...opening.result.objectStoreNames];
+						const store = opening.result.transaction(stores, 'readwrite').objectStore(stores[0]);
+						const hold = () => {
+							store.count().onsuccess = hold;
+						};
+						hold();
+						held();
+					};
+				})
+		);
+		await page.getByRole('button', { name: 'Erase for good' }).click();
+		await page.goto('/app');
+
+		await expect(page.getByRole('button', { name: 'New table' }).first()).toBeVisible();
+		await expect(page.getByRole('link', { name: 'Table 1' })).toHaveCount(0);
+	});
+
 	test('the erase leaves a browser as new', async ({ page }) => {
 		await page.goto('/app');
 		await makeTable(page);

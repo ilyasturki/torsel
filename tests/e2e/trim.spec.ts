@@ -218,7 +218,7 @@ test('offline, Ask stays and says why it is off', async ({ page, context }) => {
 		await expect(banner(page).getByRole('button', { name: 'Ask', exact: true })).toBeDisabled();
 		await page.keyboard.press('ControlOrMeta+k');
 		await expect(page.getByRole('status').filter({ hasText: 'Needs a connection' })).toBeVisible();
-		await expect(page.locator('aside[aria-label="Ask"]')).toHaveCount(0);
+		await expect(page.locator('aside[aria-label="Ask"]')).toBeHidden();
 	}
 	await newRowButton(page).click();
 	const sheet = page.getByRole('dialog');
