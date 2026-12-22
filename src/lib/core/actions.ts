@@ -499,6 +499,35 @@ export function respellChoices(
 	];
 }
 
+/** The formula fields and views, as "table: name", whose formula still compares `field` with one of `spellings`. */
+export function formulasSaying(
+	ws: Workspace,
+	field: FieldDef,
+	spellings: Iterable<string>
+): string[] {
+	const literals = [...spellings].map((name) => `'${name.replaceAll("'", "''")}'`);
+	const stale = (stored: unknown): boolean =>
+		typeof stored === 'string' &&
+		stored.includes(`{{${field.id}}}`) &&
+		literals.some((literal) => stored.includes(literal));
+
+	return ws
+		.tables(field.base)
+		.flatMap((table) =>
+			[
+				...ws.fields(table.id).filter((other) => stale(other.expr)),
+				...ws
+					.views(table.id)
+					.filter(({ config }) =>
+						[
+							...(config.filters ?? []),
+							...(config.colors ?? []).flatMap((rule) => ('when' in rule ? [rule.when] : []))
+						].some((condition) => condition.op === 'formula' && stale(condition.value))
+					)
+			].map((named) => `${table.name}: ${named.name}`)
+		);
+}
+
 /** Gives each record its place in `ids`, touching only the ones that move. */
 export function reorder(ws: Workspace, ids: string[]): Change[] {
 	return ids.flatMap((id, order) =>

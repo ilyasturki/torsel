@@ -1520,6 +1520,27 @@ describe('what a week of use turned up', () => {
 		).not.toHaveProperty('error');
 	});
 
+	it('names the formulas still comparing with a spelling just renamed', async () => {
+		const { call, target } = await meals();
+		await call('add_field', {
+			...target,
+			name: 'Evening',
+			type: 'formula',
+			formula: `"Meal" = 'Dîner'`
+		});
+		await call('create_view', {
+			...target,
+			name: 'Late',
+			type: 'grid',
+			config: { filters: [{ field: null, op: 'formula', value: `"Meal" = 'Dîner'` }] }
+		});
+
+		const choices = ['DÎNER', 'Petit-déjeuner', 'Francaise'];
+		expect(await call('update_field', { ...target, field: 'Meal', choices })).toMatchObject({
+			formulas_to_check: ['Meals: Evening', 'Meals: Late']
+		});
+	});
+
 	it('refuses to rename the choices a link fills', async () => {
 		const { call, ctx, target } = await meals();
 		const table = ctx.ws.tables(ctx.ws.bases()[0].id)[0].id;

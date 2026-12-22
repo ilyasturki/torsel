@@ -31,6 +31,7 @@ import {
 	createView,
 	defaultViews,
 	deleteRecords,
+	formulasSaying,
 	homeBase,
 	insertRows,
 	reorder,
@@ -1938,7 +1939,11 @@ const ALL: Tool[] = [
 			renamed_choices: z
 				.record(z.string(), z.string())
 				.optional()
-				.describe('choices now spelled anew, old to new, in rows too: check each was meant')
+				.describe('choices now spelled anew, old to new, in rows too: check each was meant'),
+			formulas_to_check: z
+				.array(z.string())
+				.optional()
+				.describe('formula fields and views still comparing with an old spelling: rewrite each')
 		}),
 		run: async (
 			ctx,
@@ -2049,11 +2054,13 @@ const ALL: Tool[] = [
 				...respellChoices(ctx.ws, field, renamed)
 			]);
 			if (changes.length === 0) throw unchanged(`"${field.name}"`);
+			const stale = formulasSaying(ctx.ws, field, renamed.keys());
 			ctx.commit({ summary: words.changeField(field.name, table.name), changes });
 			return {
 				updated: field.id,
 				lost: converted.lost,
-				...(renamed.size === 0 ? {} : { renamed_choices: Object.fromEntries(renamed) })
+				...(renamed.size === 0 ? {} : { renamed_choices: Object.fromEntries(renamed) }),
+				...(stale.length === 0 ? {} : { formulas_to_check: stale })
 			};
 		}
 	},

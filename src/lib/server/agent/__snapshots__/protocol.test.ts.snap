@@ -2279,6 +2279,13 @@ exports[`lists the same tools in every era 1`] = `
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
       "properties": {
+        "formulas_to_check": {
+          "description": "formula fields and views still comparing with an old spelling: rewrite each",
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
         "lost": {
           "type": "number",
         },
