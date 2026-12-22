@@ -268,6 +268,26 @@ test('a view changed by the sync that publishing waits for is published all the 
 	await expect(dialog.getByRole('button', { name: 'Copy link' })).toBeVisible();
 });
 
+test('a view is not published while the device cannot sync', async ({ page, account }) => {
+	void account;
+	const paths = await seedGarden(page.request);
+	await page.goto(paths.grid);
+	await expect(page.getByRole('grid')).toBeVisible();
+	await tableMenu(page, 'Publish to web');
+	const dialog = page.getByRole('dialog', { name: 'Publish to web' });
+	const button = dialog.getByRole('button', { name: 'Publish', exact: true });
+	await expect(button).toBeEnabled();
+
+	await page.route('**/api/sync', (route) => route.abort('internetdisconnected'));
+	await button.click();
+	await expect(dialog.getByRole('alert')).toHaveText('This view isn’t synced yet');
+	expect(await (await page.request.get('/api/publications')).json()).toEqual([]);
+
+	await page.unroute('**/api/sync');
+	await button.click();
+	await expect(dialog.getByRole('button', { name: 'Copy link' })).toBeVisible();
+});
+
 test('a published chart sends its figures, never its rows', async ({ page, browser, account }) => {
 	void account;
 	const paths = await seedGarden(page.request);

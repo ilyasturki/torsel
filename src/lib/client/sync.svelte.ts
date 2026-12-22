@@ -60,7 +60,8 @@ export function scheduleSync(delay = DEBOUNCE_MS): void {
 	timer = setTimeout(() => void syncNow(), delay);
 }
 
-function sendable(): Rec[] {
+/** What a sync would still send: a record the server refused is not, until it changes. */
+export function sendable(): Rec[] {
 	const left = new Map(sync.aside.map(({ id, clock }) => [id, clock]));
 	return app.dirtyRecords().filter((rec) => left.get(rec.id) !== latestClock(rec));
 }

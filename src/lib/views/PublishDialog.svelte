@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { ApiError, apiBase, request } from '#lib/client/api.ts';
+	import { app } from '#lib/client/app.svelte.ts';
 	import { reach } from '#lib/client/reach.ts';
-	import { syncNow } from '#lib/client/sync.svelte.ts';
+	import { sync, syncNow } from '#lib/client/sync.svelte.ts';
 	import { showToast } from '#lib/client/toast.svelte.ts';
 	import type { ViewDef } from '#lib/core/model.ts';
 	import { common } from '#lib/i18n/common.ts';
@@ -36,7 +37,8 @@
 		const stop = reach(
 			() => request<{ view: string; token: string }[]>('/api/publications'),
 			(listed) => {
-				token = listed.find((item) => item.view === id)?.token ?? null;
+				// A list asked before a publish answered must not hide its link.
+				token = listed.find((item) => item.view === id)?.token ?? token;
 				loaded = true;
 				problem = null;
 			},
@@ -72,6 +74,12 @@
 			await syncNow();
 			// Closed meanwhile, even if open again: nothing goes public unasked.
 			if (shown !== id || opening !== at) return;
+			// The server publishes what it holds: an unsent filter or hidden field would not apply.
+			const hides = app.dirtyRecords().some((rec) => rec.base === of.base && rec.kind !== 'row');
+			if (sync.status !== 'idle' || hides) {
+				problem = words.notSynced;
+				return;
+			}
 			const made = await request<{ token: string }>('/api/publications', {
 				method: 'POST',
 				body: { view: id }

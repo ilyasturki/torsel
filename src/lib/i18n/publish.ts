@@ -28,7 +28,7 @@ const fr: typeof en = {
 	link: 'Lien',
 	copyLink: 'Copier le lien',
 	linkCopied: 'Lien copié',
-	published: (view) => `Vue « ${view} » publiée sur le web`,
+	published: (view) => `Vue « ${view} » publiée sur le web`,
 	unpublish: 'Retirer du web',
 	unpublished: (view) => `Vue « ${view} » retirée du web`,
 	notSynced: 'Cette vue n’est pas encore synchronisée',

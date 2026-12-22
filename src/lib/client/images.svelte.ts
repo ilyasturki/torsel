@@ -66,10 +66,15 @@ function setAside(item: Outgoing): boolean {
 	return cells.length === 0 && (item.dropped === true || deleted);
 }
 
-export async function countOutbox(): Promise<void> {
+export async function unsentImages(base?: string): Promise<number> {
 	const db = await app.store();
-	if (db === undefined) return;
-	outbox.waiting = (await db.getAll('outbox')).filter((item) => !setAside(item)).length;
+	if (db === undefined) return 0;
+	const queued = await db.getAll('outbox');
+	return queued.filter((item) => (base ?? item.base) === item.base && !setAside(item)).length;
+}
+
+export async function countOutbox(): Promise<void> {
+	outbox.waiting = await unsentImages();
 }
 
 /** Gives up the photo the server refused: it leaves its cells, undoably, and the queue. */
