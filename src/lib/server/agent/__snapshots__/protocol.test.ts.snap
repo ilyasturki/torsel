@@ -185,7 +185,7 @@ exports[`lists the same tools in every era 1`] = `
       "openWorldHint": false,
       "readOnlyHint": true,
     },
-    "description": "The schema of a base: its tables, their fields (type, choices, formula, description) and their views.",
+    "description": "The full schema of one base: its tables, fields (type, choices, formula, description) and views with their settings, ids included. list_bases already gives what reading and writing rows needs; call this to change a table, field or view.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
@@ -1063,7 +1063,7 @@ exports[`lists the same tools in every era 1`] = `
       "openWorldHint": false,
       "readOnlyHint": false,
     },
-    "description": "Changes existing rows, named by their "_id". Only the fields given change.",
+    "description": "Changes existing rows, named by their "_id", which query returns. Only the fields given change; null empties one. A choice matches as in add_rows.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
@@ -1221,7 +1221,7 @@ exports[`lists the same tools in every era 1`] = `
       "openWorldHint": false,
       "readOnlyHint": false,
     },
-    "description": "Deletes rows named by their "_id".",
+    "description": "Deletes rows named by their "_id", which query returns: find and check them first. The person can undo it.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,

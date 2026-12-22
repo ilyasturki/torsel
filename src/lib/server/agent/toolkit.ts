@@ -1460,7 +1460,7 @@ const ALL: Tool[] = [
 		name: 'describe_base',
 		title: TITLES.describe_base,
 		description:
-			'The schema of a base: its tables, their fields (type, choices, formula, description) and their views.',
+			'The full schema of one base: its tables, fields (type, choices, formula, description) and views with their settings, ids included. list_bases already gives what reading and writing rows needs; call this to change a table, field or view.',
 		input: z.strictObject({ base: BASE }),
 		output: z.strictObject({
 			id: z.string(),
@@ -1588,7 +1588,8 @@ const ALL: Tool[] = [
 	{
 		name: 'update_rows',
 		title: TITLES.update_rows,
-		description: 'Changes existing rows, named by their "_id". Only the fields given change.',
+		description:
+			'Changes existing rows, named by their "_id", which query returns. Only the fields given change; null empties one. A choice matches as in add_rows.',
 		kind: 'write',
 		destructive: true,
 		idempotent: true,
@@ -1640,7 +1641,8 @@ const ALL: Tool[] = [
 	{
 		name: 'delete_rows',
 		title: TITLES.delete_rows,
-		description: 'Deletes rows named by their "_id".',
+		description:
+			'Deletes rows named by their "_id", which query returns: find and check them first. The person can undo it.',
 		input: z.strictObject({
 			base: BASE,
 			table: TABLE,
