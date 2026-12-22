@@ -1,5 +1,6 @@
 import type { Change, Kind, Rec } from './model.ts';
 import { CREATED, DELETED } from './model.ts';
+import { guestLocked, isSharedBase } from './shared.ts';
 
 /** The way a write reaches the records. */
 export type Path = 'device' | 'mcp' | 'assistant' | 'connector' | 'api';
@@ -9,7 +10,7 @@ export type Actor = { user: string; path: Path; readOnly?: boolean };
 
 export type Lookup = (id: string) => Rec | undefined;
 
-export type Target = { id: string; kind: Kind; parent: string };
+export type Target = { id: string; kind: Kind; parent: string; base?: string };
 
 // Set by a connector only: a table's `source` says where its rows come from, a field's `path` where in each row.
 export const SOURCE = 'source';
@@ -59,7 +60,12 @@ export function lockedKeys(
 	const stored = get(target.id);
 	const kind = stored?.kind ?? target.kind;
 	const parent = stored?.parent ?? target.parent;
-	return [...keys].filter((key) => locked(get, kind, parent, stored, key));
+	const base = [stored?.base, target.base, get(parent)?.base].find(isSharedBase);
+	return [...keys].filter(
+		(key) =>
+			(base !== undefined && guestLocked(get, actor, base, kind, parent, stored, key)) ||
+			locked(get, kind, parent, stored, key)
+	);
 }
 
 export function canWrite(

@@ -25,6 +25,7 @@ import {
 	VIEW_TYPES,
 	isDeleted
 } from './model.ts';
+import { isSharedBase, roleOf } from './shared.ts';
 
 function text(value: Value | undefined, fallback: string): string {
 	return typeof value === 'string' ? value : fallback;
@@ -85,7 +86,12 @@ function byOrder<T extends { order: number; name: string }>(a: T, b: T): number 
 }
 
 export function baseDef(rec: Rec): BaseDef {
-	return { id: rec.id, name: text(rec.data.name, ''), order: num(rec.data.order, 0) };
+	return {
+		id: rec.id,
+		name: text(rec.data.name, ''),
+		order: num(rec.data.order, 0),
+		role: isSharedBase(rec.id) ? (roleOf(rec) ?? 'viewer') : null
+	};
 }
 
 export function tableDef(rec: Rec): TableDef {
@@ -199,8 +205,19 @@ export class Workspace {
 
 	/** Puts a record in place of the one held, whichever clocks are newer. */
 	public replace(rec: Rec): void {
-		this.records.delete(rec.id);
+		this.drop(rec.id);
 		this.put(rec);
+	}
+
+	public drop(id: string): void {
+		const rec = this.records.get(id);
+		if (rec === undefined) return;
+		this.records.delete(id);
+		this.children.get(`${rec.parent}/${rec.kind}`)?.delete(id);
+		this.inBase.get(rec.base)?.delete(id);
+		if (rec.kind === 'row' || rec.kind === 'field') {
+			this.revisions.set(rec.parent, (this.changes += 1));
+		}
 	}
 
 	/** Moves whenever a row or a field of the table changes: what its SQL copy is built from. */
@@ -288,7 +305,17 @@ export class Workspace {
 		return out;
 	}
 
+	/** The account's own bases. */
 	public bases(): BaseDef[] {
+		return this.everyBase().filter((base) => !isSharedBase(base.id));
+	}
+
+	/** One base for each table someone shares with the account, named after its owner. */
+	public sharedBases(): BaseDef[] {
+		return this.everyBase().filter((base) => isSharedBase(base.id));
+	}
+
+	public everyBase(): BaseDef[] {
 		return this.liveChildren('', 'base').map(baseDef).sort(byOrder);
 	}
 

@@ -2,7 +2,9 @@ import type { ImageRef } from '../../core/images.ts';
 import type { StoredFile } from '../agent/threads.ts';
 import { storageLimit } from '../config.ts';
 import type { Database } from '../db/client.ts';
-import { ingestImage, storeImage } from './ingest.ts';
+import type { Home } from '../shares/images.ts';
+import { readingFrom, storingIn } from '../shares/images.ts';
+import { IngestFailed, ingestImage, storeImage } from './ingest.ts';
 import { imageInfo, readImage } from './store.ts';
 
 /** How the tools turn what the model names (a link, an attached file, a stored image's id) into images of a base. */
@@ -18,15 +20,33 @@ export function imageHost(
 	userId: string,
 	files: () => Map<string, StoredFile> = () => new Map()
 ): ImageHost {
+	const storing = (base: string): Home => {
+		const home = storingIn(db, userId, base);
+		if (home === null) throw new IngestFailed('not-yours');
+		return home;
+	};
 	return {
-		fromUrl: (baseId, url) => ingestImage(db, userId, baseId, url),
+		async fromUrl(baseId, url) {
+			const home = storing(baseId);
+			return ingestImage(db, home.userId, home.baseId, url, { asker: userId });
+		},
 		fromFile(baseId, ref) {
 			const all = files();
 			const file = all.get(ref) ?? [...all.values()].find((candidate) => candidate.name === ref);
 			if (file === undefined) return null;
-			return { ...storeImage(db, userId, baseId, file.data, storageLimit()), name: file.name };
+			const home = storing(baseId);
+			return {
+				...storeImage(db, home.userId, home.baseId, file.data, storageLimit()),
+				name: file.name
+			};
 		},
-		fromId: (baseId, id) => imageInfo(db, userId, baseId, id) ?? null,
-		read: (baseId, id) => readImage(db, userId, baseId, id) ?? null
+		fromId(baseId, id) {
+			const home = readingFrom(db, userId, baseId, id);
+			return home === null ? null : (imageInfo(db, home.userId, home.baseId, id) ?? null);
+		},
+		read(baseId, id) {
+			const home = readingFrom(db, userId, baseId, id);
+			return home === null ? null : (readImage(db, home.userId, home.baseId, id) ?? null);
+		}
 	};
 }

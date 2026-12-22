@@ -195,6 +195,24 @@ export const records = sqliteTable(
 	]
 );
 
+// Access is the match of `email` with a verified account's: an address with none yet waits here for it.
+export const shares = sqliteTable(
+	'shares',
+	{
+		ownerId: text('owner_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		tableId: text('table_id').notNull(),
+		email: text('email').notNull(),
+		role: text('role', { enum: ['viewer', 'editor'] }).notNull(),
+		createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull()
+	},
+	(table) => [
+		primaryKey({ columns: [table.ownerId, table.tableId, table.email] }),
+		index('shares_email_idx').on(table.email)
+	]
+);
+
 export const threads = sqliteTable(
 	'threads',
 	{

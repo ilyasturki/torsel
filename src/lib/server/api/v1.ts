@@ -8,7 +8,7 @@ import { perMinute } from '../auth/rate-limit.ts';
 import type { Credential } from '../auth/session.ts';
 import { apiCallsPerMinute } from '../config.ts';
 import type { Database } from '../db/client.ts';
-import { loadWorkspace } from '../db/records.ts';
+import { openWorkspace } from '../db/records.ts';
 import type { McpCaller } from '../agent/mcp.ts';
 import { callerOf, execute, sqlTurn } from '../agent/mcp.ts';
 import type { Tool, ToolResult } from '../agent/toolkit.ts';
@@ -74,7 +74,7 @@ const DELETE_ROWS = tool('delete_rows');
 type Place = { ws: Workspace; base: string; table: string };
 
 function place(ctx: Context): Place {
-	const ws = loadWorkspace(ctx.db, ctx.caller.userId);
+	const ws = openWorkspace(ctx.db, ctx.caller.userId);
 	const base = located(() => findBase(ws, ctx.params.base)).id;
 	const table =
 		ctx.params.table === undefined ? '' : located(() => findTable(ws, base, ctx.params.table)).id;

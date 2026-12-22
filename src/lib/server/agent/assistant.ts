@@ -18,13 +18,14 @@ import type {
 	TurnEvent
 } from '../../core/thread.ts';
 import { afterFallback, droppedSeqs, echoable } from '../../core/thread.ts';
+import type { Role } from '../../core/shared.ts';
 import { currencyOf, ratingScale, todayIso } from '../../core/values.ts';
 import { personNow } from '../zone.ts';
 import type { Workspace } from '../../core/workspace.ts';
 import { assistant as words } from '../../i18n/assistant.ts';
 import { anthropicKey } from '../config.ts';
 import type { Database } from '../db/client.ts';
-import { loadWorkspace } from '../db/records.ts';
+import { openWorkspace } from '../db/records.ts';
 import { imageHost } from '../images/host.ts';
 import { sourceHost } from '../sources/host.ts';
 import { readSource } from '../sources/store.ts';
@@ -158,6 +159,12 @@ export function cellText(
 	return field.type === 'link' && typeof value === 'string' ? ws.rowTitle(value) : value;
 }
 
+function placeOf(base: { id: string; name: string; role: Role | null }): string {
+	const where = `in base "${base.name}" (${base.id})`;
+	if (base.role === null) return where;
+	return `${where}, shared by ${base.name}, whose table it is: ${base.role === 'viewer' ? 'they may only read it' : 'they may add, change and delete its rows, nothing else'}`;
+}
+
 export function tableNote(ws: Workspace, context: ThreadContext): string[] | null {
 	const table = context.table === null ? undefined : ws.table(context.table);
 	const base = table === undefined ? undefined : ws.base(table.base);
@@ -168,7 +175,7 @@ export function tableNote(ws: Workspace, context: ThreadContext): string[] | nul
 	const rows = ws.rows(table.id);
 	const lines: string[] = [];
 
-	let screen = `Screen: table "${table.name}" (${table.id}) in base "${base.name}" (${base.id}), ${rows.length} rows`;
+	let screen = `Screen: table "${table.name}" (${table.id}) ${placeOf(base)}, ${rows.length} rows`;
 	const view = context.view === null ? undefined : ws.view(context.view);
 	if (view !== undefined && view.table === table.id) {
 		screen += `, view "${view.name}" (${view.id}, ${view.type})`;
@@ -232,12 +239,12 @@ export function tableNote(ws: Workspace, context: ThreadContext): string[] | nul
 }
 
 function tablesLine(ws: Workspace, except: string | null): string {
-	const bases = ws.bases().map((base) => {
+	const bases = ws.everyBase().map((base) => {
 		const tables = ws
 			.tables(base.id)
 			.filter((table) => table.id !== except)
 			.map((table) => `"${table.name}" (${table.id}, ${ws.rows(table.id).length} rows)`);
-		return tables.length === 0 ? null : `in "${base.name}" (${base.id}): ${tables.join(', ')}`;
+		return tables.length === 0 ? null : `${placeOf(base)}: ${tables.join(', ')}`;
 	});
 	const listed = bases.filter((line) => line !== null);
 	return listed.length === 0 ? 'none' : listed.join('; ');
@@ -288,7 +295,7 @@ export function contextNote(
 		const base = named === undefined ? undefined : ws.base(named.base);
 		if (named === undefined || base === undefined) continue;
 		lines.push(
-			`The message names table "${named.name}" (${named.id}) in base "${base.name}" (${base.id}), ${ws.rows(named.id).length} rows. Its fields: ${ws
+			`The message names table "${named.name}" (${named.id}) ${placeOf(base)}, ${ws.rows(named.id).length} rows. Its fields: ${ws
 				.fields(named.id)
 				.map((field) => fieldLine(ws, field))
 				.join('; ')}.`
@@ -431,7 +438,7 @@ export async function runTurn(turn: Turn): Promise<void> {
 	const client = new Anthropic({ apiKey });
 	const model = envText('TORSEL_AI_MODEL', DEFAULT_MODEL);
 
-	const ws = loadWorkspace(db, userId);
+	const ws = openWorkspace(db, userId);
 	const hlc = new Hlc('ai');
 
 	// What the person's device has not applied yet is already true for the model.

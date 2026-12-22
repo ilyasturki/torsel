@@ -7,7 +7,7 @@ import { suggest } from '#lib/server/agent/suggest.ts';
 import { meterFor, usageRefusal } from '#lib/server/agent/quota.ts';
 import { aiLimits, anthropicKey } from '#lib/server/config.ts';
 import { getDatabase } from '#lib/server/db/client.ts';
-import { loadWorkspace } from '#lib/server/db/records.ts';
+import { openWorkspace } from '#lib/server/db/records.ts';
 import { readJsonBody } from '#lib/server/http/body.ts';
 import { requireCredential } from '#lib/server/http/guards.ts';
 
@@ -33,7 +33,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	try {
 		const suggestions = await suggest(
 			new Anthropic({ apiKey }),
-			loadWorkspace(db, user.id),
+			openWorkspace(db, user.id),
 			user.id,
 			{
 				screen: 'table',

@@ -84,6 +84,14 @@ function paragraph(text: string): string {
 	return `<p style="margin: 0 0 20px;">${escapeHtml(text)}</p>`;
 }
 
+function buttonTo(link: string, action: string): string {
+	return `<p style="margin: 0 0 20px;"><a href="${escapeHtml(link)}" style="display: inline-block; padding: 10px 18px; background: #17181c; color: #ffffff; border-radius: 3px; font-weight: 600; text-decoration: none;">${action}</a></p>`;
+}
+
+function footnote(text: string): string {
+	return `<p style="margin: 0; color: #62656d; font-size: 13px;">${escapeHtml(text)}</p>`;
+}
+
 export function signInMail(
 	to: string,
 	purpose: 'verify' | 'login',
@@ -96,10 +104,7 @@ export function signInMail(
 	const intro = verify ? words.verifyIntro : words.loginIntro;
 	const action = verify ? words.verifyAction : words.loginAction;
 
-	const button =
-		link === null
-			? ''
-			: `<p style="margin: 0 0 20px;"><a href="${escapeHtml(link)}" style="display: inline-block; padding: 10px 18px; background: #17181c; color: #ffffff; border-radius: 3px; font-weight: 600; text-decoration: none;">${action}</a></p>`;
+	const button = link === null ? '' : buttonTo(link, action);
 
 	return {
 		to,
@@ -110,7 +115,7 @@ export function signInMail(
 				paragraph(intro),
 				`<p style="margin: 0 0 20px; font-size: 28px; font-weight: 600; letter-spacing: 0.12em;">${shown}</p>`,
 				button,
-				`<p style="margin: 0; color: #62656d; font-size: 13px;">${escapeHtml(words.ignore)}</p>`
+				footnote(words.ignore)
 			].join('\n')
 		),
 		...(link === null ? {} : { link }),
@@ -126,5 +131,44 @@ export function passwordNoticeMail(to: string, kind: 'set' | 'dropped'): Mail {
 		subject: words.passwordSubject,
 		text: body,
 		html: frame(paragraph(body))
+	};
+}
+
+const MAX_NAME = 60;
+
+/** A table's name fit for a mail to a stranger: null when it could pass for a link or an address. */
+function mailable(name: string): string | null {
+	const plain = name.replace(/[\p{C}\s]+/gu, ' ').trim();
+	if (plain === '' || /:\/\/|@|[\p{L}\p{N}]\.[\p{L}]/u.test(plain)) return null;
+	return plain.length > MAX_NAME ? `${plain.slice(0, MAX_NAME)}…` : plain;
+}
+
+export function shareMail(
+	to: string,
+	from: { owner: string; table: string; edits: boolean },
+	link: string | null
+): Mail {
+	const table = mailable(from.table);
+	const intro = words.shareIntro(from.owner, table, from.edits);
+	const account = words.shareAccount(to);
+
+	return {
+		to,
+		subject: words.shareSubject(from.owner, table),
+		text: [
+			intro,
+			...(link === null ? [] : [words.shareLink(link)]),
+			account,
+			words.shareIgnore
+		].join('\n\n'),
+		html: frame(
+			[
+				paragraph(intro),
+				link === null ? '' : buttonTo(link, words.shareAction),
+				paragraph(account),
+				footnote(words.shareIgnore)
+			].join('\n')
+		),
+		...(link === null ? {} : { link })
 	};
 }

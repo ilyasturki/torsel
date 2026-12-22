@@ -61,6 +61,8 @@ import {
 	totalsFor
 } from '../../core/conditions.ts';
 import { sameValue } from '../../core/entry.ts';
+import type { Role } from '../../core/shared.ts';
+import { ROLES } from '../../core/shared.ts';
 import { REGISTERED } from '../../core/functions.ts';
 import {
 	BARE_AGGREGATE,
@@ -71,6 +73,7 @@ import {
 	toStored
 } from '../../core/formula.ts';
 import type {
+	BaseDef,
 	Change,
 	Choice,
 	FieldDef,
@@ -280,11 +283,12 @@ function freeName(
 	return trimmed;
 }
 
-export function findBase(ws: Workspace, ref: string | undefined): { id: string; name: string } {
-	const bases = ws.bases();
+export function findBase(ws: Workspace, ref: string | undefined): BaseDef {
 	if (ref !== undefined) {
-		return resolve(bases, ref, 'base', '');
+		return resolve(ws.everyBase(), ref, 'base', '');
 	}
+	const own = ws.bases();
+	const bases = own.length === 1 ? own : ws.everyBase();
 	if (bases.length !== 1) {
 		throw new ToolError(
 			bases.length === 0
@@ -293,6 +297,17 @@ export function findBase(ws: Workspace, ref: string | undefined): { id: string; 
 		);
 	}
 	return bases[0];
+}
+
+const SHARED = z
+	.strictObject({ by: z.string(), role: z.enum(ROLES) })
+	.optional()
+	.describe(
+		'someone else shares this one table with the person: an editor may add, change and delete its rows, a viewer only read them'
+	);
+
+function sharedAs({ name, role }: BaseDef): { shared?: { by: string; role: Role } } {
+	return role === null ? {} : { shared: { by: name, role } };
 }
 
 export function findTable(ws: Workspace, baseId: string, ref: string): TableDef {
@@ -1190,6 +1205,7 @@ const FETCH_PROBLEMS: Record<IngestProblem, string> = {
 	'not-an-image': 'it is not a JPEG, PNG, WebP, GIF or AVIF image',
 	'too-many-pixels': 'it has over 40 million pixels',
 	full: "the account's image storage is full",
+	'not-yours': 'only the owner of the table or an editor may add images to it',
 	busy: 'too many images were fetched this minute; try again in a minute'
 };
 
@@ -1539,7 +1555,7 @@ export function describeView(ws: Workspace, view: ViewDef): z.infer<typeof VIEW_
 
 function sourceOf(ws: Workspace, tableId: string): { source?: string } {
 	const mark = sourceMark(ws.get(tableId));
-	return mark === null ? {} : { source: mark.name };
+	return mark === null ? {} : { source: mark.name || 'known to its owner only' };
 }
 
 const ID = z.strictObject({ id: z.string() });
@@ -1557,6 +1573,7 @@ const ALL: Tool[] = [
 				z.strictObject({
 					id: z.string(),
 					name: z.string(),
+					shared: SHARED,
 					tables: z.array(
 						z.strictObject({
 							id: z.string(),
@@ -1575,9 +1592,10 @@ const ALL: Tool[] = [
 		idempotent: true,
 		run: ({ ws }) => ({
 			today: todayIso(personNow()),
-			bases: ws.bases().map((base) => ({
+			bases: ws.everyBase().map((base) => ({
 				id: base.id,
 				name: base.name,
+				...sharedAs(base),
 				tables: ws.tables(base.id).map((table) => ({
 					id: table.id,
 					name: table.name,
@@ -1598,6 +1616,7 @@ const ALL: Tool[] = [
 		output: z.strictObject({
 			id: z.string(),
 			name: z.string(),
+			shared: SHARED,
 			tables: z.array(
 				z.strictObject({
 					id: z.string(),
@@ -1617,6 +1636,7 @@ const ALL: Tool[] = [
 			return {
 				id: found.id,
 				name: found.name,
+				...sharedAs(found),
 				tables: ws.tables(found.id).map((table) => ({
 					id: table.id,
 					name: table.name,
@@ -2171,7 +2191,7 @@ const ALL: Tool[] = [
 					`no base, table, field or view ${input.id} in ${base.name}; describe_base gives the ids`
 				);
 			}
-			if (rec.kind === 'base' && ctx.ws.bases().length === 1) {
+			if (rec.kind === 'base' && base.role === null && ctx.ws.bases().length === 1) {
 				throw new ToolError(
 					`${base.name} is the last base, and it stays; delete its tables instead`
 				);
@@ -2449,7 +2469,7 @@ const ALL: Tool[] = [
 				return { shown: input.page ?? 'home' };
 			}
 			const table = resolve(
-				ctx.ws.bases().flatMap((base) => ctx.ws.tables(base.id)),
+				ctx.ws.everyBase().flatMap((base) => ctx.ws.tables(base.id)),
 				input.table,
 				'table',
 				''
@@ -2495,7 +2515,7 @@ const ALL: Tool[] = [
 		idempotent: true,
 		run: (ctx, input: { table: string; view?: string }) => {
 			const table = resolve(
-				ctx.ws.bases().flatMap((base) => ctx.ws.tables(base.id)),
+				ctx.ws.everyBase().flatMap((base) => ctx.ws.tables(base.id)),
 				input.table,
 				'table',
 				''
@@ -2829,6 +2849,15 @@ function refuseLocked(ws: Workspace, actor: Actor, changes: Change[]): void {
 		const keys = lockedKeys(get, actor, change, changedKeys(ws, change));
 		if (keys.length === 0) continue;
 		const stored = ws.get(change.id);
+		const shared = ws.base(stored?.base ?? change.base)?.role ?? null;
+		if (shared === 'viewer') {
+			throw new ToolError('this table is shared with the person to read only: nothing was written');
+		}
+		if (shared !== null && change.kind !== 'row') {
+			throw new ToolError(
+				'this table is shared with the person: they may add, change and delete its rows, and only its owner changes the table, its fields or its views'
+			);
+		}
 		const tableId = stored?.parent ?? change.parent;
 		const table = JSON.stringify(ws.table(tableId)?.name ?? tableId);
 		if (

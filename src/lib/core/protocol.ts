@@ -4,7 +4,19 @@ import type { Rec } from './model.ts';
 export type Cursor = { watermark: number; mark?: string };
 
 /** `now` is the device's time as it asks; left out, its clock isn't checked. */
-export type SyncRequest = Cursor & { push: Rec[]; now?: number };
+export type SyncRequest = Cursor & {
+	push: Rec[];
+	now?: number;
+	// How far this device has seen each table shared with the account; left out when it holds none.
+	shares?: Record<string, Cursor>;
+};
+
+/** A table someone shares with the account: with its records when the request named it. */
+export type SharedTable = {
+	table: string;
+	base: Rec;
+	changes?: Cursor & { records: Rec[]; whole: boolean };
+};
 
 /** As it arrives: each pushed item is checked on its own. */
 export type RawSyncRequest = Omit<SyncRequest, 'push'> & { push: unknown[] };
@@ -25,6 +37,8 @@ export type SyncResponse = Cursor & {
 	rejected: number[];
 	// Set when `records` is all the server has, with the `base/id` of its images: what a device holds beyond it, the server lacks.
 	whole: { images: string[] } | null;
+	// Every table shared with the account; left out when there is none and the request named none.
+	shared?: SharedTable[];
 };
 
 export const MAX_PUSH = 1000;
@@ -47,18 +61,35 @@ export function pushBatch(dirty: Rec[]): Rec[] {
 	return batch;
 }
 
+const MAX_SHARES = 1000;
+
+function isCursor(value: unknown): value is Cursor {
+	if (typeof value !== 'object' || value === null) return false;
+	const { watermark, mark } = value as Record<string, unknown>;
+	return (
+		typeof watermark === 'number' &&
+		Number.isInteger(watermark) &&
+		watermark >= 0 &&
+		(mark === undefined || typeof mark === 'string')
+	);
+}
+
+function isShares(value: unknown): value is Record<string, Cursor> {
+	if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+	const cursors = Object.values(value);
+	return cursors.length <= MAX_SHARES && cursors.every(isCursor);
+}
+
 export function isSyncRequest(value: unknown): value is RawSyncRequest {
 	if (typeof value !== 'object' || value === null) {
 		return false;
 	}
 
-	const { watermark, mark, push, now } = value as Record<string, unknown>;
+	const { push, now, shares } = value as Record<string, unknown>;
 
 	return (
-		typeof watermark === 'number' &&
-		Number.isInteger(watermark) &&
-		watermark >= 0 &&
-		(mark === undefined || typeof mark === 'string') &&
+		isCursor(value) &&
+		(shares === undefined || isShares(shares)) &&
 		(now === undefined || typeof now === 'number') &&
 		Array.isArray(push) &&
 		push.length <= MAX_PUSH

@@ -7,6 +7,8 @@ import { IngestFailed, storePhoto } from '#lib/server/images/ingest.ts';
 import { sniffImage } from '#lib/server/images/sniff.ts';
 import { redeemTicket } from '#lib/server/images/tickets.ts';
 
+import { storingIn } from '#lib/server/shares/images.ts';
+
 import type { RequestHandler } from './$types';
 
 /** The bytes of one photo, at the address add_photo gave: the ticket in it is the whole credential. */
@@ -25,9 +27,13 @@ export const PUT: RequestHandler = async ({ url, request }) => {
 	if (sniffImage(bytes)?.type !== ticket.type) {
 		error(415, `these bytes are not a ${ticket.type} image`);
 	}
+	const db = getDatabase();
+	const home = storingIn(db, ticket.userId, ticket.baseId);
+	if (home === null) {
+		error(404, 'the table this photo was for is no longer shared with you');
+	}
 	try {
-		const { userId, baseId } = ticket;
-		const ref = await storePhoto(getDatabase(), userId, baseId, bytes, storageLimit());
+		const ref = await storePhoto(db, home.userId, home.baseId, bytes, storageLimit());
 		return json({ id: ref.id, w: ref.w, h: ref.h, size: ref.size });
 	} catch (thrown) {
 		if (!(thrown instanceof IngestFailed)) throw thrown;

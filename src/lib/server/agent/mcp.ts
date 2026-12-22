@@ -22,7 +22,7 @@ import { stampAll } from '../../core/diff.ts';
 import type { ImageRef } from '../../core/images.ts';
 import type { Workspace } from '../../core/workspace.ts';
 import type { Database } from '../db/client.ts';
-import { loadWorkspace, writeUndoable } from '../db/records.ts';
+import { openWorkspace, writeUndoable } from '../db/records.ts';
 import { serially } from '../db/serial.ts';
 import type { ImageHost } from '../images/host.ts';
 import { TICKET_SECONDS, issueTicket } from '../images/tickets.ts';
@@ -175,7 +175,7 @@ export async function execute(
 	const host = imageHost(db, caller.userId);
 	const images = fetchedFirst(host);
 	const work = async () => {
-		const ws = loadWorkspace(db, caller.userId);
+		const ws = openWorkspace(db, caller.userId);
 		const actor: Actor = { user: caller.userId, path };
 		let last: ReturnType<typeof lastToolChange>;
 		const ctx: ToolContext = {

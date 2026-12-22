@@ -1,3 +1,4 @@
+import type { Role } from './shared.ts';
 import type { Clock } from './clock.ts';
 import { isClock } from './clock.ts';
 import type { ColorRule, Condition, Total } from './conditions.ts';
@@ -86,7 +87,13 @@ export type ViewType = (typeof VIEW_TYPES)[number];
 
 export type Choice = { name: string; color: string | null };
 
-export type BaseDef = { id: string; name: string; order: number };
+export type BaseDef = {
+	id: string;
+	name: string;
+	order: number;
+	// What the account may do in a base that holds a table shared with it, null in its own.
+	role: Role | null;
+};
 
 export type TableDef = { id: string; base: string; name: string; order: number };
 

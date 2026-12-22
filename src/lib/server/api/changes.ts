@@ -7,8 +7,10 @@ import type { McpCaller } from '../agent/mcp.ts';
 import { sqlTurn } from '../agent/mcp.ts';
 import { findBase } from '../agent/toolkit.ts';
 import type { Database } from '../db/client.ts';
-import { loadWorkspace } from '../db/records.ts';
+import { loadWorkspace, openShared, openWorkspace } from '../db/records.ts';
 import { records } from '../db/schema.ts';
+import { isSharedBase } from '../../core/shared.ts';
+import { grantOf, within } from '../shares/grants.ts';
 import type { Row } from './rows.ts';
 import { shapeRows } from './rows.ts';
 import { ApiError, located } from './errors.ts';
@@ -45,26 +47,33 @@ export async function readChanges(
 	query: z.infer<typeof CHANGES>
 ): Promise<{ changes: Change[]; cursor: string; more: boolean }> {
 	const { userId } = caller;
-	const base = located(() => findBase(loadWorkspace(db, userId), query.base)).id;
+	const base = located(() => findBase(openWorkspace(db, userId), query.base)).id;
 	const since = query.since === undefined ? 0 : seqOf(query.since, base);
 	const limit = query.limit ?? 100;
+
+	const grant = isSharedBase(base) ? grantOf(db, userId, base) : null;
+	const scope =
+		grant === null ? and(eq(records.userId, userId), eq(records.baseId, base)) : within(grant);
 
 	const found = db
 		.select({ seq: records.seq, record: records.record })
 		.from(records)
-		.where(and(eq(records.userId, userId), eq(records.baseId, base), gt(records.seq, since)))
+		.where(and(scope, gt(records.seq, since)))
 		.orderBy(asc(records.seq))
 		.limit(limit + 1)
 		.all();
 	const page = found.slice(0, limit);
 	// Read after the changes, so no row they name is newer than what shapes it.
-	const ws = loadWorkspace(db, userId, base);
+	const ws = grant === null ? loadWorkspace(db, userId, base) : openShared(db, userId, base);
 
 	const changes: Change[] = page.map(({ record }) => ({
 		kind: record.kind,
 		id: record.id,
 		table: tableOf(record),
-		deleted: isDeleted(record) || (record.kind === 'row' && ws.table(record.parent) === undefined)
+		deleted:
+			isDeleted(record) ||
+			(grant !== null && ws.live(record.id) === undefined) ||
+			(record.kind === 'row' && ws.table(record.parent) === undefined)
 	}));
 
 	const byTable = new Map<string, Rec[]>();

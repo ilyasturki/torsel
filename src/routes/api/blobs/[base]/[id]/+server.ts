@@ -1,6 +1,6 @@
 import { error, json } from '@sveltejs/kit';
 
-import { MAX_IMAGE_BYTES, isBaseId, isImageId } from '#lib/core/images.ts';
+import { MAX_IMAGE_BYTES, isImageId } from '#lib/core/images.ts';
 import { UPLOAD_PART } from '#lib/core/thread.ts';
 import { images as words } from '#lib/i18n/images.ts';
 import { storageLimit } from '#lib/server/config.ts';
@@ -8,6 +8,9 @@ import { getDatabase } from '#lib/server/db/client.ts';
 import { requireCredential } from '#lib/server/http/guards.ts';
 import type { Refusal } from '#lib/server/images/store.ts';
 import { readImage, receiveImagePart } from '#lib/server/images/store.ts';
+
+import type { Home } from '#lib/server/shares/images.ts';
+import { readingFrom, storingIn } from '#lib/server/shares/images.ts';
 
 import type { RequestHandler } from './$types';
 
@@ -19,18 +22,20 @@ const REFUSED: Record<Refusal, [number, () => string]> = {
 	'too-many-pixels': [422, () => words.tooManyPixels]
 };
 
-function target(params: { base: string; id: string }): { baseId: string; id: string } {
-	if (!isBaseId(params.base) || !isImageId(params.id)) {
+function target(home: (id: string) => Home | null, id: string): Home & { id: string } {
+	const found = isImageId(id) ? home(id) : null;
+	if (found === null) {
 		error(404, 'no such image');
 	}
-	return { baseId: params.base, id: params.id };
+	return { ...found, id };
 }
 
 /** The bytes as stored: an id names one content forever, and the sandbox keeps them from ever running as a page. */
 export const GET: RequestHandler = ({ locals, params }) => {
 	const { user } = requireCredential(locals);
-	const { baseId, id } = target(params);
-	const found = readImage(getDatabase(), user.id, baseId, id);
+	const db = getDatabase();
+	const at = target((id) => readingFrom(db, user.id, params.base, id), params.id);
+	const found = readImage(db, at.userId, at.baseId, at.id);
 	if (found === undefined) {
 		error(404, 'no such image');
 	}
@@ -48,7 +53,8 @@ export const GET: RequestHandler = ({ locals, params }) => {
 /** One part of an image at `offset`; the last one stores it, under its sha-256, once its bytes prove to be an image. */
 export const POST: RequestHandler = async ({ locals, params, request, url }) => {
 	const { user } = requireCredential(locals);
-	const { baseId, id } = target(params);
+	const db = getDatabase();
+	const at = target(() => storingIn(db, user.id, params.base), params.id);
 	const size = Number(url.searchParams.get('size'));
 	const offset = Number(url.searchParams.get('offset'));
 	if (!Number.isInteger(size) || size <= 0 || size > MAX_IMAGE_BYTES) {
@@ -65,11 +71,7 @@ export const POST: RequestHandler = async ({ locals, params, request, url }) => 
 		error(400, 'expected a part at an offset');
 	}
 
-	const received = receiveImagePart(
-		getDatabase(),
-		{ userId: user.id, baseId, id, size, offset, bytes },
-		storageLimit()
-	);
+	const received = receiveImagePart(db, { ...at, size, offset, bytes }, storageLimit());
 	if (received.status === 'refused') {
 		const [status, message] = REFUSED[received.reason];
 		error(status, message());

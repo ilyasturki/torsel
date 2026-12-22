@@ -1,11 +1,12 @@
 import { error, json } from '@sveltejs/kit';
 
-import { isBaseId } from '#lib/core/images.ts';
 import { images as words } from '#lib/i18n/images.ts';
 import { getDatabase } from '#lib/server/db/client.ts';
 import { requireCredential } from '#lib/server/http/guards.ts';
 import type { IngestProblem } from '#lib/server/images/ingest.ts';
 import { IngestFailed, ingestImage } from '#lib/server/images/ingest.ts';
+
+import { storingIn } from '#lib/server/shares/images.ts';
 
 import type { RequestHandler } from './$types';
 
@@ -19,13 +20,16 @@ const REFUSED: Record<IngestProblem, [number, () => string]> = {
 	'not-an-image': [415, () => words.linkNotAnImage],
 	'too-many-pixels': [422, () => words.tooManyPixels],
 	full: [507, () => words.storageFull],
-	busy: [429, () => words.linkBusy]
+	busy: [429, () => words.linkBusy],
+	'not-yours': [404, () => 'no such base']
 };
 
 /** The image at `{url}`, fetched once by the server and stored in this base like an upload. */
 export const POST: RequestHandler = async ({ locals, params, request }) => {
 	const { user } = requireCredential(locals);
-	if (!isBaseId(params.base)) {
+	const db = getDatabase();
+	const home = storingIn(db, user.id, params.base);
+	if (home === null) {
 		error(404, 'no such base');
 	}
 	const body: unknown = await request.json().catch(() => null);
@@ -34,7 +38,7 @@ export const POST: RequestHandler = async ({ locals, params, request }) => {
 		error(400, 'expected {url}');
 	}
 	try {
-		return json({ ref: await ingestImage(getDatabase(), user.id, params.base, url) });
+		return json({ ref: await ingestImage(db, home.userId, home.baseId, url, { asker: user.id }) });
 	} catch (failure) {
 		if (!(failure instanceof IngestFailed)) throw failure;
 		const [status, message] = REFUSED[failure.problem];

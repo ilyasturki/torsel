@@ -34,6 +34,27 @@ exports[`lists the same tools in every era 1`] = `
               "name": {
                 "type": "string",
               },
+              "shared": {
+                "additionalProperties": false,
+                "description": "someone else shares this one table with the person: an editor may add, change and delete its rows, a viewer only read them",
+                "properties": {
+                  "by": {
+                    "type": "string",
+                  },
+                  "role": {
+                    "enum": [
+                      "viewer",
+                      "editor",
+                    ],
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "by",
+                  "role",
+                ],
+                "type": "object",
+              },
               "tables": {
                 "items": {
                   "additionalProperties": false,
@@ -245,6 +266,27 @@ exports[`lists the same tools in every era 1`] = `
         },
         "name": {
           "type": "string",
+        },
+        "shared": {
+          "additionalProperties": false,
+          "description": "someone else shares this one table with the person: an editor may add, change and delete its rows, a viewer only read them",
+          "properties": {
+            "by": {
+              "type": "string",
+            },
+            "role": {
+              "enum": [
+                "viewer",
+                "editor",
+              ],
+              "type": "string",
+            },
+          },
+          "required": [
+            "by",
+            "role",
+          ],
+          "type": "object",
         },
         "tables": {
           "items": {

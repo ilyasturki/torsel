@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { and, eq, gt, inArray } from 'drizzle-orm';
+import { and, eq, gt } from 'drizzle-orm';
 
 import type { Actor, Lookup } from '../../core/access.ts';
 import { canWrite, lockedKeys } from '../../core/access.ts';
@@ -10,22 +10,31 @@ import { latestClock, merge, sameRec } from '../../core/merge.ts';
 import type { Change, Kind, Rec } from '../../core/model.ts';
 import { CREATED, DELETED, isDeleted, isRec } from '../../core/model.ts';
 import { keyOf, movedKeys } from '../../core/parts.ts';
-import type { RawSyncRequest, Refusal, SyncResponse } from '../../core/protocol.ts';
+import type {
+	Cursor,
+	RawSyncRequest,
+	Refusal,
+	SharedTable,
+	SyncResponse
+} from '../../core/protocol.ts';
+import { DELETED_BY, fitsCell, isSharedBase } from '../../core/shared.ts';
 import { Workspace } from '../../core/workspace.ts';
+import type { Grant, Shown } from '../shares/grants.ts';
+import {
+	baseOf,
+	grantOf,
+	grantsOf,
+	recordsIn,
+	shownIn,
+	storedRecord as stored,
+	tombstone
+} from '../shares/grants.ts';
 import { track } from '../track.ts';
 import type { Database } from './client.ts';
 import { WRITER } from './client.ts';
-import { blobs, records, syncMarks } from './schema.ts';
+import { blobs, records, syncCounters, syncMarks } from './schema.ts';
 import type { Executor } from './seq.ts';
 import { claimSeq } from './seq.ts';
-
-function stored(tx: Executor, userId: string, id: string): Rec | undefined {
-	return tx
-		.select({ record: records.record })
-		.from(records)
-		.where(and(eq(records.userId, userId), eq(records.id, id)))
-		.get()?.record;
-}
 
 const SERVER_NODE = 'srv';
 
@@ -41,29 +50,30 @@ function clockOf(userId: string): Hlc {
 	return hlc;
 }
 
-/** Who writes inside one transaction, and the account's records as it reads them, each once. */
+/** Who writes inside one transaction, in which account, and that account's records as it reads them, each once. */
 type Writer = {
 	tx: Executor;
 	actor: Actor;
+	account: string;
 	get: Lookup;
 	held: Map<string, Rec | undefined>;
 };
 
-function writerOf(tx: Executor, actor: Actor): Writer {
+function writerOf(tx: Executor, actor: Actor, account: string): Writer {
 	const held = new Map<string, Rec | undefined>();
 	const get = (id: string): Rec | undefined => {
 		if (!held.has(id)) {
-			held.set(id, stored(tx, actor.user, id));
+			held.set(id, stored(tx, account, id));
 		}
 		return held.get(id);
 	};
-	return { tx, actor, get, held };
+	return { tx, actor, account, get, held };
 }
 
 /** Refused keys get the stored value back under a newer clock so the writer converges; a refused creation is tombstoned. */
 function guarded(writer: Writer, existing: Rec | undefined, incoming: Rec, refused: string[]): Rec {
 	const [sent, held] = [incoming, existing].map((rec) => latestClock(rec, refused));
-	const clock = clockOf(writer.actor.user).tick(sent > held ? sent : held);
+	const clock = clockOf(writer.account).tick(sent > held ? sent : held);
 
 	if (
 		existing === undefined &&
@@ -99,7 +109,7 @@ function bounded(writer: Writer, existing: Rec | undefined, incoming: Rec): Rec 
 		return wall > limit && (held === undefined || wall > parseClock(held).wall);
 	});
 	if (late.length === 0) return incoming;
-	const clock = clockOf(writer.actor.user).tick(
+	const clock = clockOf(writer.account).tick(
 		latestClock(
 			existing,
 			late.map(([key]) => key)
@@ -111,17 +121,27 @@ function bounded(writer: Writer, existing: Rec | undefined, incoming: Rec): Rec 
 	};
 }
 
-/** Merges one record into the account's store; the settled record, whether anything moved, and the keys refused. */
-export function mergeRecord(
-	writer: Writer,
-	pushed: Rec
-): { rec: Rec; moved: boolean; refused: string[]; created: boolean } {
-	const { tx, actor } = writer;
+type Merged = { rec: Rec; refused: string[]; created: boolean };
+
+function store({ tx, account, held }: Writer, rec: Rec): void {
+	const seq = claimSeq(tx, account);
+	const values = { userId: account, id: rec.id, baseId: rec.base, seq, record: rec };
+
+	tx.insert(records)
+		.values(values)
+		.onConflictDoUpdate({ target: [records.userId, records.id], set: values })
+		.run();
+	held.set(rec.id, rec);
+}
+
+/** Merges one record into the writer's own account; the settled record, and the keys refused. */
+function mergeOwn(writer: Writer, pushed: Rec): Merged {
+	const { actor } = writer;
 	const existing = writer.get(pushed.id);
 	const incoming = bounded(writer, existing, pushed);
 
 	if (existing !== undefined && existing.kind !== incoming.kind) {
-		return { rec: existing, moved: false, refused: [], created: false };
+		return { rec: existing, refused: [], created: false };
 	}
 
 	const keys = movedKeys(existing, incoming);
@@ -153,19 +173,121 @@ export function mergeRecord(
 		refused.length === 0 ? merge(existing, incoming) : guarded(writer, existing, incoming, refused);
 
 	if (existing !== undefined && sameRec(existing, rec)) {
-		return { rec, moved: false, refused, created: false };
+		return { rec, refused, created: false };
+	}
+	store(writer, rec);
+
+	return { rec, refused, created: existing === undefined && !isDeleted(rec) };
+}
+
+type Guest = { grant: Grant; writer: Writer; get: Lookup; shown(): Shown };
+
+function guestOf(tx: Executor, actor: Actor, base: string): Guest | null {
+	const grant = grantOf(tx, actor.user, base);
+	if (grant === null) return null;
+	const writer = writerOf(tx, actor, grant.ownerId);
+	let shown: Shown | undefined;
+	const reader = (): Shown => (shown ??= shownIn(tx, grant));
+	const get: Lookup = (id) => {
+		if (id === base) return baseOf(grant);
+		const rec = writer.get(id);
+		return rec === undefined ? undefined : (reader().of(rec) ?? undefined);
+	};
+	return { grant, writer, get, shown: reader };
+}
+
+const ROW_ID = /^r_[0-9a-z]{1,32}$/u;
+
+/** Merges a guest's record into the owner's account: only the cells of the table's rows, and nothing written for the rest, so no refusal outdates an edit the owner hasn't sent. */
+function mergeShared(guest: Guest, pushed: Rec): Omit<Merged, 'rec'> & { rec: Rec | undefined } {
+	const { grant, writer, get } = guest;
+	const existing = writer.get(pushed.id);
+	const known = existing?.kind === 'row' && existing.parent === grant.table ? existing : undefined;
+	const sent = movedKeys(known, pushed);
+	const held = get(pushed.id);
+	if (
+		pushed.kind !== 'row' ||
+		pushed.parent !== grant.table ||
+		!ROW_ID.test(pushed.id) ||
+		known !== existing
+	) {
+		return { rec: held, refused: sent, created: false };
 	}
 
-	const seq = claimSeq(tx, actor.user);
-	const values = { userId: actor.user, id: rec.id, baseId: rec.base, seq, record: rec };
+	const locked = new Set(lockedKeys(get, writer.actor, pushed, sent));
+	const refused = sent.filter(
+		(key) =>
+			locked.has(key) ||
+			pushed.clocks[key] === undefined ||
+			pushed.data[key] === undefined ||
+			(key === CREATED
+				? typeof pushed.data[key] !== 'number'
+				: !fitsCell(get(key)?.data.type, pushed.data[key]))
+	);
+	const kept = sent.filter((key) => !refused.includes(key));
+	// A new row states when it was made: without that, nothing it carries makes one.
+	if (kept.length === 0 || (existing === undefined && !kept.includes(CREATED))) {
+		return { rec: held, refused: existing === undefined ? sent : refused, created: false };
+	}
 
-	tx.insert(records)
-		.values(values)
-		.onConflictDoUpdate({ target: [records.userId, records.id], set: values })
-		.run();
-	writer.held.set(rec.id, rec);
+	const incoming = bounded(writer, existing, {
+		id: pushed.id,
+		kind: 'row',
+		base: grant.home,
+		parent: grant.table,
+		data: Object.fromEntries(kept.map((key) => [key, pushed.data[key]])),
+		clocks: Object.fromEntries(kept.map((key) => [key, pushed.clocks[key]]))
+	});
+	if (DELETED in incoming.data) {
+		const deleted = incoming.data[DELETED] === true;
+		incoming.data[DELETED] = deleted ? true : null;
+		if (deleted && !(existing !== undefined && isDeleted(existing))) {
+			incoming.data[DELETED_BY] = grant.guest;
+			incoming.clocks[DELETED_BY] = incoming.clocks[DELETED];
+		}
+	}
+	const rec = merge(existing, incoming);
+	if (existing === undefined || !sameRec(existing, rec)) store(writer, rec);
+	return {
+		rec: guest.shown().of(rec) ?? undefined,
+		refused,
+		created: existing === undefined && !isDeleted(rec)
+	};
+}
 
-	return { rec, moved: true, refused, created: existing === undefined && !isDeleted(rec) };
+/** The one way a record reaches an account: the writer's own, or the owner's for a table shared with them. */
+class Router {
+	private readonly own: Writer;
+	private readonly guests = new Map<string, Guest | null>();
+
+	constructor(
+		private readonly tx: Executor,
+		private readonly actor: Actor
+	) {
+		this.own = writerOf(tx, actor, actor.user);
+	}
+
+	guest(base: string): Guest | null {
+		let guest = this.guests.get(base);
+		if (guest === undefined) {
+			guest = guestOf(this.tx, this.actor, base);
+			this.guests.set(base, guest);
+		}
+		return guest;
+	}
+
+	/** `rec` is what the account now holds, undefined when it is none of the writer's. */
+	merge(rec: Rec): Omit<Merged, 'rec'> & { rec: Rec | undefined } {
+		if (!isSharedBase(rec.base)) return mergeOwn(this.own, rec);
+		const guest = this.guest(rec.base);
+		return guest === null
+			? {
+					rec: undefined,
+					refused: [...new Set(Object.keys(rec.clocks).map(keyOf))],
+					created: false
+				}
+			: mergeShared(guest, rec);
+	}
 }
 
 /** Counts what one committed write created: a connector's scheduled rows are no one's action. */
@@ -203,26 +325,85 @@ function storedImages(tx: Executor, userId: string): string[] {
 		.map(({ baseId, id }) => `${baseId}/${id}`);
 }
 
+/** A guest who deleted a row still holds its cells, for an undo: the bare tombstone tells them nothing new. */
+function sameShown(shown: Rec, held: Rec | undefined): boolean {
+	return held !== undefined && isDeleted(shown) && isDeleted(held)
+		? shown.clocks[DELETED] === held.clocks[DELETED]
+		: sameRec(shown, held);
+}
+
+/** What a guest has not seen of a table: all of it when the cursor isn't of this history, or of these fields. */
+function sharedChanges(
+	tx: Executor,
+	{ grant, shown }: Guest,
+	cursor: Cursor,
+	pushed: Map<string, Rec>
+): NonNullable<SharedTable['changes']> {
+	const { ownerId, table } = grant;
+	const print = shown().print();
+	const [mark, held] = (cursor.mark ?? '').split(':');
+	const whole =
+		cursor.watermark === 0 || held !== print || markOf(tx, ownerId, cursor.watermark) !== mark;
+	const next = tx
+		.select({ next: syncCounters.nextSeq })
+		.from(syncCounters)
+		.where(eq(syncCounters.userId, ownerId))
+		.get()?.next;
+	const watermark = (next ?? 1) - 1;
+	const found = whole
+		? recordsIn(tx, grant)
+		: tx
+				.select({ record: records.record })
+				.from(records)
+				.where(and(eq(records.userId, ownerId), gt(records.seq, cursor.watermark)))
+				.orderBy(records.seq)
+				.all()
+				.map(({ record }) => record);
+	const out = new Map<string, Rec>();
+	const show = (rec: Rec): void => {
+		const seen = shown().of(rec);
+		if (seen === null || (whole && isDeleted(seen))) return;
+		if (whole || !sameShown(seen, pushed.get(rec.id))) out.set(rec.id, seen);
+	};
+	for (const rec of found) show(rec);
+	for (const { id, base } of pushed.values()) {
+		const rec = base === grant.base ? stored(tx, ownerId, id) : undefined;
+		if (rec !== undefined && (rec.id === table || rec.parent === table)) show(rec);
+		// Refused, and nothing of the owner's to put in its place.
+		else if (base === grant.base) out.set(id, tombstone(pushed.get(id) as Rec));
+	}
+	return {
+		records: [...out.values()],
+		watermark,
+		mark: `${giveMark(tx, ownerId, watermark)}:${print}`,
+		whole
+	};
+}
+
 export function syncExchange(db: Database, actor: Actor, request: RawSyncRequest): SyncResponse {
 	const created: Kind[] = [];
 	const push = request.push.filter((item) => isRec(item));
 	const rejected = [...request.push.keys()].filter((at) => !isRec(request.push[at]));
 	const response = db.transaction((tx) => {
-		const writer = writerOf(tx, actor);
+		const router = new Router(tx, actor);
 		const out = new Map<string, Rec>();
 		const refused: Refusal[] = [];
 		const pushed = new Map(push.map((rec) => [rec.id, rec]));
 
 		for (const incoming of push) {
-			const merged = mergeRecord(writer, incoming);
+			const merged = router.merge(incoming);
 
 			if (merged.created) {
-				created.push(merged.rec.kind);
+				created.push(incoming.kind);
 			}
 			if (merged.refused.length > 0) {
 				refused.push({ id: incoming.id, keys: merged.refused });
 			}
-			if (!sameRec(merged.rec, incoming)) {
+			if (
+				merged.rec !== undefined &&
+				!isSharedBase(incoming.base) &&
+				!sameRec(merged.rec, incoming)
+			) {
 				out.set(merged.rec.id, merged.rec);
 			}
 		}
@@ -247,24 +428,39 @@ export function syncExchange(db: Database, actor: Actor, request: RawSyncRequest
 			}
 		}
 
+		const shared = grantsOf(tx, actor.user).flatMap((grant): SharedTable[] => {
+			const cursor = request.shares?.[grant.table];
+			const guest = cursor === undefined ? null : router.guest(grant.base);
+			return [
+				{
+					table: grant.table,
+					base: baseOf(grant),
+					...(cursor !== undefined &&
+						guest !== null && { changes: sharedChanges(tx, guest, cursor, pushed) })
+				}
+			];
+		});
+
 		return {
 			records: [...out.values()],
 			watermark,
 			mark: giveMark(tx, actor.user, watermark),
 			refused,
 			rejected,
-			whole: followed ? null : { images: storedImages(tx, actor.user) }
+			whole: followed ? null : { images: storedImages(tx, actor.user) },
+			...((shared.length > 0 || request.shares !== undefined) && { shared })
 		};
 	}, WRITER);
 	trackCreated(actor, created);
 	return response;
 }
 
-export function loadWorkspace(db: Database, userId: string, baseId?: string): Workspace {
+/** The account's own records, or those of one of its bases. */
+export function loadWorkspace(db: Executor, userId: string, baseId?: string): Workspace {
 	const scope =
 		baseId === undefined
 			? eq(records.userId, userId)
-			: and(eq(records.userId, userId), inArray(records.baseId, [baseId]));
+			: and(eq(records.userId, userId), eq(records.baseId, baseId));
 
 	const ws = new Workspace();
 
@@ -272,6 +468,36 @@ export function loadWorkspace(db: Database, userId: string, baseId?: string): Wo
 		ws.put(row.record);
 	}
 
+	return ws;
+}
+
+/** `loadWorkspace`, and each table shared with the account in a base of its own. */
+export function openWorkspace(db: Database, userId: string): Workspace {
+	const ws = loadWorkspace(db, userId);
+	db.transaction((tx) => {
+		for (const grant of grantsOf(tx, userId)) addShared(tx, ws, grant);
+	});
+	return ws;
+}
+
+function addShared(tx: Executor, ws: Workspace, grant: Grant): void {
+	const found = recordsIn(tx, grant);
+	const shown = shownIn(tx, grant);
+	ws.put(baseOf(grant));
+	for (const rec of found) {
+		const seen = shown.of(rec);
+		// An id the account already holds keeps its own record: another's can't stand in for it.
+		if (seen !== null && ws.get(rec.id) === undefined) ws.put(seen);
+	}
+}
+
+/** One shared table as the account sees it: empty once it is gone. */
+export function openShared(db: Database, userId: string, base: string): Workspace {
+	const ws = new Workspace();
+	db.transaction((tx) => {
+		const grant = grantOf(tx, userId, base);
+		if (grant !== null) addShared(tx, ws, grant);
+	});
 	return ws;
 }
 
@@ -287,11 +513,19 @@ export function writeUndoable(
 		const rec = ws.get(id);
 		return rec === undefined ? [] : [rec];
 	});
-	const created = db.transaction((tx) => {
-		const writer = writerOf(tx, actor);
-		return touched.flatMap((rec) => (mergeRecord(writer, rec).created ? [rec.kind] : []));
+	const merged = db.transaction((tx) => {
+		const router = new Router(tx, actor);
+		return touched.map((rec) => ({ sent: rec, ...router.merge(rec) }));
 	}, WRITER);
-	trackCreated(actor, created);
+	for (const { sent, rec } of merged) {
+		if (!isSharedBase(sent.base)) continue;
+		if (rec === undefined) ws.drop(sent.id);
+		else ws.replace(rec);
+	}
+	trackCreated(
+		actor,
+		merged.flatMap(({ sent, created }) => (created ? [sent.kind] : []))
+	);
 	return before;
 }
 
@@ -304,12 +538,12 @@ export function writeChanges(db: Database, actor: Actor, ws: Workspace, changes:
 	);
 
 	const merged = db.transaction((tx) => {
-		const writer = writerOf(tx, actor);
-		return stamped.map((rec) => mergeRecord(writer, rec));
+		const router = new Router(tx, actor);
+		return stamped.map((rec) => router.merge(rec));
 	}, WRITER);
 	trackCreated(
 		actor,
-		merged.flatMap(({ rec, created }) => (created ? [rec.kind] : []))
+		merged.flatMap(({ rec, created }) => (created && rec !== undefined ? [rec.kind] : []))
 	);
-	return merged.map(({ rec }) => rec);
+	return merged.flatMap(({ rec }) => (rec === undefined ? [] : [rec]));
 }

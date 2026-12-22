@@ -19,7 +19,8 @@ export type IngestProblem =
 	| 'not-an-image'
 	| 'too-many-pixels'
 	| 'full'
-	| 'busy';
+	| 'busy'
+	| 'not-yours';
 
 export class IngestFailed extends Error {
 	constructor(
@@ -38,7 +39,12 @@ const ACCEPT = 'image/avif,image/webp,image/png,image/jpeg,image/gif;q=0.9,image
 // Every path in (a pasted link, a retype, the assistant, MCP) shares one budget per account.
 const budget = perMinute(() => 300);
 
-export type IngestOptions = { allowPrivate?: boolean; limit?: number };
+export type IngestOptions = {
+	allowPrivate?: boolean;
+	limit?: number;
+	/** Whose budget the fetch counts on, when the image is stored in another account. */
+	asker?: string;
+};
 
 function nameOf(url: URL): string | undefined {
 	const last = url.pathname.split('/').at(-1) ?? '';
@@ -84,7 +90,7 @@ export async function ingestImage(
 	if (!isImageSource(given)) {
 		throw new IngestFailed('scheme');
 	}
-	const wait = budget(userId);
+	const wait = budget(options.asker ?? userId);
 	if (wait !== null) {
 		throw new IngestFailed('busy', wait);
 	}

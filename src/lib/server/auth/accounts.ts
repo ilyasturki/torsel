@@ -2,7 +2,7 @@ import { and, eq, ne } from 'drizzle-orm';
 
 import type { Database } from '../db/client.ts';
 import type { AuthToken, User } from '../db/schema.ts';
-import { authTokens, oauthGrants, syncCounters, users } from '../db/schema.ts';
+import { authTokens, oauthGrants, shares, syncCounters, users } from '../db/schema.ts';
 import { decoyHash, hashPassword, passwordProblem, verifyPassword } from './password.ts';
 import { mintToken } from './tokens.ts';
 import { errors } from '../../i18n/errors.ts';
@@ -77,13 +77,17 @@ export async function setPassword(db: Database, userId: string, password: string
 }
 
 export function deleteUser(db: Database, email: string): boolean {
-	const removed = db
-		.delete(users)
-		.where(eq(users.email, normalizeEmail(email)))
-		.returning({ id: users.id })
-		.get();
-
-	return removed !== undefined;
+	const address = normalizeEmail(email);
+	return db.transaction((tx) => {
+		const removed = tx
+			.delete(users)
+			.where(eq(users.email, address))
+			.returning({ id: users.id })
+			.get();
+		if (removed === undefined) return false;
+		tx.delete(shares).where(eq(shares.email, address)).run();
+		return true;
+	});
 }
 
 const DECOY_HASH = decoyHash();
