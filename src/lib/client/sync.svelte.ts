@@ -248,6 +248,11 @@ export async function claimOwner(userId: string): Promise<boolean> {
 
 let started = false;
 
+/** The browser knows before a request fails: what needs the server says so at once. */
+function lostConnection(): void {
+	if (me.account && (sync.status === 'idle' || sync.status === 'error')) sync.status = 'offline';
+}
+
 export function startSync(): void {
 	if (started) {
 		void syncNow();
@@ -257,6 +262,8 @@ export function startSync(): void {
 
 	app.onChange = () => scheduleSync();
 	window.addEventListener('online', () => void syncNow());
+	window.addEventListener('offline', lostConnection);
+	if (!navigator.onLine) lostConnection();
 	document.addEventListener('visibilitychange', () => {
 		if (document.visibilityState === 'visible') {
 			void syncNow();

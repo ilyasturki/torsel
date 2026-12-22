@@ -33,6 +33,7 @@
 	import { SETTINGS } from '#lib/client/nav.ts';
 	import { clearSelection, selection } from '#lib/client/selection.svelte.ts';
 	import { me } from '#lib/client/session.svelte.ts';
+	import { sync } from '#lib/client/sync.svelte.ts';
 	import type { TableDef, ViewDef } from '#lib/core/model.ts';
 	import type {
 		Attachment,
@@ -301,9 +302,11 @@
 		};
 	}
 
+	const offline = $derived(sync.status === 'offline');
+
 	function submit(): void {
 		const text = prompt.trim();
-		if (text === '' || assistant.busy || uploading) return;
+		if (text === '' || assistant.busy || uploading || offline) return;
 		const files = pending.flatMap((item) => (item.file === undefined ? [] : [item.file]));
 		const tables = app.ws.bases().flatMap((base) => app.ws.tables(base.id));
 		const named = mentionsIn(
@@ -891,13 +894,17 @@
 						maxlength={MAX_PROMPT}
 						enterkeyhint="send"
 						class="flex-1 px-1 py-1.5"
-						placeholder={roomy.current && next !== '' ? next : words.prompt}
+						placeholder={offline
+							? shellWords.askOffline
+							: roomy.current && next !== ''
+								? next
+								: words.prompt}
 						{onpaste}
 						oninput={readCaret}
 						onkeyup={readCaret}
 						onclick={readCaret}
 					/>
-					{#if roomy.current && next !== ''}
+					{#if roomy.current && next !== '' && !offline}
 						<kbd
 							class="mb-2 shrink-0 rounded-box px-1 font-sans text-xs text-ink-3 ring-1 ring-edge ring-inset"
 						>
@@ -934,8 +941,8 @@
 							variant="primary"
 							class="shrink-0"
 							type="submit"
-							title={uploading ? words.waitingUploads : undefined}
-							disabled={prompt.trim() === '' || uploading}
+							title={offline ? shellWords.askOffline : uploading ? words.waitingUploads : undefined}
+							disabled={prompt.trim() === '' || uploading || offline}
 						>
 							{editing ? common.save : words.send}
 						</Button>

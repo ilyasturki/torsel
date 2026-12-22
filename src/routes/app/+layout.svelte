@@ -285,7 +285,8 @@
 
 		if (command && event.key.toLowerCase() === 'k') {
 			event.preventDefault();
-			asking = !asking;
+			if (askOff && !asking) showToast(words.askOffline);
+			else asking = !asking;
 		} else if (command && !event.altKey && event.key.toLowerCase() === 'p') {
 			event.preventDefault();
 			shell.switching = !shell.switching;
