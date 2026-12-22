@@ -751,6 +751,40 @@ test.describe('fields and views', () => {
 });
 
 test.describe('importing', () => {
+	test('a file picked to import or to show Ask is read without breaking the page', async ({
+		page,
+		context,
+		account
+	}) => {
+		void account;
+		const { path } = await seedGym(context.request);
+		await page.goto(path);
+		await expect(page.getByText('2 rows')).toBeVisible();
+		const pickFile = async (button: Locator): Promise<void> => {
+			const chooser = page.waitForEvent('filechooser');
+			await button.click();
+			await (
+				await chooser
+			).setFiles({
+				name: 'more.csv',
+				mimeType: 'text/csv',
+				buffer: Buffer.from('date,kg\n2026-10-25,140\n')
+			});
+		};
+
+		await tableMenu(page, 'Import into this table');
+		const sheet = page.getByRole('dialog', { name: 'Import' });
+		await pickFile(sheet.getByRole('button', { name: 'Choose a file' }));
+		await expect(sheet.getByText('2 columns, 1 row')).toBeVisible();
+		await sheet.getByRole('button', { name: 'Import' }).click();
+		await expect(page.getByText('3 rows')).toBeVisible();
+
+		await openAsk(page);
+		const panel = page.locator('aside[aria-label="Ask"]');
+		await pickFile(panel.getByRole('button', { name: 'Attach files' }));
+		await expect(panel.getByRole('list', { name: 'Attached files' })).toContainText('more.csv');
+	});
+
 	test('a CSV appends to a table through a column mapping, in one undo step', async ({
 		page,
 		context,

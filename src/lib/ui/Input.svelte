@@ -22,6 +22,7 @@
 	{value}
 	class={bare ? extra : `${input} ${extra}`}
 	oninput={(event) => {
+		if (event.currentTarget.type === 'file') return oninput?.(event);
 		value = event.currentTarget.value;
 		oninput?.(event);
 		// A caller may have cut the text back in the box: what it holds is what stays.
