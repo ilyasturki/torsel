@@ -317,7 +317,11 @@ test.describe('the first table', () => {
 	test('cells pasted on the empty home start a table', async ({ page, account }) => {
 		void account;
 		await page.goto('/app');
-		await expect(page.getByText('No tables yet. Drop a CSV here or paste cells.')).toBeVisible();
+		const empty =
+			test.info().project.name === 'phone'
+				? 'No tables yet.'
+				: 'No tables yet. Drop a CSV here or paste cells.';
+		await expect(page.getByText(empty, { exact: true })).toBeVisible();
 		await pasteText(page, 'name\tkg\nSquat\t100');
 
 		const sheet = page.getByRole('dialog', { name: 'Import' });

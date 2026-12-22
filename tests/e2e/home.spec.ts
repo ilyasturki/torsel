@@ -306,7 +306,9 @@ test('several bases group the lines; they are managed in Settings, and deleting 
 test('an empty home offers a new table and an import', async ({ page, account }) => {
 	void account;
 	await page.goto('/app');
-	await expect(page.getByText('No tables yet. Drop a CSV here or paste cells.')).toBeVisible();
+	// A phone has nothing to drop and no cells copied from a sheet.
+	const empty = onPhone() ? 'No tables yet.' : 'No tables yet. Drop a CSV here or paste cells.';
+	await expect(page.getByText(empty, { exact: true })).toBeVisible();
 	const main = page.locator('main');
 	await expect(main.getByRole('button')).toHaveText(['New table', 'Import']);
 	await expect(banner(page).getByRole('button', { name: 'Log' })).toHaveCount(0);

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { MediaQuery } from 'svelte/reactivity';
+
 	import { app } from '#lib/client/app.svelte.ts';
 	import { formatDate } from '#lib/client/format.ts';
 	import { HOME, tableUrl } from '#lib/client/nav.ts';
@@ -18,6 +20,8 @@
 	import HomeFigure from '#lib/views/HomeFigure.svelte';
 	import HomeTrend from '#lib/views/HomeTrend.svelte';
 
+	// A touch screen has no file to drop on it nor cells to paste.
+	const touch = new MediaQuery('pointer: coarse', false);
 	const left = lastTable();
 	const inApp = import.meta.env.APP_BUILD;
 
@@ -78,7 +82,7 @@
 
 <div class="@container flex min-h-full flex-col">
 	{#if filled.length === 0}
-		<Empty text={inApp ? words.noTablesApp : words.noTables}>
+		<Empty text={inApp || touch.current ? words.noTablesApp : words.noTables}>
 			{#if signingIn}
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 				<a

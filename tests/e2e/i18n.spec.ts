@@ -37,7 +37,8 @@ test.describe('in fr-FR', () => {
 		await page.goto('/app');
 		await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
 		expect((await sent).headers()['accept-language']).toBe('fr');
-		await expect(page.getByText(home.fr.noTables)).toBeVisible();
+		const empty = test.info().project.name === 'phone' ? home.fr.noTablesApp : home.fr.noTables;
+		await expect(page.getByText(empty, { exact: true })).toBeVisible();
 
 		await page.evaluate(pasteText, 'Squat\t100\nBench\t80');
 		const sheet = page.getByRole('dialog', { name: importing.fr.title });
