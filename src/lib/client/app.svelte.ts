@@ -1026,26 +1026,6 @@ class TorselApp {
 		this.bump(false);
 	}
 
-	/** `computed` for a table `ws` holds instead of this workspace, rebuilt on every call. */
-	public computedIn(ws: Workspace, tableId: string): Map<string, SqlRow> {
-		const formulas = ws.fields(tableId).filter((field) => field.type === 'formula');
-		if (!this.ready || formulas.length === 0) {
-			return new Map();
-		}
-
-		const engine = this.engineOf(ws, tableId, formulaTables(ws, tableId));
-		this.built.clear();
-		for (const failed of [false, true]) {
-			try {
-				this.materialized(engine, ws, tableId, failed);
-				return computedRows(engine, tableId, formulas);
-			} catch {
-				continue;
-			}
-		}
-		return new Map();
-	}
-
 	public chart(tableId: string, config: ChartConfig & FilterConfig): ChartData | null {
 		if (!this.ready) {
 			const early = this.earlyCharts.get(`${tableId} ${JSON.stringify(config)}`);
