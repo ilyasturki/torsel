@@ -4,88 +4,123 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import {
 	createBase,
 	createTable,
-	defaultViews,
 	createView,
+	defaultViews,
 	insertRows
 } from '../../src/lib/core/actions.ts';
-import { expect, homeMenu, seed, tablePath, test, toastButton } from './harness.ts';
+import type { Value } from '../../src/lib/core/model.ts';
+import { expect, seed, tablePath, test, toastButton } from './harness.ts';
 
 const onPhone = (): boolean => test.info().project.name === 'phone';
 
-const row = (page: Page, name: string): Locator =>
-	page.locator('main a[data-home-row]').filter({ hasText: name });
+const rows = (page: Page): Locator => page.locator('main a[data-home-row]');
+const row = (page: Page, name: string): Locator => rows(page).filter({ hasText: name });
+const banner = (page: Page): Locator => page.getByRole('banner');
+
+function daysAgo(count: number): string {
+	const day = new Date();
+	day.setDate(day.getDate() - count);
+	const two = (part: number): string => String(part).padStart(2, '0');
+	return `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`;
+}
 
 function seedHome(request: APIRequestContext) {
 	return seed(request, (ws, commit) => {
-		const body = createBase(ws, 'Body');
-		commit(body.changes);
-		const weighIns = createTable(
-			ws,
-			body.id,
+		const base = createBase(ws, 'Mine');
+		commit(base.changes);
+
+		const make = (
+			name: string,
+			fields: Parameters<typeof createTable>[3],
+			values: (ids: string[]) => Record<string, Value>[],
+			entry = true
+		) => {
+			const table = createTable(ws, base.id, name, fields, () =>
+				defaultViews(names.en).filter((view) => entry || view.type !== 'entry')
+			);
+			commit(table.changes);
+			const held = values(table.fieldIds);
+			if (held.length > 0) commit(insertRows(ws, table.id, held).changes);
+			return table;
+		};
+
+		const meals = make(
+			'Meals',
+			[
+				{ name: 'Date', type: 'date' },
+				{ name: 'Kcal', type: 'number', unit: 'kcal' }
+			],
+			([date, kcal]) => [
+				{ [date]: daysAgo(2), [kcal]: 1900 },
+				{ [date]: daysAgo(1), [kcal]: 2300 },
+				{ [date]: daysAgo(0), [kcal]: 500 },
+				{ [date]: daysAgo(0), [kcal]: 700 }
+			]
+		);
+		const perDay = createView(ws, meals.id, {
+			name: 'Per day',
+			type: 'chart',
+			config: {
+				kind: 'bar',
+				x: meals.fieldIds[0],
+				y: meals.fieldIds[1],
+				agg: 'sum',
+				bucket: 'day',
+				goal: 2200
+			}
+		});
+		commit(perDay.changes);
+
+		make(
 			'Weigh-ins',
 			[
 				{ name: 'Date', type: 'date' },
-				{ name: 'Kg', type: 'number' }
+				{ name: 'Kg', type: 'number', unit: 'kg' }
 			],
-			() => defaultViews(names.en)
-		);
-		commit(weighIns.changes);
-		const [date, kg] = weighIns.fieldIds;
-		commit(
-			insertRows(ws, weighIns.id, [
-				{ [date]: '2026-10-26', [kg]: 80 },
-				{ [date]: '2026-10-27', [kg]: 82 },
-				{ [date]: '2026-10-28', [kg]: 85.5 }
-			]).changes
-		);
-		const curve = createView(ws, weighIns.id, {
-			name: 'Curve',
-			type: 'chart',
-			config: { kind: 'line', x: date, agg: 'avg', y: kg, rolling: 7 }
-		});
-		commit(curve.changes);
-		commit(
-			createTable(ws, body.id, 'Blank', [{ name: 'Name', type: 'text' }], () =>
-				defaultViews(names.en)
-			).changes
+			([date, kg]) => [
+				{ [date]: daysAgo(40), [kg]: 82 },
+				{ [date]: daysAgo(20), [kg]: 81 },
+				{ [date]: daysAgo(3), [kg]: 80.5 }
+			]
 		);
 
-		const shopping = createBase(ws, 'Shopping');
-		commit(shopping.changes);
-		const list = createTable(
-			ws,
-			shopping.id,
-			'List',
+		make(
+			'Films',
 			[
-				{ name: 'Item', type: 'text' },
-				{ name: 'Bought', type: 'check' }
+				{ name: 'Title', type: 'text' },
+				{ name: 'Seen', type: 'date' },
+				{ name: 'Rating', type: 'rating' }
 			],
-			() => defaultViews(names.en)
+			([title, seen, rating]) => [{ [title]: 'Dune', [seen]: daysAgo(5), [rating]: 4 }],
+			false
 		);
-		commit(list.changes);
-		const [item, bought] = list.fieldIds;
-		commit(
-			insertRows(ws, list.id, [
-				{ [item]: 'Apples', [bought]: true },
-				{ [item]: 'Milk', [bought]: false },
-				{ [item]: 'Rice', [bought]: false }
-			]).changes
-		);
-		const shops = createTable(ws, shopping.id, 'Shops', [{ name: 'Name', type: 'text' }], () =>
-			defaultViews(names.en)
-		);
-		commit(shops.changes);
-		commit(
-			insertRows(ws, shops.id, [
-				{ [shops.fieldIds[0]]: 'Market' },
-				{ [shops.fieldIds[0]]: 'Bakery' }
-			]).changes
-		);
-		return { weighIns: weighIns.id, curve: curve.id };
+		make('Blank', [{ name: 'Name', type: 'text' }], () => []);
+
+		return { meals: meals.id, perDay: perDay.id };
 	});
 }
 
-test('the home shows a card per table, led by the figure it already charts or ticks', async ({
+function seedTwoBases(request: APIRequestContext) {
+	return seed(request, (ws, commit) => {
+		for (const [baseName, tableName] of [
+			['Body', 'Weigh-ins'],
+			['Shopping', 'List']
+		]) {
+			const base = createBase(ws, baseName);
+			commit(base.changes);
+			commit(
+				createTable(ws, base.id, tableName, [{ name: 'Name', type: 'text' }], () =>
+					defaultViews(names.en)
+				).changes
+			);
+		}
+	});
+}
+
+const noSideScroll = (page: Page): Promise<boolean> =>
+	page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+
+test('a line per table, the last logged first, with its own figure and no base named', async ({
 	page,
 	context,
 	account
@@ -94,117 +129,195 @@ test('the home shows a card per table, led by the figure it already charts or ti
 	await seedHome(context.request);
 	await page.goto('/app');
 
-	const weighIns = row(page, 'Weigh-ins');
-	await expect(weighIns).toContainText('Body');
-	await expect(row(page, 'Shops')).toContainText('Shopping');
-	await expect(weighIns).toContainText('82.5');
-	await expect(weighIns).toContainText('Average kg, 7-day rolling average');
-	await expect(weighIns.getByRole('img', { name: 'Trend' })).toBeVisible();
+	await expect(rows(page)).toContainText(['Meals', 'Weigh-ins', 'Films', 'Blank']);
+	await expect(page.locator('main')).not.toContainText('Mine');
 
-	const list = row(page, 'List');
-	await expect(list).toContainText('1 of 3');
-	await expect(list).toContainText('Bought');
-	await expect(list.getByRole('img', { name: '1 of 3' })).toBeVisible();
+	const meals = row(page, 'Meals');
+	await expect(meals).toContainText('today');
+	await expect(meals).toContainText('1200');
+	await expect(meals).toContainText('/ 2200 kcal');
+	await expect(meals.getByRole('img', { name: '1200 kcal of 2200 kcal' })).toBeVisible();
 
-	await expect(row(page, 'Shops')).toContainText('2');
-	await expect(row(page, 'Shops')).toContainText('Rows');
-	await expect(row(page, 'Shops').getByRole('img')).toHaveCount(0);
-	await expect(row(page, 'Blank')).toContainText('Empty');
+	await expect(row(page, 'Weigh-ins')).toContainText('80.5');
+	await expect(row(page, 'Weigh-ins')).toContainText('−0.5 kg in 30 d');
+	await expect(row(page, 'Films')).toContainText('4/5');
+	await expect(row(page, 'Films')).toContainText('Dune');
+	await expect(row(page, 'Blank')).toHaveText('Blank');
 
-	if (!onPhone()) {
-		await expect(weighIns).toContainText('Oct 28');
+	const trend = meals.getByRole('img', { name: 'Last 7 days' });
+	if (onPhone()) {
+		await expect(trend).toBeHidden();
+	} else {
+		await expect(trend).toBeVisible();
+		await expect(row(page, 'Weigh-ins').getByRole('img', { name: /^Trend, /u })).toBeVisible();
+		await expect(row(page, 'Films').getByRole('img')).toHaveCount(0);
+		await expect(page.getByText('Latest figure', { exact: true })).toBeVisible();
 	}
-	expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-
-	await weighIns.click();
-	await expect(page.getByRole('heading', { name: 'Weigh-ins' })).toBeVisible();
+	expect(await noSideScroll(page)).toBe(true);
 });
 
-test('the home stays home and marks the table left, which opens on its view', async ({
+test('a line’s + opens the entry view, or a new row where the table has none', async ({
 	page,
 	context,
 	account
 }) => {
 	void account;
-	const { weighIns, curve } = await seedHome(context.request);
-	await page.goto(tablePath(weighIns, curve));
+	await seedHome(context.request);
+	await page.goto('/app');
+
+	await page.getByRole('button', { name: 'Add to Weigh-ins' }).click();
+	await expect(page).toHaveURL(/\/weigh-ins\/entry$/u);
+
+	await page.goto('/app');
+	await page.getByRole('button', { name: 'Add to Films' }).click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByRole('textbox', { name: 'Title' }).fill('Arrival');
+	await dialog.getByRole('button', { name: 'Add row' }).click();
+	await expect(row(page, 'Films')).toContainText('today');
+	await expect(page).toHaveURL(/\/app$/u);
+});
+
+test('on a phone, the header’s + asks what to log', async ({ page, context, account }) => {
+	test.skip(!onPhone(), 'a desk has each line’s + in view');
+	void account;
+	await seedHome(context.request);
+	await page.goto('/app');
+
+	await banner(page).getByRole('button', { name: 'Log', exact: true }).click();
+	const sheet = page.getByRole('dialog', { name: 'Log' });
+	await expect(sheet.getByRole('button').filter({ hasNotText: /^$/u })).toHaveText([
+		'Meals',
+		'Weigh-ins',
+		'Films',
+		'Blank'
+	]);
+	await sheet.getByRole('button', { name: 'Films' }).click();
+	await expect(page.getByRole('dialog').getByRole('textbox', { name: 'Title' })).toBeVisible();
+});
+
+test('a new table comes from "…" on a phone, from its button on a desk', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	await seedHome(context.request);
+	await page.goto('/app');
+
+	const button = banner(page).getByRole('button', { name: 'New table' });
+	if (onPhone()) {
+		await expect(button).toBeHidden();
+		await banner(page).getByRole('button', { name: 'More' }).click();
+		await page.getByRole('dialog').getByRole('button', { name: 'New table' }).click();
+	} else {
+		await expect(banner(page).getByRole('button', { name: 'More' })).toHaveCount(0);
+		// The second click of a double-click lands on the home before the new table shows.
+		await button.dblclick();
+	}
+	await expect(page.getByRole('textbox', { name: 'Table name' })).toBeFocused();
+	await page.keyboard.press('Escape');
+	await page.getByRole('link', { name: 'All tables' }).click();
+	await expect(rows(page)).toHaveCount(5);
+});
+
+test('the home marks the table left, which opens on its view', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const { meals, perDay } = await seedHome(context.request);
+	await page.goto(tablePath(meals, perDay));
 	await expect(page.getByRole('img', { name: /per Date/u })).toBeVisible();
 
 	await page.goto('/app');
-	await expect(page).toHaveURL(/\/app$/u);
-	const left = row(page, 'Weigh-ins');
+	const left = row(page, 'Meals');
 	await expect(left).toHaveAttribute('aria-current', 'true');
-	await expect(row(page, 'List')).not.toHaveAttribute('aria-current', 'true');
+	await expect(row(page, 'Films')).not.toHaveAttribute('aria-current', 'true');
 
 	await left.click();
-	await expect(page).toHaveURL(new RegExp(`${tablePath('Weigh-ins', 'Curve')}$`, 'u'));
 	await expect(page.getByRole('img', { name: /per Date/u })).toBeVisible();
 });
 
-test('on a desk, the arrows walk the cards from the one left and Enter opens one', async ({
+test('on a desk, the arrows walk the lines from the one left and Enter opens one', async ({
 	page,
 	context,
 	account
 }) => {
 	test.skip(onPhone(), 'a keyboard and a fine pointer');
 	void account;
-	const { weighIns } = await seedHome(context.request);
-	await page.goto(tablePath(weighIns));
-	await expect(page.getByRole('heading', { name: 'Weigh-ins' })).toBeVisible();
+	const { meals } = await seedHome(context.request);
+	await page.goto(tablePath(meals));
+	await expect(page.getByRole('heading', { name: 'Meals' })).toBeVisible();
 
 	await page.goto('/app');
+	await expect(row(page, 'Meals')).toBeFocused();
+	await page.keyboard.press('ArrowDown');
 	await expect(row(page, 'Weigh-ins')).toBeFocused();
 	await page.keyboard.press('ArrowRight');
-	await expect(row(page, 'Blank')).toBeFocused();
-	await page.keyboard.press('ArrowDown');
-	await expect(row(page, 'List')).toBeFocused();
 	await page.keyboard.press('ArrowLeft');
+	await page.keyboard.press('ArrowUp');
 	await page.keyboard.press('Enter');
-	await expect(page.getByRole('heading', { name: 'Blank' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Meals' })).toBeVisible();
 });
 
-test("a base's actions sit in the home's menu", async ({ page, context, account }) => {
+test('several bases group the lines; they are managed in Settings, and deleting one asks', async ({
+	page,
+	context,
+	account
+}) => {
 	void account;
-	await seedHome(context.request);
+	await seedTwoBases(context.request);
 	await page.goto('/app');
+	await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Body', 'Shopping']);
 
-	const baseMenu = (item: string): Promise<void> => homeMenu(page, item, 'Shopping');
+	await banner(page).getByRole('button', { name: 'More' }).click();
+	await expect(page.getByText('New table in Shopping')).toBeVisible();
+	await expect(page.getByText('Delete', { exact: true })).toHaveCount(0);
+	await page.keyboard.press('Escape');
 
-	await baseMenu('Delete');
-	await expect(row(page, 'List')).toHaveCount(0);
+	await page.goto('/app/settings');
+	const shopping = page.getByRole('group', { name: 'Shopping' });
+	await expect(shopping).toContainText('1 table');
+	await shopping.getByRole('button', { name: 'Delete' }).click();
+	const confirm = page.getByRole('dialog', { name: 'Delete “Shopping”?' });
+	await expect(confirm).toContainText('Its 1 table goes with it.');
+	await confirm.getByRole('button', { name: 'Cancel' }).click();
+	await expect(shopping).toBeVisible();
+
+	await shopping.getByRole('button', { name: 'Delete' }).click();
+	await confirm.getByRole('button', { name: 'Delete' }).click();
+	await expect(shopping).toHaveCount(0);
 	await toastButton(page, 'Undo').click();
-	await expect(row(page, 'List')).toBeVisible();
+	await expect(shopping).toBeVisible();
 
-	await baseMenu('Rename');
-	const dialog = page.getByRole('dialog', { name: 'Rename base' });
-	await dialog.getByRole('textbox').fill('Groceries');
-	await dialog.getByRole('button', { name: 'Rename' }).click();
-	await expect(row(page, 'List')).toContainText('Groceries');
+	await shopping.getByRole('button', { name: 'Rename' }).click();
+	const renaming = page.getByRole('dialog', { name: 'Rename base' });
+	await renaming.getByRole('textbox').fill('Groceries');
+	await renaming.getByRole('button', { name: 'Rename' }).click();
+	await expect(page.getByRole('group', { name: 'Groceries' })).toBeVisible();
+
+	await page.getByRole('button', { name: 'New base' }).click();
+	const creating = page.getByRole('dialog', { name: 'New base' });
+	await creating.getByRole('textbox').fill('Work');
+	await creating.getByRole('button', { name: 'Create' }).click();
+	await expect(page.getByRole('group', { name: 'Work' })).toContainText('0 tables');
 });
 
-test('an empty home is one line, with Import as its main action', async ({ page, account }) => {
+test('an empty home offers a new table and an import', async ({ page, account }) => {
 	void account;
 	await page.goto('/app');
 	await expect(page.getByText('No tables yet. Drop a CSV here or paste cells.')).toBeVisible();
 	const main = page.locator('main');
-	await expect(main.getByRole('button', { name: 'Import', exact: true })).toHaveClass(/bg-accent/u);
-	await expect(main.getByRole('button')).toHaveCount(1);
-	await expect(page.getByRole('banner').getByRole('button', { name: 'New table' })).toBeVisible();
-	await expect(page.locator('main a[data-home-row]')).toHaveCount(0);
-});
+	await expect(main.getByRole('button')).toHaveText(['New table', 'Import']);
+	await expect(banner(page).getByRole('button', { name: 'Log' })).toHaveCount(0);
+	await expect(rows(page)).toHaveCount(0);
 
-test('a double click on New table makes one table', async ({ page, context, account }) => {
-	void account;
-	const { weighIns } = await seedHome(context.request);
-	await page.goto(tablePath(weighIns));
-	await page.getByRole('link', { name: 'All tables' }).click();
-	const rows = page.locator('main a[data-home-row]');
-	await expect(rows).toHaveCount(4);
-	await page.getByRole('button', { name: 'New table' }).dblclick();
-	await expect(page.getByRole('textbox', { name: 'Table name' })).toBeFocused();
+	await main.getByRole('button', { name: 'Import' }).click();
+	await expect(page.getByRole('dialog')).toBeVisible();
 	await page.keyboard.press('Escape');
-	await page.getByRole('link', { name: 'All tables' }).click();
-	await expect(rows).toHaveCount(5);
+	await main.getByRole('button', { name: 'New table' }).click();
+	await expect(page.getByRole('textbox', { name: 'Table name' })).toBeFocused();
 });
 
 test.describe('in fr-FR', () => {
@@ -218,9 +331,8 @@ test.describe('in fr-FR', () => {
 		void account;
 		await seedHome(context.request);
 		await page.goto('/app');
-		await expect(row(page, 'Weigh-ins')).toContainText('82,5');
-		if (!onPhone()) {
-			await expect(row(page, 'Weigh-ins')).toContainText('28 oct.');
-		}
+		await expect(row(page, 'Meals')).toContainText('aujourd’hui');
+		await expect(row(page, 'Weigh-ins')).toContainText('80,5');
+		await expect(row(page, 'Weigh-ins')).toContainText('−0,5 kg en 30 j');
 	});
 });

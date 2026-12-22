@@ -14,7 +14,7 @@ import {
 	expectListed,
 	expectView,
 	expectViewListed,
-	homeMenu,
+	openSettings,
 	newView,
 	openAsk,
 	redo,
@@ -229,7 +229,10 @@ test('a table deleted, and a base deleted', async ({ page }) => {
 	await toastButton(page, 'Undo').click();
 	await expectListed(page, 'Lifts');
 
-	await homeMenu(page, 'Delete', 'Money');
+	await openSettings(page);
+	await page.getByRole('group', { name: 'Money' }).getByRole('button', { name: 'Delete' }).click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+	await page.getByRole('banner').getByRole('link', { name: 'Back' }).click();
 	await expectListed(page, 'Expenses', 0);
 	await toastButton(page, 'Undo').click();
 	await expectListed(page, 'Expenses');

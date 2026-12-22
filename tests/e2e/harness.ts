@@ -90,21 +90,16 @@ export async function tableMenu(page: Page, item: string): Promise<void> {
 		.click();
 }
 
-/** Picks from the home's "…": a menu from `sm` up, with a submenu per base; a sheet on a phone, a group per base. */
-export async function homeMenu(page: Page, item: string, baseName?: string): Promise<void> {
+/** From the home: the header's Settings link, or its place in the "…" sheet on a phone. */
+export async function openSettings(page: Page): Promise<void> {
 	await expect(page).toHaveURL(/\/app$/u);
-	await page.getByRole('banner').getByRole('button', { name: 'More' }).click();
 	if (base.info().project.name === 'phone') {
-		const sheet = page.getByRole('dialog');
-		const scope = baseName === undefined ? sheet : sheet.getByRole('group', { name: baseName });
-		await scope
-			.getByRole('button', { name: item, exact: true })
-			.or(scope.getByRole('link', { name: item, exact: true }))
-			.click();
+		await page.getByRole('banner').getByRole('button', { name: 'More' }).click();
+		await page.getByRole('dialog').getByRole('link', { name: 'Settings' }).click();
 	} else {
-		if (baseName !== undefined) await page.getByRole('menuitem', { name: baseName }).click();
-		await page.getByRole('menuitem', { name: item, exact: true }).click();
+		await page.getByRole('banner').getByRole('link', { name: 'Settings' }).click();
 	}
+	await expect(page.getByRole('heading', { name: 'Bases' })).toBeVisible();
 }
 
 /** The view tabs, from `sm` up; a phone lists the views in a menu under the current one's name. */

@@ -1,56 +1,48 @@
 <script lang="ts">
 	import { app } from '#lib/client/app.svelte.ts';
-	import { formatDate, formatMonth, formatNumber, formatValue } from '#lib/client/format.ts';
-	import { tableUrl } from '#lib/client/nav.ts';
+	import { formatDate } from '#lib/client/format.ts';
+	import { HOME, tableUrl } from '#lib/client/nav.ts';
 	import { lastTable } from '#lib/client/place.ts';
-	import { isTyping, shell } from '#lib/client/shell.svelte.ts';
-	import { lastEntry, tableFigure, type Figure } from '#lib/core/figure.ts';
+	import { me } from '#lib/client/session.svelte.ts';
+	import { isTyping, logTo, shell, startTable } from '#lib/client/shell.svelte.ts';
+	import { lastLogged, tableFigure } from '#lib/core/figure.ts';
+	import { signInPath } from '#lib/core/return-path.ts';
+	import { todayIso } from '#lib/core/values.ts';
 	import { home as words } from '#lib/i18n/home.ts';
-	import { views as viewWords } from '#lib/i18n/views.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Empty from '#lib/ui/Empty.svelte';
-	import Spark from '#lib/ui/Spark.svelte';
-	import Tally from '#lib/ui/Tally.svelte';
+	import Icon from '#lib/ui/Icon.svelte';
+	import { focus } from '#lib/ui/styles.ts';
+	import HomeFigure from '#lib/views/HomeFigure.svelte';
+	import HomeTrend from '#lib/views/HomeTrend.svelte';
 
 	const left = lastTable();
+	const inApp = import.meta.env.APP_BUILD;
+
+	let today = $state(todayIso());
 
 	const bases = $derived.by(() => {
 		void app.version;
 		return app.ws.bases().map((base) => ({
 			...base,
-			tables: app.ws.tables(base.id).map((table) => ({
+			tables: lastLogged(app.ws, base.id).map((table) => ({
 				...table,
-				rows: app.ws.rows(table.id).length,
-				figure: tableFigure(app.ws, table.id, (config) => app.chart(table.id, config)),
-				last: lastEntry(app.ws, table.id)
+				adds: app.canAddRows(table.id),
+				figure: tableFigure(app.ws, table.id, {
+					chart: (config) => app.chart(table.id, config),
+					computed: () => app.computed(table.id),
+					today
+				})
 			}))
 		}));
 	});
 
-	const empty = $derived(bases.every((base) => base.tables.length === 0));
+	const filled = $derived(bases.filter((base) => base.tables.length > 0));
 	const grouped = $derived(bases.length > 1);
-
-	function caption(figure: Figure): string {
-		if (figure.kind === 'check') return figure.label;
-		const { at, config } = figure;
-		const label = viewWords.chartValue[config.agg ?? 'count'](figure.of);
-		if (config.agg === 'count' && config.bucket === 'month') return formatMonth(at);
-		if (!figure.byDate) return at === '' ? label : `${label}, ${at}`;
-		if (config.bucket === 'week') return words.weekOf(label, formatDate(at));
-		if (config.bucket === 'month') return `${label}, ${formatMonth(at)}`;
-		return (config.rolling ?? 0) > 1 ? words.rolling(label, config.rolling ?? 0) : label;
-	}
-
-	/** The headline as its field shows it: an amount, a percent, a clock. */
-	function amount(figure: Figure & { kind: 'chart' }): string {
-		const { agg, y } = figure.config;
-		if (agg === 'count') return words.rows(figure.value, formatNumber(figure.value));
-		const field = !y ? undefined : app.ws.field(y);
-		return field === undefined ? formatNumber(figure.value) : formatValue(field, figure.value);
-	}
+	const signingIn = $derived(inApp && me.account === null);
 
 	function focusAtDesk(node: HTMLElement, when = true): void {
-		// On touch, focus would raise the keyboard, or ring a card nobody pointed at.
+		// On touch, focus would raise the keyboard, or ring a row nobody pointed at.
 		if (when && !isTyping(document.activeElement) && matchMedia('(pointer: fine)').matches) {
 			node.focus();
 		}
@@ -61,92 +53,116 @@
 	function step(event: KeyboardEvent): void {
 		const by = STEPS[event.key];
 		if (by === undefined) return;
-		const cards = [...document.querySelectorAll<HTMLElement>('[data-home-row]')];
-		const next = cards[cards.indexOf(event.currentTarget as HTMLElement) + by];
+		const rows = [...document.querySelectorAll<HTMLElement>('[data-home-row]')];
+		const next = rows[rows.indexOf(event.currentTarget as HTMLElement) + by];
 		if (next !== undefined) {
 			event.preventDefault();
 			next.focus();
 		}
 	}
+
+	// A new table's line pushes the others along: the second click of a double-click on New table lands here.
+	const twice = (event: MouseEvent): boolean => event.detail > 1;
 </script>
 
-<div class="flex min-h-full flex-col">
-	{#if empty}
-		<Empty text={words.noTables}>
-			<Button variant="primary" onclick={() => (shell.importing = { into: null })}>
-				{words.importFile}
+<svelte:document onvisibilitychange={() => (today = todayIso())} />
+
+<div class="@container flex min-h-full flex-col">
+	{#if filled.length === 0}
+		<Empty text={inApp ? words.noTablesApp : words.noTables}>
+			{#if signingIn}
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+				<a
+					href={signInPath(HOME)}
+					class="inline-flex h-control items-center rounded-box bg-accent px-3 font-medium text-on-accent hover:opacity-90 {focus}"
+				>
+					{words.signIn}
+				</a>
+			{/if}
+			<Button variant={signingIn ? 'secondary' : 'primary'} onclick={() => startTable()}>
+				{words.newTable}
 			</Button>
+			<Button onclick={() => (shell.importing = { into: null })}>{words.importFile}</Button>
 		</Empty>
 	{:else}
-		<div class="grid grid-cols-tables gap-3 p-4">
-			{#each bases as base (base.id)}
+		<div
+			class="hidden h-8 shrink-0 border-b border-rule-strong bg-band text-sm font-medium text-ink-3 @4xl:flex"
+			aria-hidden="true"
+		>
+			<div class="grid min-w-0 flex-1 grid-cols-home-wide">
+				{#each [words.table, words.lastEntry, words.lastFigure, words.trend] as heading (heading)}
+					<span class="flex items-center border-r border-rule-col px-4">{heading}</span>
+				{/each}
+			</div>
+			<span class="w-16 shrink-0"></span>
+		</div>
+		{#each filled as base (base.id)}
+			{#if grouped}
+				<h2
+					class="border-b border-rule-strong bg-band px-4 py-1.5 text-sm font-medium text-ink-3"
+					id="home-{base.id}"
+				>
+					{base.name}
+				</h2>
+			{/if}
+			<ul aria-labelledby={grouped ? `home-${base.id}` : undefined}>
 				{#each base.tables as table (table.id)}
 					{@const here = table.id === left}
-					{@const figure = table.figure}
-					<a
-						href={tableUrl(table.id)}
-						use:focusAtDesk={here}
-						onkeydown={step}
-						onclick={(event) => {
-							// A new table's card pushes the others along: the second click of a double-click on New table lands here.
-							if (event.detail > 1) event.preventDefault();
-						}}
-						data-home-row
-						aria-current={here ? 'true' : undefined}
-						class="flex min-w-0 flex-col gap-3 rounded-box border p-4 transition-colors motion focus-visible:outline-2 focus-visible:outline-focus {here
-							? 'border-rule bg-selected mark-selected'
-							: 'border-rule hover:bg-tint'}"
-					>
-						<span class="flex items-baseline justify-between gap-3">
-							<span class="flex min-w-0 items-baseline gap-2">
-								<span class="truncate font-medium">{table.name}</span>
-								{#if grouped}<span class="truncate text-sm text-ink-3">{base.name}</span>{/if}
+					<li class="flex min-h-home-row items-stretch border-b border-rule">
+						<a
+							href={tableUrl(table.id)}
+							use:focusAtDesk={here}
+							onkeydown={step}
+							onclick={(event) => {
+								if (twice(event)) event.preventDefault();
+							}}
+							data-home-row
+							aria-current={here ? 'true' : undefined}
+							class="grid min-w-0 flex-1 grid-cols-home items-center gap-x-3 pl-4 transition-colors motion @4xl:grid-cols-home-wide @4xl:items-stretch @4xl:gap-0 @4xl:pl-0 {focus} {here
+								? 'bg-selected mark-selected'
+								: 'hover:bg-tint'}"
+						>
+							<span class="flex min-w-0 flex-col py-2 @4xl:contents">
+								<span
+									class="truncate font-medium @4xl:flex @4xl:items-center @4xl:border-r @4xl:border-rule-col @4xl:px-4"
+								>
+									<span class="truncate">{table.name}</span>
+								</span>
+								<span
+									class="text-sm text-ink-3 @4xl:flex @4xl:items-center @4xl:border-r @4xl:border-rule-col @4xl:px-4 @4xl:text-base @4xl:text-ink"
+								>
+									{#if table.last !== null}
+										{table.last === today ? words.today : formatDate(table.last)}
+									{/if}
+								</span>
 							</span>
-							<span class="shrink-0 text-sm text-ink-3">
-								{table.last === null ? '' : formatDate(table.last)}
+							<span
+								class="flex min-w-0 flex-col justify-center py-2 @4xl:border-r @4xl:border-rule-col @4xl:px-4"
+							>
+								{#if table.figure !== null}<HomeFigure figure={table.figure} />{/if}
 							</span>
+							<span
+								class="hidden min-w-0 flex-col justify-center overflow-hidden border-r border-rule-col px-4 @4xl:flex"
+							>
+								{#if table.figure !== null}<HomeTrend figure={table.figure} {today} />{/if}
+							</span>
+						</a>
+						<span class="flex w-16 shrink-0 items-center justify-center max-sm:w-15 max-sm:pr-1">
+							{#if table.adds}
+								<Button
+									class="w-control max-sm:px-0 sm:px-0"
+									aria-label={words.logTo(table.name)}
+									onclick={(event) => {
+										if (!twice(event)) logTo(table.id);
+									}}
+								>
+									<Icon name="plus" class="size-4" />
+								</Button>
+							{/if}
 						</span>
-						<span class="flex min-w-0 flex-col gap-0.5">
-							<span class="text-xl font-semibold tight whitespace-nowrap">
-								{#if figure?.kind === 'chart'}
-									{amount(figure)}
-								{:else if figure?.kind === 'check'}
-									{figure.done}
-									<span class="text-base font-normal text-ink-2">
-										{words.ofTotal(figure.total)}
-									</span>
-								{:else if table.rows === 0}
-									<span class="text-base font-normal text-ink-3">{words.empty}</span>
-								{:else}
-									{formatNumber(table.rows)}
-								{/if}
-							</span>
-							<span class="truncate text-sm text-ink-3">
-								{#if figure !== null}
-									{caption(figure)}
-								{:else if table.rows > 0}
-									{words.rowsHeading}
-								{/if}
-							</span>
-						</span>
-						{#if figure?.kind === 'chart'}
-							<span class="mt-auto flex h-10 items-end">
-								<Spark
-									values={figure.trend}
-									kind={figure.config.kind === 'line' ? 'line' : 'bar'}
-									label={words.trend}
-									width={256}
-									height={40}
-								/>
-							</span>
-						{:else if figure?.kind === 'check'}
-							<span class="mt-auto flex h-10 items-end">
-								<Tally done={figure.done} total={figure.total} />
-							</span>
-						{/if}
-					</a>
+					</li>
 				{/each}
-			{/each}
-		</div>
+			</ul>
+		{/each}
 	{/if}
 </div>

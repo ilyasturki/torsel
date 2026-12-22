@@ -57,6 +57,8 @@ const SAME = new Set([
 	'fields.description',
 	'grid.type',
 	'home.table',
+	'home.bases',
+	'home.tableCount',
 	'importing.base',
 	'settings.agents',
 	'views.total',

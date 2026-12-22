@@ -19,6 +19,7 @@
 	import { eraseDevice, signOut } from '#lib/client/sync.svelte.ts';
 	import { showToast } from '#lib/client/toast.svelte.ts';
 	import { signInPath } from '#lib/core/return-path.ts';
+	import { home as homeWords } from '#lib/i18n/home.ts';
 	import { settings as words } from '#lib/i18n/settings.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Field from '#lib/ui/Field.svelte';
@@ -26,6 +27,7 @@
 	import type { Option } from '#lib/ui/Select.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import { input } from '#lib/ui/styles.ts';
+	import BaseSettings from '#lib/views/BaseSettings.svelte';
 	import ServerForm from '#lib/views/ServerForm.svelte';
 
 	let base = $state(apiBase());
@@ -332,6 +334,13 @@
 			</div>
 		</section>
 	{/if}
+
+	<section class={row}>
+		<h2 class={rowName}>{homeWords.bases}</h2>
+		<div class={rowBody}>
+			<BaseSettings />
+		</div>
+	</section>
 
 	<section class="{row} max-sm:flex-row max-sm:items-center">
 		<h2 class="{rowName} max-sm:flex-1 max-sm:font-normal">{words.allData}</h2>

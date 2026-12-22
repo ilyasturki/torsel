@@ -310,6 +310,7 @@
 	--font-*: initial;
 
 	--text-lg: 16px;
+	--text-figure: 20px;
 	--text-xl: 24px;
 	--text-2xl: 34px;
 	--text-hero: 44px;
@@ -334,7 +335,7 @@
 	--spacing-prose: 640px;
 	--spacing-mark: 8px;
 	--spacing-card: 9.5rem;
-	--spacing-table-card: 18rem;
+	--spacing-home-row: 76px;
 	--spacing-sheet-max: 92dvh;
 	--spacing-ask-clear: 416px;
 }
@@ -488,9 +489,13 @@
 	letter-spacing: -0.035em;
 }
 
-/* The home's table cards: as many columns as fit, one on a phone. */
-@utility grid-cols-tables {
-	grid-template-columns: repeat(auto-fill, minmax(var(--spacing-table-card), 1fr));
+/* A home line: the name over its date, then the figure; wide, a column each and the figure's trend. */
+@utility grid-cols-home {
+	grid-template-columns: minmax(0, 1fr) fit-content(48%);
+}
+
+@utility grid-cols-home-wide {
+	grid-template-columns: minmax(0, 1fr) 150px 250px 240px;
 }
 
 html,

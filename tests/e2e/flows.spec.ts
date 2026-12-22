@@ -16,7 +16,7 @@ import {
 	expectAsk,
 	expectListed,
 	expectView,
-	homeMenu,
+	openSettings,
 	newAccount,
 	newView,
 	openAsk,
@@ -126,9 +126,9 @@ async function pasteText(page: Page, text: string): Promise<void> {
 	}, text);
 }
 
-/** From an empty home: New table in the header, then its name typed into the title. */
+/** From an empty home: New table, then its name typed into the title. */
 async function nameFirstTable(page: Page, name: string): Promise<void> {
-	await page.getByRole('banner').getByRole('button', { name: 'New table' }).click();
+	await page.getByRole('main').getByRole('button', { name: 'New table' }).click();
 	const title = page.getByRole('textbox', { name: 'Table name' });
 	await expect(title).toBeFocused();
 	await title.fill(name);
@@ -753,7 +753,8 @@ test.describe('fields and views', () => {
 		await expectView(page, 'Sheet');
 
 		await allTables(page).click();
-		await homeMenu(page, 'New base');
+		await openSettings(page);
+		await page.getByRole('button', { name: 'New base' }).click();
 		await dialog.getByRole('textbox', { name: 'New base' }).fill('Money');
 		await dialog.getByRole('textbox', { name: 'New base' }).press('Enter');
 		await expect(dialog).toHaveCount(0);

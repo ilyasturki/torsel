@@ -15,6 +15,8 @@ export type ImportStart = { file?: File; text?: string; into: string | null };
 
 export const shell = $state({
 	newRow: false,
+	/** The table the home opens a row dialog for, when that table has no entry view. */
+	addingTo: null as string | null,
 	importing: null as ImportStart | null,
 	namingTable: null as string | null,
 	addingField: false,
@@ -52,6 +54,17 @@ export function startTable(baseId?: string, name?: string): void {
 		shell.namingTable = made.id;
 	}
 	void goto(tableUrl(made.id, made.viewIds[0]));
+}
+
+/** A table's entry form: its entry view, else a new row's dialog where you stand. */
+export function logTo(tableId: string): void {
+	const entry = app.ws.views(tableId).find((view) => view.type === 'entry');
+	if (entry !== undefined) {
+		void goto(tableUrl(tableId, entry.id));
+		return;
+	}
+	shell.addingTo = tableId;
+	shell.newRow = true;
 }
 
 export function download(name: string, content: string, type: string): void {

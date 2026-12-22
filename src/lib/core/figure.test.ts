@@ -9,11 +9,12 @@ import {
 	insertRows,
 	type FieldSpec
 } from './actions.ts';
+import { filteredRows } from '../views/grid.ts';
 import { chartData } from './chart.ts';
 import { Hlc } from './clock.ts';
 import { openEngine } from './engine.ts';
-import { lastEntry, tableFigure } from './figure.ts';
-import type { Change } from './model.ts';
+import { lastEntry, tableFigure, type Figure } from './figure.ts';
+import type { Change, ViewConfig } from './model.ts';
 import { materializeTable } from './sql.ts';
 import { Workspace } from './workspace.ts';
 
@@ -46,14 +47,33 @@ function table(
 	return made;
 }
 
-async function figureOf(ws: Workspace, tableId: string): Promise<ReturnType<typeof tableFigure>> {
+async function figureOf(
+	ws: Workspace,
+	tableId: string,
+	today = '2026-10-28'
+): Promise<Figure | null> {
 	const engine = await openEngine();
 	materializeTable(engine, ws, tableId);
-	return tableFigure(ws, tableId, (config) => chartData(engine, ws, tableId, config));
+	return tableFigure(ws, tableId, {
+		chart: (config) => {
+			const only = config.filters && filteredRows(ws, tableId, config, new Map());
+			return chartData(engine, ws, tableId, config, only?.map((row) => row.id) ?? null);
+		},
+		computed: () => new Map(),
+		today
+	});
+}
+
+function chart(
+	{ ws, apply }: ReturnType<typeof workspace>,
+	tableId: string,
+	config: ViewConfig
+): void {
+	apply(createView(ws, tableId, { name: 'Chart', type: 'chart', config }).changes);
 }
 
 describe('table figure', () => {
-	it('leads with the first chart view, as its chart does', async () => {
+	it('reads one value a day as the last one and its change over 30 days', async () => {
 		const at = workspace();
 		const weighIns = table(
 			at,
@@ -63,34 +83,22 @@ describe('table figure', () => {
 				{ name: 'kg', type: 'number' }
 			],
 			[
-				['2026-10-25', 88.4],
-				['2026-10-26', 88.1],
-				['2026-10-27', 87.9],
-				['2026-10-28', 88]
+				['2026-09-01', 92],
+				['2026-10-01', 89.8],
+				['2026-10-20', 90.1],
+				['2026-10-28', 90.7]
 			]
 		);
-		const [date, kg] = weighIns.fieldIds;
-		at.apply(
-			createView(at.ws, weighIns.id, {
-				name: 'Courbe',
-				type: 'chart',
-				config: { kind: 'line', x: date, agg: 'avg', y: kg, rolling: 7 }
-			}).changes
-		);
 
-		const figure = await figureOf(at.ws, weighIns.id);
-		expect(figure).toMatchObject({ kind: 'chart', at: '2026-10-28', of: 'kg' });
-		expect(figure?.kind === 'chart' && figure.value).toBeCloseTo(88.1);
-		expect(figure?.kind === 'chart' && figure.trend.map((value) => value.toFixed(2))).toEqual([
-			'88.40',
-			'88.25',
-			'88.13',
-			'88.10'
-		]);
+		expect(await figureOf(at.ws, weighIns.id)).toMatchObject({
+			kind: 'value',
+			value: 90.7,
+			change: { by: 0.9, since: null }
+		});
 		expect(lastEntry(at.ws, weighIns.id)).toBe('2026-10-28');
 	});
 
-	it('reads a date and time like a date', async () => {
+	it('names the day it compares with when 30 days hold one value only', async () => {
 		const at = workspace();
 		const sleep = table(
 			at,
@@ -100,59 +108,183 @@ describe('table figure', () => {
 				{ name: 'Slept', type: 'duration' }
 			],
 			[
-				['2026-10-27T23:10', 25200],
+				['2026-08-02T23:10', 25200],
 				['2026-10-28T23:40', 27000]
 			]
 		);
-		const [night, slept] = sleep.fieldIds;
-		at.apply(
-			createView(at.ws, sleep.id, {
-				name: 'Nights',
-				type: 'chart',
-				config: { kind: 'line', x: night, agg: 'avg', y: slept }
-			}).changes
-		);
 
 		expect(await figureOf(at.ws, sleep.id)).toMatchObject({
-			kind: 'chart',
-			byDate: true,
-			at: '2026-10-28',
-			value: 27000
+			kind: 'value',
+			value: 27000,
+			change: { by: 1800, since: '2026-08-02' }
 		});
 		expect(lastEntry(at.ws, sleep.id)).toBe('2026-10-28');
 	});
 
-	it('totals bars over something other than time, stacked series included', async () => {
+	const meals: FieldSpec[] = [
+		{ name: 'Date', type: 'date' },
+		{ name: 'Meal', type: 'text' },
+		{ name: 'kcal', type: 'number' }
+	];
+
+	it("reads today's total against the goal of a table that sums by day", async () => {
+		const at = workspace();
+		const log = table(at, 'Meals', meals, [
+			['2026-10-27', 'Soup', 400],
+			['2026-10-27', 'Rice', 600],
+			['2026-10-28', 'Eggs', 300],
+			['2026-10-28', 'Pasta', 700]
+		]);
+		chart(at, log.id, { agg: 'sum', y: log.fieldIds[2], goal: 2200 });
+
+		const figure = await figureOf(at.ws, log.id);
+		expect(figure).toMatchObject({ kind: 'day', total: 1000, goal: 2200, parts: [300, 700] });
+		expect(figure?.kind === 'day' && figure.week.map((point) => point.y)).toEqual([
+			0, 0, 0, 0, 0, 1000, 1000
+		]);
+		expect(await figureOf(at.ws, log.id, '2026-10-30')).toMatchObject({
+			day: '2026-10-30',
+			total: 0,
+			parts: []
+		});
+	});
+
+	it("reads a goal only in its chart's own bucket and calculation", async () => {
+		const at = workspace();
+		const log = table(at, 'Meals', meals, [
+			['2026-10-28', 'Eggs', 300],
+			['2026-10-28', 'Pasta', 700]
+		]);
+		chart(at, log.id, { agg: 'sum', y: log.fieldIds[2], bucket: 'week', goal: 14000 });
+		chart(at, log.id, { agg: 'count', y: log.fieldIds[2], goal: 3 });
+
+		expect(await figureOf(at.ws, log.id)).not.toMatchObject({ goal: expect.any(Number) });
+
+		chart(at, log.id, { agg: 'sum', y: log.fieldIds[2], goal: 2200 });
+		expect(await figureOf(at.ws, log.id)).toMatchObject({ total: 1000, goal: 2200 });
+	});
+
+	it('reads the last day logged when its chart sums by day with no goal', async () => {
+		const at = workspace();
+		const log = table(at, 'Meals', meals, [
+			['2026-10-27', 'Soup', 400],
+			['2026-10-27', 'Rice', 600]
+		]);
+		chart(at, log.id, { agg: 'sum', y: log.fieldIds[2] });
+
+		expect(await figureOf(at.ws, log.id, '2026-10-30')).toMatchObject({
+			kind: 'day',
+			day: '2026-10-27',
+			total: 1000,
+			goal: null
+		});
+	});
+
+	it('adds up no number that no chart says to add', async () => {
+		const at = workspace();
+		const log = table(at, 'Meals', meals, [
+			['2026-10-27', 'Soup', 400],
+			['2026-10-27', 'Rice', 600]
+		]);
+
+		expect(await figureOf(at.ws, log.id, '2026-10-30')).toBeNull();
+	});
+
+	it("reads the last session's name and the rows it did, planned ones aside", async () => {
 		const at = workspace();
 		const sets = table(
 			at,
-			'Séries',
+			'Sets',
 			[
+				{ name: 'Date', type: 'date' },
+				{
+					name: 'Workout',
+					type: 'choice',
+					choices: ['Push', 'Pull'].map((name) => ({ name, color: null }))
+				},
 				{ name: 'Exercise', type: 'text' },
-				{ name: 'Session', type: 'text' },
-				{ name: 'Volume', type: 'number' }
+				{ name: 'kg', type: 'number' },
+				{ name: 'reps', type: 'number' }
 			],
 			[
-				['Squat', 'legs', 500],
-				['Bench', 'push', 300],
-				['Bench', 'legs', 200]
+				['2026-10-24', 'Pull', 'Row', 60, 8],
+				['2026-10-24', 'Pull', 'Curl', 14, 10],
+				['2026-10-26', 'Push', 'Bench', 80, 8],
+				['2026-10-26', 'Push', 'Dip', 10, 6],
+				['2026-10-26', 'Push', 'Fly', null, null]
 			]
-		);
-		const [exercise, session, volume] = sets.fieldIds;
-		at.apply(
-			createView(at.ws, sets.id, {
-				name: 'Volume',
-				type: 'chart',
-				config: { x: exercise, agg: 'sum', y: volume, color: session }
-			}).changes
 		);
 
 		const figure = await figureOf(at.ws, sets.id);
-		expect(figure).toMatchObject({ kind: 'chart', value: 1000, at: '', trend: [500, 500] });
+		expect(figure).toMatchObject({ kind: 'session', count: 2 });
+		expect(figure?.kind === 'session' && figure.name).toBe('Push');
 	});
 
-	it('falls back to what a check field has ticked', async () => {
+	it("reads the last row's rating and title", async () => {
 		const at = workspace();
+		const films = table(
+			at,
+			'Films',
+			[
+				{ name: 'Title', type: 'text' },
+				{ name: 'Seen', type: 'date' },
+				{ name: 'Price', type: 'currency' },
+				{ name: 'Rating', type: 'rating' }
+			],
+			[
+				['Dune', '2026-10-28', 12, 4],
+				['Alien', '2026-10-02', 9, 3]
+			]
+		);
+
+		expect(await figureOf(at.ws, films.id)).toMatchObject({
+			kind: 'rating',
+			value: 4,
+			title: 'Dune'
+		});
+	});
+
+	const money = (kinds: string[]): FieldSpec[] => [
+		{ name: 'Date', type: 'date' },
+		{ name: 'Amount', type: 'currency' },
+		{ name: 'Type', type: 'choice', choices: kinds.map((name) => ({ name, color: null })) }
+	];
+
+	it("reads the latest month's total, filtered as the chart that sums it", async () => {
+		const at = workspace();
+		const spent = table(at, 'Money', money(['Dépense', 'Revenu']), []);
+		const [, , type] = at.ws.fields(spent.id);
+		const [out, income] = type.choices.map((choice) => choice.name);
+		at.apply(
+			insertRows(
+				at.ws,
+				spent.id,
+				[
+					['2026-09-30', 500, out],
+					['2026-10-01', 2000, income],
+					['2026-10-02', 800, out],
+					['2026-10-09', 12.5, out]
+				].map((row) => Object.fromEntries(row.map((value, i) => [spent.fieldIds[i], value])))
+			).changes
+		);
+
+		expect(await figureOf(at.ws, spent.id)).toMatchObject({
+			kind: 'month',
+			month: '2026-10',
+			total: 2812.5
+		});
+
+		chart(at, spent.id, {
+			agg: 'sum',
+			y: spent.fieldIds[1],
+			filters: [{ field: spent.fieldIds[2], op: 'any-of', value: [out] }]
+		});
+		expect(await figureOf(at.ws, spent.id)).toMatchObject({ total: 812.5 });
+	});
+
+	it('has none rather than a figure without meaning', async () => {
+		const at = workspace();
+		const shops = table(at, 'Magasins', [{ name: 'Nom', type: 'text' }], [['Biocoop']]);
 		const list = table(
 			at,
 			'Liste',
@@ -160,28 +292,23 @@ describe('table figure', () => {
 				{ name: 'Article', type: 'text' },
 				{ name: 'Acheté', type: 'check' }
 			],
-			[
-				['Pommes', false],
-				['Lait', true],
-				['Pâtes', true]
-			]
+			[['Lait', true]]
 		);
-
-		expect(await figureOf(at.ws, list.id)).toEqual({
-			kind: 'check',
-			label: 'Acheté',
-			done: 2,
-			total: 3
-		});
-	});
-
-	it('has none for a table with only text, or with no rows', async () => {
-		const at = workspace();
-		const shops = table(at, 'Magasins', [{ name: 'Nom', type: 'text' }], [['Biocoop']]);
+		const mangas = table(
+			at,
+			'Mangas',
+			[
+				{ name: 'Titre', type: 'text' },
+				{ name: 'Chapitre', type: 'number' },
+				{ name: 'Note', type: 'rating' }
+			],
+			[['Berserk', 370, null]]
+		);
 		const empty = table(at, 'Table 1', [{ name: 'Done', type: 'check' }], []);
 
-		expect(await figureOf(at.ws, shops.id)).toBeNull();
-		expect(await figureOf(at.ws, empty.id)).toBeNull();
+		for (const { id } of [shops, list, mangas, empty]) {
+			expect(await figureOf(at.ws, id)).toBeNull();
+		}
 		expect(lastEntry(at.ws, empty.id)).toBeNull();
 		expect(lastEntry(at.ws, shops.id)).toMatch(/^\d{4}-\d{2}-\d{2}$/u);
 	});

@@ -13,9 +13,10 @@
 	import { AUTHORIZE, HOME, LOGIN, SETTINGS, tableUrl } from '#lib/client/nav.ts';
 	import { visitTable } from '#lib/client/place.ts';
 	import { me } from '#lib/client/session.svelte.ts';
-	import { isTyping, pastedCells, shell, startTable } from '#lib/client/shell.svelte.ts';
+	import { isTyping, logTo, pastedCells, shell, startTable } from '#lib/client/shell.svelte.ts';
 	import { followOtherTabs, sync } from '#lib/client/sync.svelte.ts';
 	import { redoChange, undoChange } from '#lib/client/toast.svelte.ts';
+	import { lastLogged } from '#lib/core/figure.ts';
 	import { common } from '#lib/i18n/common.ts';
 	import { markDocumentLocale } from '#lib/i18n/runtime.ts';
 	import { shell as words } from '#lib/i18n/shell.ts';
@@ -34,6 +35,7 @@
 	import Tooltip from '#lib/ui/Tooltip.svelte';
 	import AskPanel from '#lib/views/AskPanel.svelte';
 	import HomeMenu from '#lib/views/HomeMenu.svelte';
+	import LogSheet from '#lib/views/LogSheet.svelte';
 	import ImportSheet from '#lib/views/ImportSheet.svelte';
 	import { shownView } from '#lib/views/pin.svelte.ts';
 	import RowSheet from '#lib/views/RowSheet.svelte';
@@ -141,6 +143,16 @@
 		void app.version;
 		return app.ws.bases().every((base) => app.ws.tables(base.id).length === 0);
 	});
+
+	// What the phone's + offers to log, in the home's order.
+	const loggable = $derived.by(() => {
+		void app.version;
+		return app.ws
+			.bases()
+			.flatMap((base) => lastLogged(app.ws, base.id))
+			.filter((candidate) => app.canAddRows(candidate.id));
+	});
+	let choosing = $state(false);
 	// Entry and a source table keep New row's slot, empty, so the tools beside it stay put.
 	const noNewRow = $derived(view?.type === 'entry' || !adds);
 
@@ -339,20 +351,27 @@
 						</Button>
 					{:else if !onSettings}
 						{#if !noTables}
-							<Button class="max-sm:hidden" onclick={() => (shell.importing = { into: null })}>
-								{homeWords.importFile}
+							<div class="flex items-center gap-1 max-sm:hidden">
+								<Button variant="ghost" onclick={() => (shell.importing = { into: null })}>
+									{homeWords.importFile}
+								</Button>
+								<Button onclick={() => startTable()}>{homeWords.newTable}</Button>
+							</div>
+						{/if}
+						<HomeMenu />
+						{#if loggable.length > 0}
+							<Button
+								variant="primary"
+								class="w-control px-0 sm:hidden"
+								aria-label={homeWords.log}
+								onclick={() => {
+									if (loggable.length === 1) logTo(loggable[0].id);
+									else choosing = true;
+								}}
+							>
+								<Icon name="plus" class="size-4" />
 							</Button>
 						{/if}
-						<Button
-							variant={noTables ? 'secondary' : 'primary'}
-							class="max-sm:w-control max-sm:px-0"
-							aria-label={homeWords.newTable}
-							onclick={() => startTable()}
-						>
-							<Icon name="plus" class="size-4 sm:hidden" />
-							<span class="max-sm:hidden">{homeWords.newTable}</span>
-						</Button>
-						<HomeMenu />
 					{/if}
 					{#if !onSettings}<span class="mx-1 h-4 w-px shrink-0 bg-rule max-sm:hidden"></span>{/if}
 					<div class="contents {onTable ? 'max-sm:hidden' : ''}">
@@ -438,5 +457,10 @@
 			<ViewSheet bind:open={viewSettings} tableId={table.id} viewId={settingsView} />
 		{/if}
 		<RowSheet bind:open={shell.newRow} tableId={table.id} />
+	{:else}
+		<LogSheet bind:open={choosing} tables={loggable} />
+		{#if shell.addingTo !== null}
+			<RowSheet bind:open={shell.newRow} tableId={shell.addingTo} />
+		{/if}
 	{/if}
 {/if}

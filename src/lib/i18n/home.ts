@@ -2,17 +2,37 @@ import { plural } from './locale.ts';
 import { area } from './runtime.ts';
 
 const en = {
-	weekOf: (label: string, date: string) => `${label}, week of ${date}`,
-	rolling: (label: string, days: number) => `${label}, ${days}-day rolling average`,
-	empty: 'Empty',
 	rows: (count: number, shown: string) => (count === 1 ? `${shown} row` : `${shown} rows`),
 	baseDeleted: (name: string) => `Base "${name}" deleted`,
 	noTables: 'No tables yet. Drop a CSV here or paste cells.',
+	noTablesApp: 'No tables yet.',
+	signIn: 'Sign in',
+	bases: 'Bases',
+	deleteBaseTitle: (name: string) => `Delete “${name}”?`,
+	deleteBaseBody: (count: number, shown: string) =>
+		count === 0
+			? 'It has no table.'
+			: count === 1
+				? 'Its 1 table goes with it.'
+				: `Its ${shown} tables go with it.`,
+	tableCount: (count: number, shown: string) =>
+		count === 1 ? `${shown} table` : `${shown} tables`,
+	newTableIn: (base: string) => `New table in ${base}`,
+	table: 'Table',
+	lastEntry: 'Last entry',
+	lastFigure: 'Latest figure',
+	trend: 'Trend',
+	today: 'today',
+	log: 'Log',
+	logTo: (table: string) => `Add to ${table}`,
+	over30: (change: string) => `${change} in 30 d`,
+	since: (change: string, date: string) => `${change} since ${date}`,
+	monthOf: (field: string, month: string) => `${field} in ${month}`,
+	outOf: (value: string, goal: string) => `${value} of ${goal}`,
+	lastDays: 'Last 7 days',
+	trendRange: (from: string, to: string) => `Trend, ${from} to ${to}`,
 	newTable: 'New table',
 	importFile: 'Import',
-	trend: 'Trend',
-	rowsHeading: 'Rows',
-	ofTotal: (total: number) => `of ${total}`,
 	newBase: 'New base',
 	basePlaceholder: 'Gym, Money, Reading',
 	baseCreated: (name: string) => `Base "${name}" created`,
@@ -32,17 +52,37 @@ const en = {
 };
 
 const fr: typeof en = {
-	weekOf: (label, date) => `${label}, semaine du ${date}`,
-	rolling: (label, days) => `${label}, moyenne glissante sur ${days} jours`,
-	empty: 'Vide',
 	rows: (count, shown) => plural('fr', count, { one: `${shown} ligne`, other: `${shown} lignes` }),
 	baseDeleted: (name) => `Base « ${name} » supprimée`,
 	noTables: 'Aucune table. Dépose un CSV ici ou colle des cellules.',
+	noTablesApp: 'Aucune table.',
+	signIn: 'Se connecter',
+	bases: 'Bases',
+	deleteBaseTitle: (name) => `Supprimer « ${name} » ?`,
+	deleteBaseBody: (count, shown) =>
+		count === 0
+			? 'Elle ne contient aucune table.'
+			: count === 1
+				? 'Sa table sera supprimée avec elle.'
+				: `Ses ${shown} tables seront supprimées avec elle.`,
+	tableCount: (count, shown) =>
+		plural('fr', count, { one: `${shown} table`, other: `${shown} tables` }),
+	newTableIn: (base) => `Nouvelle table dans ${base}`,
+	table: 'Table',
+	lastEntry: 'Dernière saisie',
+	lastFigure: 'Dernier chiffre',
+	trend: 'Évolution',
+	today: 'aujourd’hui',
+	log: 'Noter',
+	logTo: (table) => `Ajouter à ${table}`,
+	over30: (change) => `${change} en 30 j`,
+	since: (change, date) => `${change} depuis le ${date}`,
+	monthOf: (field, month) => `${field} en ${month}`,
+	outOf: (value, goal) => `${value} sur ${goal}`,
+	lastDays: '7 derniers jours',
+	trendRange: (from, to) => `Évolution, ${from} à ${to}`,
 	newTable: 'Nouvelle table',
 	importFile: 'Importer',
-	trend: 'Tendance',
-	rowsHeading: 'Lignes',
-	ofTotal: (total) => `sur ${total}`,
 	newBase: 'Nouvelle base',
 	basePlaceholder: 'Sport, Argent, Lecture',
 	baseCreated: (name) => `Base « ${name} » créée`,

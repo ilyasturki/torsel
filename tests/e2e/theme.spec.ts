@@ -23,7 +23,8 @@ for (const scheme of SCHEMES) {
 		await expect(page.getByRole('heading', { name: 'Lifts' })).toBeVisible();
 		await page.goto('/app');
 
-		const actions = test.info().project.name === 'phone' ? ['New table'] : ['New table', 'Import'];
+		// Import is a ghost beside New table; a phone's header holds the + alone.
+		const actions = test.info().project.name === 'phone' ? ['Log'] : ['New table'];
 		for (const name of actions) {
 			expect(await fill(page.getByRole('button', { name, exact: true }))).not.toBe(
 				'rgba(0, 0, 0, 0)'
