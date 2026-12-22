@@ -2,7 +2,7 @@ import names from '../../src/lib/i18n/names.ts';
 import type { APIRequestContext, Locator } from '@playwright/test';
 
 import { createBase, createTable, defaultViews, insertRows } from '../../src/lib/core/actions.ts';
-import { expect, expectView, newView, seed, tablePath, test } from './harness.ts';
+import { chartSettings, expect, expectView, newView, seed, tablePath, test } from './harness.ts';
 
 test.beforeEach(() => {
 	test.skip(test.info().project.name !== 'phone', 'a phone-sized screen is the point here');
@@ -78,6 +78,7 @@ test('the last field scrolls clear of the button under it', async ({ page, conte
 	await page.goto(tablePath(table));
 	await newView(page, 'Chart');
 	await expectView(page, 'Chart');
+	await chartSettings(page);
 	await page.getByRole('button', { name: 'Line', exact: true }).click();
 	await page.getByRole('button', { name: 'Rolling average: No average' }).click();
 	const sheet = page.getByRole('dialog');

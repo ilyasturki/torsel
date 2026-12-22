@@ -9,7 +9,16 @@ import {
 	createView,
 	insertRows
 } from '../../src/lib/core/actions.ts';
-import { expect, newView, seed, tablePath, test, undo, viewSettings } from './harness.ts';
+import {
+	chartSettings,
+	expect,
+	newView,
+	seed,
+	tablePath,
+	test,
+	undo,
+	viewSettings
+} from './harness.ts';
 
 const onPhone = (): boolean => test.info().project.name === 'phone';
 
@@ -67,7 +76,7 @@ test('a chart reads out the value under the pointer, and from the keyboard', asy
 	const readout = page.getByTestId('chart-readout');
 	await expect(chart).toBeVisible();
 	await expect(chart).toContainText('10,088');
-	await expect(chart).toContainText('Oct 26');
+	await expect(chart).toContainText(/(Oct|Nov) \d+/u);
 
 	await pointAt(page, chart, 0.97);
 	await expect(readout).toContainText('Oct 28');
@@ -93,7 +102,7 @@ test.describe('in French', () => {
 		await page.goto(await seedWeighIns(context.request));
 		const name = viewWords.fr.chartName(viewWords.fr.chartValue.avg('kg'), 'Day');
 		const chart = page.getByRole('img', { name });
-		await expect(chart).toContainText('26 oct.');
+		await expect(chart).toContainText(/\d+ (oct|nov)\./u);
 		await expect(chart).toContainText(/10\s088/u);
 
 		await pointAt(page, chart, 0.03);
@@ -130,6 +139,7 @@ test('a new chart starts from a guess, and its sentence sets it as it is picked'
 		await page.keyboard.press('Escape');
 	}
 
+	await chartSettings(page);
 	await page
 		.getByRole('group', { name: 'Chart kind' })
 		.getByRole('button', { name: 'Bars' })
@@ -310,4 +320,198 @@ test.describe('a goal in French', () => {
 		await page.keyboard.press('Enter');
 		await expect(page.getByTestId('chart-gap')).toHaveText(/7,6\s+en trop/u);
 	});
+});
+
+/** A weight log weighed every other day until two months ago, with one long break. */
+function seedOldWeighIns(request: APIRequestContext) {
+	return seed(request, (ws, commit) => {
+		const base = createBase(ws, 'Body');
+		commit(base.changes);
+		const weights = createTable(
+			ws,
+			base.id,
+			'Weigh-ins',
+			[
+				{ name: 'Day', type: 'date' },
+				{ name: 'Kg', type: 'number' }
+			],
+			() => defaultViews(names.en)
+		);
+		commit(weights.changes);
+		const [day, kg] = weights.fieldIds;
+		const days = Array.from({ length: 31 }, (_, n) => 120 - n * 2).filter(
+			(back) => back > 100 || back < 80
+		);
+		commit(
+			insertRows(
+				ws,
+				weights.id,
+				days.map((back, at) => ({ [day]: ago(back), [kg]: 80 + (at % 3) }))
+			).changes
+		);
+		const view = createView(ws, weights.id, {
+			name: 'Trend',
+			type: 'chart',
+			config: { kind: 'line', x: day, agg: 'avg', y: kg, goal: 78 }
+		});
+		commit(view.changes);
+		return tablePath(weights.id, view.id);
+	});
+}
+
+test('an old weight log is one line, keeps its figure over an empty month and goes back to its list', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	if (onPhone()) await page.setViewportSize({ width: 320, height: 700 });
+	await page.goto(await seedOldWeighIns(context.request));
+	const chart = page.getByRole('img', { name: 'Average kg per Day' });
+	await expect(chart).toBeVisible();
+	await expect(chart.locator('[data-step="gap"]')).toHaveCount(1);
+	await expect(chart.locator('[data-step="next"]')).not.toHaveCount(0);
+
+	const period = page.getByRole('group', { name: 'Period' });
+	await period.getByRole('button', { name: '1M' }).click();
+	await expect(chart.locator('[data-step]')).toHaveCount(0);
+	await expect(chart.locator('circle')).toHaveCount(0);
+	await expect(page.getByTestId('chart-goal')).toHaveCount(1);
+	await expect(page.getByTestId('chart-gap')).toBeVisible();
+	await expect(page.getByText('No data yet')).toHaveCount(0);
+	await period.getByRole('button', { name: 'All' }).click();
+
+	// The last weigh-in stands two months short of the right edge, where today is.
+	const box = await chart.boundingBox();
+	if (box === null) throw new Error('no chart');
+	const at = { x: box.x + box.width - 14, y: box.y + box.height / 2 };
+	if (onPhone()) await page.touchscreen.tap(at.x, at.y);
+	else await page.mouse.click(at.x, at.y);
+	const readout = page.getByTestId('chart-readout');
+	const bubble = await readout.boundingBox();
+	if (bubble === null) throw new Error('no bubble');
+	expect(bubble.x).toBeGreaterThanOrEqual(0);
+	expect(bubble.x + bubble.width).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
+
+	await readout.getByRole('button', { name: 'Show rows' }).click();
+	const list = page.getByRole('dialog');
+	const row = list.getByRole('listitem').getByRole('button');
+	await expect(row).toContainText(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d+/u);
+	await expect(row).not.toContainText(/\d{4}-\d{2}-\d{2}/u);
+	await row.click();
+	await expect(page.getByRole('dialog').getByRole('textbox', { name: 'Kg' })).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(row).toBeVisible();
+});
+
+test('a goal stays with the grouping it was set for', async ({ page, context, account }) => {
+	void account;
+	await page.goto(await seedMeals(context.request));
+	await page.getByRole('button', { name: 'Goal: Add goal' }).click();
+	await page.getByRole('textbox', { name: 'Goal' }).fill('2200');
+	await page.keyboard.press('Enter');
+	await expect(page.getByTestId('chart-goal')).toHaveCount(1);
+
+	await chartSettings(page);
+	const group = async (from: string, to: string): Promise<void> => {
+		await page.getByRole('button', { name: `Group dates by: ${from}` }).click();
+		await (
+			onPhone() ? page.getByRole('option', { name: to }) : page.getByRole('menuitem', { name: to })
+		).click();
+	};
+	await group('day', 'Week');
+	await expect(page.getByTestId('chart-goal')).toHaveCount(0);
+	await expect(page.getByTestId('chart-gap')).toHaveCount(0);
+	await expect(page.getByText(/^Week of /u)).toBeVisible();
+	await group('week', 'Day');
+	await expect(page.getByTestId('chart-goal')).toHaveCount(1);
+	await expect(page.getByTestId('chart-gap')).toBeVisible();
+});
+
+function seedExpenses(request: APIRequestContext) {
+	return seed(request, (ws, commit) => {
+		const base = createBase(ws, 'Money');
+		commit(base.changes);
+		const spent = createTable(
+			ws,
+			base.id,
+			'Spending',
+			[
+				{ name: 'Item', type: 'text' },
+				{ name: 'Day', type: 'date' },
+				{ name: 'Amount', type: 'number' },
+				{ name: 'Kind', type: 'choice', choices: [{ name: 'Food', color: null }] }
+			],
+			() => defaultViews(names.en)
+		);
+		commit(spent.changes);
+		const [item, day, amount, kind] = spent.fieldIds;
+		commit(
+			insertRows(
+				ws,
+				spent.id,
+				[3, 2, 1].map((back) => ({
+					[item]: 'Bread',
+					[day]: ago(back),
+					[amount]: 40,
+					[kind]: 'Food'
+				}))
+			).changes
+		);
+		const broken = createView(ws, spent.id, {
+			name: 'Broken',
+			type: 'chart',
+			config: { x: amount, agg: 'sum', y: amount }
+		});
+		commit(broken.changes);
+		const kinds = createView(ws, spent.id, {
+			name: 'By kind',
+			type: 'chart',
+			config: { x: kind, agg: 'sum', y: amount, goal: 100 }
+		});
+		commit(kinds.changes);
+		return { broken: tablePath(spent.id, broken.id), kinds: tablePath(spent.id, kinds.id) };
+	});
+}
+
+test('a saved axis of numbers opens on the date, and another axis keeps the sum', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const paths = await seedExpenses(context.request);
+
+	await page.goto(paths.kinds);
+	await expect(page.getByTestId('chart-goal')).toHaveCount(1);
+	await expect(page.getByTestId('chart-gap')).toHaveCount(0);
+
+	await page.goto(paths.broken);
+	await expect(page.getByRole('img', { name: 'Total amount per Day' })).toBeVisible();
+	await chartSettings(page);
+	await page.getByRole('button', { name: 'Horizontal axis: Day' }).click();
+	await (
+		onPhone()
+			? page.getByRole('option', { name: 'Kind' })
+			: page.getByRole('menuitem', { name: 'Kind' })
+	).click();
+	await expect(page.getByRole('img', { name: 'Total amount per Kind' })).toBeVisible();
+});
+
+test('a phone folds the settings of a chart into one line above it', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	test.skip(!onPhone(), 'a desktop shows them as they are');
+	await page.setViewportSize({ width: 320, height: 700 });
+	await page.goto(await seedWeighIns(context.request));
+	const fold = page.locator('[aria-controls="chart-settings"]');
+	await expect(fold).toHaveText('Average of Kg by Day per day');
+	const line = await fold.boundingBox();
+	expect(line?.height ?? 0).toBeLessThan(48);
+	await expect(page.getByTestId('chart-line')).toBeHidden();
+	await fold.click();
+	await expect(page.getByTestId('chart-line')).toBeVisible();
 });

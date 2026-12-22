@@ -9,6 +9,7 @@ import {
 	insertRows
 } from '../../src/lib/core/actions.ts';
 import {
+	chartSettings,
 	allTables,
 	cell,
 	columnMenu,
@@ -697,6 +698,7 @@ test.describe('fields and views', () => {
 		await expect(page.getByRole('heading', { level: 2 })).toHaveCount(0);
 
 		await page.goto(tablePath(table, chart));
+		await chartSettings(page);
 		await expect(page.getByRole('button', { name: 'Horizontal axis: Date' })).toBeVisible();
 	});
 

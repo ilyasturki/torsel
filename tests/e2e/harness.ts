@@ -163,6 +163,12 @@ export async function newView(
 	}
 }
 
+/** A phone folds a chart's settings into one line: opens it. */
+export async function chartSettings(page: Page): Promise<void> {
+	if (base.info().project.name !== 'phone') return;
+	await page.locator('[aria-controls="chart-settings"][aria-expanded="false"]').click();
+}
+
 /** An item of an anchored menu from `sm` up, a sheet's button on a phone. */
 export const menuItem = (page: Page, item: string): Locator =>
 	page

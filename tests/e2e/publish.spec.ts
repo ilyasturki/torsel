@@ -208,6 +208,52 @@ test('a published chart sends its figures, never its rows', async ({ page, brows
 	expect(errors).toEqual([]);
 });
 
+test('a published chart shows its goal and its change', async ({ page, browser, account }) => {
+	void account;
+	const ago = (days: number): string =>
+		new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+	const path = await seed(page.request, (ws, commit) => {
+		const base = createBase(ws, 'Food');
+		commit(base.changes);
+		const meals = createTable(
+			ws,
+			base.id,
+			'Meals',
+			[
+				{ name: 'Day', type: 'date' },
+				{ name: 'Kcal', type: 'number' }
+			],
+			() => []
+		);
+		commit(meals.changes);
+		const [day, kcal] = meals.fieldIds;
+		commit(
+			insertRows(ws, meals.id, [
+				{ [day]: ago(14), [kcal]: 700 },
+				{ [day]: ago(7), [kcal]: 800 },
+				{ [day]: ago(0), [kcal]: 900 }
+			]).changes
+		);
+		const view = createView(ws, meals.id, {
+			name: 'Weeks',
+			type: 'chart',
+			config: { x: day, agg: 'sum', y: kcal, bucket: 'week', goal: 2200 }
+		});
+		commit(view.changes);
+		return tablePath(meals.id, view.id);
+	});
+	await page.goto(path);
+	const link = await publish(page);
+
+	const errors: string[] = [];
+	const guest = await visitor(browser, errors);
+	await guest.page.goto(link);
+	await expect(guest.page.getByText('Goal 2200')).toBeVisible();
+	await expect(guest.page.getByTestId('chart-change')).toContainText('last week');
+	await guest.context.close();
+	expect(errors).toEqual([]);
+});
+
 test('a published list shows its covers, and no image it doesn’t show', async ({
 	page,
 	browser,
