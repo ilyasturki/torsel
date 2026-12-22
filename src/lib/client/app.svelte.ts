@@ -94,6 +94,7 @@ class TorselApp {
 	public version = $state(0);
 	public ready = $state(false);
 	public pending = $state(0);
+	public rowsAdded = $state(0);
 	public history = $state.raw<Group[]>([]);
 	public undone = $state.raw<Group[]>([]);
 	public saveFailed = $state(false);
@@ -452,10 +453,14 @@ class TorselApp {
 		by: Group['by'] = 'user',
 		action?: { thread: string; id: string }
 	): Group | null {
+		const adds =
+			by === 'user' &&
+			changes.some((change) => change.kind === 'row' && this.ws.get(change.id) === undefined);
 		const { inverse } = this.stamp(changes);
 		if (inverse.length === 0) {
 			return null;
 		}
+		if (adds) this.rowsAdded += 1;
 
 		const group: Group = {
 			id: (this.seq += 1),

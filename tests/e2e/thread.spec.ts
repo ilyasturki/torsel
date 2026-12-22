@@ -4,6 +4,7 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test';
 
 import { createBase, createTable, defaultViews, insertRows } from '../../src/lib/core/actions.ts';
 import {
+	cell,
 	expect,
 	mint,
 	openAsk as tapAsk,
@@ -293,6 +294,59 @@ test('the request says what is on screen, and the assistant can open what it mad
 	await ask(page, `${key} anything here`);
 	await expect(thread(page).getByText('Settings it is.')).toBeVisible();
 	expect(await lastTold(context.request, key)).toContain('Screen: the settings page');
+});
+
+test('a screen the assistant opens on a phone keeps its last sentence at the foot', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const { table } = await seedLifts(context.request);
+	const key = await script(context.request, [
+		{
+			blocks: [
+				{
+					type: 'tool',
+					id: 'toolu_table',
+					name: 'create_table',
+					input: { name: 'Movies', fields: [{ name: 'Title', type: 'text' }] }
+				}
+			]
+		},
+		{ blocks: [{ type: 'tool', id: 'toolu_open', name: 'open', input: { table: 'Movies' } }] },
+		{ blocks: [{ type: 'text', text: 'Your **Movies** table is ready. Add a film below.' }] },
+		{ blocks: [{ type: 'tool', id: 'toolu_back', name: 'open', input: { table: 'Lifts' } }] },
+		{ blocks: [{ type: 'text', text: 'Here are your lifts.' }] }
+	]);
+	await page.goto(tablePath(table));
+	await ask(page, `${key} a table for movies`);
+	await expect(page.getByRole('heading', { name: 'Movies' })).toBeVisible();
+	const bar = page.getByTestId('answer-bar');
+	if (!isPhone()) {
+		await expect(thread(page).getByText('Add a film below.')).toBeVisible();
+		await expect(bar).toHaveCount(0);
+		return;
+	}
+	await expect(panel(page)).toBeHidden();
+	await expect(bar).toContainText('Add a film below.');
+	await expect(bar).not.toContainText('table is ready');
+
+	await bar.getByRole('button', { name: /Add a film below/u }).click();
+	await expect(thread(page).getByText('table is ready')).toBeVisible();
+	await panel(page).getByRole('button', { name: 'Close' }).click();
+	await expect(bar).toBeVisible();
+
+	await page.getByRole('banner').getByRole('button', { name: 'New row' }).click();
+	await page.getByRole('gridcell').getByRole('textbox').fill('Alien');
+	await page.getByRole('gridcell').getByRole('textbox').press('Enter');
+	await expect(cell(page, 'Alien')).toBeVisible();
+	await expect(bar).toHaveCount(0);
+
+	await ask(page, `${key} show my lifts`);
+	await expect(bar).toContainText('Here are your lifts.');
+	await bar.getByRole('button', { name: 'Dismiss' }).click();
+	await expect(bar).toHaveCount(0);
 });
 
 test('past conversations list by title and date, rename, delete, and reopen where they were', async ({

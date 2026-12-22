@@ -55,7 +55,9 @@ export const assistant = $state({
 	// The request offered after the last reply, until the next message or thread.
 	followUp: '',
 	// Bumped each time the assistant shows the person another screen.
-	moved: 0
+	moved: 0,
+	// A phone screen it opened covers the conversation: which one, and how many rows the person had added.
+	answer: null as { thread: string | null; rows: number } | null
 });
 
 export const offer = $state({ key: '', list: [] as Suggestion[] });

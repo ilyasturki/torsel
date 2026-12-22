@@ -27,7 +27,8 @@ import {
 	mentionsIn,
 	fitTitle,
 	titleOf,
-	toItems
+	toItems,
+	lastSentence
 } from './thread.ts';
 
 function action(id: string, turn = 1): ThreadAction {
@@ -43,6 +44,19 @@ const prompt: ThreadRow = {
 	],
 	meta: { prompt: 'how much', where: 'On Lifts, Grid' }
 };
+
+describe('lastSentence', () => {
+	it('keeps the closing sentence of the last line, without Markdown', () => {
+		expect(lastSentence('Done. Your **Calories** table is open.\n\nLog a meal [here](/app).')).toBe(
+			'Log a meal here.'
+		);
+		expect(lastSentence('C’est prêt. Ajoute ton premier repas en bas\u00a0!\n')).toBe(
+			'Ajoute ton premier repas en bas\u00a0!'
+		);
+		expect(lastSentence('Two fields:\n- Name\n- kcal')).toBe('kcal');
+		expect(lastSentence('')).toBe('');
+	});
+});
 
 describe('toItems', () => {
 	it('shows the person what they typed, never the context note', () => {

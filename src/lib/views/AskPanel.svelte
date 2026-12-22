@@ -270,6 +270,9 @@
 	$effect(() => {
 		if (assistant.moved !== moved) {
 			moved = assistant.moved;
+			if (open && !roomy.current) {
+				assistant.answer = { thread: assistant.id, rows: app.rowsAdded };
+			}
 			closeOnPhone();
 		}
 	});

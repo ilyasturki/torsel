@@ -45,6 +45,7 @@
 	import MenuItem from '#lib/ui/MenuItem.svelte';
 	import { focus, secondary } from '#lib/ui/styles.ts';
 	import Tooltip from '#lib/ui/Tooltip.svelte';
+	import AnswerBar from '#lib/views/AnswerBar.svelte';
 	import AskPanel from '#lib/views/AskPanel.svelte';
 	import HomeMenu from '#lib/views/HomeMenu.svelte';
 	import LogSheet from '#lib/views/LogSheet.svelte';
@@ -218,6 +219,14 @@
 	const heading = $derived(table?.name ?? (onSettings ? words.settings : words.tables));
 
 	let asking = $state(false);
+	const answering = $derived(
+		!roomy.current &&
+			!asking &&
+			!!me.account &&
+			assistant.answer !== null &&
+			assistant.answer.thread === assistant.id &&
+			assistant.answer.rows === app.rowsAdded
+	);
 	let menuOpen = $state(false);
 	let menuAnchor = $state<HTMLElement | null>(null);
 	let viewSettings = $state(false);
@@ -476,7 +485,11 @@
 			{#if !roomy.current}<SyncStatus part="problem" />{/if}
 		</header>
 
-		<div class="relative flex min-h-0 flex-1 px-gutter pt-3 pb-5 max-sm:p-0 max-sm:pb-safe">
+		<div
+			class="relative flex min-h-0 flex-1 px-gutter pt-3 pb-5 max-sm:p-0 {answering
+				? ''
+				: 'max-sm:pb-safe'}"
+		>
 			<main
 				class="isolate min-w-0 flex-1 overflow-auto rounded-panel bg-raised transition-[margin] motion-slow max-sm:rounded-none {asking
 					? 'lg:mr-ask-clear'
@@ -488,6 +501,12 @@
 				<AskPanel bind:open={asking} table={table ?? null} view={view ?? null} />
 			{/if}
 		</div>
+
+		{#if answering}
+			<div class="max-sm:pb-safe">
+				<AnswerBar onopen={() => (asking = true)} />
+			</div>
+		{/if}
 
 		<Toast />
 	</div>

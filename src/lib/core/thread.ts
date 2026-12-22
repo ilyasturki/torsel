@@ -174,6 +174,20 @@ export function droppedSeqs(rows: ThreadRow[]): (seq: number) => boolean {
 	return (seq) => ranges.some(({ from, to }) => seq >= from && seq <= to);
 }
 
+/** The closing sentence of a reply, without its Markdown. */
+export function lastSentence(text: string): string {
+	const line = text
+		.replace(/\[([^\]]*)\]\([^)]*\)/gu, '$1')
+		.replace(/^\s*(?:#{1,6}|>|[-*+]|\d+[.)])\s+/gmu, '')
+		.replace(/[*`]+|__/gu, '')
+		.split('\n')
+		.findLast((part) => part.trim() !== '');
+	const sentences = [
+		...new Intl.Segmenter(undefined, { granularity: 'sentence' }).segment(line ?? '')
+	];
+	return sentences.at(-1)?.segment.trim() ?? '';
+}
+
 /**
  * One rendering for a loaded thread and a streaming one: both are the same rows. Reads and failed
  * calls stay out of it; a write shows as its change.

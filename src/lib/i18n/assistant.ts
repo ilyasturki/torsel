@@ -14,6 +14,8 @@ const en = {
 	undoAll: 'Undo all',
 	redoAll: 'Redo all',
 	working: 'Working…',
+	reopen: 'Open the conversation',
+	hideAnswer: 'Dismiss',
 	// What the assistant is doing, by the tool it calls.
 	steps: {
 		list_bases: 'Reading your bases…',
@@ -165,6 +167,8 @@ const fr: typeof en = {
 	undoAll: 'Tout annuler',
 	redoAll: 'Tout rétablir',
 	working: 'En cours…',
+	reopen: 'Rouvrir la conversation',
+	hideAnswer: 'Masquer',
 	steps: {
 		list_bases: 'Lecture de tes bases…',
 		describe_base: 'Lecture du schéma…',
