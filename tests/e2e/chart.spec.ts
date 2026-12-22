@@ -528,3 +528,30 @@ test('a phone folds the settings of a chart into one line above it', async ({
 	await fold.click();
 	await expect(page.getByTestId('chart-line')).toBeVisible();
 });
+
+test('a goal is set on a chart that has no row yet', async ({ page, context, account }) => {
+	void account;
+	const path = await seed(context.request, (ws, commit) => {
+		const base = createBase(ws, 'Food');
+		commit(base.changes);
+		const meals = createTable(
+			ws,
+			base.id,
+			'Meals',
+			[
+				{ name: 'Day', type: 'date' },
+				{ name: 'Kcal', type: 'number' }
+			],
+			() => defaultViews(names.en)
+		);
+		commit(meals.changes);
+		const view = createView(ws, meals.id, { name: 'Trend', type: 'chart', config: {} });
+		commit(view.changes);
+		return tablePath(meals.id, view.id);
+	});
+	await page.goto(path);
+	await page.getByRole('button', { name: 'Goal: Add goal' }).click();
+	await page.getByRole('textbox', { name: 'Goal' }).fill('2200');
+	await page.keyboard.press('Enter');
+	await expect(page.getByRole('button', { name: 'Goal: Goal 2200' })).toBeVisible();
+});

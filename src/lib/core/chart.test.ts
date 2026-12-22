@@ -137,6 +137,13 @@ describe('the first guess of a chart', () => {
 		expect(chartPatch(fields, goal, { goal: undefined }, rows).goalBy).toBeUndefined();
 	});
 
+	it('holds a goal set before the first row once rows arrive', () => {
+		const fields = [field('day', 'date'), field('kcal', 'number')];
+		const goal = chartPatch(fields, {}, { goal: 2200 }, []);
+		const rows = ['01', '02'].map((day) => row({ day: `2026-11-${day}` }));
+		expect(chartSetup(fields, goal, rows).goal).toBe(2200);
+	});
+
 	it('counts by a choice when the table has no date', () => {
 		const fields = [field('title', 'text'), field('status', 'choice')];
 		expect(chartSetup(fields, {}, [])).toMatchObject({ x: 'status', agg: 'count' });

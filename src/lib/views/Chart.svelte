@@ -504,6 +504,17 @@
 	}
 </script>
 
+{#snippet goalControl()}
+	<ChartNumber
+		label={words.goal}
+		text={goalText}
+		value={goalEdit}
+		placeholder={words.goal}
+		read={readGoal}
+		onset={(goal) => setChart({ goal: goal ?? undefined })}
+	/>
+{/snippet}
+
 <div class="flex min-h-full flex-col gap-1 p-6 max-sm:p-4">
 	{#if fixed}
 		{#if data !== null}<span class="font-medium text-ink-3">{valueName}</span>{/if}
@@ -634,16 +645,11 @@
 					<span class="text-lg text-ink-3">{goalText}</span>
 				{/if}
 				{#if !fixed}
-					<ChartNumber
-						label={words.goal}
-						text={goalText}
-						value={goalEdit}
-						placeholder={words.goal}
-						read={readGoal}
-						onset={(goal) => setChart({ goal: goal ?? undefined })}
-					/>
+					{@render goalControl()}
 				{/if}
 			</div>
+		{:else if !fixed && byDate}
+			<div class="mt-1">{@render goalControl()}</div>
 		{/if}
 		<p class="text-ink-2 {delta === null ? 'mb-3' : ''}">
 			{[

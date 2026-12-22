@@ -349,8 +349,9 @@ export function chartPatch(
 		next.y ??= before.y;
 	}
 	if ('goal' in patch) {
+		// With no row the axis is not guessed yet, so a goal holds for whatever the first one brings.
 		next.goalBy =
-			patch.goal === undefined
+			patch.goal === undefined || rows.length === 0
 				? undefined
 				: groupingOf(fields, chartSetup(fields, { ...next, goal: undefined }, rows));
 	} else if (config.goal !== undefined && config.goalBy === undefined) {
