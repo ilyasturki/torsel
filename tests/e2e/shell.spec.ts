@@ -344,6 +344,28 @@ test('a sheet and the assistant keep room under their buttons', async ({
 	).toBeGreaterThan(0);
 });
 
+test('a table still on its way offers no home button to tap', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const { lifts } = await seedTwoTables(context.request);
+	const answer = Promise.withResolvers<void>();
+	await page.route('**/api/sync', async (route) => {
+		await answer.promise;
+		await route.continue();
+	});
+	await page.goto(tablePath(lifts));
+	const more = page.getByRole('button', { name: 'More' });
+
+	await expect(page.getByRole('link', { name: 'All tables' })).toBeVisible();
+	await expect(more).toBeHidden();
+	answer.resolve();
+	await expect(more).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Lifts' })).toBeVisible();
+});
+
 test('the table menu renames the table, opens view settings and adds a view', async ({
 	page,
 	context,

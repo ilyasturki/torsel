@@ -24,7 +24,7 @@
 		shell,
 		startTable
 	} from '#lib/client/shell.svelte.ts';
-	import { followOtherTabs, sendOnLeaving, sync } from '#lib/client/sync.svelte.ts';
+	import { caughtUp, followOtherTabs, sendOnLeaving, sync } from '#lib/client/sync.svelte.ts';
 	import { redoChange, showToast, undoChange } from '#lib/client/toast.svelte.ts';
 	import { lastLogged } from '#lib/core/figure.ts';
 	import { common } from '#lib/i18n/common.ts';
@@ -120,6 +120,11 @@
 		void app.version;
 		return tableId === null ? undefined : app.ws.table(tableId);
 	});
+
+	// The home's buttons on a table's address would take a tap, then go when the table lands.
+	const arriving = $derived(
+		page.params.table !== undefined && table === undefined && !(app.ready && caughtUp())
+	);
 
 	const views = $derived.by(() => {
 		void app.version;
@@ -328,7 +333,9 @@
 						</a>
 					{/snippet}
 				</Tooltip>
-				<div class="flex min-w-0 shrink items-center gap-2 lg:shrink-0">
+				<div
+					class="flex min-w-0 shrink items-center gap-2 lg:shrink-0 {arriving ? 'invisible' : ''}"
+				>
 					{#if table !== undefined}
 						<TableTitle {table} rows={rowCount} />
 						<span class="shrink-0 text-ink-3 max-lg:sr-only">{words.rowCount(rowCount)}</span>
@@ -368,7 +375,7 @@
 					</div>
 				{/if}
 				<SyncStatus part={roomy.current ? 'all' : 'state'} />
-				<div class="ml-auto flex shrink-0 items-center gap-1">
+				<div class="ml-auto flex shrink-0 items-center gap-1 {arriving ? 'invisible' : ''}">
 					{#if table !== undefined}
 						{#if view !== undefined && view.type !== 'entry'}
 							<div class="flex items-center gap-1 max-sm:hidden">
