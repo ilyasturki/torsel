@@ -1,8 +1,10 @@
 <script lang="ts">
 	import { app } from '#lib/client/app.svelte.ts';
 	import { formatValue } from '#lib/client/format.ts';
+	import { pastNames } from '#lib/client/lookup.svelte.ts';
 	import { updateRecord } from '#lib/core/actions.ts';
 	import type { ImageRef } from '#lib/core/images.ts';
+	import type { Found } from '#lib/core/lookup.ts';
 	import type { FieldDef, Value } from '#lib/core/model.ts';
 	import { isContact, isNumeric } from '#lib/core/model.ts';
 	import { isAddress, ratingScale } from '#lib/core/values.ts';
@@ -24,19 +26,23 @@
 	import DurationInput from './DurationInput.svelte';
 	import ImageInput from './ImageInput.svelte';
 	import { insertStamp } from './stamp.ts';
+	import Suggest from './Suggest.svelte';
 
 	let {
 		field,
 		value = $bindable(),
 		computed = null,
 		id,
-		onimages
+		onimages,
+		onfound
 	}: {
 		field: FieldDef;
 		value?: Value;
 		computed?: Value;
 		id?: string;
 		onimages?: (added: ImageRef[], shown: boolean) => void;
+		/** Given where a picked outside suggestion fills the row; without it the box suggests nothing. */
+		onfound?: (found: Found) => void;
 	} = $props();
 
 	const targets = $derived.by(() => {
@@ -53,6 +59,14 @@
 	function type(input: HTMLInputElement | HTMLTextAreaElement): void {
 		value = typedIn(input, typeof value === 'string' ? value : '') || null;
 	}
+
+	const choices = $derived.by(() => {
+		const named = (Array.isArray(value) ? value : [value]).filter(
+			(name) => typeof name === 'string' && name !== ''
+		) as string[];
+		const unknown = named.filter((name) => !field.choices.some((choice) => choice.name === name));
+		return [...field.choices, ...unknown.map((name) => ({ name, color: null }))];
+	});
 
 	function addChoice(name: string): void {
 		app.apply(
@@ -83,7 +97,7 @@
 		{id}
 		options={[
 			{ value: '', label: '' },
-			...field.choices.map((choice) => ({
+			...choices.map((choice) => ({
 				value: choice.name,
 				label: choice.name,
 				color: choice.color ?? null
@@ -97,7 +111,7 @@
 	<ChipPicker
 		{id}
 		label={field.name}
-		options={field.choices}
+		options={choices}
 		value={Array.isArray(value) ? value.filter((name) => typeof name === 'string') : []}
 		onchange={(names) => (value = names.length === 0 ? null : names)}
 		oncreate={addChoice}
@@ -145,6 +159,22 @@
 		field={{ ...field, type: field.type as 'url' | 'email' | 'phone' }}
 		bind:value
 		placeholder={field.name}
+	/>
+{:else if field.lookup !== null && onfound !== undefined}
+	{@const text = typeof value === 'string' ? value : ''}
+	<Suggest
+		{id}
+		{field}
+		label={field.name}
+		placeholder={field.name}
+		{text}
+		sources={pastNames(field, text)}
+		oninput={(_, box) => type(box)}
+		onpick={({ key, found }) => {
+			value = found?.title ?? key;
+			if (found !== undefined) onfound(found);
+		}}
+		onkeydown={(event) => insertStamp(event, field)}
 	/>
 {:else}
 	<div class="flex min-w-0 items-center gap-1">

@@ -2,6 +2,30 @@ import { area } from './runtime.ts';
 
 const en = {
 	providers: { places: 'Places', foods: 'Foods', books: 'Books', films: 'Films' },
+	suggestions: 'Suggestions',
+	none: 'None',
+	near: 'Near',
+	notFilled: 'Not filled',
+	newField: 'New field',
+	/** Also the name a new field takes. */
+	outputs: {
+		address: 'Address',
+		city: 'City',
+		cuisine: 'Cuisine',
+		website: 'Website',
+		kcal: 'kcal / 100 g',
+		protein: 'Protein / 100 g',
+		serving: 'Serving (g)',
+		brand: 'Brand',
+		barcode: 'Barcode',
+		author: 'Author',
+		year: 'Year',
+		pages: 'Pages',
+		isbn: 'ISBN',
+		director: 'Director',
+		genres: 'Genres',
+		minutes: 'Minutes'
+	},
 	perHundred: (kcal: string) => `${kcal} kcal / 100 g`,
 	badRequest: 'Bad request',
 	/** What each source's licence asks to be shown with its suggestions. */
@@ -60,6 +84,29 @@ const en = {
 
 const fr: typeof en = {
 	providers: { places: 'Lieux', foods: 'Aliments', books: 'Livres', films: 'Films' },
+	suggestions: 'Suggestions',
+	none: 'Aucune',
+	near: 'Près de',
+	notFilled: 'Ne pas remplir',
+	newField: 'Nouveau champ',
+	outputs: {
+		address: 'Adresse',
+		city: 'Ville',
+		cuisine: 'Cuisine',
+		website: 'Site web',
+		kcal: 'kcal / 100 g',
+		protein: 'Protéines / 100 g',
+		serving: 'Portion (g)',
+		brand: 'Marque',
+		barcode: 'Code-barres',
+		author: 'Auteur',
+		year: 'Année',
+		pages: 'Pages',
+		isbn: 'ISBN',
+		director: 'Réalisation',
+		genres: 'Genres',
+		minutes: 'Minutes'
+	},
 	perHundred: (kcal) => `${kcal} kcal / 100 g`,
 	badRequest: 'Requête invalide',
 	credits: {

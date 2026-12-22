@@ -1,0 +1,290 @@
+import type { APIRequestContext, Locator, Page } from '@playwright/test';
+
+import {
+	createBase,
+	createTable,
+	createView,
+	defaultViews,
+	insertRows,
+	updateRecord
+} from '../../src/lib/core/actions.ts';
+import type { Value } from '../../src/lib/core/model.ts';
+import names from '../../src/lib/i18n/names.ts';
+import { expect, pick, seed, tablePath, test, toastButton, undo } from './harness.ts';
+
+const onPhone = (): boolean => test.info().project.name === 'phone';
+const press = (target: Locator): Promise<void> => (onPhone() ? target.tap() : target.click());
+
+const CREDIT = '© OpenStreetMap contributors';
+
+/** The two lookup routes, answered without any provider. */
+async function fakeProvider(page: Page): Promise<void> {
+	await page.route('**/api/lookup**', (route) => {
+		const url = new URL(route.request().url());
+		if (url.pathname.endsWith('/item')) {
+			return route.fulfill({
+				json: {
+					item: {
+						title: 'Chez Nouveau',
+						values: {
+							address: '4 rue Neuve',
+							city: 'Lille',
+							cuisine: 'Italian',
+							website: 'https://example.com'
+						}
+					},
+					attribution: [CREDIT]
+				}
+			});
+		}
+		const area = url.searchParams.get('scope') === 'area';
+		return route.fulfill({
+			json: {
+				items: area
+					? [{ id: 'a1', title: 'Montmartre', subtitle: 'Paris', near: '48.886,2.343' }]
+					: [{ id: 'p1', title: 'Chez Nouveau', subtitle: '4 rue Neuve, Lille' }],
+				attribution: [CREDIT]
+			}
+		});
+	});
+}
+
+type Seeded = { path: string; entry: string };
+
+function seedPlaces(request: APIRequestContext, set = true): Promise<Seeded> {
+	return seed(request, (ws, commit) => {
+		const base = createBase(ws, 'Outings');
+		commit(base.changes);
+		const table = createTable(
+			ws,
+			base.id,
+			'Restaurants',
+			[
+				{ name: 'Name', type: 'text' },
+				{ name: 'Address', type: 'text' },
+				{ name: 'City', type: 'text' },
+				{ name: 'Cuisine', type: 'choice', choices: [] }
+			],
+			() => defaultViews(names.en)
+		);
+		commit(table.changes);
+		const [name, address, city, cuisine] = table.fieldIds;
+		if (set) {
+			const lookup = { provider: 'places', near: null, map: { address, city, cuisine } };
+			commit(updateRecord(ws, name, { lookup: lookup as unknown as Value }));
+		}
+		commit(
+			insertRows(ws, table.id, [{ [name]: 'Chez Ancien', [address]: '1 rue Vieille' }]).changes
+		);
+		const view = createView(ws, table.id, {
+			name: 'Add',
+			type: 'entry',
+			config: { fields: [name, address, city] }
+		});
+		commit(view.changes);
+		return { path: tablePath(table.id), entry: tablePath(table.id, view.id) };
+	});
+}
+
+const list = (page: Page): Locator => page.getByRole('listbox', { name: 'Name' });
+const outside = (page: Page): Locator => page.getByRole('option', { name: /^Chez Nouveau/u });
+const cell = (page: Page, row: number, column: number): Locator =>
+	page.locator(`[role=gridcell][id$="-${row}-${column}"]`);
+const gridText = (page: Page, name: string): Locator =>
+	page.getByRole('gridcell', { name, exact: true });
+
+async function editCell(page: Page, target: Locator): Promise<Locator> {
+	if (onPhone()) {
+		await target.tap();
+		await target.tap();
+	} else {
+		await target.dblclick();
+	}
+	return page.getByRole('combobox', { name: 'Name' });
+}
+
+test('the entry form offers outside names under past ones; one pick fills, one undo takes back', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const { entry } = await seedPlaces(context.request);
+	await fakeProvider(page);
+	await page.goto(entry);
+	const name = page.getByRole('combobox', { name: 'Name' });
+
+	await name.pressSequentially('Chez');
+	await expect(outside(page)).toBeVisible();
+	await expect(list(page).getByRole('option')).toHaveText([
+		/^Chez Ancien/u,
+		/Chez Nouveau.*4 rue Neuve/u
+	]);
+	await expect(page.getByText(CREDIT)).toBeVisible();
+	await name.press('Escape');
+	await expect(list(page)).toBeHidden();
+	await name.press('Enter');
+	await expect(name).toHaveValue('Chez');
+
+	await name.pressSequentially(' No');
+	await press(outside(page));
+	await expect(name).toHaveValue('Chez Nouveau');
+	await expect(
+		page
+			.getByRole('textbox', { name: 'Address' })
+			.or(page.getByRole('combobox', { name: 'Address' }))
+	).toHaveValue('4 rue Neuve');
+	await expect(page.getByTestId('entry-filled')).toContainText('Italian');
+	await press(page.getByRole('button', { name: 'Add', exact: true }));
+	await press(toastButton(page, 'Undo'));
+	await expect(page.getByText('Chez Nouveau')).toHaveCount(0);
+});
+
+test('a grid cell and the new row take a pick as one change', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const { path } = await seedPlaces(context.request);
+	await fakeProvider(page);
+	await page.goto(path);
+
+	const box = await editCell(page, gridText(page, 'Chez Ancien'));
+	await box.fill('Chez Ancie');
+	await expect(outside(page)).toBeVisible();
+	await box.press('Enter');
+	await expect(gridText(page, 'Chez Ancie')).toBeVisible();
+
+	const again = await editCell(page, gridText(page, 'Chez Ancie'));
+	await again.fill('Chez Nou');
+	await expect(outside(page)).toBeVisible();
+	await again.press('ArrowDown');
+	await expect(outside(page)).toHaveAttribute('aria-selected', 'true');
+	await again.press('Enter');
+	await expect(gridText(page, '4 rue Neuve')).toBeVisible();
+	await expect(gridText(page, 'Lille')).toBeVisible();
+	await expect(gridText(page, 'Italian')).toBeVisible();
+
+	if (onPhone()) await toastButton(page, 'Undo').tap();
+	else await undo(page);
+	await expect(gridText(page, 'Chez Ancie')).toBeVisible();
+	await expect(gridText(page, '1 rue Vieille')).toBeVisible();
+	await expect(gridText(page, 'Lille')).toHaveCount(0);
+
+	const added = await editCell(page, cell(page, 1, 0));
+	await added.fill('Chez N');
+	await press(outside(page));
+	await expect(gridText(page, 'Lille')).toBeVisible();
+	await expect(gridText(page, 'Chez Nouveau')).toBeVisible();
+	if (onPhone()) await toastButton(page, 'Undo').tap();
+	else await undo(page);
+	await expect(gridText(page, 'Chez Nouveau')).toHaveCount(0);
+	await expect(gridText(page, 'Lille')).toHaveCount(0);
+});
+
+test('the row dialog fills from a pick, and its undo stays undone', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const { path } = await seedPlaces(context.request);
+	await fakeProvider(page);
+	await page.goto(path);
+
+	await press(page.getByRole('button', { name: 'Open row' }).first());
+	const dialog = page
+		.getByRole('dialog', { name: 'Chez Ancien' })
+		.or(page.getByRole('dialog', { name: 'Chez Nouveau' }));
+	const name = dialog.getByRole('combobox', { name: 'Name' });
+	const address = dialog.getByRole('textbox', { name: 'Address' });
+	await name.fill('Chez Nou');
+	await press(outside(page));
+	await expect(address).toHaveValue('4 rue Neuve');
+	await expect(dialog.getByRole('textbox', { name: 'City' })).toHaveValue('Lille');
+	await press(toastButton(page, 'Undo'));
+	await expect(address).toHaveValue('1 rue Vieille');
+	await press(dialog.getByRole('button', { name: 'Close' }));
+	await expect(gridText(page, '1 rue Vieille')).toBeVisible();
+	await expect(gridText(page, 'Chez Ancien')).toBeVisible();
+	await expect(gridText(page, 'Lille')).toHaveCount(0);
+});
+
+test('without an answer there is no list, and the typed name saves', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const { entry } = await seedPlaces(context.request);
+	let asked = 0;
+	await page.route('**/api/lookup**', (route) => {
+		asked += 1;
+		return route.abort();
+	});
+	await page.goto(entry);
+	const name = page.getByRole('combobox', { name: 'Name' });
+	await name.pressSequentially('Somewhere');
+	await expect.poll(() => asked).toBeGreaterThan(0);
+	await expect(list(page)).toHaveCount(0);
+	await name.press('Enter');
+	await press(page.getByRole('button', { name: 'Add', exact: true }));
+	await expect(page.getByRole('status')).toContainText('Row added');
+});
+
+test('the list opens above a box with no room under it', async ({ page, context, account }) => {
+	test.skip(!onPhone(), 'a keyboard takes the room on a phone');
+	void account;
+	const { entry } = await seedPlaces(context.request);
+	await fakeProvider(page);
+	await page.goto(entry);
+	const name = page.getByRole('combobox', { name: 'Name' });
+	await expect(name).toBeVisible();
+	const at = await name.boundingBox();
+	await page.setViewportSize({
+		width: 390,
+		height: Math.ceil((at?.y ?? 0) + (at?.height ?? 0) + 20)
+	});
+	await name.pressSequentially('Chez');
+	await expect(outside(page)).toBeInViewport({ ratio: 1 });
+	await expect
+		.poll(async () => {
+			const box = await list(page).boundingBox();
+			const input = await name.boundingBox();
+			return box !== null && input !== null && box.y + box.height <= input.y;
+		})
+		.toBe(true);
+});
+
+test('a field’s settings turn suggestions on, guess the targets and keep a place to search near', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const { path } = await seedPlaces(context.request, false);
+	await fakeProvider(page);
+	await page.goto(path);
+
+	await press(page.getByRole('columnheader', { name: 'Name' }).getByRole('button'));
+	await press(
+		page
+			.getByRole('menuitem', { name: 'Edit field' })
+			.or(page.getByRole('dialog').getByRole('button', { name: 'Edit field' }))
+	);
+	const settings = page.getByTestId('lookup-settings');
+	await pick(settings.getByRole('combobox', { name: 'Suggestions' }), 'Places');
+	await expect(settings.getByRole('combobox', { name: 'Address' })).toHaveValue('Address');
+	await expect(settings.getByRole('combobox', { name: 'City' })).toHaveValue('City');
+	await expect(settings.getByRole('combobox', { name: 'Cuisine' })).toHaveValue('Cuisine');
+	await pick(settings.getByRole('combobox', { name: 'Website' }), 'New field');
+
+	const near = settings.getByRole('combobox', { name: 'Near' });
+	await near.fill('Montm');
+	await press(page.getByRole('option', { name: /^Montmartre/u }));
+	await expect(near).toHaveValue('Montmartre');
+
+	await press(page.getByRole('dialog').getByRole('button', { name: 'Close' }));
+	await expect(page.getByRole('columnheader', { name: 'Website' })).toBeVisible();
+});

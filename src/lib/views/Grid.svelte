@@ -19,6 +19,7 @@
 	} from '#lib/client/format.ts';
 	import { gridJump } from '#lib/client/grid.svelte.ts';
 	import { addImages, fetchLinks, fetchesLinks, linkedImages } from '#lib/client/images.svelte.ts';
+	import { Outside, fillRow, pastNames } from '#lib/client/lookup.svelte.ts';
 	import { clearSelection, selection } from '#lib/client/selection.svelte.ts';
 	import { shell } from '#lib/client/shell.svelte.ts';
 	import { applyWithUndo, showToast } from '#lib/client/toast.svelte.ts';
@@ -117,6 +118,8 @@
 	import GridRowMenu from './GridRowMenu.svelte';
 	import RowSheet from './RowSheet.svelte';
 	import { stampOf, stampText } from './stamp.ts';
+	import type { Suggestion } from './Suggest.svelte';
+	import SuggestList from './SuggestList.svelte';
 
 	let { tableId, view }: { tableId: string; view: ViewDef } = $props();
 
@@ -164,6 +167,54 @@
 	let drawer = $state<'date' | 'duration' | null>(null);
 	let drawerValue = $state<Value>(null);
 	let editorBox = $state<HTMLElement>();
+	const uid = $props.id();
+	const outside = new Outside();
+	// The list opens on typing: a cell merely opened shows its value and nothing under it.
+	let listOpen = $state(false);
+	let suggestions = $state<SuggestList>();
+	let activeSuggestion = $state<string>();
+
+	$effect(() => {
+		void editing;
+		untrack(() => {
+			listOpen = false;
+			outside.clear();
+		});
+	});
+
+	const named = $derived.by((): FieldDef | undefined => {
+		void app.version;
+		if (editing === null) return undefined;
+		const field = app.ws.field(editing.field);
+		return field?.type === 'text' && field.lookup !== null ? field : undefined;
+	});
+	const offered = $derived.by(() => {
+		if (named === undefined || !listOpen) return [];
+		const past = pastNames(named, draft);
+		return outside.source === null ? past : [...past, outside.source];
+	});
+
+	function pickName(field: FieldDef, option: Suggestion): void {
+		const target = editing;
+		if (target === null) return;
+		const found = option.found;
+		if (found === undefined) {
+			draft = option.key;
+			commitDraft();
+			return;
+		}
+		editing = null;
+		const last = app.history.at(-1);
+		const made = writeCell(target.row, field, found.title);
+		const group = app.history.at(-1) === last ? null : (app.history.at(-1) ?? null);
+		flushSync();
+		if (made !== null) selectPos(made, field.id);
+		if (!target.touch) table?.focus({ preventScroll: true });
+		const rowId = made ?? target.row;
+		if (rowId === BLANK) return;
+		const label = target.row === BLANK ? words.rowAdded : words.cellChanged(field.name);
+		void fillRow(group, label, rowId, field, found);
+	}
 
 	let rowOpen = $state(false);
 	let rowId = $state<string | null>(null);
@@ -1080,6 +1131,7 @@
 	}
 
 	function ondraftkeydown(event: KeyboardEvent): void {
+		if (suggestions?.onkeydown(event)) return;
 		const step = event.shiftKey ? -1 : 1;
 		const lines = editing !== null && app.ws.field(editing.field)?.type === 'longtext';
 		if (event.key === 'Enter' && lines && (event.shiftKey || event.altKey)) {
@@ -2136,8 +2188,18 @@
 						inputmode={numeric && field.type !== 'duration' ? 'decimal' : undefined}
 						enterkeyhint="done"
 						autocomplete="off"
+						role={named ? 'combobox' : undefined}
+						aria-autocomplete={named ? 'list' : undefined}
+						aria-expanded={named ? offered.length > 0 : undefined}
+						aria-controls={named ? `${uid}-suggestions` : undefined}
+						aria-activedescendant={activeSuggestion}
 						value={draft}
-						oninput={(event) => (draft = typedIn(event.currentTarget, draft))}
+						oninput={(event) => {
+							draft = typedIn(event.currentTarget, draft);
+							if (named === undefined) return;
+							listOpen = true;
+							outside.ask(named, draft);
+						}}
 						onkeydown={ondraftkeydown}
 						onblur={onfieldblur}
 					/>
@@ -2145,6 +2207,20 @@
 						<span class="shrink-0 pr-3 text-ink-3" aria-hidden="true">{marks.suffix}</span>
 					{/if}
 				</div>
+				{#if named && offered.length > 0 && editorBox}
+					{@const source = named}
+					<SuggestList
+						bind:this={suggestions}
+						bind:active={activeSuggestion}
+						anchor={editorBox}
+						sources={offered}
+						credit={outside.source === null ? '' : outside.credit}
+						label={source.name}
+						id="{uid}-suggestions"
+						onpick={(option) => pickName(source, option)}
+						onclose={() => (listOpen = false)}
+					/>
+				{/if}
 				{#if isDated(field.type) && editorBox}
 					{@const target = editing}
 					{@const typed = cellReader(app.ws)(field, draft)}

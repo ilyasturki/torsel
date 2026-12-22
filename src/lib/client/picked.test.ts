@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+
+import { createBase, createTable, defaultViews } from '../core/actions.ts';
+import { Hlc } from '../core/clock.ts';
+import type { LookupSpec } from '../core/lookup.ts';
+import type { Change } from '../core/model.ts';
+import { Workspace } from '../core/workspace.ts';
+import names from '../i18n/names.ts';
+import { choiceChanges, guessTargets, pickedValues } from './picked.ts';
+
+function table() {
+	const ws = new Workspace();
+	const hlc = new Hlc('test');
+	const commit = (changes: Change[]): void => {
+		for (const change of changes) ws.stamp(change, hlc.tick());
+	};
+	const base = createBase(ws, 'Carnet');
+	commit(base.changes);
+	const made = createTable(
+		ws,
+		base.id,
+		'Films',
+		[
+			{ name: 'Titre', type: 'text' },
+			{ name: 'Année de sortie', type: 'number' },
+			{ name: 'Réalisation', type: 'text' },
+			{ name: 'Genre', type: 'choice', choices: [{ name: 'Drame', color: 'blue' }] },
+			{ name: 'Durée', type: 'duration' }
+		],
+		() => defaultViews(names.fr)
+	);
+	commit(made.changes);
+	const [title, year, director, genre, length] = made.fieldIds;
+	return { ws, commit, title, year, director, genre, length };
+}
+
+describe('picking a suggestion', () => {
+	it('guesses the targets from names and types, one output a field', () => {
+		const { ws, title, year, director, genre } = table();
+		const fields = ws.fields(ws.field(title)!.table);
+
+		expect(guessTargets('films', fields, title)).toEqual({
+			year,
+			director,
+			genres: genre
+		});
+	});
+
+	it('writes the name and what it knows, leaving the rest alone', () => {
+		const t = table();
+		const lookup: LookupSpec = {
+			provider: 'films',
+			near: null,
+			map: { year: t.year, director: t.director, genres: t.genre, minutes: t.length }
+		};
+		const field = { ...t.ws.field(t.title)!, lookup };
+		const values = pickedValues(t.ws, field, {
+			title: 'Le Voyage',
+			values: { year: '2001', genres: 'Animation; drame', minutes: '125', director: '' }
+		});
+
+		expect(values).toEqual({ [t.title]: 'Le Voyage', [t.year]: 2001, [t.genre]: 'Animation' });
+	});
+
+	it('adds the choices the values name and the field lacks', () => {
+		const t = table();
+		t.commit(choiceChanges(t.ws, { [t.genre]: 'Animation' }));
+
+		expect(t.ws.field(t.genre)!.choices.map((choice) => choice.name)).toEqual([
+			'Drame',
+			'Animation'
+		]);
+		expect(choiceChanges(t.ws, { [t.genre]: 'drame' })).toEqual([]);
+	});
+});

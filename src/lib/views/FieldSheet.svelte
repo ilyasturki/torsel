@@ -43,6 +43,7 @@
 	import { typeLabel, typeOptions } from './field-types.ts';
 	import FillSettings from './FillSettings.svelte';
 	import FormulaInput from './FormulaInput.svelte';
+	import LookupSettings from './LookupSettings.svelte';
 
 	let {
 		open = $bindable(false),
@@ -634,6 +635,10 @@
 		<Field label={words.description}>
 			<Input bind:value={description} onblur={apply} />
 		</Field>
+
+		{#if existing !== undefined && existing.type === type && type === 'text'}
+			<LookupSettings field={existing} />
+		{/if}
 
 		{#if existing !== undefined && existing.type === type && canFill(type) && assistant.available === true && me.account}
 			<FillSettings field={existing} />

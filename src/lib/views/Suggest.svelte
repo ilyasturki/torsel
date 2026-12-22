@@ -1,5 +1,7 @@
 <script lang="ts" module>
-	export type Suggestion = { key: string; label: string; detail?: string };
+	import type { Found } from '#lib/core/lookup.ts';
+
+	export type Suggestion = { key: string; label: string; detail?: string; found?: Found };
 
 	/** Where a run of suggestions comes from, named over it. */
 	export type Source = { name: string; options: Suggestion[] };
@@ -8,114 +10,91 @@
 <script lang="ts">
 	import type { HTMLInputAttributes } from 'svelte/elements';
 
+	import { Outside } from '#lib/client/lookup.svelte.ts';
+	import type { FieldDef } from '#lib/core/model.ts';
 	import Input from '#lib/ui/Input.svelte';
-	import { popup } from '#lib/ui/styles.ts';
+
+	import SuggestList from './SuggestList.svelte';
 
 	let {
 		text,
 		sources,
+		field,
+		area = false,
 		label,
 		id,
 		oninput,
 		onpick,
+		onkeydown,
 		...rest
-	}: Omit<HTMLInputAttributes, 'oninput'> & {
+	}: Omit<HTMLInputAttributes, 'oninput' | 'onkeydown'> & {
 		text: string;
 		sources: Source[];
+		/** The text field typed into: its `lookup` adds outside suggestions under the others. */
+		field: FieldDef;
+		area?: boolean;
 		label: string;
-		oninput: (text: string) => void;
-		onpick: (option: Suggestion, source: string) => void;
+		oninput: (text: string, box: HTMLInputElement) => void;
+		onpick: (option: Suggestion) => void;
+		onkeydown?: (event: KeyboardEvent) => void;
 	} = $props();
 
 	const uid = $props.id();
+	const outside = new Outside();
 
 	let open = $state(false);
-	let at = $state(-1);
+	let box = $state<HTMLInputElement>();
+	let list = $state<SuggestList>();
+	let active = $state<string>();
 
-	const flat = $derived(
-		sources.flatMap((source) => source.options.map((option) => ({ option, source: source.name })))
-	);
-	const shown = $derived(open && flat.length > 0);
+	const all = $derived(outside.source === null ? sources : [...sources, outside.source]);
+	const shown = $derived(open && all.length > 0);
 
-	function pick(index: number): void {
-		const found = flat[index];
-		if (found === undefined) return;
+	function close(): void {
 		open = false;
-		at = -1;
-		onpick(found.option, found.source);
+		outside.clear();
 	}
 
-	function onkeydown(event: KeyboardEvent): void {
-		if (!shown || event.isComposing) return;
-		if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-			event.preventDefault();
-			const by = event.key === 'ArrowDown' ? 1 : -1;
-			at = Math.max(-1, Math.min(flat.length - 1, at + by));
-		} else if (event.key === 'Enter' && at >= 0) {
-			event.preventDefault();
-			pick(at);
-		} else if (event.key === 'Escape') {
-			event.preventDefault();
-			event.stopPropagation();
-			open = false;
-		}
-	}
+	$effect(() => () => outside.clear());
 </script>
 
-<div class="relative min-w-0">
+<div class="min-w-0">
 	<Input
 		{...rest}
+		bind:ref={box}
 		{id}
 		role="combobox"
 		aria-label={label}
 		aria-autocomplete="list"
 		aria-expanded={shown}
 		aria-controls="{uid}-list"
-		aria-activedescendant={shown && at >= 0 ? `${uid}-${at}` : undefined}
+		aria-activedescendant={active}
 		autocomplete="off"
 		value={text}
 		oninput={(event) => {
 			open = true;
-			at = -1;
-			oninput(event.currentTarget.value);
+			outside.ask(field, event.currentTarget.value, area);
+			oninput(event.currentTarget.value, event.currentTarget);
 		}}
-		onblur={() => (open = false)}
-		{onkeydown}
+		onblur={close}
+		onkeydown={(event) => {
+			if (!list?.onkeydown(event)) onkeydown?.(event);
+		}}
 	/>
-	{#if shown}
-		<div
+	{#if shown && box}
+		<SuggestList
+			bind:this={list}
+			bind:active
+			anchor={box}
+			sources={all}
+			credit={outside.source === null ? '' : outside.credit}
+			{label}
 			id="{uid}-list"
-			role="listbox"
-			aria-label={label}
-			class="{popup} absolute inset-x-0 top-full mt-1"
-		>
-			{#each sources as source (source.name)}
-				{#if source.options.length > 0}
-					<div role="group" aria-label={source.name}>
-						<p class="px-2 py-1 text-sm font-medium text-ink-3" aria-hidden="true">
-							{source.name}
-						</p>
-						{#each source.options as option (option.key)}
-							{@const index = flat.findIndex((item) => item.option === option)}
-							<!-- svelte-ignore a11y_click_events_have_key_events -->
-							<div
-								id="{uid}-{index}"
-								role="option"
-								tabindex="-1"
-								aria-selected={index === at}
-								class="flex min-h-control cursor-default flex-col justify-center rounded-box px-2 py-1 transition-colors motion select-none hover:bg-tint-2 aria-selected:bg-tint-2"
-								onpointerdown={(event) => event.preventDefault()}
-								onclick={() => pick(index)}
-							>
-								<span class="truncate">{option.label}</span>
-								{#if option.detail}
-									<span class="truncate text-sm text-ink-3">{option.detail}</span>
-								{/if}
-							</div>
-						{/each}
-					</div>
-				{/if}
-			{/each}
-		</div>
+			onpick={(option) => {
+				close();
+				onpick(option);
+			}}
+			onclose={close}
+		/>
 	{/if}
 </div>

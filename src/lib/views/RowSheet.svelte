@@ -1,14 +1,17 @@
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 
 	import { app } from '#lib/client/app.svelte.ts';
 	import { dropDraft, readDraft, writeDraft } from '#lib/client/drafts.ts';
 	import { formatValue, readValue } from '#lib/client/format.ts';
 	import { beforeLeaving } from '#lib/client/leaving.ts';
+	import { fetchPicked, fillRow } from '#lib/client/lookup.svelte.ts';
+	import { choiceChanges, pickedValues } from '#lib/client/picked.ts';
 	import { applyWithUndo, showToast } from '#lib/client/toast.svelte.ts';
 	import { deleteRecords, insertRows, updateRow } from '#lib/core/actions.ts';
 	import type { ImageRef } from '#lib/core/images.ts';
 	import { imagesOf, imagesValue } from '#lib/core/images.ts';
+	import type { Found } from '#lib/core/lookup.ts';
 	import type { FieldDef, Value } from '#lib/core/model.ts';
 	import { isContact, isDated, isNumeric } from '#lib/core/model.ts';
 	import { coerce, freshValue } from '#lib/core/values.ts';
@@ -48,6 +51,8 @@
 	let menu = $state(false);
 	/** What is typed in each field, which its value does not hold while it does not read. */
 	let texts = $state<Record<string, string>>({});
+	// A new row's pick whose values are still on their way.
+	let picking: { field: FieldDef; found: Found } | null = null;
 
 	const fields = $derived.by(() => {
 		void app.version;
@@ -140,6 +145,7 @@
 
 	function load(id: string | null): void {
 		current = id;
+		picking = null;
 		const row = id === null ? undefined : app.ws.live(id);
 		const start: Record<string, Value> = {};
 		for (const field of app.ws.fields(tableId)) {
@@ -180,6 +186,39 @@
 		if (!open && shown) close();
 		shown = open;
 	});
+
+	// An undo, or a value that arrives, shows in the sheet instead of being written over on leaving.
+	$effect(() => {
+		void app.version;
+		untrack(() => {
+			const row = current === null ? undefined : app.ws.live(current);
+			if (row === undefined) return;
+			for (const field of app.ws.fields(tableId)) {
+				const now = row.data[field.id] ?? null;
+				if (same(original[field.id], now)) continue;
+				if (same(values[field.id], original[field.id])) values[field.id] = now;
+				original[field.id] = now;
+			}
+		});
+	});
+
+	async function pick(field: FieldDef, found: Found): Promise<void> {
+		const row = current;
+		if (row !== null) {
+			const last = app.history.at(-1);
+			keep(field);
+			const group = app.history.at(-1) === last ? null : (app.history.at(-1) ?? null);
+			await fillRow(group, words.rowChanged, row, field, found);
+			return;
+		}
+		const asked = { field, found };
+		picking = asked;
+		const item = await fetchPicked(field, found);
+		if (picking !== asked) return;
+		picking = null;
+		if (item === null || !open || values[field.id] !== found.title) return;
+		Object.assign(values, pickedValues(app.ws, field, item));
+	}
 
 	function keep(field: FieldDef): void {
 		if (current === null || stored === undefined || unreadable(field)) return;
@@ -249,9 +288,13 @@
 				reject(bad);
 				return;
 			}
-			const { changes } = insertRows(app.ws, tableId, [values]);
-			const group = app.apply(changes, words.rowAdded);
+			const { changes, ids } = insertRows(app.ws, tableId, [values]);
+			const group = app.apply([...choiceChanges(app.ws, values), ...changes], words.rowAdded);
 			showToast(words.rowAdded, group?.id ?? null);
+			if (picking !== null && values[picking.field.id] === picking.found.title) {
+				void fillRow(group, words.rowAdded, ids[0], picking.field, picking.found);
+			}
+			picking = null;
 		}
 		open = false;
 	}
@@ -363,6 +406,7 @@
 							{field}
 							bind:value={() => values[field.id], (next) => set(field, next ?? null)}
 							onimages={(added, shown) => addImagesTo(row, field, added, shown)}
+							onfound={(found) => void pick(field, found)}
 						/>
 					</div>
 				{/if}

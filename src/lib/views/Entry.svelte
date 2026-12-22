@@ -10,6 +10,8 @@
 		formatValue,
 		readValue
 	} from '#lib/client/format.ts';
+	import { fetchPicked, fillRow } from '#lib/client/lookup.svelte.ts';
+	import { choiceChanges, pickedValues } from '#lib/client/picked.ts';
 	import { loggedThrough } from '#lib/client/place.ts';
 	import { showToast } from '#lib/client/toast.svelte.ts';
 	import {
@@ -32,6 +34,7 @@
 		suggest,
 		titleOf
 	} from '#lib/core/form.ts';
+	import type { Found } from '#lib/core/lookup.ts';
 	import type { FieldDef, Rec, Value, ViewDef } from '#lib/core/model.ts';
 	import { isDated, isNumeric } from '#lib/core/model.ts';
 	import { nowIso, ratingScale, todayIso } from '#lib/core/values.ts';
@@ -371,14 +374,45 @@
 		return parts.join(', ');
 	}
 
-	async function suggested(field: FieldDef, option: Suggestion): Promise<void> {
-		set(field, option.key);
-		if (field.id !== title?.id) return;
-		filled = described(all, ordered, field, option.key, fixed);
+	async function focusAfter(field: FieldDef): Promise<void> {
 		await tick();
 		const boxes = [...(form?.querySelectorAll<HTMLElement>(BOXES) ?? [])];
 		const here = boxes.findIndex((box) => box.id === `entry-${field.id}`);
 		boxes[here + 1]?.focus();
+	}
+
+	function suggested(field: FieldDef, option: Suggestion): void {
+		if (option.found !== undefined) {
+			void pickedOutside(field, option.found);
+			return;
+		}
+		set(field, option.key);
+		if (field.id !== title?.id) return;
+		filled = described(all, ordered, field, option.key, fixed);
+		void focusAfter(field);
+	}
+
+	// The pick whose values are still on their way: a row added meanwhile gets them when they land.
+	let picking: { field: FieldDef; found: Found } | null = null;
+
+	async function pickedOutside(field: FieldDef, found: Found): Promise<void> {
+		set(field, found.title);
+		if (field.id === title?.id) filled = {};
+		const asked = { field, found };
+		picking = asked;
+		void focusAfter(field);
+		const item = await fetchPicked(field, found);
+		if (picking !== asked) return;
+		picking = null;
+		if (item === null || shown(field) !== found.title) return;
+		const values = pickedValues(app.ws, field, item);
+		set(field, values[field.id]);
+		for (const [id, value] of Object.entries(values)) {
+			if (id === field.id) continue;
+			delete edits[id];
+			delete texts[id];
+			filled[id] = value;
+		}
 	}
 
 	// What a suggestion filled that the form has no field for: said under the name, stored with the row.
@@ -427,7 +461,11 @@
 
 		if (dateField !== undefined) put(dateField.id, edits[dateField.id] ?? stamp(dateField));
 		const { changes, ids } = insertRows(app.ws, tableId, [row]);
-		const group = app.apply(changes, tableWords.rowAdded);
+		const group = app.apply([...choiceChanges(app.ws, row), ...changes], tableWords.rowAdded);
+		if (picking !== null && row[picking.field.id] === picking.found.title) {
+			void fillRow(group, tableWords.rowAdded, ids[0], picking.field, picking.found);
+		}
+		picking = null;
 		loggedThrough(tableId, view.id);
 
 		sticky = sets ? Object.fromEntries(keys.map((field) => [field.id, row[field.id] ?? null])) : {};
@@ -682,12 +720,13 @@
 			{@render label(field)}
 			<Suggest
 				id="entry-{field.id}"
+				{field}
 				label={field.name}
 				text={textOf(field)}
 				sources={sourcesOf(field)}
 				enterkeyhint="next"
 				oninput={(text) => type(field, text)}
-				onpick={(option) => void suggested(field, option)}
+				onpick={(option) => suggested(field, option)}
 			/>
 			{#if field.id === title?.id && unseen.length > 0}
 				<div class="flex flex-col text-sm text-ink-2" data-testid="entry-filled">

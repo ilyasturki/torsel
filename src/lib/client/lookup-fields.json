@@ -1,0 +1,18 @@
+{
+	"address": ["adresse", "address", "rue", "street"],
+	"city": ["ville", "city", "commune", "town"],
+	"cuisine": ["cuisine", "cuisines", "specialite"],
+	"website": ["site", "site web", "website", "web", "url", "lien", "link"],
+	"kcal": ["kcal", "calories", "calorie", "energie", "energy"],
+	"protein": ["proteines", "proteine", "protein", "proteins", "prot"],
+	"serving": ["portion", "serving"],
+	"brand": ["marque", "brand"],
+	"barcode": ["code-barres", "code barres", "barcode", "ean"],
+	"author": ["auteur", "autrice", "author", "auteurs", "authors"],
+	"year": ["annee", "year", "sortie", "parution"],
+	"pages": ["pages", "nombre de pages"],
+	"isbn": ["isbn"],
+	"director": ["realisation", "realisateur", "realisatrice", "director", "directed by"],
+	"genres": ["genres", "genre"],
+	"minutes": ["minutes", "duree", "duration", "runtime"]
+}

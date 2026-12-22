@@ -38,6 +38,8 @@ export type LookupSpec = {
 	provider: LookupProvider;
 	// Places only: "lat,lon" the suggestions are preferred around.
 	near: string | null;
+	/** What `near` was picked as; absent when it was given as coordinates. */
+	nearName?: string;
 	/** Output → id of the field it fills; an output with no target is left out. */
 	map: Record<string, string>;
 };
@@ -50,7 +52,7 @@ export function isLookupProvider(value: unknown): value is LookupProvider {
 
 export function lookupOf(value: Value | undefined): LookupSpec | null {
 	if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
-	const { provider, near, map } = value;
+	const { provider, near, nearName, map } = value;
 	if (!isLookupProvider(provider)) return null;
 	const targets: Record<string, string> = {};
 	if (typeof map === 'object' && map !== null && !Array.isArray(map)) {
@@ -63,6 +65,7 @@ export function lookupOf(value: Value | undefined): LookupSpec | null {
 	return {
 		provider,
 		near: typeof near === 'string' && NEAR.test(near) ? near : null,
+		...(typeof near === 'string' && typeof nearName === 'string' ? { nearName } : {}),
 		map: targets
 	};
 }

@@ -472,6 +472,18 @@ class TorselApp {
 		return group;
 	}
 
+	/** Adds to a step what arrived after it, so one undo takes back both; false once it is gone. */
+	public amend(id: number, changes: Change[]): boolean {
+		if (!this.history.some((group) => group.id === id)) return false;
+		const { inverse } = this.stamp(changes);
+		if (inverse.length === 0) return false;
+		this.history = this.history.map((group) =>
+			group.id === id ? { ...group, inverse: [...inverse, ...group.inverse] } : group
+		);
+		this.moved();
+		return true;
+	}
+
 	/** The step, undefined when there is none, null when the write gate took back all of it: the step goes. */
 	public undo(id?: number): Stepped | null | undefined {
 		const group =
