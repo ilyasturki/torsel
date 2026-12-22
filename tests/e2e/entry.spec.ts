@@ -148,6 +148,16 @@ test('Entry repeats the last session, set by set, and moves to the next', async 
 	await expect(reps).toHaveAttribute('placeholder', '10');
 	await expect(logSet).toBeDisabled();
 
+	// The unavailable button says why, and one tap takes the grey numbers as they are.
+	await (onPhone() ? logSet.tap({ force: true }) : logSet.click({ force: true }));
+	await expect(page.getByRole('button', { name: 'Missing: Reps, Kg' })).toBeDisabled();
+	await expect(page.getByText('7 rows')).toBeVisible();
+	await press(page.getByRole('button', { name: 'Reuse' }));
+	await expect(reps).toHaveValue('10');
+	await expect(kg).toHaveValue('0');
+	await expect(page.getByRole('button', { name: 'Reuse' })).toHaveCount(0);
+	await expect(logSet).toBeEnabled();
+
 	if (!onPhone()) {
 		await expect(lines.nth(1)).toContainText(/65.*67\.5/u);
 	}

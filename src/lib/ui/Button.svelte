@@ -17,7 +17,8 @@
 	} = $props();
 
 	const variants = {
-		primary: 'bg-accent text-on-accent hover:opacity-90 disabled:bg-tint-2 disabled:text-ink-3',
+		primary:
+			'bg-accent text-on-accent hover:opacity-90 disabled:bg-tint-2 disabled:text-ink-3 aria-disabled:bg-tint-2 aria-disabled:text-ink-3 aria-disabled:hover:opacity-100',
 		secondary: `${secondary} disabled:text-ink-3`,
 		ghost: 'text-ink-2 hover:bg-tint hover:text-ink disabled:text-ink-3'
 	};

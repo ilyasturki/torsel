@@ -55,6 +55,7 @@
 	import Stepper from '#lib/ui/Stepper.svelte';
 	import { chip, chipOff, chipOn, focus, input, touchArea } from '#lib/ui/styles.ts';
 	import Textarea from '#lib/ui/Textarea.svelte';
+	import Tooltip from '#lib/ui/Tooltip.svelte';
 
 	import CellValue from './CellValue.svelte';
 	import DateInput from './DateInput.svelte';
@@ -143,6 +144,8 @@
 	let rowOpen = $state(false);
 	let rowId = $state<string | null>(null);
 	let restored = $state(false);
+	// Whether the unavailable button was tapped: it then says what is missing.
+	let asked = $state(false);
 	let form = $state<HTMLElement>();
 	let over: Record<string, Value> = {};
 	// The fields a page that died left typed, until they are typed in again.
@@ -516,6 +519,36 @@
 		return others.some((field) => !blank(shown(field)));
 	});
 
+	const why = $derived.by((): string => {
+		if (ready) return '';
+		if (invalid.length > 0) return words.unreadable(invalid.map((field) => field.name).join(', '));
+		const wanted = sets
+			? [
+					...keys.filter((field) => blank(keyValue(field))),
+					...measured.filter((field) => fields.includes(field) && blank(shown(field)))
+				]
+			: [title ?? others[0]].filter((field) => field !== undefined);
+		return words.missing(wanted.map((field) => field.name).join(', '));
+	});
+
+	// The grey numbers of the boxes on screen, which one tap takes as they are.
+	const hinted = $derived(
+		inputs.filter(
+			(field) =>
+				STEPPED.has(field.type) &&
+				!keyIds.has(field.id) &&
+				shown(field) === null &&
+				!texts[field.id] &&
+				placeholderOf(field) !== null
+		)
+	);
+
+	function reuse(): void {
+		// Every hint is read before the first is taken: a taken value can change the reference.
+		const taken = hinted.map((field) => [field, placeholderOf(field)] as const);
+		for (const [field, value] of taken) set(field, value);
+	}
+
 	// A table filled by a source takes no rows from here: its history stays to open.
 	const adds = $derived.by(() => {
 		void app.version;
@@ -526,7 +559,14 @@
 	let fading: ReturnType<typeof setTimeout> | undefined;
 
 	function commit(): void {
-		if (!ready) return;
+		if (!ready) {
+			// The second tap of a double tap finds the form just emptied.
+			if (Date.now() - lastAdded.at < 500) return;
+			asked = true;
+			for (const field of invalid) left[field.id] = true;
+			return;
+		}
+		asked = false;
 		const row: Record<string, Value> = {};
 		const put = (id: string, value: Value): void => {
 			if (!blank(value)) row[id] = value;
@@ -968,15 +1008,20 @@
 					{/if}
 
 					{#if (sets || (measured.length > 1 && keys.length > 0 && picked.length === keys.length)) && reference !== undefined && summary(reference) !== ''}
-						<p class="text-sm text-ink-2">
+						<p class="flex items-center justify-between gap-2 text-sm text-ink-2">
 							<button
 								type="button"
-								class="rounded-box text-left transition-colors motion hover:underline {touchArea} {focus}"
+								class="min-w-0 rounded-box text-left transition-colors motion hover:underline {touchArea} {focus}"
 								onclick={() => reference && open(reference)}
 							>
 								{words.ofDay(dayName(dayOf(reference)))}
 								<b class="font-semibold text-ink">{summary(reference)}</b>
 							</button>
+							{#if hinted.length > 0}
+								<button type="button" class="{chip} {chipOff} -my-1.5 text-base" onclick={reuse}>
+									{words.reuse}
+								</button>
+							{/if}
 						</p>
 					{/if}
 
@@ -1093,15 +1138,22 @@
 						{/if}
 					{/each}
 
-					<Button
-						variant="primary"
-						size="cta"
-						class="shrink-0 sm:h-control sm:self-end sm:px-3 sm:text-base sm:font-medium"
-						disabled={!ready}
-						onclick={commit}
-					>
-						{plan === null ? words.add : words.logSet}
-					</Button>
+					<Tooltip text={why || undefined} side="top">
+						{#snippet children(props)}
+							<Button
+								{...props}
+								variant="primary"
+								size="cta"
+								class="min-w-0 shrink-0 sm:h-control sm:self-end sm:px-3 sm:text-base sm:font-medium"
+								aria-disabled={!ready}
+								onclick={commit}
+							>
+								<span class="truncate" aria-live="polite">
+									{asked && !ready ? why : plan === null ? words.add : words.logSet}
+								</span>
+							</Button>
+						{/snippet}
+					</Tooltip>
 				</div>
 			</div>
 		{/if}
