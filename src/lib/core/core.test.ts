@@ -366,6 +366,10 @@ describe('values', () => {
 		expect(parseNumber('9,5')).toBe(9.5);
 		expect(parseNumber('1 234,5')).toBe(1234.5);
 		expect(parseNumber('12a')).toBeNull();
+		expect(parseNumber('81 6')).toBeNull();
+		expect(parseNumber('1 23')).toBeNull();
+		expect(parseNumber('- 2,5')).toBe(-2.5);
+		expect(parseNumber('12\u202f345 678')).toBe(12345678);
 		expect(parseDate('28/12/2025')).toBe('2025-12-28');
 		expect(parseDate('2026-08-02')).toBe('2026-08-02');
 		expect(parseDate('31/02/2026')).toBeNull();

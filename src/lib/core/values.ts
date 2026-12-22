@@ -15,8 +15,15 @@ function ungrouped(text: string): string {
 		: text.replaceAll(separator, '');
 }
 
+// A space only groups thousands: "81 6" is a slip to refuse, never 816.
+const SPACED = /^[-+]?\d{1,3}(\s\d{3})+([.,]\d+)?$/u;
+
 export function parseNumber(raw: string): number | null {
-	const cleaned = ungrouped(raw.replace(/[\s  ]/gu, '')).replace(',', '.');
+	const spaced = raw.trim().replace(/^([-+])\s+/u, '$1');
+	if (/\s/u.test(spaced) && !SPACED.test(spaced)) {
+		return null;
+	}
+	const cleaned = ungrouped(spaced.replace(/[\s  ]/gu, '')).replace(',', '.');
 
 	if (cleaned === '' || !/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/iu.test(cleaned)) {
 		return null;
