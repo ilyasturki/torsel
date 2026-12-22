@@ -1,6 +1,24 @@
 import type { APIRequestContext, Page } from '@playwright/test';
 
-import { cell, expect, RETRY_RESET, seedLifts, test, watchErrors } from './harness.ts';
+import names from '../../src/lib/i18n/names.ts';
+import {
+	createBase,
+	createTable,
+	createView,
+	defaultViews,
+	insertRows
+} from '../../src/lib/core/actions.ts';
+import {
+	cell,
+	expect,
+	RETRY_RESET,
+	seed,
+	seedLifts,
+	tablePath,
+	test,
+	watchErrors,
+	writtenElsewhere
+} from './harness.ts';
 
 type Leave = (page: Page) => Promise<Page>;
 
@@ -131,4 +149,139 @@ test('text a number field cannot read never erases the number in the row dialog'
 	await expect(page.getByText('"12abc" isn\'t a number.')).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(cell(page, '100')).toBeVisible();
+});
+
+const offer = (page: Page) => page.getByTestId('typed-offer');
+const replace = (page: Page) => offer(page).getByRole('button', { name: 'Replace' });
+
+test('a cell changed elsewhere keeps the newer value and offers the typed one', async ({
+	page,
+	context,
+	pageErrors
+}) => {
+	await cell(page, '100').dblclick();
+	await grid(page).fill('95');
+	const gone = await LEAVES['a killed app'](page);
+	watchErrors(gone, pageErrors);
+	await writtenElsewhere(context.request, 100, 82);
+	await gone.goto(path);
+
+	await expect(cell(gone, '82')).toBeVisible();
+	await expect(offer(gone)).toContainText('You typed "95"');
+	await expect(grid(gone)).toHaveCount(0);
+	expect(await serverRecords(context.request)).not.toContain(':95');
+	await gone.reload();
+	await expect(cell(gone, '82')).toBeVisible();
+	await replace(gone).click();
+	await expect(cell(gone, '95')).toBeVisible();
+	await expect(offer(gone)).toHaveCount(0);
+	await expect.poll(() => serverRecords(context.request)).toContain(':95');
+});
+
+test('a row dialog field changed elsewhere keeps the newer value and offers the typed one', async ({
+	page,
+	context,
+	pageErrors
+}) => {
+	await openRow(page);
+	await dialog(page).getByLabel('Kg').fill('95');
+	await dialog(page).getByLabel('Exercise').fill('Bench');
+	const gone = await LEAVES['a killed app'](page);
+	watchErrors(gone, pageErrors);
+	await writtenElsewhere(context.request, 100, 82);
+	await gone.goto(path);
+
+	await expect(dialog(gone).getByLabel('Kg')).toHaveValue('82');
+	await expect(dialog(gone).getByLabel('Exercise')).toHaveValue('Bench');
+	await expect(offer(gone)).toHaveCount(1);
+	await expect(offer(gone)).toContainText('You typed "95"');
+	await replace(gone).click();
+	await expect(dialog(gone).getByLabel('Kg')).toHaveValue('95');
+	await expect(offer(gone)).toHaveCount(0);
+	await expect.poll(() => serverRecords(context.request)).toContain(':95');
+});
+
+test('a planned number changed elsewhere shows in the entry form beside the typed one', async ({
+	page,
+	context,
+	pageErrors
+}) => {
+	const log = await seed(context.request, (ws, commit) => {
+		const base = createBase(ws, 'Log');
+		commit(base.changes);
+		const choices = (names: string[]) => names.map((name) => ({ name, color: null }));
+		const sets = createTable(
+			ws,
+			base.id,
+			'Sets',
+			[
+				{ name: 'Session', type: 'choice', choices: choices(['push']) },
+				{ name: 'Date', type: 'date' },
+				{ name: 'Exercise', type: 'choice', choices: choices(['bench']) },
+				{ name: 'Reps', type: 'number' },
+				{ name: 'Load', type: 'number' }
+			],
+			() => defaultViews(names.en)
+		);
+		commit(sets.changes);
+		const [session, date, exercise, reps, load] = sets.fieldIds;
+		commit(
+			insertRows(ws, sets.id, [
+				{
+					[session]: 'push',
+					[date]: '2026-10-30',
+					[exercise]: 'bench',
+					[reps]: 8,
+					[load]: 60
+				}
+			]).changes
+		);
+		const entry = createView(ws, sets.id, {
+			name: 'Log',
+			type: 'entry',
+			config: { match: [session, exercise] }
+		});
+		commit(entry.changes);
+		return tablePath(sets.id, entry.id);
+	});
+	await page.goto(log);
+	const load = page.getByRole('textbox', { name: 'Load' });
+	await expect(load).toHaveValue('60');
+	await load.fill('67.5');
+	const gone = await LEAVES['a killed app'](page);
+	watchErrors(gone, pageErrors);
+	await writtenElsewhere(context.request, 60, 62.5);
+	await gone.goto(log);
+
+	const again = gone.getByRole('textbox', { name: 'Load' });
+	await expect(again).toHaveValue('62.5');
+	await expect(offer(gone)).toContainText('You typed "67.5"');
+	await replace(gone).click();
+	await expect(again).toHaveValue('67.5');
+	await expect(offer(gone)).toHaveCount(0);
+});
+
+test.describe('in fr-FR', () => {
+	test.use({ locale: 'fr-FR' });
+
+	test('the offer is said in French and can be dismissed', async ({
+		page,
+		context,
+		pageErrors
+	}) => {
+		await cell(page, '100').dblclick();
+		await grid(page).fill('95');
+		const gone = await LEAVES['a killed app'](page);
+		watchErrors(gone, pageErrors);
+		await writtenElsewhere(context.request, 100, 82);
+		await gone.goto(path);
+
+		await expect(offer(gone)).toContainText('Tu avais tapé «\u00a095\u00a0»');
+		await expect(offer(gone).getByRole('button', { name: 'Remplacer' })).toBeVisible();
+		await offer(gone).getByRole('button', { name: 'Ignorer' }).click();
+		await expect(offer(gone)).toHaveCount(0);
+		await gone.reload();
+		await expect(cell(gone, '82')).toBeVisible();
+		await expect(offer(gone)).toHaveCount(0);
+	});
 });
