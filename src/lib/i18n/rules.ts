@@ -146,7 +146,7 @@ const fr: typeof en = {
 	},
 	exactDate: 'date précise',
 	pastOption: 'les derniers…',
-	pastCount: 'Combien',
+	pastCount: 'Nombre',
 	pastUnit: 'Unité',
 	pastUnits: { days: 'jours', weeks: 'semaines', months: 'mois' },
 	past: {
