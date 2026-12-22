@@ -256,6 +256,7 @@
 					<a class="self-start font-medium underline" href={signInPath(SETTINGS)}>{words.signIn}</a>
 				{:else}
 					<p class="text-ink-2">{words.serverUnreachable}</p>
+					<p class="text-sm text-ink-3">{syncedLine(sync.at)}</p>
 				{/if}
 			</div>
 		</section>

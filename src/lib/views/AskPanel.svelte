@@ -54,9 +54,10 @@
 		toItems
 	} from '#lib/core/thread.ts';
 	import { todayIso } from '#lib/core/values.ts';
-	import { assistant as words } from '#lib/i18n/assistant.ts';
+	import { assistant as words, whereNow } from '#lib/i18n/assistant.ts';
 	import { common } from '#lib/i18n/common.ts';
 	import { viewName } from '#lib/i18n/names.ts';
+	import { shell as shellWords } from '#lib/i18n/shell.ts';
 	import { formatLocale } from '#lib/i18n/runtime.ts';
 	import Input from '#lib/ui/Input.svelte';
 	import Button from '#lib/ui/Button.svelte';
@@ -617,7 +618,9 @@
 			{#each items as item, at (item.key)}
 				{#if item.kind === 'user'}
 					<div class="group mt-2 flex flex-col items-end gap-1 first:mt-0">
-						{#if whereChanged(at)}<p class="self-start text-sm text-ink-3">{item.where}</p>{/if}
+						{#if whereChanged(at)}
+							<p class="self-start text-sm text-ink-3">{whereNow(item.where)}</p>
+						{/if}
 						<div class="flex max-w-full items-start gap-1">
 							{#if item.seq !== 0 && assistant.kind !== 'tool'}
 								<Menu
