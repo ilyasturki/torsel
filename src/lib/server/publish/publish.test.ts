@@ -360,6 +360,43 @@ describe('a published list and chart', () => {
 		const published = JSON.parse(text) as Published;
 		expect(published.rows).toEqual([]);
 		expect(published.chart?.points).toEqual([{ x: 'Herb', series: '', y: 2 }]);
+		expect(published.spans).toEqual({});
+	});
+
+	it('sends the figures a change line reads, and the goal', async () => {
+		const base = createBase(ws, 'Food');
+		commit(base.changes);
+		const meals = createTable(
+			ws,
+			base.id,
+			'Meals',
+			[
+				{ name: 'Day', type: 'date' },
+				{ name: 'Kcal', type: 'number' }
+			],
+			() => []
+		);
+		commit(meals.changes);
+		const [day, kcal] = meals.fieldIds;
+		const iso = (ago: number) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
+		commit(
+			insertRows(ws, meals.id, [
+				{ [day]: iso(14), [kcal]: 700 },
+				{ [day]: iso(0), [kcal]: 900 }
+			]).changes
+		);
+		const view = createView(ws, meals.id, {
+			name: 'Week',
+			type: 'chart',
+			config: { x: day, agg: 'sum', y: kcal, bucket: 'week', goal: 2200 }
+		});
+		commit(view.changes);
+
+		const published = JSON.parse(
+			(await fetchPublished(await publishView(view.id))).text
+		) as Published;
+		expect(published.view.config.goal).toBe(2200);
+		expect(Object.keys(published.spans).length).toBeGreaterThan(0);
 	});
 });
 

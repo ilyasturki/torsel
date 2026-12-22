@@ -22,6 +22,8 @@ export type Published = {
 	// What a link field points to: a table of one text field holding each row's title.
 	targets: { id: string; field: string; rows: { id: string; title: string }[] }[];
 	chart: ChartData | null;
+	// The chart's calculation over the day ranges its change line reads, keyed "from to".
+	spans: Record<string, number | null>;
 };
 
 export type Opened = {

@@ -1,9 +1,11 @@
 import { chartSetup, listLayout } from '../../core/actions.ts';
 import type { ChartData } from '../../core/chart.ts';
+import { changeRanges } from '../../core/chart.ts';
 import type { IdPrefix } from '../../core/ids.ts';
 import { newId } from '../../core/ids.ts';
 import { imagesOf, imagesValue } from '../../core/images.ts';
 import type { ChartConfig, FieldDef, Rec, Value, ViewConfig, ViewDef } from '../../core/model.ts';
+import { isDated } from '../../core/model.ts';
 import type { Published, PublishedType } from '../../core/published.ts';
 import { isPublishable } from '../../core/published.ts';
 import type { SqlRow } from '../../core/sql.ts';
@@ -29,6 +31,12 @@ const FIELD_KEYS = [
 export type Compute = {
 	computed(tableId: string): Promise<Map<string, SqlRow>>;
 	chart(tableId: string, config: ChartConfig, only: string[] | null): Promise<ChartData | null>;
+	spans(
+		tableId: string,
+		config: ChartConfig,
+		ranges: [string, string][],
+		only: string[] | null
+	): Promise<(number | null)[]>;
 };
 
 export type Built = { published: Published; images: Set<string> };
@@ -284,8 +292,21 @@ export async function buildPublished(
 	const images = new Set<string>();
 
 	let chart: ChartData | null = null;
+	let spans: Published['spans'] = {};
 	if (picked.chart !== null) {
 		const data = await compute.chart(table.id, picked.chart, picked.only);
+		if (data !== null) {
+			const byDate = isDated(ws.field(picked.chart.x ?? '')?.type ?? 'text');
+			// Readers' days differ from the server's by at most one.
+			const days = [-1, 0, 1].map((by) =>
+				new Date(Date.now() + by * 86_400_000).toISOString().slice(0, 10)
+			);
+			const ranges = changeRanges(data, picked.chart, byDate, days);
+			if (ranges.length > 0) {
+				const values = await compute.spans(table.id, picked.chart, ranges, picked.only);
+				spans = Object.fromEntries(ranges.map((range, at) => [range.join(' '), values[at]]));
+			}
+		}
 		chart = data === null ? null : chartFor(data, picked.fields, picked.chart, ws);
 	}
 
@@ -315,7 +336,8 @@ export async function buildPublished(
 		fields,
 		rows,
 		targets: targets.list(),
-		chart
+		chart,
+		spans
 	};
 	return { published, images };
 }

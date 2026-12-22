@@ -16,7 +16,11 @@ export type Served = Built & { userId: string; baseId: string };
 // One page load asks for the payload, then for each image: they share one build, until the owner's records move.
 const HELD = 200;
 
-const held = new Map<string, { userId: string; seq: number; served: Promise<Served | null> }>();
+// A build also holds what its chart compares with around one day, so it does not outlive the day.
+const held = new Map<
+	string,
+	{ userId: string; seq: number; day: string; served: Promise<Served | null> }
+>();
 
 function seqOf(db: Database, userId: string): number {
 	return (
@@ -34,7 +38,9 @@ function poolFor(ws: Workspace, baseId: string): Compute {
 		computed: async (table) =>
 			new Map(await sqlPool.run(records, baseId, { kind: 'computed', table })),
 		chart: (table, config, only) =>
-			sqlPool.run(records, baseId, { kind: 'chart', table, config, only })
+			sqlPool.run(records, baseId, { kind: 'chart', table, config, only }),
+		spans: (table, config, ranges, only) =>
+			sqlPool.run(records, baseId, { kind: 'spans', table, config, ranges, only })
 	};
 }
 
@@ -50,7 +56,8 @@ async function build(db: Database, publication: Publication): Promise<Served | n
 
 export function served(db: Database, token: string): Promise<Served | null> {
 	const hit = held.get(token);
-	if (hit !== undefined && hit.seq === seqOf(db, hit.userId)) return hit.served;
+	const day = new Date().toISOString().slice(0, 10);
+	if (hit !== undefined && hit.day === day && hit.seq === seqOf(db, hit.userId)) return hit.served;
 
 	const publication = findPublication(db, token);
 	if (publication === undefined) {
@@ -65,7 +72,7 @@ export function served(db: Database, token: string): Promise<Served | null> {
 		if (oldest === undefined) break;
 		held.delete(oldest);
 	}
-	held.set(token, { userId: publication.userId, seq, served });
+	held.set(token, { userId: publication.userId, seq, day, served });
 	served.catch(() => {
 		if (held.get(token)?.served === served) held.delete(token);
 	});

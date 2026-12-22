@@ -9,7 +9,14 @@ export type SqlTask =
 	| { kind: 'formula-values'; table: string; stored: string }
 	| { kind: 'formula-cells'; table: string; fields: string[]; rows: string[] }
 	| { kind: 'computed'; table: string }
-	| { kind: 'chart'; table: string; config: ChartConfig; only: string[] | null };
+	| { kind: 'chart'; table: string; config: ChartConfig; only: string[] | null }
+	| {
+			kind: 'spans';
+			table: string;
+			config: ChartConfig;
+			ranges: [string, string][];
+			only: string[] | null;
+	  };
 
 export type SqlResult = {
 	query: QueryPage;
@@ -18,6 +25,7 @@ export type SqlResult = {
 	'formula-cells': [string, SqlValue[]][];
 	computed: [string, Record<string, SqlValue>][];
 	chart: ChartData | null;
+	spans: (number | null)[];
 };
 
 export type SqlJob = {

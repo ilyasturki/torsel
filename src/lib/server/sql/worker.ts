@@ -1,6 +1,6 @@
 import { parentPort, workerData } from 'node:worker_threads';
 
-import { chartData } from '../../core/chart.ts';
+import { chartData, spanValue } from '../../core/chart.ts';
 import { zoneFrom } from '../../core/zone.ts';
 import type { MemoryEngine, Sqlite3 } from '../../core/memory-engine.ts';
 import { memoryEngine } from '../../core/memory-engine.ts';
@@ -43,6 +43,10 @@ function run(engine: MemoryEngine, ws: Workspace, job: SqlJob): SqlResult[SqlJob
 			return computedCells(engine, ws, task.table);
 		case 'chart':
 			return chartData(engine, ws, task.table, task.config, task.only);
+		case 'spans':
+			return task.ranges.map(([from, to]) =>
+				spanValue(engine, ws, task.table, task.config, from, to, task.only)
+			);
 	}
 }
 

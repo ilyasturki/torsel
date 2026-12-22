@@ -114,7 +114,10 @@ class TorselApp {
 	// Formula values known before SQLite loads, good only while the table stays at that revision.
 	private readonly early = new Map<string, { revision: number; rows: Map<string, SqlRow> }>();
 	// Chart data known before SQLite loads, by table and config, on the same terms.
-	private readonly earlyCharts = new Map<string, { revision: number; data: ChartData }>();
+	private readonly earlyCharts = new Map<
+		string,
+		{ revision: number; data: ChartData; spans: Record<string, number | null> }
+	>();
 	private seq = 0;
 
 	public load(): Promise<void> {
@@ -193,7 +196,7 @@ class TorselApp {
 		const config = this.ws.view(published.view.id)?.config;
 		if (published.chart !== null && config !== undefined) {
 			const setup = chartSetup(this.ws.fields(table), config, this.ws.rows(table));
-			this.chartEarly(table, setup, published.chart);
+			this.chartEarly(table, setup, published.chart, published.spans);
 		}
 	}
 
@@ -630,7 +633,10 @@ class TorselApp {
 		from: string,
 		to: string
 	): number | null {
-		if (!this.ready) return null;
+		if (!this.ready) {
+			const early = this.earlyCharts.get(`${tableId} ${JSON.stringify(config)}`);
+			return early?.spans[`${from} ${to}`] ?? null;
+		}
 		const engine = this.built_(tableId);
 		return spanValue(engine, this.ws, tableId, config, from, to, this.kept(tableId, config));
 	}
@@ -654,10 +660,16 @@ class TorselApp {
 	}
 
 	/** Shows this chart until SQLite loads, unless the table changes first. */
-	public chartEarly(tableId: string, config: ChartConfig, data: ChartData): void {
+	public chartEarly(
+		tableId: string,
+		config: ChartConfig,
+		data: ChartData,
+		spans: Record<string, number | null> = {}
+	): void {
 		this.earlyCharts.set(`${tableId} ${JSON.stringify(config)}`, {
 			revision: this.ws.revision(tableId),
-			data
+			data,
+			spans
 		});
 		this.bump(false);
 	}
