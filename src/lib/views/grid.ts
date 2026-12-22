@@ -18,7 +18,13 @@ import type {
 } from '#lib/core/model.ts';
 import { hasChoices, sortsOf } from '#lib/core/model.ts';
 import type { SqlRow } from '#lib/core/sql.ts';
-import { CHOICES_JOIN, currencyOf, formatDuration, ratingScale } from '#lib/core/values.ts';
+import {
+	CHOICES_JOIN,
+	MAX_CELL,
+	currencyOf,
+	formatDuration,
+	ratingScale
+} from '#lib/core/values.ts';
 import type { Workspace } from '#lib/core/workspace.ts';
 import { nextChoice } from '#lib/ui/colors.ts';
 
@@ -412,6 +418,8 @@ export type Paste = {
 	kept: number;
 	/** The currency of a column a value in another currency was refused from. */
 	foreign: string | null;
+	/** Values left out because they are longer than a cell takes. */
+	long: number;
 	rows: number;
 	cols: number;
 };
@@ -443,6 +451,7 @@ export function pasteChanges(
 	let skipped = 0;
 	let kept = 0;
 	let foreign: string | null = null;
+	let long = 0;
 
 	matrix.forEach((line, offset) => {
 		const row: Rec | undefined = rows[at.row + offset];
@@ -459,6 +468,11 @@ export function pasteChanges(
 			}
 			if (field?.type === 'currency' && currentFormats().otherCurrency(raw, currencyOf(field))) {
 				foreign ??= currencyOf(field);
+				skipped += 1;
+				return;
+			}
+			if (field !== undefined && raw.length > MAX_CELL) {
+				long += 1;
 				skipped += 1;
 				return;
 			}
@@ -507,6 +521,7 @@ export function pasteChanges(
 		skipped,
 		kept,
 		foreign,
+		long,
 		rows: matrix.length,
 		cols: Math.min(
 			Math.max(0, ...matrix.map((line) => line.length)),

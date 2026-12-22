@@ -11,6 +11,7 @@ import { PATH, SOURCE } from '../../core/access.ts';
 import { presetSource } from '../../core/presets.ts';
 import catalogs from '../../i18n/sources.ts';
 import { deleteRecords, updateRecord } from '../../core/actions.ts';
+import { formatClock } from '../../core/clock.ts';
 import type { Rec, Value } from '../../core/model.ts';
 import { isDeleted } from '../../core/model.ts';
 import { sourceMark } from '../../core/source.ts';
@@ -407,7 +408,7 @@ describe('a source run', () => {
 					{
 						...(ws.get(made.table) as Rec),
 						data: { [SOURCE]: null },
-						clocks: { [SOURCE]: '9999999999999:0000:zz' }
+						clocks: { [SOURCE]: formatClock(Date.now(), 0, 'zz') }
 					}
 				]
 			}

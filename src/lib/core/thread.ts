@@ -15,7 +15,7 @@ export const MAX_FILES = 5;
 
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
-// adapter-node refuses a body over BODY_SIZE_LIMIT, 512K unless the server sets it.
+// Under the 512K body adapter-node takes when the server sets no BODY_SIZE_LIMIT.
 export const UPLOAD_PART = 400_000;
 
 export const ATTACHABLE =

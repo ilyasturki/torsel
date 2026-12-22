@@ -52,13 +52,11 @@ for (const [name, wrong] of [
 			await page.reload();
 			await expect(cell(page, 'Second')).toBeVisible();
 
+			const later = page.waitForResponse('**/api/sync');
 			await editCell(page, 'Second', 'Third');
-			await expect
-				.poll(async () => {
-					await off.reload();
-					return cell(off, 'Third').isVisible();
-				})
-				.toBe(true);
+			await later;
+			await off.reload();
+			await expect(cell(off, 'Third')).toBeVisible();
 			await other.close();
 		});
 	}

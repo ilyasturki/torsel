@@ -386,6 +386,15 @@ export function detectType(texts: string[]): Detected | null {
 	return null;
 }
 
+/** The most characters a cell takes from a person, a file or a tool; what a source or an older version wrote may be longer. */
+export const MAX_CELL = 50_000;
+
+/** The characters a value holds, a list's items together. */
+export function cellLength(raw: unknown): number {
+	if (typeof raw === 'string') return raw.length;
+	return Array.isArray(raw) ? raw.reduce<number>((sum, item) => sum + cellLength(item), 0) : 0;
+}
+
 function trimmed(raw: unknown): string | null {
 	const value = typeof raw === 'string' ? raw.trim() : typeof raw === 'number' ? String(raw) : null;
 	return value === null || value === '' ? null : value;

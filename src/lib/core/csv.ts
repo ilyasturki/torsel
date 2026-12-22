@@ -6,7 +6,7 @@ import { newId } from './ids.ts';
 import type { Change, FieldDef, FieldFormat, FieldType, Value } from './model.ts';
 import { CREATED, formatSet, hasChoices, isDated } from './model.ts';
 import type { Detected } from './values.ts';
-import { coerce, detectType, parseDate, parseNumber, splitChoices } from './values.ts';
+import { MAX_CELL, coerce, detectType, parseDate, parseNumber, splitChoices } from './values.ts';
 import { numberedName } from './names.ts';
 import type { Workspace } from './workspace.ts';
 
@@ -240,7 +240,8 @@ export function importTable(
 	rows: string[][],
 	columns: ColumnGuess[] = guessColumns(rows, names),
 	now: number = wallTime()
-): { id: string; changes: Change[] } {
+): { id: string; changes: Change[]; long: number } {
+	let long = 0;
 	const body = rows.slice(1);
 	const typed = chosenColumns(columns, body);
 	const { id, fieldIds, changes } = createTable(ws, baseId, name, fieldSpecs(typed), (made) => [
@@ -256,7 +257,9 @@ export function importTable(
 	ordered.forEach((cells, index) => {
 		const set: Record<string, Value> = { [CREATED]: now - (ordered.length - index) };
 		typed.forEach((column, at) => {
-			set[fieldIds[at]] = coerce(column, cells[at] ?? '');
+			const raw = cells[at] ?? '';
+			if (raw.length > MAX_CELL) long += 1;
+			set[fieldIds[at]] = raw.length > MAX_CELL ? null : coerce(column, raw);
 		});
 		changes.push({
 			id: `r_${id.slice(2)}${index.toString(36).padStart(6, '0')}`,
@@ -267,7 +270,7 @@ export function importTable(
 		});
 	});
 
-	return { id, changes };
+	return { id, changes, long };
 }
 
 export const NEW_FIELD = 'new';
@@ -297,7 +300,8 @@ type Mapped = { at: number; id: string; format: FieldFormat };
 
 /**
  * Rows added to an existing table in one change list, each column going to `targets[index]`: a field
- * id, NEW_FIELD or SKIP. `unread` counts the cells the target's type could not hold.
+ * id, NEW_FIELD or SKIP. `unread` counts the cells the target's type could not hold,
+ * `long` those over MAX_CELL.
  */
 export function appendRows(
 	ws: Workspace,
@@ -307,7 +311,7 @@ export function appendRows(
 	columns: ColumnGuess[],
 	targets: string[],
 	now: number = wallTime()
-): { changes: Change[]; count: number; unread: number } {
+): { changes: Change[]; count: number; unread: number; long: number } {
 	const table = ws.table(tableId);
 	if (table === undefined) {
 		throw new Error('table not found');
@@ -399,11 +403,17 @@ export function appendRows(
 
 	const ordered = chronological(body, typed);
 	let unread = 0;
+	let long = 0;
 
 	ordered.forEach((cells, index) => {
 		const set: Record<string, Value> = { [CREATED]: now + index / 1000 };
 		for (const { at, id, format } of mapped) {
 			const raw = cells[at] ?? '';
+			if (raw.length > MAX_CELL) {
+				long += 1;
+				set[id] = null;
+				continue;
+			}
 			const value = coerce(format, raw);
 			if (value === null && raw.trim() !== '') {
 				unread += 1;
@@ -413,5 +423,5 @@ export function appendRows(
 		changes.push({ id: newId('r'), kind: 'row', base: table.base, parent: tableId, set });
 	});
 
-	return { changes, count: ordered.length, unread };
+	return { changes, count: ordered.length, unread, long };
 }

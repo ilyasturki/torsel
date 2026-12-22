@@ -6,6 +6,8 @@
 	import Icon from '#lib/ui/Icon.svelte';
 	import { focus } from '#lib/ui/styles.ts';
 
+	import { typedIn } from './cell-limit.ts';
+
 	let {
 		field,
 		value = $bindable(),
@@ -43,7 +45,7 @@
 	{placeholder}
 	value={text}
 	oninput={(event) => {
-		text = event.currentTarget.value;
+		text = typedIn(event.currentTarget, text);
 		value = coerce(field, text);
 	}}
 >

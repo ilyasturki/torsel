@@ -57,6 +57,11 @@ const en = {
 				: `Session expired, ${count} waiting edits stay here until you <signin>sign in again</signin>`,
 	syncFailed: 'Sync failed, <retry>retry</retry>',
 	syncedRefused: 'Couldn’t change synced data',
+	untitled: 'Untitled',
+	notSynced: (name: string, table: string | null, others: number, large: boolean) =>
+		`Couldn’t sync "${name}"${table === null ? '' : ` in "${table}"`}` +
+		(others === 0 ? '' : ` and ${others} more`) +
+		(large ? ': too large' : ''),
 	otherAccount: 'This device holds another account’s data, <erase>erase it</erase>',
 	eraseTitle: 'Erase this device?',
 	eraseOtherTitle: 'Erase the other account’s data?',
@@ -109,6 +114,16 @@ const fr: typeof en = {
 				}),
 	syncFailed: 'Échec de la synchro, <retry>réessayer</retry>',
 	syncedRefused: 'Données synchronisées non modifiables',
+	untitled: 'Sans titre',
+	notSynced: (name, table, others, large) =>
+		`« ${name} »${table === null ? '' : ` dans « ${table} »`}` +
+		(others === 0
+			? ' non synchronisé'
+			: plural('fr', others, {
+					one: ' et # autre non synchronisés',
+					other: ' et # autres non synchronisés'
+				})) +
+		(large ? ' : trop volumineux' : ''),
 	otherAccount: 'Cet appareil contient les données d’un autre compte, <erase>les effacer</erase>',
 	eraseTitle: 'Effacer cet appareil ?',
 	eraseOtherTitle: 'Effacer les données de l’autre compte ?',

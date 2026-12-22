@@ -5,6 +5,7 @@ import { plural } from './locale.ts';
 import { area } from './runtime.ts';
 
 const en = {
+	tooLong: (max: number) => `A cell holds up to ${max.toLocaleString('en')} characters.`,
 	types: {
 		text: 'Text',
 		longtext: 'Long text',
@@ -160,6 +161,7 @@ const en = {
 };
 
 const fr: typeof en = {
+	tooLong: (max) => `Une cellule contient au plus ${max.toLocaleString('fr')} caractères.`,
 	types: {
 		text: 'Texte',
 		longtext: 'Texte long',

@@ -162,6 +162,7 @@ function bootBuiltServer(name: string, port: number, env: Record<string, string>
 		// A spec sets its own address, or the limiters' windows would span the whole suite.
 		ADDRESS_HEADER: 'x-forwarded-for',
 		XFF_DEPTH: '1',
+		BODY_SIZE_LIMIT: '4M',
 		...env
 	});
 	return { base, database, log: join(runDir, `${name}.log`) };

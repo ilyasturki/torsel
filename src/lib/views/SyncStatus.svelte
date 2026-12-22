@@ -7,7 +7,7 @@
 	import { syncedLine } from '#lib/client/format.ts';
 	import { outbox, retryRefused } from '#lib/client/images.svelte.ts';
 	import { me } from '#lib/client/session.svelte.ts';
-	import { resolveSession, sync, syncNow } from '#lib/client/sync.svelte.ts';
+	import { asideText, resolveSession, sync, syncNow } from '#lib/client/sync.svelte.ts';
 	import { signInPath } from '#lib/core/return-path.ts';
 	import { common } from '#lib/i18n/common.ts';
 	import Rich from '#lib/i18n/Rich.svelte';
@@ -27,7 +27,8 @@
 	// A device never signed in has nothing to send.
 	const unsent = $derived(me.account || offline ? app.pending + outbox.waiting : 0);
 	const problem = $derived(
-		app.saveFailed || (sync.status !== 'idle' ? !offline : outbox.problem !== null)
+		app.saveFailed ||
+			(sync.status !== 'idle' ? !offline : outbox.problem !== null || asideText() !== null)
 	);
 	const said = $derived(
 		unsent === 0 ? words.saved : offline ? words.offline(unsent) : words.toSend(unsent)
@@ -66,15 +67,17 @@
 					<button type="button" class={action} onclick={retryAll}>{label}</button>
 				{/snippet}
 			</Rich>
-		{:else if sync.status === 'idle'}
+		{:else if sync.status === 'idle' && outbox.problem !== null}
 			<span>{outbox.problem}</span>
 			<button type="button" class={action} onclick={retryPhotos}>{common.retry}</button>
-		{:else}
+		{:else if sync.status === 'other-account'}
 			<Rich text={words.otherAccount}>
 				{#snippet erase(label: string)}
 					<button type="button" class={action} onclick={() => (erasing = true)}>{label}</button>
 				{/snippet}
 			</Rich>
+		{:else}
+			{asideText()}
 		{/if}
 	</p>
 {:else if !problem && me.asked && part !== 'problem'}

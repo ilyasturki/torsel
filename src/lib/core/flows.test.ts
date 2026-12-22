@@ -1,3 +1,4 @@
+import { MAX_CELL } from '#lib/core/values.ts';
 import defaultNames from '#lib/i18n/names.ts';
 import { describe, expect, it } from 'vitest';
 
@@ -330,6 +331,19 @@ describe('importing', () => {
 		);
 
 		expect(unread).toBe(1);
+	});
+
+	it('leaves out and counts the values longer than a cell takes', () => {
+		const { ws, tableId, exercise } = lifts();
+		const rows = [['exercise'], ['x'.repeat(MAX_CELL + 1)], ['x'.repeat(MAX_CELL)]];
+		const columns = guessColumns(rows, defaultNames.en);
+		const added = appendRows(ws, defaultNames.en, tableId, rows, columns, [exercise]);
+		expect(added).toMatchObject({ count: 2, unread: 0, long: 1 });
+
+		const base = ws.bases()[0].id;
+		const made = importTable(ws, defaultNames.en, base, 'Long', rows, columns);
+		expect(made.long).toBe(1);
+		expect(JSON.stringify(made.changes).length).toBeLessThan(2 * MAX_CELL);
 	});
 
 	it('fills a blank table: its starting column goes unless a column fills it', () => {

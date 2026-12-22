@@ -24,6 +24,7 @@
 		parseCsv,
 		withHeader
 	} from '#lib/core/csv.ts';
+	import { MAX_CELL } from '#lib/core/values.ts';
 	import { readXlsx } from '#lib/core/xlsx.ts';
 	import type { Rec } from '#lib/core/model.ts';
 	import { common } from '#lib/i18n/common.ts';
@@ -167,7 +168,7 @@
 	}
 
 	function append(): void {
-		const { changes, count, unread } = appendRows(
+		const { changes, count, unread, long } = appendRows(
 			app.ws,
 			names,
 			into,
@@ -178,7 +179,7 @@
 		const name = app.ws.table(into)?.name ?? '';
 		const label = words.imported(count, name);
 		const group = app.apply(changes, label);
-		showToast(unread === 0 ? label : words.leftEmpty(label, unread), group?.id ?? null);
+		showToast(words.leftEmpty(label, unread, long, MAX_CELL), group?.id ?? null);
 		open = false;
 		void goto(tableUrl(into));
 	}
@@ -194,7 +195,7 @@
 		const made = importTable(app.ws, names, home.id, name, rows, $state.snapshot(columns));
 		const label = words.imported(rows.length - 1, name);
 		const group = app.apply([...home.changes, ...made.changes], label);
-		showToast(label, group?.id ?? null);
+		showToast(words.leftEmpty(label, 0, made.long, MAX_CELL), group?.id ?? null);
 		open = false;
 		void goto(tableUrl(made.id));
 	}

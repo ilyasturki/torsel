@@ -12,11 +12,17 @@ const en = {
 			one: `# row imported into "${table}"`,
 			other: `# rows imported into "${table}"`
 		}),
-	leftEmpty: (done: string, unread: number) =>
-		plural('en', unread, {
-			one: `${done}, # value left empty`,
-			other: `${done}, # values left empty`
-		}),
+	leftEmpty: (done: string, unread: number, long: number, max: number) =>
+		done +
+		(unread === 0
+			? ''
+			: plural('en', unread, { one: ', # value left empty', other: ', # values left empty' })) +
+		(long === 0
+			? ''
+			: plural('en', long, {
+					one: `, # value over ${max.toLocaleString('en')} characters left out`,
+					other: `, # values over ${max.toLocaleString('en')} characters left out`
+				})),
 	import: 'Import',
 	restore: 'Restore',
 	fileToImport: 'File to import',
@@ -54,11 +60,20 @@ const fr: typeof en = {
 			one: `# ligne importée dans « ${table} »`,
 			other: `# lignes importées dans « ${table} »`
 		}),
-	leftEmpty: (done, unread) =>
-		plural('fr', unread, {
-			one: `${done}, # valeur laissée vide`,
-			other: `${done}, # valeurs laissées vides`
-		}),
+	leftEmpty: (done, unread, long, max) =>
+		done +
+		(unread === 0
+			? ''
+			: plural('fr', unread, {
+					one: ', # valeur laissée vide',
+					other: ', # valeurs laissées vides'
+				})) +
+		(long === 0
+			? ''
+			: plural('fr', long, {
+					one: `, # valeur de plus de ${max.toLocaleString('fr')} caractères écartée`,
+					other: `, # valeurs de plus de ${max.toLocaleString('fr')} caractères écartées`
+				})),
 	import: 'Importer',
 	restore: 'Restaurer',
 	fileToImport: 'Fichier à importer',

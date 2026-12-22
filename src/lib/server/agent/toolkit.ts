@@ -101,7 +101,7 @@ import {
 import { imageLinksOf, retypeField } from '../../core/retype.ts';
 import { sourceMark } from '../../core/source.ts';
 import type { SqlValue } from '../../core/sql.ts';
-import { coerce, parseCheck, ratingScale } from '../../core/values.ts';
+import { MAX_CELL, cellLength, coerce, parseCheck, ratingScale } from '../../core/values.ts';
 import type { Effect } from '../../core/thread.ts';
 import { Workspace } from '../../core/workspace.ts';
 import { DATA_COLORS, isDataColor, nextChoice } from '../../ui/colors.ts';
@@ -1237,6 +1237,11 @@ function rowsByName(
 					`${where(index)}.${JSON.stringify(field.name)}: a formula computes its value; leave it out`
 				);
 			}
+			if (cellLength(value) > MAX_CELL) {
+				throw new ToolError(
+					`${where(index)}.${JSON.stringify(field.name)}: ${cellLength(value)} characters, and a cell holds up to ${MAX_CELL}; nothing was written`
+				);
+			}
 			if (!blank(value) && !readable(field, value)) {
 				throw new ToolError(
 					`${where(index)}.${JSON.stringify(field.name)}: ${JSON.stringify(value)} is not ${expected(field)}; nothing was written`
@@ -2248,6 +2253,7 @@ const ALL: Tool[] = [
 			restored: z.number().optional(),
 			added: z.number().optional(),
 			unread: z.number().optional(),
+			tooLong: z.number().optional().describe(`values over ${MAX_CELL} characters, left out`),
 			id: z.string().optional(),
 			base: z.string().optional(),
 			rows: z.number().optional()
@@ -2278,7 +2284,7 @@ const ALL: Tool[] = [
 					summary: words.importRows(made.count, table.name),
 					changes: made.changes
 				});
-				return { added: made.count, unread: made.unread };
+				return { added: made.count, unread: made.unread, tooLong: made.long };
 			}
 			const tables = ctx.ws.tables(base.id);
 			const name =
@@ -2293,7 +2299,7 @@ const ALL: Tool[] = [
 				summary: words.newTableFrom(name, sheet.name),
 				changes: [...base.changes, ...made.changes]
 			});
-			return { id: made.id, base: base.id, rows: sheet.rows.length - 1 };
+			return { id: made.id, base: base.id, rows: sheet.rows.length - 1, tooLong: made.long };
 		}
 	},
 	{

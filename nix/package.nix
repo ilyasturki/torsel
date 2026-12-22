@@ -124,6 +124,7 @@ stdenv.mkDerivation {
 
     makeWrapper "${nodejs}/bin/node" "$out/bin/torsel" \
       --add-flags "$out/share/torsel/server/index.js" \
+      --set-default BODY_SIZE_LIMIT 4M \
       --set-default MIGRATIONS_DIR "$out/share/torsel/drizzle"
 
     makeWrapper "${nodejs}/bin/node" "$out/bin/torsel-account" \

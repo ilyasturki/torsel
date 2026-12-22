@@ -16,7 +16,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	const now = Date.now();
 	const body = await readJsonBody(request);
 	if (!isSyncRequest(body)) {
-		error(400, 'expected { watermark, mark, push } with well-formed records');
+		error(400, 'expected { watermark, mark, push }');
 	}
 
 	if (body.now !== undefined && body.push.length > 0 && Math.abs(now - body.now) > MAX_SKEW_MS) {

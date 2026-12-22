@@ -8,9 +8,9 @@ import { Hlc, MAX_AHEAD_MS, parseClock } from '../../core/clock.ts';
 import { stampAll } from '../../core/diff.ts';
 import { latestClock, merge, sameRec } from '../../core/merge.ts';
 import type { Change, Kind, Rec } from '../../core/model.ts';
-import { CREATED, DELETED, isDeleted } from '../../core/model.ts';
+import { CREATED, DELETED, isDeleted, isRec } from '../../core/model.ts';
 import { keyOf, movedKeys } from '../../core/parts.ts';
-import type { Refusal, SyncRequest, SyncResponse } from '../../core/protocol.ts';
+import type { RawSyncRequest, Refusal, SyncResponse } from '../../core/protocol.ts';
 import { Workspace } from '../../core/workspace.ts';
 import { track } from '../track.ts';
 import type { Database } from './client.ts';
@@ -203,15 +203,17 @@ function storedImages(tx: Executor, userId: string): string[] {
 		.map(({ baseId, id }) => `${baseId}/${id}`);
 }
 
-export function syncExchange(db: Database, actor: Actor, request: SyncRequest): SyncResponse {
+export function syncExchange(db: Database, actor: Actor, request: RawSyncRequest): SyncResponse {
 	const created: Kind[] = [];
+	const push = request.push.filter((item) => isRec(item));
+	const rejected = [...request.push.keys()].filter((at) => !isRec(request.push[at]));
 	const response = db.transaction((tx) => {
 		const writer = writerOf(tx, actor);
 		const out = new Map<string, Rec>();
 		const refused: Refusal[] = [];
-		const pushed = new Map(request.push.map((rec) => [rec.id, rec]));
+		const pushed = new Map(push.map((rec) => [rec.id, rec]));
 
-		for (const incoming of request.push) {
+		for (const incoming of push) {
 			const merged = mergeRecord(writer, incoming);
 
 			if (merged.created) {
@@ -251,6 +253,7 @@ export function syncExchange(db: Database, actor: Actor, request: SyncRequest): 
 			watermark,
 			mark: giveMark(tx, actor.user, watermark),
 			refused,
+			rejected,
 			whole: followed ? null : { images: storedImages(tx, actor.user) }
 		};
 	}, WRITER);

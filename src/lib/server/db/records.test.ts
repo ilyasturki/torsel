@@ -363,6 +363,25 @@ describe('a database put back to an earlier state', () => {
 	});
 });
 
+it('takes the rest of a push when one of its records is malformed', async () => {
+	const { db, userId } = await setup();
+	const good: Rec = {
+		id: 'b_good',
+		kind: 'base',
+		base: 'b_good',
+		parent: '',
+		data: { name: 'Gym' },
+		clocks: { name: new Hlc('phone').tick() }
+	};
+	const answer = syncExchange(
+		db,
+		{ user: userId, path: 'device' },
+		{ watermark: 0, push: [{ ...good, id: 'b_bad', clocks: {} }, good] }
+	);
+	expect(answer.rejected).toEqual([0]);
+	expect([...loadWorkspace(db, userId).records.keys()]).toEqual(['b_good']);
+});
+
 describe('a clock from the future', () => {
 	const YEAR = 365 * 24 * 3_600_000;
 

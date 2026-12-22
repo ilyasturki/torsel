@@ -1,3 +1,4 @@
+import { MAX_CELL } from '#lib/core/values.ts';
 import names from '#lib/i18n/names.ts';
 import { localeFormats } from '#lib/client/format.ts';
 import { describe, expect, it } from 'vitest';
@@ -296,6 +297,15 @@ describe('pasting', () => {
 			['same']
 		]);
 		expect(paste.changes).toEqual([]);
+	});
+
+	it('leaves out a value longer than a cell takes', () => {
+		const { ws, tableId, note, kg } = fixture();
+		const paste = pasteChanges(ws, tableId, [note, kg], [], { row: 0, col: 0 }, [
+			['x'.repeat(MAX_CELL + 1), '10'],
+			['x'.repeat(MAX_CELL), '20']
+		]);
+		expect(paste).toMatchObject({ long: 1, skipped: 1, added: 2 });
 	});
 
 	it('keeps locked cells and adds no row where rows come from a source', () => {

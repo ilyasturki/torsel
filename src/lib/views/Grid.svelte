@@ -48,7 +48,7 @@
 	import { MAX_IMAGES, imageLinks, imagesOf, imagesValue } from '#lib/core/images.ts';
 	import { nameTaken, numberedName } from '#lib/core/names.ts';
 	import { retypeField } from '#lib/core/retype.ts';
-	import { currencyOf, freshValue, ratingScale } from '#lib/core/values.ts';
+	import { MAX_CELL, currencyOf, freshValue, ratingScale } from '#lib/core/values.ts';
 	import { fields as fieldWords } from '#lib/i18n/fields.ts';
 	import { images as imageWords } from '#lib/i18n/images.ts';
 	import { grid as words } from '#lib/i18n/grid.ts';
@@ -71,6 +71,7 @@
 	import Tooltip from '#lib/ui/Tooltip.svelte';
 
 	import AddField from './AddField.svelte';
+	import { typedIn } from './cell-limit.ts';
 	import CellValue from './CellValue.svelte';
 	import DatePanel from './DatePanel.svelte';
 	import { dayPicked, durationStep } from './dates.ts';
@@ -108,7 +109,7 @@
 		toTsv
 	} from './grid.ts';
 	import { invalidText } from './invalid.ts';
-	import type { GridLine, RowGroup } from './grid.ts';
+	import type { GridLine, Paste, RowGroup } from './grid.ts';
 	import type { ColumnAction } from './GridColumnMenu.svelte';
 	import GridColumnMenu from './GridColumnMenu.svelte';
 	import GridPicker from './GridPicker.svelte';
@@ -1049,6 +1050,12 @@
 		}
 	}
 
+	/** Why a paste left values out, when they have one reason to give. */
+	function leftOut(paste: Paste): string | null {
+		if (paste.foreign !== null) return words.otherCurrency(currencyName(paste.foreign));
+		return paste.long > 0 ? fieldWords.tooLong(MAX_CELL) : null;
+	}
+
 	/** Ctrl+Enter: what is typed goes into every cell of the range, as one paste. */
 	function fillDraft(): void {
 		const target = editing;
@@ -1065,12 +1072,8 @@
 		});
 		editing = null;
 		const filled = words.filled(paste.rows * paste.cols - paste.skipped - paste.kept);
-		if (paste.foreign === null) {
-			applyWithUndo(paste.changes, filled);
-		} else {
-			const group = app.apply(paste.changes, filled);
-			showToast(words.otherCurrency(currencyName(paste.foreign)), group?.id ?? null);
-		}
+		const group = app.apply(paste.changes, filled);
+		showToast(leftOut(paste) ?? filled, group?.id ?? null);
 		table?.focus({ preventScroll: true });
 	}
 
@@ -1406,12 +1409,7 @@
 		if (paste.changes.length > 0 || skipped > 0 || linked.length === 0) {
 			const count = paste.rows * paste.cols - paste.kept - linked.length;
 			const group = app.apply(paste.changes, words.pasteLabel(count));
-			showToast(
-				paste.foreign === null
-					? words.pasted(count, skipped, paste.kept)
-					: words.otherCurrency(currencyName(paste.foreign)),
-				group?.id ?? null
-			);
+			showToast(leftOut(paste) ?? words.pasted(count, skipped, paste.kept), group?.id ?? null);
 		}
 		flushSync();
 		if (paste.rows > 0 && paste.cols > 0) {
@@ -1892,7 +1890,7 @@
 				continue;
 			const after = before.replace(pattern, replacement);
 			if (after === before) continue;
-			const value = read(field, after);
+			const value = after.length > MAX_CELL ? undefined : read(field, after);
 			if (value === undefined) {
 				refused += 1;
 				continue;
@@ -2136,7 +2134,8 @@
 					aria-label={field.name}
 					placeholder={field.name}
 					autocomplete="off"
-					bind:value={draft}
+					value={draft}
+					oninput={(event) => (draft = typedIn(event.currentTarget, draft))}
 					onkeydown={ondraftkeydown}
 					onblur={onfieldblur}></textarea>
 			{:else if drawer !== null}
@@ -2165,7 +2164,8 @@
 						inputmode={numeric && field.type !== 'duration' ? 'decimal' : undefined}
 						enterkeyhint="done"
 						autocomplete="off"
-						bind:value={draft}
+						value={draft}
+						oninput={(event) => (draft = typedIn(event.currentTarget, draft))}
 						onkeydown={ondraftkeydown}
 						onblur={onfieldblur}
 					/>

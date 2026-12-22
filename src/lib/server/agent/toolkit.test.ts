@@ -1,3 +1,4 @@
+import { MAX_CELL } from '#lib/core/values.ts';
 import { describe, expect, it, vi } from 'vitest';
 
 import { PATH, SOURCE } from '../../core/access.ts';
@@ -821,6 +822,21 @@ describe('assistant tools', () => {
 		const weight = ctx.ws.fields(made.id).find((field) => field.name === 'Weight');
 		expect(ctx.ws.rows(made.id).map((row) => row.data[weight?.id ?? ''])).toContain(85);
 		expect(await call('import_file', { file: 'missing' })).toEqual({ error: expect.any(String) });
+	});
+
+	it('refuses a value longer than a cell takes, without repeating it', async () => {
+		const { ctx, call } = session();
+		await call('create_table', { name: 'Notes', fields: [{ name: 'Text', type: 'longtext' }] });
+		const add = (length: number) =>
+			call('add_rows', {
+				base: ctx.ws.bases()[0].id,
+				table: 'Notes',
+				rows: [{ Text: 'x'.repeat(length) }]
+			});
+		expect(await add(MAX_CELL + 1)).toEqual({
+			error: `rows[0]."Text": ${MAX_CELL + 1} characters, and a cell holds up to ${MAX_CELL}; nothing was written`
+		});
+		expect(await add(MAX_CELL)).not.toHaveProperty('error');
 	});
 
 	it('types each field with its format, and retypes one with what its values become', async () => {

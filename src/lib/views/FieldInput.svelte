@@ -14,6 +14,7 @@
 	import { checkbox, input } from '#lib/ui/styles.ts';
 	import Textarea from '#lib/ui/Textarea.svelte';
 
+	import { typedIn } from './cell-limit.ts';
 	import AmountInput from './AmountInput.svelte';
 	import ContactInput from './ContactInput.svelte';
 	import DateInput from './DateInput.svelte';
@@ -45,6 +46,10 @@
 			.map((row) => ({ id: row.id, title: app.ws.rowTitle(row.id) || row.id }))
 			.sort((a, b) => a.title.localeCompare(b.title));
 	});
+
+	function type(input: HTMLInputElement | HTMLTextAreaElement): void {
+		value = typedIn(input, typeof value === 'string' ? value : '') || null;
+	}
 
 	function addChoice(name: string): void {
 		app.apply(
@@ -126,8 +131,7 @@
 		maxRows={12}
 		placeholder={field.name}
 		value={typeof value === 'string' ? value : ''}
-		oninput={(event) =>
-			(value = event.currentTarget.value === '' ? null : event.currentTarget.value)}
+		oninput={(event) => type(event.currentTarget)}
 		onkeydown={(event) => insertStamp(event, field)}
 	/>
 {:else if isContact(field.type)}
@@ -143,8 +147,7 @@
 		class={input}
 		placeholder={field.name}
 		value={typeof value === 'string' ? value : ''}
-		oninput={(event) =>
-			(value = event.currentTarget.value === '' ? null : event.currentTarget.value)}
+		oninput={(event) => type(event.currentTarget)}
 		onkeydown={(event) => insertStamp(event, field)}
 	/>
 {/if}

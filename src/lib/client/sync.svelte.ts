@@ -1,4 +1,5 @@
 import { wallTime } from '../core/clock.ts';
+import { latestClock } from '../core/merge.ts';
 import type { Rec } from '../core/model.ts';
 import { pushBatch } from '../core/protocol.ts';
 import type { Cursor, SyncAnswer } from '../core/protocol.ts';
@@ -15,10 +16,12 @@ export type SyncStatus = 'idle' | 'offline' | 'signed-out' | 'other-account' | '
 
 // `pulled`: this session has asked the server for its records at least once, answered or not.
 // `at`: when this device and the server last agreed.
+// `aside`: the records the server won't take as they are, each left out until it changes or the page loads again.
 export const sync = $state({
 	status: 'idle' as SyncStatus,
 	pulled: false,
-	at: null as number | null
+	at: null as number | null,
+	aside: [] as { id: string; clock: string; large: boolean }[]
 });
 
 /** Whether the tables this device will see soon are here: an address none of them answers to is unknown. */
@@ -49,6 +52,40 @@ export function scheduleSync(delay = DEBOUNCE_MS): void {
 	timer = setTimeout(() => void syncNow(), delay);
 }
 
+function sendable(): Rec[] {
+	const left = new Map(sync.aside.map(({ id, clock }) => [id, clock]));
+	return app.dirtyRecords().filter((rec) => left.get(rec.id) !== latestClock(rec));
+}
+
+function setAside(rec: Rec, large: boolean): void {
+	sync.aside.push({ id: rec.id, clock: latestClock(rec), large });
+}
+
+/** What the server took of a push; the rest is set aside. */
+function accepted(push: Rec[], rejected: number[] = []): Rec[] {
+	for (const at of rejected) setAside(push[at], false);
+	return push.filter((_, at) => !rejected.includes(at));
+}
+
+const TITLE_LENGTH = 40;
+
+/** The first record set aside, named as the person knows it, and how many more there are; null when all that is left is deleted. */
+export function asideText(): string | null {
+	const [first, ...others] = sync.aside.filter(({ id }) => app.ws.live(id) !== undefined);
+	if (first === undefined) return null;
+	const rec = app.ws.get(first.id);
+	const row = rec?.kind === 'row';
+	const table = row ? (app.ws.table(rec.parent)?.name ?? '') : null;
+	const title = row ? app.ws.rowTitle(first.id) : String(rec?.data.name ?? '');
+	const name = title.length > TITLE_LENGTH ? `${title.slice(0, TITLE_LENGTH)}…` : title;
+	return words.notSynced(
+		name || words.untitled,
+		table,
+		others.length,
+		[first, ...others].every(({ large }) => large)
+	);
+}
+
 /** An image the server can't take yet holds no record back. */
 async function sendImages(): Promise<void> {
 	await flushOutbox().catch((error: unknown) => {
@@ -60,20 +97,33 @@ async function sendImages(): Promise<void> {
 
 /** Whether the server took back any write of this device. */
 async function exchange(): Promise<boolean> {
+	sync.aside = sync.aside.filter(({ id, clock }) => latestClock(app.ws.get(id)) === clock);
 	let refused = false;
 	let whole = false;
 	// Before the records, so another device seldom gets a ref ahead of its bytes.
 	await sendImages();
 	let checked = false;
-	for (let round = 0; round < ROUNDS; round += 1) {
-		const push = pushBatch(app.dirtyRecords());
+	let room = Infinity;
+	let round = 0;
+	while (round < ROUNDS) {
+		const push = pushBatch(sendable()).slice(0, room);
 		cursor = (await app.meta<Cursor>('cursor')) ?? { watermark: 0 };
 
 		const asked = Date.now();
 		const response = await request<SyncAnswer>('/api/sync', {
 			method: 'POST',
 			body: { ...cursor, push, now: checked ? undefined : wallTime() }
+		}).catch((error: unknown) => {
+			if (error instanceof ApiError && error.status === 413 && push.length > 0) return null;
+			throw error;
 		});
+		if (response === null) {
+			// Halved until the one too large is alone.
+			if (push.length === 1) setAside(push[0], true);
+			room = push.length === 1 ? Infinity : Math.floor(push.length / 2);
+			continue;
+		}
+		round += 1;
 		const skewed = 'skewed' in response;
 		app.setTime(response.now, asked, skewed);
 		if (skewed) {
@@ -82,12 +132,12 @@ async function exchange(): Promise<boolean> {
 			continue;
 		}
 
-		await app.settle(push, response);
+		await app.settle(accepted(push, response.rejected), response);
 		cursor = { watermark: response.watermark, mark: response.mark };
 		whole ||= response.whole !== null;
 		refused ||= response.refused.length > 0;
 
-		if (app.pending === 0) {
+		if (sendable().length === 0) {
 			break;
 		}
 	}
@@ -109,9 +159,7 @@ export async function syncNow(): Promise<void> {
 		do {
 			again = false;
 			try {
-				if (await exchange()) {
-					showToast(words.syncedRefused);
-				}
+				if (await exchange()) showToast(words.syncedRefused);
 				sync.status = 'idle';
 				sync.at = Date.now();
 				retryMissing();
@@ -144,7 +192,7 @@ export function sendOnLeaving(): void {
 	}
 	const push: Rec[] = [];
 	let size = 0;
-	for (const rec of app.dirtyRecords()) {
+	for (const rec of sendable()) {
 		const bytes = utf8.encode(JSON.stringify(rec)).length + 1;
 		if (size + bytes <= LEAVING_BYTES) {
 			size += bytes;
@@ -168,7 +216,7 @@ export function sendOnLeaving(): void {
 				return;
 			}
 			sync.at = Date.now();
-			return app.settle(push, response);
+			return app.settle(accepted(push, response.rejected), response);
 		},
 		// Unsent, the records stay dirty for the next sync.
 		() => undefined
