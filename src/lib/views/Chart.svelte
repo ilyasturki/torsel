@@ -127,7 +127,6 @@
 		void view.id;
 		untrack(() => {
 			months = null;
-			unfolded = false;
 			unpin();
 		});
 	});
