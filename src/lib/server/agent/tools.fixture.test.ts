@@ -1,6 +1,7 @@
 import { PATH, SOURCE } from '../../core/access.ts';
 import { createTable } from '../../core/actions.ts';
 import { Hlc } from '../../core/clock.ts';
+import { stampAll } from '../../core/diff.ts';
 import type { Change } from '../../core/model.ts';
 import { markValue } from '../../core/source.ts';
 import type { Effect } from '../../core/thread.ts';
@@ -9,6 +10,7 @@ import type { Sheet } from './files.ts';
 import type { SourceHost, SourcePreview } from './source-tools.ts';
 import { SourceFailure } from './source-tools.ts';
 import type { Action, ToolContext } from './toolkit.ts';
+import type { Undoable } from './undo.ts';
 import { runTool, toolNamed } from './toolkit.ts';
 
 export type Session = {
@@ -116,16 +118,27 @@ export function session(sheets: Record<string, Sheet> = {}): Session {
 	const ws = new Workspace();
 	const hlc = new Hlc('ai');
 	const actions: Action[] = [];
+	const made: (Undoable & { undoes?: string })[] = [];
 	const shown: Effect[] = [];
 	const linked = new Set<string>();
 	const ctx: ToolContext = {
 		ws,
 		actor: { user: 'u_test', path: 'assistant' },
 		commit(action) {
-			for (const change of action.changes) {
-				ws.stamp(change, hlc.tick());
-			}
+			made.push({
+				id: `a_${made.length}`,
+				summary: action.summary,
+				changes: action.changes,
+				before: stampAll(ws, hlc, action.changes),
+				undoes: action.undoes
+			});
 			actions.push(action);
+		},
+		history: {
+			last: () => {
+				const undone = new Set(made.map((action) => action.undoes));
+				return made.findLast((action) => action.undoes === undefined && !undone.has(action.id));
+			}
 		},
 		show: (effect) => shown.push(effect),
 		sheet: (file) => sheets[file] ?? null,

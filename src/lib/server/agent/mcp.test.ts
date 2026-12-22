@@ -1,7 +1,7 @@
 import names from '#lib/i18n/names.ts';
 import { describe, expect, it, vi } from 'vitest';
 
-import { createBase, createTable, defaultViews } from '../../core/actions.ts';
+import { createBase, createTable, defaultViews, updateRecord } from '../../core/actions.ts';
 import { createUser } from '../auth/accounts.ts';
 import { createDatabase } from '../db/client.ts';
 import { runMigrations } from '../db/migrate.ts';
@@ -181,6 +181,59 @@ describe('mcp', () => {
 		expect(await run('delete', { id: made.id })).not.toHaveProperty('url');
 
 		expect(loadWorkspace(db, userId).tables(String(days.base))).toHaveLength(2);
+	});
+
+	it('takes back its own changes, last first, and leaves what was changed since', async () => {
+		const { db, userId, caller } = await account();
+		const run = async (name: string, args: Record<string, unknown>) => {
+			const answer = await result(await serveMcp(db, caller, call(name, args), 'test'));
+			return answer.isError ? { error: answer.text } : JSON.parse(answer.text);
+		};
+		const titles = async () =>
+			(await run('query', { sql: 'select "Title", "Genre" from "Movies" order by "Title"' })).rows;
+
+		const added = await run('add_rows', {
+			table: 'Movies',
+			rows: [{ Title: 'Heat', Genre: 'crime' }, { Title: 'Ran' }]
+		});
+		const [heat, ran] = added.added as string[];
+		await run('update_rows', {
+			table: 'Movies',
+			updates: [{ id: heat, values: { Title: 'Heat (1995)' } }]
+		});
+		await run('delete_rows', { table: 'Movies', ids: [ran] });
+
+		expect(await run('undo', {})).toMatchObject({ undone: 'Delete 1 row from Movies' });
+		expect(await run('undo', {})).toMatchObject({ written: [{ _id: heat, Title: 'Heat' }] });
+		expect(await titles()).toEqual([
+			['Heat', 'crime'],
+			['Ran', null]
+		]);
+
+		// The person fixes a title in the app before asking for the add to be taken back.
+		const ws = loadWorkspace(db, userId);
+		const table = ws.tables(ws.bases()[0].id)[0];
+		writeChanges(
+			db,
+			{ user: userId, path: 'mcp' },
+			ws,
+			updateRecord(ws, ran, { [titleOf(ws, table.id)]: 'Ran (1985)' })
+		);
+		expect(await run('undo', {})).toMatchObject({
+			undone: 'Add 2 rows to Movies',
+			kept: ['"Ran (1985)" in Movies (Title)']
+		});
+		expect(await titles()).toEqual([['Ran (1985)', null]]);
+		expect(await run('undo', {})).toEqual({
+			error: 'nothing to undo: no change made with this connection still stands'
+		});
+
+		const [thread] = listThreads(db, userId);
+		expect(readActions(db, thread.id).map((action) => action.status)).toEqual([
+			'undone',
+			'undone',
+			'undone'
+		]);
 	});
 
 	it("shows each write as an undoable change in the token's own conversation, reads none", async () => {

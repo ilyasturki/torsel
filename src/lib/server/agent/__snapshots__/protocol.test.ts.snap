@@ -3842,6 +3842,99 @@ exports[`lists the same tools in every era 1`] = `
   },
   {
     "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Takes back the last change made with this connection: rows added, changed or deleted, a table, field or view. Call it again for the one before. What was changed since, in the app or elsewhere, stays and is listed in kept.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object",
+    },
+    "name": "undo",
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "kept": {
+          "description": "left as they are, having been changed since: tell the person",
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
+        "omitted": {
+          "description": "rows written but not repeated here",
+          "type": "number",
+        },
+        "undone": {
+          "description": "the change taken back",
+          "type": "string",
+        },
+        "url": {
+          "description": "opens the table or view written to in the app: give it to the person",
+          "type": "string",
+        },
+        "written": {
+          "description": "the rows as stored, by field name with "_id": formulas computed, a link as the text of the linked row, empty cells left out",
+          "items": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                },
+                {
+                  "type": "number",
+                },
+                {
+                  "type": "boolean",
+                },
+                {
+                  "items": {
+                    "type": "string",
+                  },
+                  "type": "array",
+                },
+                {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                      },
+                      "name": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "id",
+                    ],
+                    "type": "object",
+                  },
+                  "type": "array",
+                },
+              ],
+            },
+            "propertyNames": {
+              "type": "string",
+            },
+            "type": "object",
+          },
+          "type": "array",
+        },
+      },
+      "required": [
+        "undone",
+      ],
+      "type": "object",
+    },
+    "title": "Undo the last change",
+  },
+  {
+    "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": true,

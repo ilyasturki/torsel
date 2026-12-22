@@ -161,6 +161,7 @@ it('marks each tool for what it does to the data', async () => {
 		duplicate: [false, false, false, false],
 		update_view: [false, true, true, false],
 		move: [false, false, true, false],
+		undo: [false, true, false, false],
 		read_source: [true, false, true, true],
 		connect_source: [false, false, false, true],
 		refresh_source: [false, true, true, true],

@@ -441,6 +441,11 @@ const CONTRACTS: Record<string, Contract> = {
 			]
 		],
 		actions: 0
+	},
+	undo: {
+		valid: () => ({}),
+		check: (_, result) => expect(result.undone).toMatch(/\S/u),
+		refused: []
 	}
 };
 

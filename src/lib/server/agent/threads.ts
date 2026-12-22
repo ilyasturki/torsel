@@ -129,6 +129,27 @@ export function recordToolChange(
 	}, WRITER);
 }
 
+/** The last change a connected tool made that still stands, and its thread. */
+export function lastToolChange(
+	db: Database,
+	userId: string,
+	source: string
+): (ThreadAction & { thread: string }) | undefined {
+	return db
+		.select({ ...ACTION_COLUMNS, thread: threadActions.threadId })
+		.from(threadActions)
+		.innerJoin(threads, eq(threads.id, threadActions.threadId))
+		.where(
+			and(
+				eq(threads.userId, userId),
+				eq(threads.source, source),
+				eq(threadActions.status, 'applied')
+			)
+		)
+		.orderBy(desc(threadActions.seq))
+		.get();
+}
+
 export function listThreads(db: Database, userId: string): ThreadSummary[] {
 	return db
 		.select(SUMMARY)

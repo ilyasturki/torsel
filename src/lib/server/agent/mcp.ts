@@ -31,7 +31,7 @@ import { sourceHost } from '../sources/host.ts';
 import { perMinute } from '../auth/rate-limit.ts';
 import type { Credential } from '../auth/session.ts';
 import { allowedOrigins, mcpCallsPerMinute, siteOrigin } from '../config.ts';
-import { recordToolChange } from './threads.ts';
+import { lastToolChange, recordDecisions, recordToolChange } from './threads.ts';
 import type { Tool, ToolContext } from './toolkit.ts';
 import { TOOLS, runTool } from './toolkit.ts';
 
@@ -142,6 +142,7 @@ export async function execute(
 	const work = async () => {
 		const ws = loadWorkspace(db, caller.userId);
 		const actor: Actor = { user: caller.userId, path };
+		let last: ReturnType<typeof lastToolChange>;
 		const ctx: ToolContext = {
 			ws,
 			actor,
@@ -157,6 +158,10 @@ export async function execute(
 					action.applied === true
 						? stampAll(ws, new Hlc('mcp'), action.changes)
 						: writeUndoable(db, actor, ws, action.changes);
+				if (action.undoes !== undefined && last !== undefined) {
+					recordDecisions(db, last.thread, [{ id: action.undoes, status: 'undone' }]);
+					return;
+				}
 				try {
 					recordToolChange(
 						db,
@@ -172,7 +177,8 @@ export async function execute(
 			},
 			sources: sourceHost(db, caller.userId),
 			images: inTurn ? images.host : host,
-			link: linkFrom(caller.origin)
+			link: linkFrom(caller.origin),
+			history: { last: () => (last = lastToolChange(db, caller.userId, caller.tokenId)) }
 		};
 		return { outcome: await runTool(ctx, tool, input), ws };
 	};

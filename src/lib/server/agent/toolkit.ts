@@ -112,7 +112,13 @@ import type { Link } from './written.ts';
 import { WRITTEN, written } from './written.ts';
 
 // `applied`: the server already wrote these changes (a linked table); the action only shows and undoes them.
-export type Action = { summary: string; changes: Change[]; applied?: boolean };
+export type Action = {
+	summary: string;
+	changes: Change[];
+	applied?: boolean;
+	// The change this one takes back.
+	undoes?: string;
+};
 
 export type ToolContext = {
 	ws: Workspace;
@@ -125,6 +131,7 @@ export type ToolContext = {
 	images?: ImageHost;
 	// Given to a client outside the app: every write then answers with a link and the rows.
 	link?: Link;
+	history?: History;
 };
 
 // `screen` tools act on what the person sees, `write` tools change records.
@@ -138,6 +145,8 @@ export type Tool = {
 	description: string;
 	input: z.ZodObject;
 	output: z.ZodObject;
+	// For a client outside the app only, which has no undo button.
+	outside?: true;
 	kind: ToolKind;
 	/** It may overwrite or remove what is there, rather than only add. */
 	destructive: boolean;
@@ -176,7 +185,8 @@ const TITLES = {
 	export: 'Download a backup',
 	export_table: 'Download a table as CSV',
 	move: 'Move a field or view',
-	lookup: 'Look up a name'
+	lookup: 'Look up a name',
+	undo: 'Undo the last change'
 };
 
 const LISTED = 30;
@@ -2365,6 +2375,30 @@ const ALL: Tool[] = [
 				})),
 				attribution
 			};
+		}
+	},
+	{
+		name: 'undo',
+		title: TITLES.undo,
+		description:
+			'Takes back the last change made with this connection: rows added, changed or deleted, a table, field or view. Call it again for the one before. What was changed since, in the app or elsewhere, stays and is listed in kept.',
+		input: z.strictObject({}),
+		output: UNDONE,
+		kind: 'write',
+		outside: true,
+		destructive: true,
+		idempotent: false,
+		run: (ctx) => {
+			if (ctx.history === undefined) {
+				throw new ToolError('undo works for connected tools; the app has its own undo');
+			}
+			const last = ctx.history.last();
+			if (last === undefined) {
+				throw new ToolError('nothing to undo: no change made with this connection still stands');
+			}
+			const { changes, kept } = revert(ctx.ws, last);
+			ctx.commit({ summary: last.summary, changes, undoes: last.id });
+			return { undone: last.summary, ...(kept.length === 0 ? {} : { kept }) };
 		}
 	},
 	...sourceTools((message) => {

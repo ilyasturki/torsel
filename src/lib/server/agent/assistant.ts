@@ -95,7 +95,7 @@ const WEB_FETCH: Anthropic.Beta.BetaWebFetchTool20260209 = {
 };
 
 const TOOL_DEFS: Anthropic.Beta.BetaToolUnion[] = [
-	...TOOLS.map((tool) => ({
+	...TOOLS.filter((tool) => tool.outside !== true).map((tool) => ({
 		name: tool.name,
 		description: tool.description,
 		input_schema: inputSchema(tool.input)
