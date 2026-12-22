@@ -228,7 +228,7 @@ test('without an answer there is no list, and the typed name saves', async ({
 	await expect(list(page)).toHaveCount(0);
 	await name.press('Enter');
 	await press(page.getByRole('button', { name: 'Add', exact: true }));
-	await expect(page.getByRole('status')).toContainText('Row added');
+	await expect(page.getByRole('status').filter({ hasText: 'Row added' })).toBeVisible();
 });
 
 test('the list opens above a box with no room under it', async ({ page, context, account }) => {
@@ -265,7 +265,7 @@ test('a field’s settings turn suggestions on, guess the targets and keep a pla
 	await fakeProvider(page);
 	await page.goto(path);
 
-	await columnMenu(page, 'Name', 'Field settings');
+	await columnMenu(page, 'Name', 'Edit field');
 	const settings = page.getByTestId('lookup-settings');
 	await pick(settings.getByRole('combobox', { name: 'Suggestions' }), 'Places');
 	await expect(settings.getByRole('combobox', { name: 'Address' })).toHaveValue('Address');
