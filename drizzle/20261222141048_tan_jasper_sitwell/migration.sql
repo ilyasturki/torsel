@@ -1,0 +1,1 @@
+ALTER TABLE `blob_uploads` ADD `guest_id` text REFERENCES users(id) ON DELETE CASCADE;

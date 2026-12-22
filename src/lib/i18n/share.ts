@@ -34,7 +34,7 @@ const en = {
 		self: 'This is your own address.',
 		crossing: 'A table with link fields can’t be shared yet.',
 		many: 'A table can be shared with 50 people at most.',
-		waiting: 'This person already has too many invitations waiting.',
+		waiting: 'This person hasn’t answered your other invitations yet.',
 		sent: 'Too many of your invitations are still waiting for an answer.'
 	},
 	invitations: 'Invitations',
@@ -84,7 +84,7 @@ const fr: typeof en = {
 		self: 'C’est ta propre adresse.',
 		crossing: 'Une table avec des champs lien ne peut pas encore être partagée.',
 		many: 'Une table se partage avec 50 personnes au plus.',
-		waiting: 'Cette personne a déjà trop d’invitations en attente.',
+		waiting: 'Cette personne n’a pas encore répondu à tes autres invitations.',
 		sent: 'Trop de tes invitations attendent encore une réponse.'
 	},
 	invitations: 'Invitations',

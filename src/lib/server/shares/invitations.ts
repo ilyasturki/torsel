@@ -8,10 +8,14 @@ import { WRITER } from '../db/client.ts';
 import type { User } from '../db/schema.ts';
 import { shares, users } from '../db/schema.ts';
 import type { Executor } from '../db/seq.ts';
+import { dropUploads } from '../images/store.ts';
 import { guestBase, rivalOf, sharedHome, storedRecord } from './grants.ts';
 
-/** Invitations without an answer: to one person, from one person to another, and from one person. */
-export const MAX_WAITING = { person: 20, pair: 5, owner: 100 };
+/** Invitations without an answer, from one person to another and from one person. */
+export const MAX_WAITING = { pair: 5, owner: 100 };
+
+/** How many a person sees at once: past it the others still open from their mail. */
+export const MAX_SEEN = 20;
 
 /** Tables of others an account may hold, under what one sync names (`protocol.ts`). */
 const MAX_HELD = 200;
@@ -65,9 +69,19 @@ function mine(tx: Executor, userId: string): User | undefined {
 export function invitationsOf(tx: Executor, userId: string): Invitation[] {
 	const user = mine(tx, userId);
 	if (user === undefined) return [];
-	return waitingFor(tx, user.email)
-		.slice(0, MAX_WAITING.person)
-		.map(({ id, owner, table, role }) => ({ id, owner, table, role }));
+	const sent = new Map<string, number>();
+	return (
+		waitingFor(tx, user.email)
+			.map((invitation) => {
+				const turn = sent.get(invitation.ownerId) ?? 0;
+				sent.set(invitation.ownerId, turn + 1);
+				return { ...invitation, turn };
+			})
+			// Each sender's first before anyone's second: one who sends many hides no one else.
+			.toSorted((one, other) => one.turn - other.turn)
+			.slice(0, MAX_SEEN)
+			.map(({ id, owner, table, role }) => ({ id, owner, table, role }))
+	);
 }
 
 function find(tx: Executor, userId: string, id: string) {
@@ -165,5 +179,6 @@ export function leave(db: Database, userId: string, id: string): void {
 				)
 			)
 			.run();
+		dropUploads(tx, share.ownerId, userId);
 	}, WRITER);
 }

@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
 
-import { and, eq, lt, sum } from 'drizzle-orm';
+import { and, asc, eq, lt, sum } from 'drizzle-orm';
 
 import type { ImageRef } from '../../core/images.ts';
-import { MAX_IMAGE_PIXELS } from '../../core/images.ts';
+import { MAX_IMAGE_BYTES, MAX_IMAGE_PIXELS } from '../../core/images.ts';
 import type { Database } from '../db/client.ts';
 import { WRITER } from '../db/client.ts';
 import { blobUploads, blobs } from '../db/schema.ts';
@@ -13,6 +13,9 @@ import { sniffImage } from './sniff.ts';
 
 // An upload left unfinished this long is dropped, and stops counting against the account.
 const UNFINISHED_MS = 60 * 60 * 1000;
+
+/** What one guest's unfinished uploads may hold of the owner's storage: past it, their oldest go. */
+export const MAX_GUEST_UNFINISHED = 8 * MAX_IMAGE_BYTES;
 
 export type Part = {
 	userId: string;
@@ -62,6 +65,31 @@ const uploadOf = (part: Part) =>
 		eq(blobUploads.id, part.id)
 	);
 
+const uploadsOf = (ownerId: string, guest: string) =>
+	and(eq(blobUploads.userId, ownerId), eq(blobUploads.guestId, guest));
+
+export function dropUploads(tx: Executor, ownerId: string, guest: string): void {
+	tx.delete(blobUploads).where(uploadsOf(ownerId, guest)).run();
+}
+
+function makeRoom(tx: Executor, part: Part): void {
+	if (part.guest === undefined) return;
+	const held = tx
+		.select({ baseId: blobUploads.baseId, id: blobUploads.id, size: blobUploads.size })
+		.from(blobUploads)
+		.where(uploadsOf(part.userId, part.guest))
+		.orderBy(asc(blobUploads.createdAt))
+		.all();
+	let total = held.reduce((sum, { size }) => sum + size, part.size);
+	for (const { baseId, id, size } of held) {
+		if (total <= MAX_GUEST_UNFINISHED) return;
+		tx.delete(blobUploads)
+			.where(uploadOf({ ...part, baseId, id }))
+			.run();
+		total -= size;
+	}
+}
+
 /** Stores the image once every part is in and its bytes hash to its id; `limit` is the account's bytes, 0 for none. */
 export function receiveImagePart(db: Database, part: Part, limit: number): Received {
 	return db.transaction((tx) => {
@@ -87,6 +115,7 @@ export function receiveImagePart(db: Database, part: Part, limit: number): Recei
 			if (part.bytes.length > part.size) {
 				return { status: 'refused', reason: 'out-of-order' };
 			}
+			makeRoom(tx, part);
 			if (limit > 0 && used(tx, part.userId) + part.size > limit) {
 				return { status: 'refused', reason: 'full' };
 			}
@@ -98,7 +127,8 @@ export function receiveImagePart(db: Database, part: Part, limit: number): Recei
 					id: part.id,
 					size: part.size,
 					data,
-					createdAt: new Date()
+					createdAt: new Date(),
+					guestId: part.guest ?? null
 				})
 				.run();
 		} else {

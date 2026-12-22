@@ -357,7 +357,9 @@ export const blobUploads = sqliteTable(
 		id: text('id').notNull(),
 		size: integer('size').notNull(),
 		data: blob('data', { mode: 'buffer' }).notNull(),
-		createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull()
+		createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+		// Who sends it, when it is someone the account shares a table with.
+		guestId: text('guest_id').references(() => users.id, { onDelete: 'cascade' })
 	},
 	(table) => [primaryKey({ columns: [table.userId, table.baseId, table.id] })]
 );

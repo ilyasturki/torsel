@@ -10,6 +10,7 @@ import { loadWorkspace } from '../db/records.ts';
 import type { User } from '../db/schema.ts';
 import { shares } from '../db/schema.ts';
 import type { Executor } from '../db/seq.ts';
+import { dropUploads } from '../images/store.ts';
 import { guestBase, rivalOf, sharedHome, storedRecord } from './grants.ts';
 import { MAX_WAITING, waitingFor, waitingOf } from './invitations.ts';
 
@@ -99,9 +100,8 @@ export function share(
 		}
 		const answer = undo ? answered(tx, owner.id, table, email) : { guestId: null, refused: false };
 		if (stateOf(answer) === 'pending') {
-			const waiting = waitingFor(tx, email);
-			const mine = waiting.filter((invitation) => invitation.ownerId === owner.id);
-			if (waiting.length >= MAX_WAITING.person || mine.length >= MAX_WAITING.pair) {
+			const mine = waitingFor(tx, email).filter(({ ownerId }) => ownerId === owner.id);
+			if (mine.length >= MAX_WAITING.pair) {
 				return { status: 'refused', reason: 'waiting' };
 			}
 			if (waitingOf(tx, owner.id) >= MAX_WAITING.owner) {
@@ -121,11 +121,15 @@ export function share(
 
 export function unshare(db: Database, ownerId: string, table: string, given: string): void {
 	const email = normalizeEmail(given);
-	const gone = db
-		.delete(shares)
-		.where(rowOf(ownerId, table, email))
-		.returning()
-		.get();
+	const gone = db.transaction((tx) => {
+		const share = tx
+			.delete(shares)
+			.where(rowOf(ownerId, table, email))
+			.returning()
+			.get();
+		if (share !== undefined && share.guestId !== null) dropUploads(tx, ownerId, share.guestId);
+		return share;
+	}, WRITER);
 	if (gone === undefined || stateOf(gone) === 'pending') return;
 	for (const [key, { at }] of removed) {
 		if (removed.size < MAX_REMOVED && Date.now() - at <= UNDO_MS) break;

@@ -16,7 +16,7 @@ import { runMigrations } from '../db/migrate.ts';
 import { guestBase } from './grants.ts';
 import type { Answer } from './shares.fixture.test.ts';
 import { Person, call, person, runOn } from './shares.fixture.test.ts';
-import { MAX_WAITING } from './invitations.ts';
+import { MAX_SEEN, MAX_WAITING } from './invitations.ts';
 
 const shared = vi.hoisted(() => ({ db: undefined as unknown }));
 
@@ -180,19 +180,40 @@ describe('an answer', () => {
 });
 
 describe('how many wait', () => {
-	it('is capped from one account to another, and for one person', async () => {
-		const senders = [attacker, owner];
-		for (let at = 0; at < 3; at += 1) senders.push(await person(`sender${at}@example.com`));
-		const statuses: number[] = [];
-		for (const sender of senders) {
-			resetRateLimits();
-			for (let at = 0; at <= MAX_WAITING.pair; at += 1) {
-				statuses.push((await invite(sender, guest.email, await hushTable(sender))).status);
+	const flood = async (): Promise<void> => {
+		for (let at = 0; at < 6; at += 1) {
+			const sender = await person(`sender${at}@example.com`);
+			for (let sent = 0; sent < MAX_WAITING.pair; sent += 1) {
+				resetRateLimits();
+				expect((await invite(sender, guest.email, await hushTable(sender))).status).toBe(200);
 			}
-			expect(statuses.at(-1)).toBe(422);
 		}
-		expect(statuses.filter((status) => status === 200)).toHaveLength(MAX_WAITING.person);
-		expect((await guest.sync()).invitations).toHaveLength(MAX_WAITING.person);
+	};
+
+	it('is capped from one account to another', async () => {
+		for (let at = 0; at < MAX_WAITING.pair; at += 1) {
+			expect((await invite(attacker, guest.email, await hushTable(attacker))).status).toBe(200);
+		}
+		expect((await invite(attacker, guest.email, await hushTable(attacker))).status).toBe(422);
+		expect((await invite(owner, guest.email, table)).status).toBe(200);
+	});
+
+	it('never lets strangers keep someone else’s from being sent, shown or answered', async () => {
+		await flood();
+		expect((await invite(owner, guest.email, table)).status).toBe(200);
+		const { invitations = [] } = await guest.sync();
+		expect(invitations).toHaveLength(MAX_SEEN);
+		expect(invitations.map((invitation) => invitation.owner)).toContain(owner.email);
+		expect((await guest.answer(id)).status).toBe(200);
+	});
+
+	it('mails each sender’s own few, however many others one sender tries', async () => {
+		const mailed: boolean[] = [];
+		for (let at = 0; at < MAX_WAITING.pair; at += 1) {
+			mailed.push((await invite(attacker, guest.email, await hushTable(attacker))).body.mailed);
+		}
+		expect(mailed).toEqual([true, true, true, false, false]);
+		expect((await invite(owner, guest.email, table)).body.mailed).toBe(true);
 	});
 
 	it('never stops the sync of the person invited', async () => {

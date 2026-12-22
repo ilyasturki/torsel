@@ -13,7 +13,8 @@ import {
 	insertRows,
 	updateRecord
 } from '../../core/actions.ts';
-import { deletedRows } from '../../core/deleted.ts';
+import { MAX_IMAGE_BYTES } from '../../core/images.ts';
+import { deletedRows, restoreRows } from '../../core/deleted.ts';
 import { retypeField } from '../../core/retype.ts';
 import { Hlc } from '../../core/clock.ts';
 import type { Rec, Value } from '../../core/model.ts';
@@ -23,7 +24,8 @@ import { resetRateLimits } from '../auth/rate-limit.ts';
 import type { Database } from '../db/client.ts';
 import { createDatabase } from '../db/client.ts';
 import { runMigrations } from '../db/migrate.ts';
-import { blobs, records, shares } from '../db/schema.ts';
+import { blobUploads, blobs, records, shares } from '../db/schema.ts';
+import { MAX_GUEST_UNFINISHED } from '../images/store.ts';
 import { guestBase } from './grants.ts';
 import type { Answer } from './shares.fixture.test.ts';
 import { PNG, Person, all, call, person, runOn, storedRec } from './shares.fixture.test.ts';
@@ -592,6 +594,70 @@ describe('a row an editor fills', () => {
 
 		expect(answer.refused).toEqual([{ id: row, keys: [exercise, weight] }]);
 		expect(storedRec(owner, row)).toEqual(before);
+	});
+});
+
+describe('a row an editor deletes', () => {
+	const stand = async (): Promise<Hlc> => {
+		await invite('editor');
+		await guest.sync();
+		return new Hlc('guest');
+	};
+	const restored = async (): Promise<Rec | undefined> => {
+		await owner.sync();
+		owner.act(restoreRows(owner.ws, [row]));
+		await owner.sync();
+		return storedRec(owner, row);
+	};
+
+	it('keeps its cells when the same push empties it', async () => {
+		const clock = await stand();
+		const answer = await guest.send({
+			push: [forged(clock, row, { [exercise]: null, [weight]: 0, _del: true })]
+		});
+		expect(answer.refused).toEqual([]);
+		expect(storedRec(owner, row)?.data).toMatchObject({ [exercise]: 'Squat', _del: true });
+		expect((await restored())?.data).toMatchObject({ [exercise]: 'Squat', [weight]: 100 });
+	});
+
+	it('takes no cell after that, and still comes back by the guest’s undo with what they typed', async () => {
+		const clock = await stand();
+		await guest.send({ push: [forged(clock, row, { _del: true })] });
+		const answer = await guest.send({ push: [forged(clock, row, { [exercise]: 'defaced' })] });
+		expect(answer.refused).toEqual([{ id: row, keys: [exercise] }]);
+		expect(storedRec(owner, row)?.data[exercise]).toBe('Squat');
+		await guest.send({ push: [forged(clock, row, { _del: null, [exercise]: 'Bench' })] });
+		expect(storedRec(owner, row)?.data).toMatchObject({ [exercise]: 'Bench', _del: null });
+	});
+});
+
+describe('the owner’s room for images', () => {
+	const part = (from: Person, into: string, at: number, size: number) =>
+		call(
+			from.token,
+			'POST',
+			`/api/blobs/${into}/${at.toString(16).padStart(64, '0')}?size=${size}&offset=0`,
+			Buffer.from('x'),
+			'application/octet-stream'
+		);
+	const reserved = (): number =>
+		db
+			.select({ size: blobUploads.size })
+			.from(blobUploads)
+			.where(eq(blobUploads.userId, owner.id))
+			.all()
+			.reduce((sum, { size }) => sum + size, 0);
+
+	it('is not taken by images an editor only announces, and is whole again once they are out', async () => {
+		await invite('editor');
+		for (let at = 0; at < 120; at += 1) {
+			expect((await part(guest, sharedBase, at, MAX_IMAGE_BYTES)).status).toBe(200);
+		}
+		expect(reserved()).toBeLessThanOrEqual(MAX_GUEST_UNFINISHED);
+		expect((await upload(owner, base)).status).toBe(200);
+		expect((await part(owner, base, 999, 1000)).status).toBe(200);
+		await call(owner.token, 'DELETE', `/api/shares/${table}`, { email: guest.email });
+		expect(reserved()).toBe(1000);
 	});
 });
 

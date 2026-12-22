@@ -5,7 +5,7 @@ import { isRole } from '#lib/core/shared.ts';
 import { errors } from '#lib/i18n/errors.ts';
 import { share as words } from '#lib/i18n/share.ts';
 import { emailProblem, normalizeEmail } from '#lib/server/auth/accounts.ts';
-import { INVITES } from '#lib/server/auth/rate-limit.ts';
+import { INVITES, mayMail } from '#lib/server/auth/rate-limit.ts';
 import { siteOrigin } from '#lib/server/config.ts';
 import { getDatabase } from '#lib/server/db/client.ts';
 import type { User } from '#lib/server/db/schema.ts';
@@ -72,8 +72,7 @@ export const PUT: RequestHandler = async ({ locals, params, request, url }) => {
 		const invitation = `/app/invitation/${guestBase(user.id, params.table)}`;
 		const link = origin === null ? null : `${origin}${signInPath(invitation)}`;
 		const from = { owner: user.email, table: name, edits: role === 'editor' };
-		mailed =
-			!INVITES.address.hit(email) && (await deliver(shareMail(email, from, link))) !== 'failed';
+		mailed = mayMail(user.id, email) && (await deliver(shareMail(email, from, link))) !== 'failed';
 	}
 	return json({ people: peopleOf(db, user.id, params.table), mailed });
 };

@@ -4,6 +4,7 @@ import { isSqlName } from './ids.ts';
 import type { FieldDef, Rec, Value } from './model.ts';
 import { CREATED, isNumeric } from './model.ts';
 import { INTERRUPTED } from './patience.ts';
+import { isSharedBase } from './shared.ts';
 import type { Workspace } from './workspace.ts';
 
 export type SqlValue = string | number | null;
@@ -103,6 +104,12 @@ class Compiler {
 		return sql;
 	}
 
+	/** A shared table and the account's own never enter one another's formulas: each runs apart, with its owner's text. */
+	private apart(one: string, other: string): boolean {
+		const [a, b] = [one, other].map((id) => this.ws.get(id)?.base);
+		return a !== b && (isSharedBase(a) || isSharedBase(b));
+	}
+
 	private short(length: number): void {
 		this.written += length;
 		if (length > MAX_SQL || this.written > MAX_TABLE_SQL) throw new FormulaError('too-long');
@@ -131,7 +138,7 @@ class Compiler {
 		const links = this.ws
 			.fields(rollup.table)
 			.filter((field) => field.type === 'link' && field.target === tableId);
-		if (links.length !== 1) {
+		if (links.length !== 1 || this.apart(tableId, rollup.table)) {
 			return 'NULL';
 		}
 		this.tables.add(rollup.table);
@@ -178,7 +185,7 @@ class Compiler {
 		if (field.type !== 'link' || field.target === null || target?.table !== field.target) {
 			return 'NULL';
 		}
-		if (!isSqlName(field.target)) return 'NULL';
+		if (!isSqlName(field.target) || this.apart(tableId, field.target)) return 'NULL';
 		this.tables.add(field.target);
 		const inner = alias(depth + 1);
 		return `(select ${this.column(target, depth + 1)} from ${field.target} ${inner} where ${inner}.id = ${alias(depth)}.${field.id})`;

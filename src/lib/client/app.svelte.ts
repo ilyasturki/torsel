@@ -6,7 +6,7 @@ import { chartData, rowsAt, spanValue } from '../core/chart.ts';
 import type { Clock } from '../core/clock.ts';
 import { Hlc, clockOffset, setClockOffset, wallTime } from '../core/clock.ts';
 import type { MemoryEngine } from '../core/engine.ts';
-import { openEngine } from '../core/engine.ts';
+import { loadEngine } from '../core/engine.ts';
 import { imagesIn } from '../core/images.ts';
 import { latestClock, sameRec } from '../core/merge.ts';
 import type { Change, ChartConfig, FieldDef, FilterConfig, Rec } from '../core/model.ts';
@@ -101,12 +101,7 @@ function randomNode(): string {
 // A formula written by someone else runs on this page's own thread: past these it shows as an error.
 const TRIAL = { each: 500, total: 1_500, length: 200_000 };
 const LIMITS = { ms: 2_000, length: 1_000_000 };
-
-async function boundedEngine(): Promise<MemoryEngine> {
-	const engine = await openEngine();
-	engine.bound(LIMITS);
-	return engine;
-}
+const OWN = '';
 
 function computedRows(
 	engine: MemoryEngine,
@@ -140,7 +135,9 @@ class TorselApp {
 	private db: LocalDb | undefined;
 	private hlc = new Hlc('local');
 	private time: Time = { device: randomNode(), offset: 0, since: '' };
-	private engine: MemoryEngine | undefined;
+	private newEngine: (() => MemoryEngine) | undefined;
+	// One per shared table, under its base, and one for the account's own: a stranger's formula can name any table beside it.
+	private readonly engines = new Map<string, MemoryEngine>();
 	private loading: Promise<void> | undefined;
 	private channel: BroadcastChannel | undefined;
 	private readonly dirty = new Set<string>();
@@ -157,7 +154,7 @@ class TorselApp {
 	private retry: ReturnType<typeof setTimeout> | undefined;
 	// The store was just emptied and the reload hasn't taken this page yet: any write would land in it.
 	private leaving = false;
-	private readonly built = new Map<string, number>();
+	private readonly built = new Map<string, { engine: MemoryEngine; revision: number }>();
 	private readonly problems = new Map<string, FormulaProblems>();
 	private readonly slow = new Map<string, number>();
 	// Formula values known before SQLite loads, good only while the table stays at that revision.
@@ -212,7 +209,7 @@ class TorselApp {
 
 		this.invitations = (await readMeta<Invitation[]>(db, INVITATIONS_KEY)) ?? [];
 
-		this.engine = await boundedEngine();
+		this.newEngine = await loadEngine();
 		this.ready = true;
 		this.bump(false);
 	}
@@ -266,7 +263,7 @@ class TorselApp {
 			});
 			this.bump(false);
 			await engine;
-			this.engine = await boundedEngine();
+			this.newEngine = await loadEngine();
 			this.ready = true;
 			this.bump(false);
 		})();
@@ -507,6 +504,8 @@ class TorselApp {
 			this.ws.drop(id);
 			this.dirty.delete(id);
 			this.unsaved.delete(id);
+			this.engines.get(id)?.close();
+			this.engines.delete(id);
 		}
 	}
 
@@ -832,13 +831,26 @@ class TorselApp {
 		window.location.reload();
 	}
 
+	private engineOf(ws: Workspace, tableId: string): MemoryEngine {
+		const base = ws.get(tableId)?.base;
+		const key = isSharedBase(base) ? base : OWN;
+		let engine = this.engines.get(key);
+		if (engine === undefined) {
+			engine = (this.newEngine as () => MemoryEngine)();
+			engine.bound(LIMITS);
+			this.engines.set(key, engine);
+		}
+		return engine;
+	}
+
 	private built_(tableId: string): MemoryEngine {
-		const engine = this.engine as MemoryEngine;
+		const engine = this.engineOf(this.ws, tableId);
 		const revision = Math.max(
 			...[tableId, ...formulaTables(this.ws, tableId)].map((id) => this.ws.revision(id))
 		);
-		if (this.built.get(tableId) !== revision) {
-			this.built.set(tableId, revision);
+		const built = this.built.get(tableId);
+		if (built?.engine !== engine || built.revision !== revision) {
+			this.built.set(tableId, { engine, revision });
 			try {
 				this.problems.set(tableId, this.materialized(this.ws, tableId));
 			} catch (error) {
@@ -850,7 +862,7 @@ class TorselApp {
 
 	private materialized(ws: Workspace, tableId: string): FormulaProblems {
 		const trial = { ...TRIAL, slow: this.slow };
-		return materializeTable(this.engine as MemoryEngine, ws, tableId, trial);
+		return materializeTable(this.engineOf(ws, tableId), ws, tableId, trial);
 	}
 
 	private everyFormula(tableId: string, error: unknown): FormulaProblems {
@@ -912,7 +924,7 @@ class TorselApp {
 			return new Map();
 		}
 
-		const engine = this.engine as MemoryEngine;
+		const engine = this.engineOf(ws, tableId);
 		this.built.clear();
 		try {
 			this.materialized(ws, tableId);

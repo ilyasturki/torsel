@@ -228,12 +228,18 @@ function mergeShared(guest: Guest, pushed: Rec): Omit<Merged, 'rec'> & { rec: Re
 
 	const locked = new Set(lockedKeys(get, writer.actor, pushed, sent));
 	const gone = existing !== undefined && isDeleted(existing);
-	const moved = sent.filter(
-		// Deleted again, the row would forget who deleted it first.
-		(key) => !(gone && key === DELETED && pushed.data[key] === true)
+	const leaves = existing !== undefined && pushed.data[DELETED] === true;
+	const moved = sent.filter((key) =>
+		key === DELETED
+			? // Deleted again, the row would forget who deleted it first.
+				!(gone && leaves)
+			: // The row keeps the cells its owner last saw on it, for the day they bring it back.
+				!leaves
 	);
-	// A guest undoes a guest's deletion, never the owner's, and leaves no cell for the row to come back with.
-	if (gone && deletedBy(existing) === null) return { rec: held, refused: moved, created: false };
+	// A guest undoes a guest's deletion, never the owner's, and writes nothing in a row that stays deleted.
+	if (gone && (deletedBy(existing) === null || !moved.includes(DELETED))) {
+		return { rec: held, refused: moved, created: false };
+	}
 	const refused = moved.filter(
 		(key) =>
 			locked.has(key) ||

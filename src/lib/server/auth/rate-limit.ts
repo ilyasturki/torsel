@@ -83,9 +83,19 @@ export const LIMITS = {
 // An invitation is a mail and a line on the home of someone who didn't ask for it.
 export const INVITES = {
 	owner: slidingWindow(30, HOUR),
-	address: slidingWindow(5, 24 * HOUR),
 	pair: slidingWindow(10, 24 * HOUR)
 };
+
+const MAILS = { address: slidingWindow(20, 24 * HOUR), pair: slidingWindow(3, 24 * HOUR) };
+
+/** Whether an invitation may be mailed. Only one that is counts, so a sender past their own share uses up no one else's. */
+export function mayMail(sender: string, address: string): boolean {
+	const pair = JSON.stringify([sender, address]);
+	if (MAILS.pair.wait(pair) > 0 || MAILS.address.wait(address) > 0) return false;
+	MAILS.pair.hit(pair);
+	MAILS.address.hit(address);
+	return true;
+}
 
 // Per address: a link is opened by anyone, and each image of it is one more request.
 export const PUBLISHED = { page: slidingWindow(60, MINUTE), files: slidingWindow(600, MINUTE) };
@@ -113,7 +123,8 @@ export function enforce(
 export function resetRateLimits(): void {
 	lookups.reset();
 	INVITES.owner.reset();
-	INVITES.address.reset();
+	MAILS.address.reset();
+	MAILS.pair.reset();
 	INVITES.pair.reset();
 	PUBLISHED.page.reset();
 	PUBLISHED.files.reset();

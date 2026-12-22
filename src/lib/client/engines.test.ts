@@ -1,0 +1,66 @@
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+
+import type { Kind, Value } from '../core/model.ts';
+import { app } from './app.svelte.ts';
+
+vi.hoisted(() => {
+	const same = <T>(value: T): T => value;
+	Object.assign(globalThis, { $state: Object.assign(same, { raw: same }) });
+});
+
+const FROM = 's_theirs_0123456789ab';
+const OTHER = 's_others_ba9876543210';
+const listed = `(select group_concat(name) from sqlite_schema)`;
+
+const formula = (expr: string, result = 'text') => ({ name: 'F', type: 'formula', result, expr });
+
+/** An account with a private table, and two tables that two other people share with it. */
+beforeAll(async () => {
+	await app.openSample((ws, commit) => {
+		const put = (
+			id: string,
+			kind: Kind,
+			base: string,
+			parent: string,
+			set: Record<string, Value>
+		) => commit([{ id, kind, base, parent, set }]);
+		put('b_mine', 'base', 'b_mine', '', { name: 'Mine' });
+		put('t_mine', 'table', 'b_mine', 'b_mine', { name: 'Accounts' });
+		put('f_iban', 'field', 'b_mine', 't_mine', { name: 'IBAN', type: 'text' });
+		put('f_near', 'field', 'b_mine', 't_mine', { name: 'Near', type: 'link', target: 't_theirs' });
+		put('f_through', 'field', 'b_mine', 't_mine', formula('{{f_near.f_list}}'));
+		put('f_plain', 'field', 'b_mine', 't_mine', formula("{{f_iban}} || '!'"));
+		put('r_mine', 'row', 'b_mine', 't_mine', { f_iban: 'secret', f_near: 'r_theirs' });
+		put(OTHER, 'base', OTHER, '', { name: 'other@example.com', role: 'viewer' });
+		put('t_others', 'table', OTHER, OTHER, { name: 'Others' });
+		put('f_other', 'field', OTHER, 't_others', formula("'fine'"));
+		put('r_other', 'row', OTHER, 't_others', { _at: 1 });
+		put(FROM, 'base', FROM, '', { name: 'owner@example.com', role: 'editor' });
+		put('t_theirs', 'table', FROM, FROM, { name: 'Shared' });
+		put('f_list', 'field', FROM, 't_theirs', formula(listed));
+		put('f_read', 'field', FROM, 't_theirs', formula('(select f_iban from t_mine)'));
+		put('f_link', 'field', FROM, 't_theirs', { name: 'Link', type: 'link', target: 't_mine' });
+		put('f_linked', 'field', FROM, 't_theirs', formula('{{f_link.f_iban}}'));
+		put('r_theirs', 'row', FROM, 't_theirs', { _at: 1, f_link: 'r_mine' });
+	});
+	app.computed('t_mine');
+	app.computed('t_others');
+});
+
+describe('a formula of a table someone shares', () => {
+	it('sees none of the account’s own tables, nor those of anyone else', () => {
+		const row = app.computed('t_theirs').get('r_theirs');
+		expect(row?.f_list).toContain('t_theirs');
+		expect(row?.f_list).not.toMatch(/t_mine|t_others/u);
+		expect(row?.f_read).toBeNull();
+		expect(row?.f_linked).toBeNull();
+		expect(app.formulaProblems('t_theirs').get('f_read')).toContain('no such table');
+		expect(app.formulaPreview('t_theirs', listed).get('r_theirs')).not.toMatch(/t_mine|t_others/u);
+	});
+
+	it('never runs beside the account’s own through a link of theirs', () => {
+		const row = app.computed('t_mine').get('r_mine');
+		expect(row?.f_plain).toBe('secret!');
+		expect(row?.f_through).toBeNull();
+	});
+});
