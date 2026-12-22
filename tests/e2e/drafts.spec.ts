@@ -195,9 +195,11 @@ test('a row dialog field changed elsewhere keeps the newer value and offers the 
 
 	await expect(dialog(gone).getByLabel('Kg')).toHaveValue('82');
 	await expect(dialog(gone).getByLabel('Exercise')).toHaveValue('Bench');
-	await expect(offer(gone)).toHaveCount(1);
-	await expect(offer(gone)).toContainText('You typed "95"');
-	await replace(gone).click();
+	// The grid cell behind offers the same value, in a dialog of its own.
+	const offered = gone.getByRole('dialog', { name: 'Bench' }).getByTestId('typed-offer');
+	await expect(offered).toHaveCount(1);
+	await expect(offered).toContainText('You typed "95"');
+	await offered.getByRole('button', { name: 'Replace' }).click();
 	await expect(dialog(gone).getByLabel('Kg')).toHaveValue('95');
 	await expect(offer(gone)).toHaveCount(0);
 	await expect.poll(() => serverRecords(context.request)).toContain(':95');
