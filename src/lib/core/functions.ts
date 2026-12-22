@@ -336,7 +336,7 @@ function regex(pattern: In, { regex: read }: Reading): Matcher | null {
 }
 
 function replaceCapped(text: string, pattern: Matcher, replacement: string): string | null {
-	let size = text.length;
+	let size = 0;
 	const out = pattern[Symbol.replace](text, (...found: unknown[]) => {
 		if (size > MAX_TEXT) return '';
 		// The match and its groups, then the offset it was found at.
@@ -346,10 +346,10 @@ function replaceCapped(text: string, pattern: Matcher, replacement: string): str
 		const put = replacement.replace(/\$(\d+|&|\$)/gu, (_, ref: string) =>
 			ref === '$' ? '$' : ref === '&' ? matched : (groups[Number(ref)] ?? '')
 		);
-		size += put.length - matched.length;
+		size += put.length;
 		return put;
 	});
-	return size > MAX_TEXT ? null : out;
+	return size > MAX_TEXT || out.length > MAX_TEXT ? null : out;
 }
 
 function roundTo(value: In, places: In, mode: (n: number) => number): number | null {
