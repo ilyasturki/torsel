@@ -48,6 +48,40 @@ function seedSets(
 	});
 }
 
+const daysAgo = (days: number): string =>
+	new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+
+function seedDays(request: APIRequestContext, config: (day: string) => ViewConfig = () => ({})) {
+	return seed(request, (ws, commit) => {
+		const base = createBase(ws, 'Log');
+		commit(base.changes);
+		const table = createTable(
+			ws,
+			base.id,
+			'Weights',
+			[
+				{ name: 'Note', type: 'text' },
+				{ name: 'Day', type: 'date' }
+			],
+			() => defaultViews(names.en)
+		);
+		commit(table.changes);
+		const [note, day] = table.fieldIds;
+		commit(
+			insertRows(
+				ws,
+				table.id,
+				[0, 2, 10, 40].map((ago) => ({ [note]: `${ago} ago`, [day]: daysAgo(ago) }))
+			).changes
+		);
+		const grid = ws.views(table.id).find((view) => view.type === 'grid');
+		if (grid !== undefined) {
+			commit(updateRecord(ws, grid.id, { config: config(day) as Value }));
+		}
+		return { table: table.id };
+	});
+}
+
 const panel = (page: Page): Locator => page.locator('aside[aria-label="Ask"]');
 const thread = (page: Page): Locator => page.getByTestId('thread');
 const isPhone = (): boolean => test.info().project.name === 'phone';
@@ -347,6 +381,38 @@ test('a custom formula filters by any expression, and a refused one says why', a
 	await expect(page.getByText(/: 1 of 4$/u)).toBeVisible();
 });
 
+test('a date filter takes the last so many days, weeks or months', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const { table } = await seedDays(context.request);
+	await page.goto(tablePath(table));
+	await expect(page.getByRole('grid').getByRole('gridcell', { name: '40 ago' })).toBeVisible();
+
+	const editor = await openRules(page, 'Filter');
+	await editor.getByRole('button', { name: 'Add condition' }).click();
+	const row = editor.locator('[data-condition]').first();
+	await pick(row, 'Field', 'Day');
+	await pick(row, 'Value', 'the past…');
+	await expect(page.getByText('Day is the past 7 days: 2 of 4')).toBeVisible();
+
+	const count = row.getByRole('textbox', { name: 'How many' });
+	await count.fill('2');
+	await count.press('Enter');
+	await pick(row, 'Unit', 'weeks');
+	await expect(page.getByText('Day is the past 2 weeks: 3 of 4')).toBeVisible();
+	await count.fill('none');
+	await count.press('Enter');
+	await expect(count).toHaveValue('2');
+	await pick(row, 'Unit', 'months');
+	await expect(page.getByText('Day is the past 2 months: 4 of 4')).toBeVisible();
+
+	await page.reload();
+	await expect(page.getByText('Day is the past 2 months: 4 of 4')).toBeVisible();
+});
+
 test('a list shows its filter in the header, where it is cleared', async ({
 	page,
 	context,
@@ -399,5 +465,14 @@ test.describe('in French', () => {
 		await rule.getByRole('textbox', { name: 'Valeur' }).press('Enter');
 		await page.keyboard.press('Escape');
 		await expect(page.getByRole('grid').locator('tr[data-color="red"]')).toHaveCount(1);
+	});
+
+	test('a filter on the last days reads in French', async ({ page, context, account }) => {
+		void account;
+		const { table } = await seedDays(context.request, (day) => ({
+			filters: [{ field: day, op: 'is', value: 'past-3-days' }]
+		}));
+		await page.goto(tablePath(table));
+		await expect(page.getByText('Day est les 3 derniers jours\u00a0: 2 sur 4')).toBeVisible();
 	});
 });

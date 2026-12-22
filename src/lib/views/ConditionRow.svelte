@@ -1,8 +1,16 @@
 <script lang="ts">
 	import { app } from '#lib/client/app.svelte.ts';
 	import { editText, readValue } from '#lib/client/format.ts';
-	import type { Condition, Op } from '#lib/core/conditions.ts';
-	import { OPS_OF, RELATIVE_DAYS, arity, kindOf } from '#lib/core/conditions.ts';
+	import type { Condition, Op, Past } from '#lib/core/conditions.ts';
+	import {
+		OPS_OF,
+		PAST_UNITS,
+		RELATIVE_DAYS,
+		arity,
+		kindOf,
+		pastOf,
+		pastValue
+	} from '#lib/core/conditions.ts';
 	import { FormulaError, namesIn, scopeOf, toDisplay, toStored } from '#lib/core/formula.ts';
 	import type { FieldDef, Value } from '#lib/core/model.ts';
 	import { todayIso } from '#lib/core/values.ts';
@@ -33,6 +41,7 @@
 
 	const FORMULA = '';
 	const EXACT = 'exact';
+	const PAST = 'past';
 
 	const fields = $derived.by(() => {
 		void app.version;
@@ -131,22 +140,28 @@
 
 	const dayOptions = $derived([
 		...RELATIVE_DAYS.map((day) => ({ value: day, label: words.days[day] })),
+		{ value: PAST, label: words.pastOption },
 		{ value: EXACT, label: words.exactDate }
 	]);
 
 	function dayChoice(at: number): string {
 		const value = values[at];
 		if (typeof value !== 'string') return '';
+		if (pastOf(value) !== null) return PAST;
 		return (RELATIVE_DAYS as readonly string[]).includes(value) ? value : EXACT;
 	}
 
 	function pickDay(at: number, choice: string): void {
-		const day = choice === EXACT ? todayIso() : choice;
-		if (shape === 'two') {
-			const both = [values[0] ?? day, values[1] ?? day] as Value[];
-			both[at] = day;
-			setValue(both);
-		} else setValue(day);
+		if (choice === PAST) {
+			if (dayChoice(at) !== PAST) setDay(at, pastValue({ count: 7, unit: 'days' }));
+		} else setDay(at, choice === EXACT ? todayIso() : choice);
+	}
+
+	function typePast(at: number, past: Past, input: HTMLInputElement): void {
+		const count = Number(input.value);
+		if (Number.isInteger(count) && count >= 1 && count <= 9999) {
+			setDay(at, pastValue({ ...past, count }));
+		} else input.value = String(past.count);
 	}
 
 	function setDay(at: number, value: Value | undefined): void {
@@ -243,6 +258,7 @@
 		{:else if shape !== 'none' && kind === 'date'}
 			<div class="flex min-w-0 flex-1 flex-col gap-2">
 				{#each shape === 'two' ? [0, 1] : [0] as at (at)}
+					{@const past = pastOf(values[at])}
 					<div class="flex min-w-0 flex-col gap-2">
 						<Select
 							class="w-full"
@@ -258,6 +274,27 @@
 									field={dateField}
 									label={words.exactDate}
 									bind:value={() => values[at] ?? null, (value) => setDay(at, value)}
+								/>
+							</div>
+						{:else if past !== null}
+							<div class="flex min-w-0 gap-2">
+								<input
+									class="{input} w-20 shrink-0"
+									aria-label={words.pastCount}
+									inputmode="numeric"
+									value={past.count}
+									onchange={(event) => typePast(at, past, event.currentTarget)}
+								/>
+								<Select
+									class="min-w-0 flex-1"
+									aria-label={words.pastUnit}
+									options={PAST_UNITS.map((unit) => ({
+										value: unit,
+										label: words.pastUnits[unit]
+									}))}
+									value={past.unit}
+									onchange={(unit) =>
+										setDay(at, pastValue({ ...past, unit: unit as Past['unit'] }))}
 								/>
 							</div>
 						{/if}

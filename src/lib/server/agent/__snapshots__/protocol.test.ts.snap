@@ -504,7 +504,7 @@ exports[`lists the same tools in every era 1`] = `
                                             "type": "array",
                                           },
                                         ],
-                                        "description": "none for empty, filled, checked, unchecked; [low, high] for between; a list of choices or linked row titles for any-of and none-of; a date as YYYY-MM-DD or today, yesterday, tomorrow, past-week, past-month, past-year; a formula over field names for "formula", true rows matching",
+                                        "description": "none for empty, filled, checked, unchecked; [low, high] for between; a list of choices or linked row titles for any-of and none-of; a date as YYYY-MM-DD, today, yesterday, tomorrow, past-week, past-month, past-year, or past-N-days, past-N-weeks, past-N-months (from N before today to today); a formula over field names for "formula", true rows matching",
                                       },
                                     },
                                     "required": [
@@ -641,7 +641,7 @@ exports[`lists the same tools in every era 1`] = `
                                     "type": "array",
                                   },
                                 ],
-                                "description": "none for empty, filled, checked, unchecked; [low, high] for between; a list of choices or linked row titles for any-of and none-of; a date as YYYY-MM-DD or today, yesterday, tomorrow, past-week, past-month, past-year; a formula over field names for "formula", true rows matching",
+                                "description": "none for empty, filled, checked, unchecked; [low, high] for between; a list of choices or linked row titles for any-of and none-of; a date as YYYY-MM-DD, today, yesterday, tomorrow, past-week, past-month, past-year, or past-N-days, past-N-weeks, past-N-months (from N before today to today); a formula over field names for "formula", true rows matching",
                               },
                             },
                             "required": [
@@ -2407,7 +2407,7 @@ exports[`lists the same tools in every era 1`] = `
                                     "type": "array",
                                   },
                                 ],
-                                "description": "none for empty, filled, checked, unchecked; [low, high] for between; a list of choices or linked row titles for any-of and none-of; a date as YYYY-MM-DD or today, yesterday, tomorrow, past-week, past-month, past-year; a formula over field names for "formula", true rows matching",
+                                "description": "none for empty, filled, checked, unchecked; [low, high] for between; a list of choices or linked row titles for any-of and none-of; a date as YYYY-MM-DD, today, yesterday, tomorrow, past-week, past-month, past-year, or past-N-days, past-N-weeks, past-N-months (from N before today to today); a formula over field names for "formula", true rows matching",
                               },
                             },
                             "required": [
@@ -2553,7 +2553,7 @@ exports[`lists the same tools in every era 1`] = `
                             "type": "array",
                           },
                         ],
-                        "description": "none for empty, filled, checked, unchecked; [low, high] for between; a list of choices or linked row titles for any-of and none-of; a date as YYYY-MM-DD or today, yesterday, tomorrow, past-week, past-month, past-year; a formula over field names for "formula", true rows matching",
+                        "description": "none for empty, filled, checked, unchecked; [low, high] for between; a list of choices or linked row titles for any-of and none-of; a date as YYYY-MM-DD, today, yesterday, tomorrow, past-week, past-month, past-year, or past-N-days, past-N-weeks, past-N-months (from N before today to today); a formula over field names for "formula", true rows matching",
                       },
                     },
                     "required": [
@@ -3300,7 +3300,7 @@ exports[`lists the same tools in every era 1`] = `
                                     "type": "array",
                                   },
                                 ],
-                                "description": "none for empty, filled, checked, unchecked; [low, high] for between; a list of choices or linked row titles for any-of and none-of; a date as YYYY-MM-DD or today, yesterday, tomorrow, past-week, past-month, past-year; a formula over field names for "formula", true rows matching",
+                                "description": "none for empty, filled, checked, unchecked; [low, high] for between; a list of choices or linked row titles for any-of and none-of; a date as YYYY-MM-DD, today, yesterday, tomorrow, past-week, past-month, past-year, or past-N-days, past-N-weeks, past-N-months (from N before today to today); a formula over field names for "formula", true rows matching",
                               },
                             },
                             "required": [
@@ -3446,7 +3446,7 @@ exports[`lists the same tools in every era 1`] = `
                             "type": "array",
                           },
                         ],
-                        "description": "none for empty, filled, checked, unchecked; [low, high] for between; a list of choices or linked row titles for any-of and none-of; a date as YYYY-MM-DD or today, yesterday, tomorrow, past-week, past-month, past-year; a formula over field names for "formula", true rows matching",
+                        "description": "none for empty, filled, checked, unchecked; [low, high] for between; a list of choices or linked row titles for any-of and none-of; a date as YYYY-MM-DD, today, yesterday, tomorrow, past-week, past-month, past-year, or past-N-days, past-N-weeks, past-N-months (from N before today to today); a formula over field names for "formula", true rows matching",
                       },
                     },
                     "required": [

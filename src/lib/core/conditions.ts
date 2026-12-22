@@ -42,6 +42,23 @@ export const RELATIVE_DAYS = [
 
 export type RelativeDay = (typeof RELATIVE_DAYS)[number];
 
+export const PAST_UNITS = ['days', 'weeks', 'months'] as const;
+
+export type Past = { count: number; unit: (typeof PAST_UNITS)[number] };
+
+export const pastValue = ({ count, unit }: Past): string => `past-${count}-${unit}`;
+
+export function pastOf(value: unknown): Past | null {
+	const found =
+		typeof value === 'string' && /^past-([1-9]\d{0,3})-(days|weeks|months)$/u.exec(value);
+	return found ? { count: Number(found[1]), unit: found[2] as Past['unit'] } : null;
+}
+
+/** A day named from today rather than by its date. */
+export function isRelativeDay(value: unknown): boolean {
+	return (RELATIVE_DAYS as readonly unknown[]).includes(value) || pastOf(value) !== null;
+}
+
 export type Kind =
 	'text' | 'number' | 'mixed' | 'date' | 'choice' | 'choices' | 'link' | 'check' | 'image';
 
@@ -152,6 +169,14 @@ function addMonths(iso: string, months: number): string {
 /** The days a date condition's value spans, inclusive. */
 export function daySpan(value: unknown, today: string): { from: string; to: string } | null {
 	if (typeof value !== 'string') return null;
+	const past = pastOf(value);
+	if (past !== null) {
+		const from =
+			past.unit === 'months'
+				? addMonths(today, -past.count)
+				: addDays(today, -past.count * (past.unit === 'weeks' ? 7 : 1));
+		return { from, to: today };
+	}
 	switch (value) {
 		case 'today':
 			return { from: today, to: today };

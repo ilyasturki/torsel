@@ -1,4 +1,4 @@
-import type { Op, RelativeDay, Total } from '../core/conditions.ts';
+import type { Op, RelativeDay, Total, Past } from '../core/conditions.ts';
 import type { DataColor } from '../ui/colors.ts';
 import { area } from './runtime.ts';
 
@@ -50,6 +50,18 @@ const en = {
 		'past-year': 'the past year'
 	} satisfies Record<RelativeDay, string>,
 	exactDate: 'exact date',
+	pastOption: 'the past…',
+	pastCount: 'How many',
+	pastUnit: 'Unit',
+	pastUnits: { days: 'days', weeks: 'weeks', months: 'months' } satisfies Record<
+		Past['unit'],
+		string
+	>,
+	past: {
+		days: (n: number) => (n === 1 ? 'the past day' : `the past ${n} days`),
+		weeks: (n: number) => (n === 1 ? 'the past week' : `the past ${n} weeks`),
+		months: (n: number) => (n === 1 ? 'the past month' : `the past ${n} months`)
+	} satisfies Record<Past['unit'], (n: number) => string>,
 	totals: {
 		count: 'Count',
 		sum: 'Sum',
@@ -133,6 +145,15 @@ const fr: typeof en = {
 		'past-year': 'l’année passée'
 	},
 	exactDate: 'date précise',
+	pastOption: 'les derniers…',
+	pastCount: 'Combien',
+	pastUnit: 'Unité',
+	pastUnits: { days: 'jours', weeks: 'semaines', months: 'mois' },
+	past: {
+		days: (n) => (n === 1 ? 'le dernier jour' : `les ${n} derniers jours`),
+		weeks: (n) => (n === 1 ? 'la dernière semaine' : `les ${n} dernières semaines`),
+		months: (n) => (n === 1 ? 'le dernier mois' : `les ${n} derniers mois`)
+	},
 	totals: {
 		count: 'Nombre',
 		sum: 'Somme',

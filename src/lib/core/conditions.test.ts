@@ -90,6 +90,13 @@ describe('conditions per kind', () => {
 		const at = field('at', 'datetime');
 		expect(is(at, '2026-11-16T08:30', 'is', '2026-11-16')).toBe(true);
 		expect(daySpan('past-month', '2026-03-31')).toEqual({ from: '2026-02-28', to: '2026-03-31' });
+		expect(daySpan('past-3-days', '2026-03-01')).toEqual({ from: '2026-02-26', to: '2026-03-01' });
+		expect(daySpan('past-2-weeks', '2026-03-31')).toEqual({ from: '2026-03-17', to: '2026-03-31' });
+		expect(daySpan('past-3-months', '2026-05-31')).toEqual({
+			from: '2026-02-28',
+			to: '2026-05-31'
+		});
+		expect(daySpan('past-0-days', '2026-03-31')).toBeNull();
 	});
 
 	it('picks choices, links and checks from a list', () => {

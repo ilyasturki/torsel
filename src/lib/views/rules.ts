@@ -1,6 +1,6 @@
 import { formatValue } from '#lib/client/format.ts';
 import type { Condition, FormulaHits } from '#lib/core/conditions.ts';
-import { RELATIVE_DAYS } from '#lib/core/conditions.ts';
+import { RELATIVE_DAYS, isRelativeDay, pastOf } from '#lib/core/conditions.ts';
 import type { Phrase } from '#lib/core/diff.ts';
 import { namesIn, toDisplay } from '#lib/core/formula.ts';
 import type { FieldDef } from '#lib/core/model.ts';
@@ -9,6 +9,8 @@ import type { Workspace } from '#lib/core/workspace.ts';
 import { rules as words } from '#lib/i18n/rules.ts';
 
 function dayText(value: string): string {
+	const past = pastOf(value);
+	if (past !== null) return words.past[past.unit](past.count);
 	return (RELATIVE_DAYS as readonly string[]).includes(value)
 		? words.days[value as (typeof RELATIVE_DAYS)[number]]
 		: value;
@@ -30,9 +32,7 @@ function valueText(ws: Workspace, field: FieldDef | undefined, value: unknown): 
 	if (field === undefined) return String(value);
 	if (field.type === 'link') return ws.rowTitle(String(value));
 	if (isDated(field.type) || (field.type === 'formula' && field.result === 'date')) {
-		return (RELATIVE_DAYS as readonly string[]).includes(String(value))
-			? String(value)
-			: formatValue({ type: 'date' }, String(value));
+		return isRelativeDay(value) ? String(value) : formatValue({ type: 'date' }, String(value));
 	}
 	return typeof value === 'number' ? formatValue(field, value) : value;
 }

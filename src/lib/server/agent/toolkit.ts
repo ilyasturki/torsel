@@ -660,7 +660,7 @@ const CONDITION = z
 		field: z.union([z.string(), z.null().describe('with op "formula"')]).describe('the field'),
 		op: z.enum(OPS),
 		value: CONDITION_VALUE.optional().describe(
-			`none for empty, filled, checked, unchecked; [low, high] for between; a list of choices or linked row titles for any-of and none-of; a date as YYYY-MM-DD or ${RELATIVE_DAYS.join(', ')}; a formula over field names for "formula", true rows matching`
+			`none for empty, filled, checked, unchecked; [low, high] for between; a list of choices or linked row titles for any-of and none-of; a date as YYYY-MM-DD, ${RELATIVE_DAYS.join(', ')}, or past-N-days, past-N-weeks, past-N-months (from N before today to today); a formula over field names for "formula", true rows matching`
 		)
 	})
 	.describe(
@@ -702,7 +702,9 @@ function conditionOf(ws: Workspace, tableId: string, input: z.infer<typeof CONDI
 	}
 	const items = Array.isArray(value) ? value : [value];
 	if (kind === 'date' && items.some((item) => daySpan(item, '2000-01-01') === null)) {
-		throw new ToolError(`a date is YYYY-MM-DD or one of ${RELATIVE_DAYS.join(', ')}`);
+		throw new ToolError(
+			`a date is YYYY-MM-DD or one of ${RELATIVE_DAYS.join(', ')}, past-N-days, past-N-weeks, past-N-months`
+		);
 	}
 	if (shape !== 'list') return { field: field.id, op: input.op, value };
 	if (kind === 'link') {
