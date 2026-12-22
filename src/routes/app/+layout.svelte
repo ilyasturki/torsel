@@ -176,9 +176,14 @@
 	});
 
 	const askOff = $derived(sync.status === 'offline');
+	// A server last seen with an assistant draws Ask while the session is still being asked.
+	const booting = $derived(me.account === undefined && sync.status === 'idle');
 	const askShown = $derived(
-		!!me.account && (assistant.available === true || (askOff && assistant.available === null))
+		(assistant.available === true && (!!me.account || booting)) ||
+			(askOff && assistant.available === null && !!me.account)
 	);
+	// Not offered yet: the place is held, so nothing beside it moves when the answer lands.
+	const askHeld = $derived(!askShown && me.account !== null && assistant.available !== false);
 
 	$effect(() => {
 		if (assistant.available === true && me.account) {
@@ -447,7 +452,7 @@
 					{/if}
 					{#if !onSettings}<span class="mx-1 h-4 w-px shrink-0 bg-rule max-sm:hidden"></span>{/if}
 					<div class="contents {onTable ? 'max-sm:hidden' : ''}">
-						{#if askShown}
+						{#if askShown || askHeld}
 							<Tooltip
 								text={askOff ? words.askOffline : undefined}
 								shortcut={askOff ? undefined : keys('mod', 'k')}
@@ -455,7 +460,9 @@
 								{#snippet children(props)}
 									<Button
 										{...props}
-										class="aria-disabled:text-ink-3 {asking ? 'bg-button-hover' : ''}"
+										class="aria-disabled:text-ink-3 {asking ? 'bg-button-hover' : ''} {askHeld
+											? 'invisible'
+											: ''}"
 										aria-pressed={askOff ? undefined : asking}
 										aria-disabled={askOff}
 										onclick={() => (askOff ? showToast(words.askOffline) : (asking = !asking))}

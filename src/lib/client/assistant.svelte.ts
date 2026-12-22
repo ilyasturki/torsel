@@ -40,8 +40,20 @@ type LiveBlock = { type: string; text?: string; input?: unknown };
 
 export type Upload = Attachment & { received: number; failed: boolean };
 
+const AVAILABLE = 'torsel.assistant';
+
+/** The server's last answer on this device: the header draws Ask in its place before asking again. */
+function lastAvailable(): boolean | null {
+	try {
+		const kept = localStorage.getItem(AVAILABLE);
+		return kept === null ? null : kept === 'yes';
+	} catch {
+		return null;
+	}
+}
+
 export const assistant = $state({
-	available: null as boolean | null,
+	available: lastAvailable(),
 	id: null as string | null,
 	title: '',
 	kind: 'assistant' as ThreadKind,
@@ -785,6 +797,7 @@ export async function checkAvailability(): Promise<void> {
 	try {
 		const health = await request<{ assistant?: boolean }>('/api/health');
 		assistant.available = health.assistant === true;
+		localStorage.setItem(AVAILABLE, assistant.available ? 'yes' : 'no');
 	} catch {
 		// Unreachable says nothing: null stays, so the header offers Ask as off instead of dropping it.
 	}

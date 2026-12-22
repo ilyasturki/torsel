@@ -19,6 +19,7 @@ import {
 	openTable,
 	RETRY_RESET,
 	seed,
+	seedLifts,
 	switchView,
 	tableList,
 	tableMenu,
@@ -703,4 +704,61 @@ test.describe('in another locale', () => {
 		await expect(page.getByRole('gridcell', { name: '1234,5', exact: true })).toBeVisible();
 		await expect(page.getByRole('gridcell', { name: /30\. Okt/u })).toBeVisible();
 	});
+});
+
+test('the header keeps Ask’s place: held while the answer is unknown, drawn at once after', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	await seedLifts(context.request);
+	let assistant = true;
+	let release = (): void => {};
+	let held = Promise.resolve();
+	const hold = (): void => {
+		held = new Promise((settle) => (release = settle));
+	};
+	await page.route('**/api/health', async (route) => {
+		await held;
+		// A reload drops the request it left waiting.
+		await (assistant ? route.continue() : route.fulfill({ json: { assistant: false } })).catch(
+			() => undefined
+		);
+	});
+	const header = page.getByRole('banner');
+	const ask = header.getByRole('button', { name: 'Ask', exact: true });
+	const beside =
+		test.info().project.name === 'phone'
+			? header.getByRole('button', { name: 'More' })
+			: header.getByRole('button', { name: 'New table' });
+	const settled = async (): Promise<number> => {
+		await expect(page.getByRole('main').getByText('Lifts')).toBeVisible();
+		await expect(beside).toBeVisible();
+		await page.evaluate(() => document.fonts.ready.then(() => undefined));
+		return (await beside.boundingBox())?.x ?? 0;
+	};
+
+	hold();
+	await page.goto('/app');
+	const unknown = await settled();
+	await expect(ask).toHaveCount(0);
+	release();
+	await expect(ask).toBeVisible();
+	expect(await settled()).toBe(unknown);
+
+	hold();
+	await page.reload();
+	await expect(ask).toBeVisible();
+	expect(await settled()).toBe(unknown);
+	release();
+
+	assistant = false;
+	await page.reload();
+	await expect(ask).toHaveCount(0);
+	hold();
+	await page.reload();
+	await settled();
+	await expect(header.getByText('Ask', { exact: true })).toHaveCount(0);
+	release();
 });
