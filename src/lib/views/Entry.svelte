@@ -569,7 +569,9 @@
 			grouping === undefined || field.id === grouping.id || blank(groupValue)
 				? []
 				: ordered.filter((row) => sameValue(row.data[grouping.id], groupValue));
-		return mostUsed(within.length > 0 ? within : ordered, field);
+		const held = within.length > 0 ? within : ordered;
+		// What was only planned comes after what was done.
+		return [...new Set([...mostUsed(held.filter(done), field), ...mostUsed(held, field)])];
 	}
 
 	function listedDay(day: string): string {
