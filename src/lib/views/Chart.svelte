@@ -70,9 +70,10 @@
 	// A phone folds the settings into one line.
 	let unfolded = $state(false);
 	const W = $derived(Math.max(280, Math.round(width)));
-	const H = $derived(W < 520 ? 220 : 280);
 	const DOTS = 40;
 	const PAD = { top: 12, right: 12, bottom: 28, left: 48 };
+	// Slanted labels: their height under the axis, their pitch at the least, their letters at most.
+	const SLANT = { drop: 56, pitch: 16, letters: 14, letter: 6.5 };
 
 	const fields = $derived.by(() => {
 		void app.version;
@@ -203,7 +204,7 @@
 		if (values.length <= 1 && xs.length === 0 && latest !== null) values.push(latest.y);
 		const high = Math.max(0, ...values);
 		const low = config.kind === 'line' ? Math.min(...values) : 0;
-		return axisTicks(Number.isFinite(low) ? low : 0, high, H < 260 ? 3 : 4);
+		return axisTicks(Number.isFinite(low) ? low : 0, high, W < 520 ? 3 : 4);
 	});
 	const yMin = $derived(scale[0]);
 	const yMax = $derived(scale.at(-1) ?? 1);
@@ -241,8 +242,20 @@
 
 	const xPos = (index: number): number => unitPos(units[index] ?? 0);
 
+	/** Names too long for their bar slant, so each bar keeps its own. */
+	const slanted = $derived(
+		config.kind === 'bar' &&
+			!byDate &&
+			band >= SLANT.pitch &&
+			xs.some((x) => label(x).length * SLANT.letter > band)
+	);
+	const bottom = $derived(slanted ? PAD.bottom + SLANT.drop : PAD.bottom);
+	const H = $derived((W < 520 ? 220 : 280) + (slanted ? SLANT.drop : 0));
+	const shortened = (text: string): string =>
+		text.length > SLANT.letters ? `${text.slice(0, SLANT.letters - 1)}…` : text;
+
 	function yPos(value: number): number {
-		const tall = H - PAD.top - PAD.bottom;
+		const tall = H - PAD.top - bottom;
 		return PAD.top + tall * (1 - (value - yMin) / (yMax - yMin || 1));
 	}
 
@@ -323,7 +336,7 @@
 	const xTicks = $derived.by(() => {
 		if (all === null || (!byDate && xs.length === 0)) return [];
 		const pitch = config.kind === 'bar' ? band : inner / Math.max(1, slots - 1);
-		const every = Math.max(1, Math.ceil((byDate ? 96 : 72) / pitch));
+		const every = slanted ? 1 : Math.max(1, Math.ceil((byDate ? 96 : 72) / pitch));
 		const from = byDate ? (slots - 1) % every : 0;
 		const offsets = Array.from(
 			{ length: Math.floor((slots - 1 - from) / every) + 1 },
@@ -733,7 +746,7 @@
 								x={xPos(active) - band / 2}
 								y={PAD.top}
 								width={band}
-								height={H - PAD.top - PAD.bottom}
+								height={H - PAD.top - bottom}
 								fill="var(--tint)"
 							/>
 						{/if}
@@ -753,7 +766,7 @@
 								x1={xPos(active)}
 								x2={xPos(active)}
 								y1={PAD.top}
-								y2={H - PAD.bottom}
+								y2={H - bottom}
 								stroke="var(--rule-strong)"
 							/>
 						{/if}
@@ -804,12 +817,13 @@
 					{#each xTicks as tick (tick.x)}
 						<text
 							x={tick.x}
-							y={H - 8}
-							text-anchor={tick.anchor}
+							y={slanted ? H - bottom + 14 : H - 8}
+							text-anchor={slanted ? 'end' : tick.anchor}
+							transform={slanted ? `rotate(-45 ${tick.x} ${H - bottom + 14})` : undefined}
 							font-size="11.5"
 							fill="var(--ink-3)"
 						>
-							{tick.text}
+							{slanted ? shortened(tick.text) : tick.text}
 						</text>
 					{/each}
 				</svg>

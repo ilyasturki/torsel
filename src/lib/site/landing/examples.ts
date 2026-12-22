@@ -77,7 +77,7 @@ export const EXAMPLES: Example[] = [
 				name: 'By category',
 				group: 2,
 				value: 1,
-				label: 'Total amount'
+				label: 'Sum of amount'
 			}
 		]
 	},
@@ -121,7 +121,7 @@ export const EXAMPLES: Example[] = [
 				name: 'Pipeline',
 				group: 1,
 				value: 2,
-				label: 'Total value'
+				label: 'Sum of value'
 			}
 		]
 	},
@@ -165,7 +165,7 @@ export const EXAMPLES: Example[] = [
 				name: 'By kind',
 				group: 1,
 				value: 2,
-				label: 'Total cost'
+				label: 'Sum of cost'
 			}
 		]
 	},
@@ -208,7 +208,7 @@ export const EXAMPLES: Example[] = [
 				name: 'By status',
 				group: 1,
 				value: 2,
-				label: 'Total pages'
+				label: 'Sum of pages'
 			}
 		]
 	}

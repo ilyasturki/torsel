@@ -207,7 +207,7 @@ test('a chart adds meals up by day, leaves room for missing days and counts down
 }) => {
 	void account;
 	await page.goto(await seedMeals(context.request));
-	const chart = page.getByRole('img', { name: 'Total kcal per Day' });
+	const chart = page.getByRole('img', { name: 'Sum of kcal per Day' });
 	await expect(chart).toBeVisible();
 
 	// Four days of meals over eighty: the bars stand by date, not side by side.
@@ -242,7 +242,7 @@ test('a tapped point shows its value and opens the rows behind it', async ({
 }) => {
 	void account;
 	await page.goto(await seedMeals(context.request));
-	const chart = page.getByRole('img', { name: 'Total kcal per Day' });
+	const chart = page.getByRole('img', { name: 'Sum of kcal per Day' });
 	await expect(chart).toBeVisible();
 	// The day before the latest meals holds some too: the same total.
 	await expect(page.getByTestId('chart-change')).toHaveText(/^±0 vs /u);
@@ -487,6 +487,61 @@ function seedExpenses(request: APIRequestContext) {
 	});
 }
 
+test('a bar chart of eleven categories names every bar', async ({ page, context, account }) => {
+	void account;
+	const kinds = [
+		'Groceries',
+		'Restaurants',
+		'Transport',
+		'Housing',
+		'Health',
+		'Leisure',
+		'Clothing',
+		'Travel',
+		'Subscriptions',
+		'Gifts',
+		'Other expenses'
+	];
+	const path = await seed(context.request, (ws, commit) => {
+		const base = createBase(ws, 'Money');
+		commit(base.changes);
+		const table = createTable(
+			ws,
+			base.id,
+			'Spent',
+			[
+				{ name: 'Kind', type: 'choice', choices: kinds.map((name) => ({ name, color: null })) },
+				{ name: 'Amount', type: 'number' }
+			],
+			() => defaultViews(names.en)
+		);
+		commit(table.changes);
+		const [kind, amount] = table.fieldIds;
+		commit(
+			insertRows(
+				ws,
+				table.id,
+				kinds.map((name, at) => ({ [kind]: name, [amount]: at + 1 }))
+			).changes
+		);
+		const chart = createView(ws, table.id, {
+			name: 'By kind',
+			type: 'chart',
+			config: { x: kind, agg: 'sum', y: amount }
+		});
+		commit(chart.changes);
+		return tablePath(table.id, chart.id);
+	});
+	await page.goto(path);
+	const labels = page
+		.getByRole('img', { name: 'Sum of amount per Kind' })
+		.locator('text[transform]');
+	await expect(labels).toHaveCount(onPhone() ? kinds.length : 0);
+	await expect(
+		page.getByRole('img', { name: 'Sum of amount per Kind' }).locator('text', { hasText: 'Gr' })
+	).toHaveCount(1);
+});
+
 test('a saved axis of numbers opens on the date, and another axis keeps the sum', async ({
 	page,
 	context,
@@ -500,7 +555,7 @@ test('a saved axis of numbers opens on the date, and another axis keeps the sum'
 	await expect(page.getByTestId('chart-gap')).toHaveCount(0);
 
 	await page.goto(paths.broken);
-	await expect(page.getByRole('img', { name: 'Total amount per Day' })).toBeVisible();
+	await expect(page.getByRole('img', { name: 'Sum of amount per Day' })).toBeVisible();
 	await chartSettings(page);
 	await page.getByRole('button', { name: 'Horizontal axis: Day' }).click();
 	await (
@@ -508,7 +563,7 @@ test('a saved axis of numbers opens on the date, and another axis keeps the sum'
 			? page.getByRole('option', { name: 'Kind' })
 			: page.getByRole('menuitem', { name: 'Kind' })
 	).click();
-	await expect(page.getByRole('img', { name: 'Total amount per Kind' })).toBeVisible();
+	await expect(page.getByRole('img', { name: 'Sum of amount per Kind' })).toBeVisible();
 });
 
 test('a phone folds the settings of a chart into one line above it', async ({

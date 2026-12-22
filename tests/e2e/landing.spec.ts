@@ -45,7 +45,7 @@ test('says what it is, shows the work done and loads no SQLite on the way', asyn
 	await expect(prompt(page, 'Add Netflix 13 and climbing 45, both fun.')).toBeVisible();
 	await posters(page).scrollIntoViewIfNeeded();
 	await expect(posters(page).getByText('Average kg')).toBeVisible();
-	await expect(posters(page).getByText('Total kg')).toBeVisible();
+	await expect(posters(page).getByText('Sum of kg')).toBeVisible();
 	await expect(posters(page).getByText('Perfect Days')).toBeVisible();
 	await page.getByRole('heading', { name: 'Free and open source.' }).scrollIntoViewIfNeeded();
 	await page.waitForTimeout(300);
@@ -190,7 +190,7 @@ test('the changes made ahead are real: they undo, and a prompt adds more', async
 	await expect(
 		demo.getByRole('group', { name: 'Views' }).getByRole('button', { name: 'By category' })
 	).toHaveAttribute('aria-pressed', 'true');
-	await expect(demo.getByText('Total amount')).toBeVisible();
+	await expect(demo.getByText('Sum of amount')).toBeVisible();
 	await expect(demo.getByText('1288')).toBeVisible();
 	// A phone's width thins the axis to every other label.
 	const shown = isMobile ? ['Food', 'Home'] : ['Food', 'Fun', 'Home', 'Transport'];
@@ -358,7 +358,7 @@ test('a change card made ahead opens its view by touch or click', async ({ page,
 		.getByRole('button', { name: /Show/u });
 	if (isMobile) await show.tap();
 	else await show.click();
-	await expect(demo.getByText('Total amount')).toBeVisible();
+	await expect(demo.getByText('Sum of amount')).toBeVisible();
 	await expect(demo.getByText('1230')).toBeVisible();
 });
 

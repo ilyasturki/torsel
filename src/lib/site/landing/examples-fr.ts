@@ -52,7 +52,7 @@ export const EXAMPLES_FR: Example[] = [
 				name: 'Par catégorie',
 				group: 2,
 				value: 1,
-				label: 'Total de montant'
+				label: 'Somme de montant'
 			}
 		]
 	},
@@ -97,7 +97,7 @@ export const EXAMPLES_FR: Example[] = [
 				name: 'Pipeline',
 				group: 1,
 				value: 2,
-				label: 'Total de valeur'
+				label: 'Somme de valeur'
 			}
 		]
 	},
@@ -145,7 +145,7 @@ export const EXAMPLES_FR: Example[] = [
 				name: 'Par type',
 				group: 1,
 				value: 2,
-				label: 'Total de coût'
+				label: 'Somme de coût'
 			}
 		]
 	},
@@ -188,7 +188,7 @@ export const EXAMPLES_FR: Example[] = [
 				name: 'Par statut',
 				group: 1,
 				value: 2,
-				label: 'Total de pages'
+				label: 'Somme de pages'
 			}
 		]
 	}

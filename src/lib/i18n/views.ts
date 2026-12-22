@@ -60,7 +60,7 @@ const en = {
 	/** A chart's value: what it calculates, of which field. */
 	chartValue: {
 		count: (_field: string) => 'Row count',
-		sum: (field: string) => `Total ${field.toLowerCase()}`,
+		sum: (field: string) => `Sum of ${field.toLowerCase()}`,
 		avg: (field: string) => `Average ${field.toLowerCase()}`,
 		max: (field: string) => `Highest ${field.toLowerCase()}`,
 		min: (field: string) => `Lowest ${field.toLowerCase()}`
@@ -189,7 +189,7 @@ const fr: typeof en = {
 	oneSeries: 'Une seule série',
 	chartValue: {
 		count: (_field) => 'Nombre de lignes',
-		sum: (field) => `Total ${deFr(field.toLowerCase())}`,
+		sum: (field) => `Somme ${deFr(field.toLowerCase())}`,
 		avg: (field) => `Moyenne ${deFr(field.toLowerCase())}`,
 		max: (field) => `Maximum ${deFr(field.toLowerCase())}`,
 		min: (field) => `Minimum ${deFr(field.toLowerCase())}`
