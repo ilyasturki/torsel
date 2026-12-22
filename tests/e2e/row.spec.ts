@@ -172,7 +172,8 @@ test('a tick, a searched link and a new row’s photo are saved from the sheet',
 		)
 	});
 	await expect(added.locator('img')).toBeVisible();
-	await added.getByRole('button', { name: 'Add', exact: true }).click();
+	// The photo field has an "Add" of its own, above the dialog's.
+	await added.getByRole('button', { name: 'Add', exact: true }).last().click();
 	await expect(added).toHaveCount(0);
 	await expect(cell(page, 'Laundry')).toBeVisible();
 });

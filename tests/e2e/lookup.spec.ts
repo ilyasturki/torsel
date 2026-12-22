@@ -92,7 +92,7 @@ function seedPlaces(request: APIRequestContext, set = true, nameLast = false): P
 const list = (page: Page): Locator => page.getByRole('listbox', { name: 'Name' });
 const outside = (page: Page): Locator => page.getByRole('option', { name: /^Chez Nouveau/u });
 const cell = (page: Page, row: number, column: number): Locator =>
-	page.locator(`[role=gridcell][id$="-${row}-${column}"]`);
+	page.locator(`td[id$="-${row}-${column}"]`);
 const gridText = (page: Page, name: string): Locator =>
 	page.getByRole('gridcell', { name, exact: true });
 
