@@ -117,6 +117,32 @@ async function expectPosterShape(image: Locator, ratio: number): Promise<void> {
 		.toBeCloseTo(ratio, 1);
 }
 
+test('on a phone the remove button sits beside the photo, not on it', async ({
+	page,
+	context,
+	account
+}) => {
+	test.skip(test.info().project.name !== 'phone', 'a mouse reveals it over the photo');
+	void account;
+	const movies = await seedMovies(context.request);
+	await page.goto(movies.grid);
+	await posterCell(page, 'Dune').click();
+	const dialog = page.getByRole('dialog');
+	await dialog.locator('input[type="file"]').first().setInputFiles({
+		name: 'still.jpg',
+		mimeType: 'image/jpeg',
+		buffer: STILL
+	});
+	const remove = dialog.getByRole('button', { name: /^Remove/u });
+	await expect(remove).toBeVisible();
+	const photo = (await dialog
+		.getByRole('button', { name: 'still.jpg', exact: true })
+		.boundingBox())!;
+	const cross = (await remove.boundingBox())!;
+	expect(cross.y).toBeGreaterThanOrEqual(photo.y + photo.height - 0.5);
+	expect(Math.min(cross.width, cross.height)).toBeGreaterThanOrEqual(43.5);
+});
+
 test('an image from a file shows in its cell whole, and Space opens it', async ({
 	page,
 	context,

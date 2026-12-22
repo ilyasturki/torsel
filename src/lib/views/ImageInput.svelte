@@ -156,7 +156,7 @@
 	}}
 >
 	{#each asChip ? [] : images as image, index (image.id)}
-		<div class="group relative">
+		<div class="group relative flex flex-col items-center">
 			<button
 				type="button"
 				class="flex cursor-zoom-in rounded-box {focus}"
@@ -173,7 +173,7 @@
 				label={words.remove(image.name ?? words.image(index + 1, images.length))}
 				tooltip={false}
 				variant="secondary"
-				class="absolute top-1 right-1 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:opacity-100"
+				class="pointer-fine:absolute pointer-fine:top-1 pointer-fine:right-1 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:opacity-100"
 				onclick={() => remove(index)}
 			/>
 		</div>

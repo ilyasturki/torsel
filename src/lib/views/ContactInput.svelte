@@ -55,7 +55,7 @@
 				href={hrefOf(field.type, value)}
 				target={field.type === 'url' ? '_blank' : undefined}
 				rel="noopener noreferrer"
-				class="mr-1 inline-flex size-6 shrink-0 items-center justify-center rounded-box text-ink-2 transition-colors motion hover:bg-tint-2 hover:text-ink {focus}"
+				class="mr-1 inline-flex size-6 shrink-0 items-center justify-center rounded-box text-ink-2 transition-colors motion hover:bg-tint-2 hover:text-ink pointer-coarse:mr-0 pointer-coarse:size-control {focus}"
 				aria-label={open}
 				title={open}
 			>

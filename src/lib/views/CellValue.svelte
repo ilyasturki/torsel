@@ -10,6 +10,7 @@
 	import Chip from '#lib/ui/Chip.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import Rating from '#lib/ui/Rating.svelte';
+	import { touchArea } from '#lib/ui/styles.ts';
 
 	import AddressLink from './AddressLink.svelte';
 	import ImageThumb from './ImageThumb.svelte';
@@ -81,12 +82,12 @@
 		href={hrefOf(field.type, value)}
 		target={field.type === 'url' ? '_blank' : undefined}
 		rel="noopener noreferrer"
-		class="{line} underline decoration-edge underline-offset-2 hover:decoration-ink"
+		class="{line} underline decoration-edge underline-offset-2 hover:decoration-ink {touchArea}"
 	>
 		{formatValue(field, value)}
 	</a>
 {:else if (field.type === 'text' || field.type === 'longtext' || field.type === 'formula') && isAddress(value)}
-	<AddressLink href={value} />
+	<AddressLink href={value} class={touchArea} />
 {:else}
 	<span class={line}>{formatValue(field, value)}</span>
 {/if}

@@ -784,7 +784,7 @@ export async function checkAvailability(): Promise<void> {
 		const health = await request<{ assistant?: boolean }>('/api/health');
 		assistant.available = health.assistant === true;
 	} catch {
-		assistant.available ??= false;
+		// Unreachable says nothing: null stays, so the header offers Ask as off instead of dropping it.
 	}
 }
 

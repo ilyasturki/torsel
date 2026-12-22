@@ -50,7 +50,7 @@
 	import MenuItem from '#lib/ui/MenuItem.svelte';
 	import Rating from '#lib/ui/Rating.svelte';
 	import Stepper from '#lib/ui/Stepper.svelte';
-	import { chip, chipOff, chipOn, focus, input } from '#lib/ui/styles.ts';
+	import { chip, chipOff, chipOn, focus, input, touchArea } from '#lib/ui/styles.ts';
 	import Textarea from '#lib/ui/Textarea.svelte';
 
 	import CellValue from './CellValue.svelte';
@@ -647,7 +647,7 @@
 				{#if !sets && value === null && hint !== null && reference !== undefined && measured.length === 1}
 					<button
 						type="button"
-						class="shrink-0 rounded-box text-ink-3 transition-colors motion hover:underline {focus}"
+						class="shrink-0 rounded-box text-ink-3 transition-colors motion hover:underline pointer-coarse:-mt-6 pointer-coarse:-mb-1 pointer-coarse:pt-6 pointer-coarse:pb-1 {focus}"
 						onclick={() => reference && open(reference)}
 					>
 						{words.lastValue(formatValue(field, hint), dayName(dayOf(reference)))}
@@ -824,7 +824,7 @@
 						<p class="text-sm text-ink-2">
 							<button
 								type="button"
-								class="rounded-box text-left transition-colors motion hover:underline {focus}"
+								class="rounded-box text-left transition-colors motion hover:underline {touchArea} {focus}"
 								onclick={() => reference && open(reference)}
 							>
 								{words.ofDay(dayName(dayOf(reference)))}
@@ -1070,7 +1070,7 @@
 						{/each}
 						<button
 							type="button"
-							class="ml-auto shrink-0 rounded-box text-sm text-ink-2 underline decoration-edge underline-offset-2 transition-colors motion hover:text-ink {focus}"
+							class="ml-auto shrink-0 rounded-box text-sm text-ink-2 underline decoration-edge underline-offset-2 transition-colors motion hover:text-ink pointer-coarse:self-stretch {focus}"
 							onclick={() => (showAll = true)}
 						>
 							{gridWords.showAll}

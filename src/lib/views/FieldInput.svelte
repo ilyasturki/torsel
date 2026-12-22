@@ -14,6 +14,7 @@
 	import Rating from '#lib/ui/Rating.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import Textarea from '#lib/ui/Textarea.svelte';
+	import { touchArea } from '#lib/ui/styles.ts';
 
 	import AddressLink from './AddressLink.svelte';
 	import { typedIn } from './cell-limit.ts';
@@ -119,7 +120,7 @@
 {:else if field.type === 'formula'}
 	<p class="flex h-control items-center px-2 text-ink-2">
 		{#if isAddress(computed)}
-			<AddressLink href={computed} />
+			<AddressLink href={computed} class={touchArea} />
 		{:else}
 			{formatValue(field, computed ?? null)}
 		{/if}

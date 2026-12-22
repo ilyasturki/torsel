@@ -25,7 +25,7 @@
 		startTable
 	} from '#lib/client/shell.svelte.ts';
 	import { followOtherTabs, sendOnLeaving, sync } from '#lib/client/sync.svelte.ts';
-	import { redoChange, undoChange } from '#lib/client/toast.svelte.ts';
+	import { redoChange, showToast, undoChange } from '#lib/client/toast.svelte.ts';
 	import { lastLogged } from '#lib/core/figure.ts';
 	import { common } from '#lib/i18n/common.ts';
 	import { markDocumentLocale } from '#lib/i18n/runtime.ts';
@@ -163,8 +163,13 @@
 
 	$effect(() => {
 		void me.account;
-		void checkAvailability();
+		if (sync.status !== 'offline') void checkAvailability();
 	});
+
+	const askOff = $derived(sync.status === 'offline');
+	const askShown = $derived(
+		!!me.account && (assistant.available === true || (askOff && assistant.available === null))
+	);
 
 	$effect(() => {
 		if (assistant.available === true && me.account) {
@@ -316,7 +321,7 @@
 						<a
 							{...props}
 							href={HOME}
-							class="shrink-0 rounded-box text-ink transition-colors motion hover:text-ink-2 max-sm:mr-1 {focus}"
+							class="shrink-0 rounded-box text-ink transition-colors motion hover:text-ink-2 pointer-coarse:relative pointer-coarse:z-10 pointer-coarse:-my-3.5 pointer-coarse:-mr-2.5 pointer-coarse:-ml-3.5 pointer-coarse:inline-grid pointer-coarse:size-control pointer-coarse:place-items-center pointer-fine:max-sm:mr-1 {focus}"
 							aria-label={words.allTables}
 						>
 							<Logo class="size-4" />
@@ -418,14 +423,18 @@
 					{/if}
 					{#if !onSettings}<span class="mx-1 h-4 w-px shrink-0 bg-rule max-sm:hidden"></span>{/if}
 					<div class="contents {onTable ? 'max-sm:hidden' : ''}">
-						{#if assistant.available && me.account && sync.status !== 'offline'}
-							<Tooltip shortcut={keys('mod', 'k')}>
+						{#if askShown}
+							<Tooltip
+								text={askOff ? words.askOffline : undefined}
+								shortcut={askOff ? undefined : keys('mod', 'k')}
+							>
 								{#snippet children(props)}
 									<Button
 										{...props}
-										class={asking ? 'bg-button-hover' : ''}
-										aria-pressed={asking}
-										onclick={() => (asking = !asking)}
+										class="aria-disabled:text-ink-3 {asking ? 'bg-button-hover' : ''}"
+										aria-pressed={askOff ? undefined : asking}
+										aria-disabled={askOff}
+										onclick={() => (askOff ? showToast(words.askOffline) : (asking = !asking))}
 									>
 										{words.ask}
 									</Button>
@@ -481,9 +490,8 @@
 			anchor={menuAnchor}
 			{table}
 			{view}
-			onask={assistant.available && me.account && sync.status !== 'offline'
-				? () => (asking = true)
-				: undefined}
+			onask={askShown ? () => (asking = true) : undefined}
+			{askOff}
 			onviewsettings={() => openViewSettings(view?.id ?? null)}
 			onrules={view === undefined || view.type === 'entry'
 				? undefined

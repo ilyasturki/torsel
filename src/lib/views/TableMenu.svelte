@@ -38,6 +38,7 @@
 		table,
 		view,
 		onask,
+		askOff = false,
 		onviewsettings,
 		onrules
 	}: {
@@ -47,6 +48,8 @@
 		view?: ViewDef;
 		/** Only a phone's header lacks Ask. */
 		onask?: () => void;
+		/** Offline: Ask is offered but says why it can't open. */
+		askOff?: boolean;
 		onviewsettings?: () => void;
 		onrules?: (kind: 'filter' | 'colors') => void;
 	} = $props();
@@ -189,7 +192,14 @@
 	<Dialog bind:open title={table.name} onCloseAutoFocus={keepHandedFocus}>
 		<div class="-mx-2 flex flex-col items-stretch">
 			{#if onask !== undefined}
-				{@render item(shellWords.ask, () => run(onask))}
+				{#if askOff}
+					<Button variant="ghost" class="justify-start" aria-disabled="true">
+						<span class="flex-1 text-left text-ink-3">{shellWords.ask}</span>
+						<span class="text-sm text-ink-3">{shellWords.askOffline}</span>
+					</Button>
+				{:else}
+					{@render item(shellWords.ask, () => run(onask))}
+				{/if}
 			{/if}
 			{#if onviewsettings !== undefined}
 				{@render item(viewWords.viewSettings, () => run(onviewsettings))}

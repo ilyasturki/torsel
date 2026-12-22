@@ -20,6 +20,9 @@ export const textarea = `motion w-full min-w-0 rounded-box p-2 font-mono text-in
 
 export const checkbox = `size-4 shrink-0 accent-current ${focus}`;
 
+/** A finger's height around a line of text on touch, without moving what surrounds it. */
+export const touchArea = 'pointer-coarse:-my-3.5 pointer-coarse:py-3.5';
+
 export const legend = 'mb-1 text-sm font-medium text-ink-2';
 
 export const chip = `motion inline-flex h-control shrink-0 items-center gap-2 rounded-box px-3 font-medium transition-colors ${focus}`;
