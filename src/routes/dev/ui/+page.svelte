@@ -696,7 +696,12 @@
 
 		<Section name="Rows" from="ui/Rows.svelte">
 			<Specimen label="a table to read">
-				<Rows rows={lifts} count={2} id={(row) => row.name}>
+				<Rows
+					rows={lifts}
+					count={2}
+					id={(row) => row.name}
+					template="minmax(0, max-content) max-content"
+				>
 					{#snippet head(at)}{at === 0 ? 'Exercise' : 'Kg'}{/snippet}
 					{#snippet cell(row, at)}{at === 0 ? row.name : row.kg}{/snippet}
 				</Rows>
