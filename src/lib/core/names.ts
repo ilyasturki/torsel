@@ -3,16 +3,22 @@ export function sameName(a: string, b: string): boolean {
 }
 
 function folded(name: string): string {
-	return name.trim().normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
+	// Latin and Greek accents only: the marks of other scripts spell different words.
+	return name
+		.trim()
+		.normalize('NFKD')
+		.replace(/[\u0300-\u036f]/g, '')
+		.normalize('NFC')
+		.toLowerCase();
 }
 
-/** The one of `taken` that `name` stands for: as spelled first, then whatever its case or accents. */
+/** The one of `taken` that `name` stands for: as spelled first, then whatever its case or accents; none when accents alone tell several apart. */
 export function matchName(taken: readonly string[], name: string): string | undefined {
-	return (
-		taken.find((other) => other === name) ??
-		taken.find((other) => sameName(other, name)) ??
-		taken.find((other) => folded(other) === folded(name))
-	);
+	const spelled =
+		taken.find((other) => other === name) ?? taken.find((other) => sameName(other, name));
+	if (spelled !== undefined) return spelled;
+	const alike = taken.filter((other) => folded(other) === folded(name));
+	return alike.every((other) => sameName(other, alike[0])) ? alike[0] : undefined;
 }
 
 /** Which of `taken` already holds `name`, leaving out `self`, the record being renamed. */
