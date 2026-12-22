@@ -69,6 +69,11 @@ export function sourceHost(db: Database, userId: string): SourceHost {
 				}
 				// Limited before the write, as the REST PATCH: a link saved but never read leaves a paused source asleep.
 				if (patch.url !== undefined) within('refresh', userId);
+				const same = (key: 'every' | 'missing'): boolean =>
+					patch[key] === undefined || patch[key] === source[key];
+				if (patch.url === undefined && same('every') && same('missing')) {
+					throw new SourceFailure('unchanged');
+				}
 				await patchSource(db, userId, table, patch);
 				return patch.url === undefined ? null : runSource(db, userId, table);
 			}),

@@ -98,7 +98,8 @@ describe('assistant tools', () => {
 		const choices = (name: string) =>
 			read.tables[0].fields.find((field) => field.name === name)?.choices?.map((c) => c.name);
 		expect(choices('Cuisine')).toEqual(['Italienne', 'Française', 'Thaï']);
-		expect(choices('Tags')).toEqual(['Végé', 'Épicé', 'Cru']);
+		// The spelling update_field is given renames the choice, in rows too.
+		expect(choices('Tags')).toEqual(['vege', 'épicé', 'Cru']);
 		const view = read.tables[0].views.find((item) => item.name === 'Italian');
 		expect(view?.config.filters?.[0].value).toEqual(['Italienne', 'Française']);
 
@@ -107,8 +108,8 @@ describe('assistant tools', () => {
 			sql: 'select "Cuisine", "Tags" from "Meals" order by "Dish"'
 		})) as { rows: unknown[][] };
 		expect(cells.rows).toEqual([
-			['Italienne', '["Végé","Épicé"]'],
-			['Française', '["Épicé"]'],
+			['Italienne', '["vege","épicé"]'],
+			['Française', '["épicé"]'],
 			['Thaï', null]
 		]);
 	});
@@ -1411,5 +1412,122 @@ describe('image writes', () => {
 		).toEqual({ error: expect.stringContaining('"Poster" was not converted') });
 		const table = s.ctx.ws.tables(base)[0].id;
 		expect(s.ctx.ws.fields(table)[0].type).toBe('url');
+	});
+});
+
+describe('what a week of use turned up', () => {
+	async function meals() {
+		const session_ = session();
+		const { call } = session_;
+		await call('create_base', { name: 'Food' });
+		await call('create_table', {
+			base: 'Food',
+			name: 'Meals',
+			fields: [
+				{ name: 'Dish', type: 'text' },
+				{ name: 'Meal', type: 'choice', choices: ['Dîner', 'Petit-déjeuner', 'Francaise'] },
+				{ name: 'Kg', type: 'number' }
+			]
+		});
+		const target = { base: 'Food', table: 'Meals' };
+		const added = (await call('add_rows', {
+			...target,
+			rows: [{ Dish: 'a', Meal: 'Dîner' }]
+		})) as { added: string[] };
+		return { ...session_, target, row: added.added[0] };
+	}
+
+	it('renames a choice’s case or accents, in rows and view filters, and says which', async () => {
+		const { call, ctx, actions, target, row } = await meals();
+		await call('create_view', {
+			...target,
+			name: 'Evenings',
+			type: 'grid',
+			config: { filters: [{ field: 'Meal', op: 'any-of', value: ['Dîner'] }] }
+		});
+		const choices = ['DÎNER', 'Petit-déjeuner', 'Française'];
+
+		expect(await call('update_field', { ...target, field: 'Meal', choices })).toMatchObject({
+			renamed_choices: { Dîner: 'DÎNER', Francaise: 'Française' }
+		});
+
+		const field = ctx.ws.get(actions.at(-1)!.changes.find((change) => change.id !== row)!.id);
+		expect(JSON.stringify(field?.data)).toContain('Française');
+		const read = await call('query', { base: 'Food', sql: 'select "Meal" from "Meals"' });
+		expect(read).toMatchObject({ rows: [['DÎNER']] });
+		const described = JSON.stringify(await call('describe_base', { base: 'Food' }));
+		expect(described).toContain('["DÎNER"]');
+		expect(described).not.toContain('Dîner');
+	});
+
+	it('refuses to answer updated when nothing changes', async () => {
+		const { call, actions, target, row } = await meals();
+		await call('create_view', { ...target, name: 'All', type: 'grid' });
+		const before = actions.length;
+		const nothing = { error: expect.stringContaining('nothing was changed') };
+
+		expect(
+			await call('update_rows', { ...target, updates: [{ id: row, values: { Meal: 'diner' } }] })
+		).toEqual({ updated: 0 });
+		expect(
+			await call('update_field', {
+				...target,
+				field: 'Meal',
+				choices: ['Dîner', 'Petit-déjeuner', 'Francaise']
+			})
+		).toEqual(nothing);
+		expect(await call('update_view', { ...target, view: 'All', name: 'All' })).toEqual(nothing);
+		const table = (await call('describe_base', { base: 'Food' })) as { tables: { id: string }[] };
+		expect(await call('rename', { id: table.tables[0].id, name: 'Meals' })).toEqual(nothing);
+		expect(actions).toHaveLength(before);
+	});
+
+	it('lands a choice written without its hyphen or with other spacing on the existing one', async () => {
+		const { call, target } = await meals();
+
+		const added = await call('add_rows', {
+			...target,
+			rows: [{ Meal: 'petit dejeuner' }, { Meal: 'PetitDéjeuner' }, { Meal: 'petit  -  déjeuner' }]
+		});
+
+		expect(added).not.toHaveProperty('new_choices');
+		const read = await call('query', {
+			base: 'Food',
+			sql: `select count(*) from "Meals" where "Meal" = 'Petit-déjeuner'`
+		});
+		expect(read).toMatchObject({ rows: [[3]] });
+	});
+
+	it('says when a new table or field differs from another by case or accents only', async () => {
+		const { call, target } = await meals();
+
+		expect(
+			await call('create_table', {
+				base: 'Food',
+				name: 'méals',
+				fields: [{ name: 'Dish', type: 'text' }]
+			})
+		).toMatchObject({ alike: [{ name: 'méals', existing: 'Meals' }] });
+		expect(await call('add_field', { ...target, name: 'Dïsh', type: 'text' })).toMatchObject({
+			alike: [{ name: 'Dïsh', existing: 'Dish' }]
+		});
+		expect(await call('add_field', { ...target, name: 'Note', type: 'text' })).not.toHaveProperty(
+			'alike'
+		);
+	});
+
+	it('refuses a number with a stray space rather than join its digits', async () => {
+		const { call, target } = await meals();
+
+		expect(await call('add_rows', { ...target, rows: [{ Kg: '81 6' }] })).toEqual({
+			error: expect.stringContaining('81 6')
+		});
+		await call('add_rows', { ...target, rows: [{ Kg: '1 234,5' }] });
+
+		const read = await call('query', {
+			base: 'Food',
+			sql: 'select "Kg" from "Meals" where "Kg" is not null'
+		});
+		expect(read).toMatchObject({ rows: [[1234.5]] });
 	});
 });

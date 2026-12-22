@@ -174,7 +174,10 @@ async function hosted<T>(work: () => Promise<T>, fail: (message: string) => neve
 }
 
 /** The tools that link a table to a source; `fail` throws the toolkit's ToolError. */
-export function sourceTools(fail: (message: string) => never): Tool[] {
+export function sourceTools(
+	fail: (message: string) => never,
+	unchanged: (what: string) => never
+): Tool[] {
 	return [
 		{
 			name: 'read_source',
@@ -446,12 +449,14 @@ export function sourceTools(fail: (message: string) => never): Tool[] {
 				if (input.stop === true) {
 					await hosted(() => sources.stop(table.id), fail);
 				} else {
+					const patch = { every: input.every, missing: input.missing, url: input.url };
 					const run = await hosted(
 						() =>
-							sources.update(table.id, {
-								every: input.every,
-								missing: input.missing,
-								url: input.url
+							sources.update(table.id, patch).catch((error: unknown) => {
+								if (error instanceof SourceFailure && error.code === 'unchanged') {
+									unchanged(`"${table.name}"`);
+								}
+								throw error;
 							}),
 						fail
 					);

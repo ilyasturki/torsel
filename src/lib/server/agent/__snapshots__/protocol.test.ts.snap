@@ -948,7 +948,7 @@ exports[`lists the same tools in every era 1`] = `
       "openWorldHint": false,
       "readOnlyHint": false,
     },
-    "description": "Adds rows to a table, last unless placed with after or before. Values are given by field name; a choice matches an existing one whatever its case or accents, and one not seen before is added to its field and named in new_choices. A value the field cannot hold refuses the whole call.",
+    "description": "Adds rows to a table, last unless placed with after or before. Values are given by field name; a choice matches an existing one whatever its case, accents, hyphens or spacing, and one not seen before is added to its field and named in new_choices. A value the field cannot hold refuses the whole call.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
@@ -1104,7 +1104,7 @@ exports[`lists the same tools in every era 1`] = `
       "openWorldHint": false,
       "readOnlyHint": false,
     },
-    "description": "Changes existing rows, named by their "_id", which query returns. Only the fields given change; null empties one. A choice matches as in add_rows.",
+    "description": "Changes existing rows, named by their "_id", which query returns. Only the fields given change; null empties one. A choice matches as in add_rows. updated counts the rows that read differently: 0 when they already did.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
@@ -1640,6 +1640,26 @@ exports[`lists the same tools in every era 1`] = `
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
       "properties": {
+        "alike": {
+          "description": "new names differing from an existing one by case or accents only: tell the person, who may have meant that one",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "existing": {
+                "type": "string",
+              },
+              "name": {
+                "type": "string",
+              },
+            },
+            "required": [
+              "name",
+              "existing",
+            ],
+            "type": "object",
+          },
+          "type": "array",
+        },
         "base": {
           "type": "string",
         },
@@ -1929,6 +1949,26 @@ exports[`lists the same tools in every era 1`] = `
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
       "properties": {
+        "alike": {
+          "description": "new names differing from an existing one by case or accents only: tell the person, who may have meant that one",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "existing": {
+                "type": "string",
+              },
+              "name": {
+                "type": "string",
+              },
+            },
+            "required": [
+              "name",
+              "existing",
+            ],
+            "type": "object",
+          },
+          "type": "array",
+        },
         "id": {
           "type": "string",
         },
@@ -2012,7 +2052,7 @@ exports[`lists the same tools in every era 1`] = `
           "type": "string",
         },
         "choices": {
-          "description": "every choice, in order: a name, or {name, color} to set its colour (gray, orange, amber, green, teal, blue, violet, pink, red); a name alone keeps the colour it has; one matching an existing choice whatever its case or accents is that choice; one left out is removed",
+          "description": "every choice, in order: a name, or {name, color} to set its colour (gray, orange, amber, green, teal, blue, violet, pink, red); a name alone keeps the colour it has; one matching an existing choice whatever its case, accents, hyphens or spacing is that choice, and a new spelling renames it, rows and view filters included; one left out is removed",
           "items": {
             "anyOf": [
               {
@@ -2245,6 +2285,16 @@ exports[`lists the same tools in every era 1`] = `
         "omitted": {
           "description": "rows written but not repeated here",
           "type": "number",
+        },
+        "renamed_choices": {
+          "additionalProperties": {
+            "type": "string",
+          },
+          "description": "choices now spelled anew, old to new, in rows too: check each was meant",
+          "propertyNames": {
+            "type": "string",
+          },
+          "type": "object",
         },
         "updated": {
           "type": "string",

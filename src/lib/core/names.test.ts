@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import names from '#lib/i18n/names.ts';
 
 import { fieldSpecs, guessColumns } from './csv.ts';
-import { matchName, nameTaken, numberedName } from './names.ts';
+import { matchChoice, matchName, nameTaken, numberedName } from './names.ts';
 
 describe('names', () => {
 	it('finds a name taken whatever its case and spaces, leaving out the one renamed', () => {
@@ -23,6 +23,13 @@ describe('names', () => {
 		expect(matchName(['की'], 'का')).toBeUndefined();
 		expect(matchName(['Côte', 'Côté'], 'cote')).toBeUndefined();
 		expect(matchName(['Côte', 'Côté'], 'côté')).toBe('Côté');
+	});
+
+	it('matches a choice across hyphens and spacing, never joining digits', () => {
+		expect(matchChoice(['Petit-déjeuner'], 'petit dejeuner')).toBe('Petit-déjeuner');
+		expect(matchChoice(['5-10'], '510')).toBeUndefined();
+		expect(matchChoice(['5-10'], '5 10')).toBe('5-10');
+		expect(matchChoice(['Sous-sol', 'Sous sol'], 'soussol')).toBeUndefined();
 	});
 
 	it('numbers a name already taken', () => {

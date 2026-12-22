@@ -552,4 +552,14 @@ describe('the assistant’s source host', () => {
 			expect.objectContaining({ code: 'url' })
 		);
 	});
+	it('refuses a change that sets what a link already has', async () => {
+		const made = await createSource(db, userId, spec('/movies.csv'));
+		const host = sourceHost(db, userId);
+
+		await expect(host.update(made.table, { every: 'hour', missing: 'remove' })).rejects.toThrow(
+			expect.objectContaining({ code: 'unchanged' })
+		);
+		await host.update(made.table, { every: 'manual' });
+		expect(readSource(db, userId, made.table)?.every).toBe('manual');
+	});
 });

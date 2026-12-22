@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util';
+
 import { canFill, promptToStored } from '../../core/autofill.ts';
 import type { LookupProvider, LookupSpec } from '../../core/lookup.ts';
 import {
@@ -32,6 +34,7 @@ import {
 	homeBase,
 	insertRows,
 	reorder,
+	respellChoices,
 	shifted,
 	updateRecord,
 	updateRow
@@ -88,7 +91,14 @@ import {
 	isDated,
 	sortsOf
 } from '../../core/model.ts';
-import { matchName, nameTaken, numberedName, sameName } from '../../core/names.ts';
+import {
+	lookalikes,
+	matchChoice,
+	matchName,
+	nameTaken,
+	numberedName,
+	sameName
+} from '../../core/names.ts';
 import type { ImageRef, ImageType } from '../../core/images.ts';
 import {
 	IMAGE_TYPES,
@@ -320,10 +330,52 @@ function findView(ws: Workspace, table: TableDef, ref: string): ViewDef {
 	return resolve(ws.views(table.id), ref, 'view', `on ${table.name}`);
 }
 
+/** What a change would alter: a tool must not answer "updated" when nothing does. */
+function altering(ws: Workspace, changes: Change[]): Change[] {
+	return changes.flatMap((change) => {
+		const data: Record<string, unknown> = ws.get(change.id)?.data ?? {};
+		const set = Object.fromEntries(
+			Object.entries(change.set).filter(
+				([key, value]) =>
+					!isDeepStrictEqual(data[key] ?? null, JSON.parse(JSON.stringify(value ?? null)))
+			)
+		);
+		return Object.keys(set).length === 0 ? [] : [{ ...change, set }];
+	});
+}
+
+function unchanged(what: string): ToolError {
+	return new ToolError(`nothing was changed: ${what} already reads that way`);
+}
+
+type Alike = { name: string; existing: string };
+
+/** The names a new one could be taken for. */
+function alike(taken: readonly { name: string }[], name: string): Alike[] {
+	return lookalikes(
+		taken.map((other) => other.name),
+		name
+	).map((existing) => ({ name, existing }));
+}
+
+const ALIKE = z
+	.array(z.strictObject({ name: z.string(), existing: z.string() }))
+	.optional()
+	.describe(
+		'new names differing from an existing one by case or accents only: tell the person, who may have meant that one'
+	);
+
+const likeness = (found: Alike[]): { alike?: Alike[] } =>
+	found.length === 0 ? {} : { alike: found };
+
 type ChoiceInput = string | { name: string; color: (typeof DATA_COLORS)[number] };
 
-/** A choice keeps its spelling, and its colour unless one is given; a new one without takes the next. */
-function choicesOf(given: ChoiceInput[] | undefined, previous: Choice[] = []): Choice[] {
+/** A choice keeps its colour unless one is given, a new one without takes the next; `renamed` gathers those spelled anew. */
+function choicesOf(
+	given: ChoiceInput[] | undefined,
+	previous: Choice[] = [],
+	renamed = new Map<string, string>()
+): Choice[] {
 	const spelled = (given ?? []).map((item) => (typeof item === 'string' ? item : item.name));
 	// A choice given as spelled is that one: no other spelling may take it.
 	const free = previous.map((choice) => choice.name).filter((name) => !spelled.includes(name));
@@ -332,13 +384,14 @@ function choicesOf(given: ChoiceInput[] | undefined, previous: Choice[] = []): C
 		const asked = typeof item === 'string' ? item : item.name;
 		const before =
 			previous.find((choice) => choice.name === asked) ??
-			previous.find((choice) => choice.name === matchName(free, asked));
-		const name = before?.name ?? asked;
+			previous.find((choice) => choice.name === matchChoice(free, asked));
+		const name = before?.name === asked ? asked : asked.trim();
 		const taken = choices.map((choice) => choice.name);
-		if (before === undefined ? matchName(taken, name) !== undefined : taken.includes(name)) {
+		if (before === undefined ? matchChoice(taken, name) !== undefined : taken.includes(name)) {
 			throw new ToolError(`the choice "${asked}" is given twice`);
 		}
-		const kept = before ?? nextChoice(choices, name);
+		if (before !== undefined && before.name !== name) renamed.set(before.name, name);
+		const kept = before === undefined ? nextChoice(choices, name) : { ...before, name };
 		choices.push(typeof item === 'string' ? kept : { name, color: item.color });
 	}
 	return choices;
@@ -772,7 +825,7 @@ function conditionOf(ws: Workspace, tableId: string, input: z.infer<typeof CONDI
 	if (kind === 'choice' || kind === 'choices') {
 		const choices = field.choices.map((choice) => choice.name);
 		const names = items.map((item) => {
-			const found = matchName(choices, String(item));
+			const found = matchChoice(choices, String(item));
 			if (found === undefined) {
 				throw new ToolError(
 					`${field.name} has no choice "${String(item)}"; its choices are ${choices.join(', ')}`
@@ -1224,7 +1277,7 @@ function rowsByName(
 	const added = new Map<string, string[]>();
 	const choiceName = (field: FieldDef, asked: string): string => {
 		const made = added.get(field.id) ?? [];
-		const known = matchName([...field.choices.map((choice) => choice.name), ...made], asked);
+		const known = matchChoice([...field.choices.map((choice) => choice.name), ...made], asked);
 		if (known !== undefined) return known;
 		added.set(field.id, [...made, asked]);
 		return asked;
@@ -1591,7 +1644,7 @@ const ALL: Tool[] = [
 		name: 'add_rows',
 		title: TITLES.add_rows,
 		description:
-			'Adds rows to a table, last unless placed with after or before. Values are given by field name; a choice matches an existing one whatever its case or accents, and one not seen before is added to its field and named in new_choices. A value the field cannot hold refuses the whole call.',
+			'Adds rows to a table, last unless placed with after or before. Values are given by field name; a choice matches an existing one whatever its case, accents, hyphens or spacing, and one not seen before is added to its field and named in new_choices. A value the field cannot hold refuses the whole call.',
 		input: z.strictObject({
 			base: BASE,
 			table: TABLE,
@@ -1642,7 +1695,7 @@ const ALL: Tool[] = [
 		name: 'update_rows',
 		title: TITLES.update_rows,
 		description:
-			'Changes existing rows, named by their "_id", which query returns. Only the fields given change; null empties one. A choice matches as in add_rows.',
+			'Changes existing rows, named by their "_id", which query returns. Only the fields given change; null empties one. A choice matches as in add_rows. updated counts the rows that read differently: 0 when they already did.',
 		kind: 'write',
 		destructive: true,
 		idempotent: true,
@@ -1681,14 +1734,19 @@ const ALL: Tool[] = [
 				),
 				where
 			);
-			const changes = input.updates.flatMap((update, index) =>
-				updateRow(ctx.ws, update.id, rows[index])
+			const changes = altering(
+				ctx.ws,
+				input.updates.flatMap((update, index) => updateRow(ctx.ws, update.id, rows[index]))
 			);
-			ctx.commit({
-				summary: words.changeRows(changes.length, table.name),
-				changes: [...fieldChanges, ...changes]
-			});
-			return { updated: changes.length, ...newChoices(created) };
+			const updated = new Set(changes.filter((change) => change.kind === 'row').map(({ id }) => id))
+				.size;
+			if (changes.length > 0) {
+				ctx.commit({
+					summary: words.changeRows(updated, table.name),
+					changes: [...fieldChanges, ...changes]
+				});
+			}
+			return { updated, ...newChoices(created) };
 		}
 	},
 	{
@@ -1750,7 +1808,7 @@ const ALL: Tool[] = [
 			name: z.string().min(1),
 			fields: z.array(FIELD).min(1)
 		}),
-		output: z.strictObject({ id: z.string(), base: z.string() }),
+		output: z.strictObject({ id: z.string(), base: z.string(), alike: ALIKE }),
 		run: async (ctx, input: { base?: string; name: string; fields: FieldInput[] }) => {
 			const base =
 				input.base === undefined
@@ -1758,12 +1816,12 @@ const ALL: Tool[] = [
 					: { id: findBase(ctx.ws, input.base).id, changes: [] };
 			const where = ctx.ws.base(base.id)?.name ?? base.id;
 			const name = freeName(ctx.ws.tables(base.id), input.name, 'table', where);
+			const near = alike(ctx.ws.tables(base.id), name);
 			const seen: { id: string; name: string }[] = [];
 			for (const [index, field] of input.fields.entries()) {
-				seen.push({
-					id: `fields[${index}]`,
-					name: freeName(seen, field.name, 'field', `"${name}"`)
-				});
+				const free = freeName(seen, field.name, 'field', `"${name}"`);
+				near.push(...alike(seen, free));
+				seen.push({ id: `fields[${index}]`, name: free });
 			}
 			const specs = input.fields
 				.filter((field) => field.type !== 'formula')
@@ -1777,7 +1835,7 @@ const ALL: Tool[] = [
 					...(await formulaFields(ctx.ws, changes, base.id, made.id, input.fields))
 				]
 			});
-			return { id: made.id, base: base.id };
+			return { id: made.id, base: base.id, ...likeness(near) };
 		}
 	},
 	{
@@ -1796,7 +1854,7 @@ const ALL: Tool[] = [
 				.describe('where it goes among the fields, 1 for first'),
 			lookup: LOOKUP_SET.optional()
 		}),
-		output: ID,
+		output: ID.extend({ alike: ALIKE }),
 		kind: 'write',
 		destructive: false,
 		idempotent: false,
@@ -1812,6 +1870,7 @@ const ALL: Tool[] = [
 			const base = findBase(ctx.ws, input.base);
 			const table = findTable(ctx.ws, base.id, input.table);
 			const name = freeName(ctx.ws.fields(table.id), input.name, 'field', table.name);
+			const near = alike(ctx.ws.fields(table.id), name);
 			const { position, lookup, ...field } = input;
 			const spec = fieldSpec(ctx.ws, base.id, { ...field, name }, table.id);
 			if (lookup !== undefined) spec.lookup = lookupSpec(ctx.ws, table.id, spec.type, lookup);
@@ -1828,7 +1887,7 @@ const ALL: Tool[] = [
 				summary: words.newField(name, table.name),
 				changes: made.changes
 			});
-			return { id: made.id };
+			return { id: made.id, ...likeness(near) };
 		}
 	},
 	{
@@ -1848,7 +1907,7 @@ const ALL: Tool[] = [
 			...FORMAT,
 			target: z.string().optional().describe('for a field becoming a link: the linked table'),
 			choices: CHOICES.optional().describe(
-				`every choice, in order: a name, or {name, color} to set its colour (${DATA_COLORS.join(', ')}); a name alone keeps the colour it has; one matching an existing choice whatever its case or accents is that choice; one left out is removed`
+				`every choice, in order: a name, or {name, color} to set its colour (${DATA_COLORS.join(', ')}); a name alone keeps the colour it has; one matching an existing choice whatever its case, accents, hyphens or spacing is that choice, and a new spelling renames it, rows and view filters included; one left out is removed`
 			),
 			formula: z.string().optional(),
 			description: z.string().optional(),
@@ -1870,7 +1929,14 @@ const ALL: Tool[] = [
 				),
 			lookup: LOOKUP_SET.optional()
 		}),
-		output: z.strictObject({ updated: z.string(), lost: z.number() }),
+		output: z.strictObject({
+			updated: z.string(),
+			lost: z.number(),
+			renamed_choices: z
+				.record(z.string(), z.string())
+				.optional()
+				.describe('choices now spelled anew, old to new, in rows too: check each was meant')
+		}),
 		run: async (
 			ctx,
 			input: FormatInput & {
@@ -1905,6 +1971,12 @@ const ALL: Tool[] = [
 				await validateFormula(ctx.ws, table.id, expr);
 				set.expr = expr;
 			}
+
+			const renamed = new Map<string, string>();
+			const choices =
+				input.choices === undefined ? undefined : choicesOf(input.choices, field.choices, renamed);
+			if (renamed.size > 0 && type !== field.type)
+				throw new ToolError('rename choices and change the type in two calls');
 
 			const format = formatOf(type, input, field);
 			const reformat = FORMAT_OF[type].some((key) => input[key] !== undefined);
@@ -1953,21 +2025,27 @@ const ALL: Tool[] = [
 								? field.target
 								: findTable(ctx.ws, base.id, input.target).id,
 						expr: expr ?? field.expr,
-						choices:
-							input.choices === undefined ? undefined : choicesOf(input.choices, field.choices),
+						choices,
 						checkWords: { yes: fieldWords.yes, no: fieldWords.no }
 					},
 					computed
 				);
 			}
 			// A retype's own field change already holds the given choices plus those found in values.
-			if (input.choices !== undefined && converted.changes.length === 0)
-				set.choices = choicesOf(input.choices, field.choices);
-			ctx.commit({
-				summary: words.changeField(field.name, table.name),
-				changes: [...converted.changes, ...updateRecord(ctx.ws, field.id, set)]
-			});
-			return { updated: field.id, lost: converted.lost };
+			if (choices !== undefined && (converted.changes.length === 0 || renamed.size > 0))
+				set.choices = choices;
+			const changes = altering(ctx.ws, [
+				...converted.changes,
+				...updateRecord(ctx.ws, field.id, set),
+				...respellChoices(ctx.ws, field, renamed)
+			]);
+			if (changes.length === 0) throw unchanged(`"${field.name}"`);
+			ctx.commit({ summary: words.changeField(field.name, table.name), changes });
+			return {
+				updated: field.id,
+				lost: converted.lost,
+				...(renamed.size === 0 ? {} : { renamed_choices: Object.fromEntries(renamed) })
+			};
 		}
 	},
 	{
@@ -2108,6 +2186,7 @@ const ALL: Tool[] = [
 					: rec.kind === 'table'
 						? words.renameTable(before, name)
 						: words.renameView(before, name);
+			if (name === before) throw unchanged(`"${before}"`);
 			ctx.commit({
 				summary,
 				changes: updateRecord(ctx.ws, rec.id, { name })
@@ -2236,10 +2315,9 @@ const ALL: Tool[] = [
 						: { ...view.config, ...config };
 				set.config = next as Value;
 			}
-			ctx.commit({
-				summary: words.changeView(view.name, table.name),
-				changes: updateRecord(ctx.ws, view.id, set)
-			});
+			const changes = altering(ctx.ws, updateRecord(ctx.ws, view.id, set));
+			if (changes.length === 0) throw unchanged(`"${view.name}"`);
+			ctx.commit({ summary: words.changeView(view.name, table.name), changes });
 			return { updated: view.id };
 		}
 	},
@@ -2624,9 +2702,14 @@ const ALL: Tool[] = [
 			};
 		}
 	},
-	...sourceTools((message) => {
-		throw new ToolError(message);
-	})
+	...sourceTools(
+		(message) => {
+			throw new ToolError(message);
+		},
+		(what) => {
+			throw unchanged(what);
+		}
+	)
 ];
 
 export const TOOLS: Tool[] = ALL.map((tool) =>

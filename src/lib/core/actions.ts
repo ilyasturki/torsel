@@ -458,6 +458,47 @@ export function updateRecord(ws: Workspace, id: string, set: Record<string, Valu
 	return [{ id, kind: rec.kind, base: rec.base, parent: rec.parent, set }];
 }
 
+/** Rows and view settings naming a choice by its old spelling, rewritten to the new one. */
+export function respellChoices(
+	ws: Workspace,
+	field: FieldDef,
+	renamed: ReadonlyMap<string, string>
+): Change[] {
+	let found = false;
+	const swap = (value: unknown): unknown => {
+		if (Array.isArray(value)) return value.map(swap);
+		const next = typeof value === 'string' ? renamed.get(value) : undefined;
+		found ||= next !== undefined;
+		return next ?? value;
+	};
+	// A condition on the field, wherever a view keeps one.
+	const walk = (node: unknown): unknown => {
+		if (Array.isArray(node)) return node.map(walk);
+		if (typeof node !== 'object' || node === null) return node;
+		const entries = Object.entries(node).map(([key, value]) => [
+			key,
+			key === 'value' && (node as { field?: unknown }).field === field.id
+				? swap(value)
+				: walk(value)
+		]);
+		return Object.fromEntries(entries);
+	};
+	const rewritten = (id: string, key: string, next: () => unknown): Change[] => {
+		found = false;
+		const value = next() as Value;
+		return found ? updateRecord(ws, id, { [key]: value }) : [];
+	};
+
+	return [
+		...ws
+			.rows(field.table)
+			.flatMap((row) => rewritten(row.id, field.id, () => swap(row.data[field.id]))),
+		...ws
+			.views(field.table)
+			.flatMap((view) => rewritten(view.id, 'config', () => walk(view.config)))
+	];
+}
+
 /** Gives each record its place in `ids`, touching only the ones that move. */
 export function reorder(ws: Workspace, ids: string[]): Change[] {
 	return ids.flatMap((id, order) =>

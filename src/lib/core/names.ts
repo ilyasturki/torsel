@@ -21,6 +21,25 @@ export function matchName(taken: readonly string[], name: string): string | unde
 	return alike.every((other) => sameName(other, alike[0])) ? alike[0] : undefined;
 }
 
+// Between two letters a hyphen or a space may be left out; between digits it tells numbers apart.
+const squeezed = (name: string): string =>
+	folded(name)
+		.replace(/(?<=\p{L})[\s\p{Pd}]+(?=\p{L})/gu, '')
+		.replace(/[\s\p{Pd}]+/gu, ' ');
+
+/** `matchName` for a choice, which also stands for one written with other hyphens or spacing. */
+export function matchChoice(taken: readonly string[], name: string): string | undefined {
+	const matched = matchName(taken, name);
+	if (matched !== undefined) return matched;
+	const alike = taken.filter((other) => squeezed(other) === squeezed(name));
+	return alike.every((other) => sameName(other, alike[0])) ? alike[0] : undefined;
+}
+
+/** Those of `taken` that `name` differs from by case or accents only. */
+export function lookalikes(taken: readonly string[], name: string): string[] {
+	return taken.filter((other) => other !== name && folded(other) === folded(name));
+}
+
 /** Which of `taken` already holds `name`, leaving out `self`, the record being renamed. */
 export function nameTaken<T extends { id: string; name: string }>(
 	taken: readonly T[],
