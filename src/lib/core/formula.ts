@@ -191,8 +191,8 @@ export function toStored(expr: string, fields: Named[] | Scope): string {
 	while (i < expr.length) {
 		const char = expr[i];
 
-		if (char === "'") {
-			const { end } = readQuoted(expr, i, "'");
+		if (char === "'" || expr.startsWith('/*', i)) {
+			const end = char === "'" ? readQuoted(expr, i, char).end : pastComment(expr, i);
 			out += expr.slice(i, end);
 			i = end;
 			continue;
@@ -203,12 +203,6 @@ export function toStored(expr: string, fields: Named[] | Scope): string {
 		if (char === '-' && expr[i + 1] === '-') {
 			const end = expr.indexOf('\n', i);
 			i = end < 0 ? expr.length : end;
-			continue;
-		}
-		if (char === '/' && expr[i + 1] === '*') {
-			const end = pastComment(expr, i);
-			out += expr.slice(i, end);
-			i = end;
 			continue;
 		}
 
