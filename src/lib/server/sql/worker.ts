@@ -1,7 +1,7 @@
 import { parentPort, workerData } from 'node:worker_threads';
 
 import { chartData } from '../../core/chart.ts';
-import { setZone } from '../../core/zone.ts';
+import { zoneFrom } from '../../core/zone.ts';
 import type { MemoryEngine, Sqlite3 } from '../../core/memory-engine.ts';
 import { memoryEngine } from '../../core/memory-engine.ts';
 import {
@@ -52,7 +52,7 @@ function answer(job: SqlJob): SqlReply {
 		ws.put(rec);
 	}
 
-	setZone(job.zone);
+	zoneFrom(() => job.zone);
 	const engine = memoryEngine(sqlite3);
 	try {
 		return { id: job.id, ok: true, result: run(engine, ws, job) };

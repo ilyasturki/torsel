@@ -1,6 +1,7 @@
 import type { FieldDef, Rec, Value } from './model.ts';
 import { isDated, isNumeric } from './model.ts';
 import { todayIso } from './values.ts';
+import { now } from './zone.ts';
 
 /** The Sheets vocabulary, shared by filters and colour rules. `formula` holds a stored expression and no field. */
 export const OPS = [
@@ -54,7 +55,6 @@ export function pastOf(value: unknown): Past | null {
 	return found ? { count: Number(found[1]), unit: found[2] as Past['unit'] } : null;
 }
 
-/** A day named from today rather than by its date. */
 export function isRelativeDay(value: unknown): boolean {
 	return (RELATIVE_DAYS as readonly unknown[]).includes(value) || pastOf(value) !== null;
 }
@@ -357,7 +357,7 @@ export function complete(fields: Map<string, FieldDef>, condition: Condition): b
 }
 
 export function reading(text: Reading['text']): Reading {
-	return { text, today: todayIso() };
+	return { text, today: todayIso(now()) };
 }
 
 export type ColorRule =

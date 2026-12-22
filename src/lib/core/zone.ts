@@ -1,12 +1,12 @@
-let zone: string | null = null;
+let zone = (): string | null => null;
 
-/** The time zone `now` reads, for an engine that works for someone elsewhere. */
-export function setZone(next: string | null): void {
-	zone = next;
+/** Where `now` reads its time zone, on a server that works for people elsewhere. */
+export function zoneFrom(source: () => string | null): void {
+	zone = source;
 }
 
 export function now(): Date {
-	return wallClock(zone);
+	return wallClock(zone());
 }
 
 /** A Date whose local parts read the wall clock of `zone` at `at`. */

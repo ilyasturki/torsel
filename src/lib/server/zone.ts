@@ -1,12 +1,13 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { eq } from 'drizzle-orm';
 
-import { isZoneName, wallClock } from '../core/zone.ts';
+import { isZoneName, wallClock, zoneFrom } from '../core/zone.ts';
 import type { Database } from './db/client.ts';
 import type { User } from './db/schema.ts';
 import { users } from './db/schema.ts';
 
 const store = new AsyncLocalStorage<string | null>();
+zoneFrom(currentZone);
 
 /** Runs `run` on the clock of someone in `zone`, the server's when null. */
 export function inZone<T>(zone: string | null, run: () => T): T {

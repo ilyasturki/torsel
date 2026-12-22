@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { reading } from '../core/conditions.ts';
 import { wallClock } from '../core/zone.ts';
 import { todayIso } from '../core/values.ts';
 import { createUser } from './auth/accounts.ts';
@@ -29,6 +30,12 @@ describe('the person’s day', () => {
 			)
 		);
 		expect(days[0]).not.toBe(days[1]);
+	});
+
+	it('dates a filter’s today on it too, outside the query workers', () => {
+		for (const zone of ['Pacific/Kiritimati', 'Etc/GMT+12']) {
+			expect(inZone(zone, () => reading(String).today)).toBe(todayIso(wallClock(zone)));
+		}
 	});
 
 	it('keeps the latest zone the app sent, when it names one', async () => {
