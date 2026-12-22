@@ -63,6 +63,17 @@
 	</p>
 </LegalSection>
 
+<LegalSection title="Suggestions de noms">
+	<p>
+		Un champ peut suggérer des lieux, des aliments, des livres ou des films pendant que tu y tapes
+		un nom, et l’assistant ou un client MCP peuvent chercher un nom. Le serveur de Torsel interroge
+		alors Photon et Nominatim (les lieux, d’après OpenStreetMap), Open Food Facts, Open Library ou
+		Wikidata, avec ce qui a été tapé ou le code-barres, la langue et, pour les lieux, le point
+		autour duquel chercher. Ces services voient le serveur de Torsel, jamais ton appareil ni ton
+		compte. Le serveur cherche aussi dans la table d’aliments Ciqual, qu’il héberge lui-même.
+	</p>
+</LegalSection>
+
 <LegalSection title="E-mail et Google">
 	<p>
 		Les liens et codes de connexion passent par Brevo, qui reçoit ton adresse e-mail et le message.

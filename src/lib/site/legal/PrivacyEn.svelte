@@ -59,6 +59,16 @@
 	</p>
 </LegalSection>
 
+<LegalSection title="Suggestions for names">
+	<p>
+		A field can suggest places, foods, books or films as you type a name in it, and the assistant or
+		an MCP client can look a name up. Torsel’s server then asks Photon and Nominatim (places, from
+		OpenStreetMap), Open Food Facts, Open Library or Wikidata, with what was typed or the barcode,
+		the language, and for places the point to search around. They see Torsel’s server, never your
+		device or your account. The server also searches the Ciqual food table, which it holds itself.
+	</p>
+</LegalSection>
+
 <LegalSection title="Email and Google">
 	<p>
 		Sign-in links and codes are sent through Brevo, which receives your email address and the
