@@ -952,9 +952,13 @@ class TorselApp {
 			const built = this.built.get(tableId);
 			if (built !== undefined && !built.tried && this.isOwn(engine)) {
 				built.tried = true;
-				this.problems.set(tableId, this.materialized(this.ws, tableId, true));
-				queueMicrotask(() => this.bump(false));
-				return this.read(tableId, none, run);
+				try {
+					this.problems.set(tableId, this.materialized(this.ws, tableId, true));
+					queueMicrotask(() => this.bump(false));
+					return this.read(tableId, none, run);
+				} catch {
+					// SQLite refuses the view itself: take the formulas out below.
+				}
 			}
 			// Once per build: a failure no formula caused would redraw, and fail, for ever.
 			if (built !== undefined && !built.stripped) {

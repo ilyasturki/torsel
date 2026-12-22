@@ -107,6 +107,25 @@ describe('a formula of one’s own', () => {
 	});
 });
 
+describe('one’s own table too wide for SQLite', () => {
+	it('reads as empty, without throwing', () => {
+		app.apply(
+			[
+				{ id: 't_wide', kind: 'table', base: 'b_mine', parent: 'b_mine', set: { name: 'Wide' } },
+				...Array.from({ length: 2_001 }, (_, index) => ({
+					id: `f_w${index}`,
+					kind: 'field' as const,
+					base: 'b_mine',
+					parent: 't_wide',
+					set: index === 0 ? formula('1') : { name: `T${index}`, type: 'text' }
+				}))
+			],
+			''
+		);
+		expect(app.computed('t_wide').size).toBe(0);
+	});
+});
+
 describe('a read that fails for no formula’s doing', () => {
 	it('redraws once, not for ever', async () => {
 		const read = (): unknown =>
