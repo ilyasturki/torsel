@@ -6,6 +6,7 @@ import type { Publication } from '../db/schema.ts';
 import { loadWorkspace } from '../db/records.ts';
 import { syncCounters } from '../db/schema.ts';
 import { sqlPool } from '../sql/pool.ts';
+import { inZone, zoneOf } from '../zone.ts';
 import type { Built, Compute } from './payload.ts';
 import { buildPublished } from './payload.ts';
 import { findPublication, publishableView } from './store.ts';
@@ -41,7 +42,9 @@ async function build(db: Database, publication: Publication): Promise<Served | n
 	const view = publishableView(db, publication.userId, publication.viewId);
 	if (view === undefined) return null;
 	const ws = loadWorkspace(db, publication.userId, view.base);
-	const built = await buildPublished(ws, view.id, poolFor(ws, view.base));
+	const built = await inZone(zoneOf(db, publication.userId), () =>
+		buildPublished(ws, view.id, poolFor(ws, view.base))
+	);
 	return built === null ? null : { ...built, userId: publication.userId, baseId: view.base };
 }
 

@@ -25,6 +25,7 @@ export type SqlJob = {
 	records: Rec[];
 	base: string;
 	limits: EngineLimits;
+	zone: string | null;
 	task: SqlTask;
 };
 

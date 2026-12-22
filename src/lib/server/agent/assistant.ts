@@ -19,6 +19,7 @@ import type {
 } from '../../core/thread.ts';
 import { afterFallback, droppedSeqs, echoable } from '../../core/thread.ts';
 import { currencyOf, ratingScale, todayIso } from '../../core/values.ts';
+import { personNow } from '../zone.ts';
 import type { Workspace } from '../../core/workspace.ts';
 import { assistant as words } from '../../i18n/assistant.ts';
 import { anthropicKey } from '../config.ts';
@@ -254,7 +255,7 @@ export function contextNote(
 	stopped: boolean,
 	linked: Linked | null = null
 ): string {
-	const lines = [`Today: ${context.today ?? todayIso()}.`];
+	const lines = [`Today: ${context.today ?? todayIso(personNow())}.`];
 	const { shows } = context;
 	if (shows !== undefined) {
 		lines.push(

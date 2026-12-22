@@ -3,6 +3,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 import type { Suggestion, ThreadContext } from '../../core/thread.ts';
 import { fitSuggestions } from '../../core/thread.ts';
 import { todayIso } from '../../core/values.ts';
+import { personNow } from '../zone.ts';
 import type { Workspace } from '../../core/workspace.ts';
 import { createdAt } from '../../core/workspace.ts';
 import type { Locale } from '../../i18n/locale.ts';
@@ -62,7 +63,7 @@ export function suggestPrompt(
 		);
 	return [
 		`<language>${LANGUAGES[locale]}</language>`,
-		`<today>${context.today ?? todayIso()}</today>`,
+		`<today>${context.today ?? todayIso(personNow())}</today>`,
 		`<screen>\n${note.join('\n')}\n</screen>`,
 		`<latest_rows>\n${latest.join('\n') || 'none yet'}\n</latest_rows>`
 	].join('\n');

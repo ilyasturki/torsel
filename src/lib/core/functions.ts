@@ -1,3 +1,4 @@
+import { now } from './zone.ts';
 import type { SqlValue } from '@sqlite.org/sqlite-wasm';
 
 import type { Sqlite3 } from './memory-engine.ts';
@@ -540,8 +541,8 @@ const SCALARS: Scalar[] = [
 		args: [],
 		volatile: true,
 		run: () => {
-			const now = new Date();
-			return iso(now.getFullYear(), now.getMonth() + 1, now.getDate());
+			const at = now();
+			return iso(at.getFullYear(), at.getMonth() + 1, at.getDate());
 		}
 	},
 	{
@@ -549,9 +550,9 @@ const SCALARS: Scalar[] = [
 		args: [],
 		volatile: true,
 		run: () => {
-			const now = new Date();
-			const date = iso(now.getFullYear(), now.getMonth() + 1, now.getDate());
-			return `${date}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+			const at = now();
+			const date = iso(at.getFullYear(), at.getMonth() + 1, at.getDate());
+			return `${date}T${pad(at.getHours())}:${pad(at.getMinutes())}`;
 		}
 	},
 	{ name: 'YEAR', args: [a('date')], run: dated((date) => date.y) },

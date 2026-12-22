@@ -6,6 +6,7 @@ import { SESSION_COOKIE, bearerToken, resolveCredential, secureCookies } from '.
 import type { Database } from '../db/client.ts';
 import { oauthOrigin, siteOrigin } from '../config.ts';
 import { errorResponse } from '../api/errors.ts';
+import { inZone, rememberZone } from '../zone.ts';
 import {
 	API_PATH,
 	MCP_PATH,
@@ -181,7 +182,15 @@ export function createHandle(database: () => Database): Handle {
 			);
 		}
 
-		const response = cors(await resolve(event));
+		let zone: string | null = null;
+		if (credential !== null) {
+			const { kind } = credential.token;
+			const sent =
+				kind === 'web' || kind === 'device' ? event.request.headers.get('x-time-zone') : null;
+			zone = rememberZone(database(), credential.user, sent);
+		}
+
+		const response = cors(await inZone(zone, () => resolve(event)));
 		if (!response.headers.has('cache-control')) {
 			response.headers.set('cache-control', 'private, no-store');
 		}

@@ -45,6 +45,29 @@ test('a runaway query leaves every other request answering at idle speed', async
 	expect(during, `idle took ${Math.round(idle)} ms`).toBeLessThan(idle + 150);
 });
 
+test.describe('far from the server', () => {
+	// 14 hours ahead of UTC.
+	test.use({ timezoneId: 'Pacific/Kiritimati' });
+
+	test('a tool reads today on the clock of the person, as their app last sent it', async ({
+		page,
+		context,
+		account
+	}) => {
+		void account;
+		const token = await mint(context.request);
+		const synced = page.waitForRequest((request) => 'x-time-zone' in request.headers());
+		await page.goto('/app');
+		await (await (await synced).response())?.finished();
+
+		const listed = await rpc(context.request, token, 'list_bases', {});
+		const theirs = new Intl.DateTimeFormat('en-CA', { timeZone: 'Pacific/Kiritimati' });
+		expect(JSON.parse(listed.content[0].text)).toMatchObject({
+			today: theirs.format(new Date())
+		});
+	});
+});
+
 /** Forwards to the server with the token, which the conformance suite has no option to send. */
 async function proxy(base: string, token: string): Promise<{ url: string; server: Server }> {
 	const server = createServer(async (incoming, outgoing) => {

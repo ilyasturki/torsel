@@ -3,6 +3,7 @@ import { pathToFileURL } from 'node:url';
 import { Worker } from 'node:worker_threads';
 
 import type { Rec } from '../../core/model.ts';
+import { currentZone } from '../zone.ts';
 import type { SqlJob, SqlReply, SqlResult, SqlTask } from './jobs.ts';
 
 export type SqlLimits = {
@@ -69,6 +70,7 @@ export class SqlPool {
 					records,
 					base,
 					limits: { ms: limits.ms, length: limits.length },
+					zone: currentZone(),
 					task
 				},
 				backstop: limits.backstop,

@@ -38,6 +38,7 @@ const CONTRACTS: Record<string, Contract> = {
 		valid: () => ({}),
 		check: (_, result) =>
 			expect(result).toEqual({
+				today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/u),
 				bases: [
 					{
 						id: expect.any(String),

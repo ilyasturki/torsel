@@ -20,6 +20,7 @@ export const users = sqliteTable(
 		emailVerifiedAt: integer('email_verified_at', { mode: 'timestamp_ms' }),
 		googleSub: text('google_sub').unique(),
 		claimNonceHash: text('claim_nonce_hash'),
+		timeZone: text('time_zone'),
 		createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull()
 	},
 	(table) => [primaryKey({ columns: [table.id] })]

@@ -104,6 +104,10 @@ import { SQL_LIMITS, SqlRefusal, sqlPool } from '../sql/pool.ts';
 import type { Sheet } from './files.ts';
 import type { SourceHost } from './source-tools.ts';
 import { sourceTools } from './source-tools.ts';
+import { todayIso } from '../../core/values.ts';
+import { personNow } from '../zone.ts';
+import type { History } from './undo.ts';
+import { UNDONE, revert } from './undo.ts';
 import type { Link } from './written.ts';
 import { WRITTEN, written } from './written.ts';
 
@@ -1386,9 +1390,10 @@ const ALL: Tool[] = [
 		name: 'list_bases',
 		title: TITLES.list_bases,
 		description:
-			'Every base of the person with its tables: row count, fields (type, choices, link target, unit, description) and views. It is all a write needs, so call it first; describe_base adds formulas, view settings and ids.',
+			"Every base of the person with its tables: row count, fields (type, choices, link target, unit, description) and views, and today's date where the person is. It is all a write needs, so call it first; describe_base adds formulas, view settings and ids.",
 		input: z.strictObject({}),
 		output: z.strictObject({
+			today: z.string().describe("YYYY-MM-DD on the person's clock"),
 			bases: z.array(
 				z.strictObject({
 					id: z.string(),
@@ -1410,6 +1415,7 @@ const ALL: Tool[] = [
 		destructive: false,
 		idempotent: true,
 		run: ({ ws }) => ({
+			today: todayIso(personNow()),
 			bases: ws.bases().map((base) => ({
 				id: base.id,
 				name: base.name,
@@ -1466,7 +1472,7 @@ const ALL: Tool[] = [
 	{
 		name: 'query',
 		title: TITLES.query,
-		description: `A read-only SQLite SELECT on a base. Each table is a view named like the table, its columns named like its fields: select "Exercise", max("Weight") from "Sets" group by 1. The columns "_id" and "_created" (ms) exist too. Dates are YYYY-MM-DD text (YYYY-MM-DDTHH:MM with a time), checks are 0 or 1, a percent is its points (25 for 25%), a duration is seconds, a choices field is a JSON array of names (read it with json_each), a link reads as the text of the linked row. One page holds at most 200 rows and about 48 KB, text cut at 2,000 characters (cut counts the cells cut); next is the offset of the following page, null on the last. A query stops after ${QUERY_MS} ms: aggregate or filter rather than page through a whole table. Beside SQLite's own functions, these Sheets ones work here as in a formula, dates as YYYY-MM-DD: ${REGISTERED.join(', ')}.`,
+		description: `A read-only SQLite SELECT on a base. Each table is a view named like the table, its columns named like its fields: select "Exercise", max("Weight") from "Sets" group by 1. The columns "_id" and "_created" (ms) exist too. Dates are YYYY-MM-DD text (YYYY-MM-DDTHH:MM with a time), checks are 0 or 1, a percent is its points (25 for 25%), a duration is seconds, a choices field is a JSON array of names (read it with json_each), a link reads as the text of the linked row. One page holds at most 200 rows and about 48 KB, text cut at 2,000 characters (cut counts the cells cut); next is the offset of the following page, null on the last. A query stops after ${QUERY_MS} ms: aggregate or filter rather than page through a whole table. Beside SQLite's own functions, these Sheets ones work here as in a formula, dates as YYYY-MM-DD: ${REGISTERED.join(', ')}. TODAY() is the person's day; SQLite's date('now') is not.`,
 		input: z.strictObject({
 			base: BASE,
 			sql: z.string().min(1),

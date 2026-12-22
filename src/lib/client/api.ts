@@ -82,6 +82,13 @@ export function setDeviceToken(token: string | null): void {
 	persist(TOKEN_KEY, token);
 }
 
+function appHeaders(): Record<string, string> {
+	return {
+		'accept-language': locale(),
+		'x-time-zone': Intl.DateTimeFormat().resolvedOptions().timeZone
+	};
+}
+
 export async function checkServer(base: string): Promise<void> {
 	let response: Response;
 	try {
@@ -152,7 +159,7 @@ export async function streamLines<T>(
 
 	const headers = new Headers({
 		'content-type': 'application/json',
-		'accept-language': locale()
+		...appHeaders()
 	});
 	const token = deviceToken();
 	if (token !== null) {
@@ -208,7 +215,7 @@ export async function requestBlob(path: string): Promise<Blob> {
 		throw new ApiError(NO_SERVER, words.noServer);
 	}
 
-	const headers = new Headers({ 'accept-language': locale() });
+	const headers = new Headers(appHeaders());
 	const token = deviceToken();
 	if (token !== null) {
 		headers.set('authorization', `Bearer ${token}`);
@@ -241,7 +248,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 		throw new ApiError(NO_SERVER, words.noServer);
 	}
 
-	const headers = new Headers({ 'accept-language': locale() });
+	const headers = new Headers(appHeaders());
 
 	// SvelteKit's built server answers 403 to a cross-origin mutation with no content type, body or not.
 	if (method !== 'GET') {
