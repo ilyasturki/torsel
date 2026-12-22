@@ -139,6 +139,13 @@ describe('foods', () => {
 		expect(urls()[0].pathname).toBe('/api/v2/product/3017620422003.json');
 	});
 
+	it('reads no product from a code still being typed', async () => {
+		for (const typed of ['30176204', '301762042', '3017620422', '301762042200']) {
+			expect((await suggest('foods', typed)).items).toEqual([]);
+		}
+		expect(fetched).not.toHaveBeenCalled();
+	});
+
 	it('still has the generic foods when Open Food Facts fails, and asks again', async () => {
 		fetched.mockRejectedValue(new Error('timeout'));
 

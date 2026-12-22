@@ -22,6 +22,15 @@ const FIELDS = [
 
 const BARCODE = /^\d{8,14}$/u;
 
+// A code typed by hand passes through shorter digit strings, which the check digit rules out.
+function wholeBarcode(code: string): boolean {
+	if (![8, 12, 13, 14].includes(code.length)) return false;
+	const sum = [...code]
+		.reverse()
+		.reduce((total, digit, at) => total + Number(digit) * (at % 2 === 0 ? 1 : 3), 0);
+	return sum % 10 === 0;
+}
+
 // Open Food Facts caps product reads at 15 a minute for one address.
 const productTurn = spaced(4000);
 
@@ -108,7 +117,7 @@ export const foods: Source = {
 		let theirs: { found: Found; item: Item }[] = [];
 		try {
 			if (BARCODE.test(barcode)) {
-				const one = await byBarcode(barcode, language);
+				const one = wholeBarcode(barcode) ? await byBarcode(barcode, language) : null;
 				theirs = one === null ? [] : [one];
 			} else {
 				theirs = await packaged(q, language);
