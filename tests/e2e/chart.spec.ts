@@ -402,6 +402,18 @@ test('an old weight log is one line, keeps its figure over an empty month and go
 	await expect(page.getByRole('dialog').getByRole('textbox', { name: 'Kg' })).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(row).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(list).toBeHidden();
+
+	const month = period.getByRole('button', { name: '1M' });
+	await month.click();
+	await chartSettings(page);
+	await page
+		.getByRole('group', { name: 'Chart kind' })
+		.getByRole('button', { name: 'Bars' })
+		.click();
+	await expect(page.getByRole('status')).toContainText('View "Trend" changed');
+	await expect(month).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('a goal stays with the grouping it was set for', async ({ page, context, account }) => {

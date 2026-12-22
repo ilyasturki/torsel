@@ -126,7 +126,6 @@
 	$effect(() => {
 		void view.id;
 		untrack(() => {
-			months = null;
 			unpin();
 		});
 	});
