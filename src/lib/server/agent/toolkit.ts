@@ -85,7 +85,7 @@ import {
 	isDated,
 	sortsOf
 } from '../../core/model.ts';
-import { nameTaken, numberedName, sameName } from '../../core/names.ts';
+import { matchName, nameTaken, numberedName, sameName } from '../../core/names.ts';
 import type { ImageRef } from '../../core/images.ts';
 import { MAX_IMAGES, imagesValue, isImageId, isImageSource } from '../../core/images.ts';
 import { imageLinksOf, retypeField } from '../../core/retype.ts';
@@ -253,15 +253,23 @@ function findView(ws: Workspace, table: TableDef, ref: string): ViewDef {
 
 type ChoiceInput = string | { name: string; color: (typeof DATA_COLORS)[number] };
 
-/** A choice keeps its colour unless one is given; a new one without takes the next. */
+/** A choice keeps its spelling, and its colour unless one is given; a new one without takes the next. */
 function choicesOf(given: ChoiceInput[] | undefined, previous: Choice[] = []): Choice[] {
+	const spelled = (given ?? []).map((item) => (typeof item === 'string' ? item : item.name));
+	// A choice given as spelled is that one: no other spelling may take it.
+	const free = previous.map((choice) => choice.name).filter((name) => !spelled.includes(name));
 	const choices: Choice[] = [];
 	for (const item of given ?? []) {
-		const name = typeof item === 'string' ? item : item.name;
-		if (choices.some((choice) => choice.name === name)) {
-			throw new ToolError(`the choice "${name}" is given twice`);
+		const asked = typeof item === 'string' ? item : item.name;
+		const before =
+			previous.find((choice) => choice.name === asked) ??
+			previous.find((choice) => choice.name === matchName(free, asked));
+		const name = before?.name ?? asked;
+		const taken = choices.map((choice) => choice.name);
+		if (before === undefined ? matchName(taken, name) !== undefined : taken.includes(name)) {
+			throw new ToolError(`the choice "${asked}" is given twice`);
 		}
-		const kept = previous.find((choice) => choice.name === name) ?? nextChoice(choices, name);
+		const kept = before ?? nextChoice(choices, name);
 		choices.push(typeof item === 'string' ? kept : { name, color: item.color });
 	}
 	return choices;
@@ -662,14 +670,15 @@ function conditionOf(ws: Workspace, tableId: string, input: z.infer<typeof CONDI
 		return { field: field.id, op: input.op, value: ids };
 	}
 	if (kind === 'choice' || kind === 'choices') {
+		const choices = field.choices.map((choice) => choice.name);
 		const names = items.map((item) => {
-			const found = field.choices.find((choice) => sameName(choice.name, String(item)));
+			const found = matchName(choices, String(item));
 			if (found === undefined) {
 				throw new ToolError(
-					`${field.name} has no choice "${String(item)}"; its choices are ${field.choices.map((choice) => choice.name).join(', ')}`
+					`${field.name} has no choice "${String(item)}"; its choices are ${choices.join(', ')}`
 				);
 			}
-			return found.name;
+			return found;
 		});
 		return { field: field.id, op: input.op, value: names };
 	}
@@ -1119,9 +1128,16 @@ function rowsByName(
 	tableId: string,
 	rows: Record<string, unknown>[],
 	where: (index: number) => string
-): { rows: Record<string, unknown>[]; fieldChanges: Change[] } {
+): { rows: Record<string, unknown>[]; fieldChanges: Change[]; created: Record<string, string[]> } {
 	const fields = ws.fields(tableId);
-	const added = new Map<string, Set<string>>();
+	const added = new Map<string, string[]>();
+	const choiceName = (field: FieldDef, asked: string): string => {
+		const made = added.get(field.id) ?? [];
+		const known = matchName([...field.choices.map((choice) => choice.name), ...made], asked);
+		if (known !== undefined) return known;
+		added.set(field.id, [...made, asked]);
+		return asked;
+	};
 
 	const out = rows.map((values, index) => {
 		const row: Record<string, unknown> = {};
@@ -1138,17 +1154,13 @@ function rowsByName(
 				);
 			}
 			const picked = hasChoices(field.type) ? coerce(field, value) : null;
-			for (const name of Array.isArray(picked) ? picked : picked === null ? [] : [picked]) {
-				if (typeof name === 'string' && !field.choices.some((choice) => choice.name === name)) {
-					let names = added.get(field.id);
-					if (names === undefined) {
-						names = new Set();
-						added.set(field.id, names);
-					}
-					names.add(name);
-				}
+			if (Array.isArray(picked)) {
+				row[field.id] = [...new Set(picked.map((name) => choiceName(field, String(name))))];
+			} else if (typeof picked === 'string') {
+				row[field.id] = choiceName(field, picked);
+			} else {
+				row[field.id] = linkValue(ws, field, value);
 			}
-			row[field.id] = linkValue(ws, field, value);
 		}
 		return row;
 	});
@@ -1161,8 +1173,22 @@ function rowsByName(
 		}
 		return updateRecord(ws, fieldId, { choices });
 	});
+	const created = Object.fromEntries(
+		[...added].map(([fieldId, names]) => [ws.field(fieldId)?.name ?? fieldId, names])
+	);
 
-	return { rows: out, fieldChanges };
+	return { rows: out, fieldChanges, created };
+}
+
+const NEW_CHOICES = z
+	.record(z.string(), z.array(z.string()))
+	.optional()
+	.describe(
+		'the choices this call created, by field: check none is a misspelling of one that exists'
+	);
+
+function newChoices(created: Record<string, string[]>): { new_choices?: Record<string, string[]> } {
+	return Object.keys(created).length === 0 ? {} : { new_choices: created };
 }
 
 const FIELD_OUT = z.strictObject({
@@ -1418,7 +1444,7 @@ export const TOOLS: Tool[] = [
 		name: 'add_rows',
 		title: TITLES.add_rows,
 		description:
-			'Adds rows to a table, last unless placed with after or before. Values are given by field name; a choice not seen before is added to its field. A value the field cannot hold refuses the whole call.',
+			'Adds rows to a table, last unless placed with after or before. Values are given by field name; a choice matches an existing one whatever its case or accents, and one not seen before is added to its field and named in new_choices. A value the field cannot hold refuses the whole call.',
 		input: z.strictObject({
 			base: BASE,
 			table: TABLE,
@@ -1426,7 +1452,7 @@ export const TOOLS: Tool[] = [
 			after: z.string().optional().describe('the "_id" of the row they go right after'),
 			before: z.string().optional().describe('the "_id" of the row they go right before')
 		}),
-		output: z.strictObject({ added: z.array(z.string()) }),
+		output: z.strictObject({ added: z.array(z.string()), new_choices: NEW_CHOICES }),
 		kind: 'write',
 		destructive: false,
 		idempotent: false,
@@ -1444,7 +1470,7 @@ export const TOOLS: Tool[] = [
 			const table = findTable(ctx.ws, base.id, input.table);
 			const span = rowSpan(ctx.ws, table, input.after, input.before);
 			const where = (index: number) => `rows[${index}]`;
-			const { rows, fieldChanges } = rowsByName(
+			const { rows, fieldChanges, created } = rowsByName(
 				ctx.ws,
 				table.id,
 				await storedImages(ctx, base.id, table.id, input.rows, where),
@@ -1462,7 +1488,7 @@ export const TOOLS: Tool[] = [
 				summary: words.addRows(rows.length, table.name),
 				changes: [...fieldChanges, ...inserted.changes]
 			});
-			return { added: inserted.ids };
+			return { added: inserted.ids, ...newChoices(created) };
 		}
 	},
 	{
@@ -1480,7 +1506,7 @@ export const TOOLS: Tool[] = [
 				.min(1)
 				.max(500)
 		}),
-		output: z.strictObject({ updated: z.number() }),
+		output: z.strictObject({ updated: z.number(), new_choices: NEW_CHOICES }),
 		run: async (
 			ctx,
 			input: {
@@ -1495,7 +1521,7 @@ export const TOOLS: Tool[] = [
 				requireRow(ctx.ws, table, update.id);
 			}
 			const where = (index: number) => `updates[${index}].values`;
-			const { rows, fieldChanges } = rowsByName(
+			const { rows, fieldChanges, created } = rowsByName(
 				ctx.ws,
 				table.id,
 				await storedImages(
@@ -1514,7 +1540,7 @@ export const TOOLS: Tool[] = [
 				summary: words.changeRows(changes.length, table.name),
 				changes: [...fieldChanges, ...changes]
 			});
-			return { updated: changes.length };
+			return { updated: changes.length, ...newChoices(created) };
 		}
 	},
 	{
@@ -1669,7 +1695,7 @@ export const TOOLS: Tool[] = [
 			...FORMAT,
 			target: z.string().optional().describe('for a field becoming a link: the linked table'),
 			choices: CHOICES.optional().describe(
-				`every choice, in order: a name, or {name, color} to set its colour (${DATA_COLORS.join(', ')}); a name alone keeps the colour it has; one left out is removed`
+				`every choice, in order: a name, or {name, color} to set its colour (${DATA_COLORS.join(', ')}); a name alone keeps the colour it has; one matching an existing choice whatever its case or accents is that choice; one left out is removed`
 			),
 			formula: z.string().optional(),
 			description: z.string().optional(),

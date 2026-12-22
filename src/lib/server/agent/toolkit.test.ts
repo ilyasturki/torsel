@@ -50,6 +50,68 @@ function session(sheets: Record<string, Sheet> = {}): {
 }
 
 describe('assistant tools', () => {
+	it('writes a choice given in another case or without accents onto the existing one', async () => {
+		const { call } = session();
+		await call('create_base', { name: 'Food' });
+		await call('create_table', {
+			base: 'Food',
+			name: 'Meals',
+			fields: [
+				{ name: 'Dish', type: 'text' },
+				{ name: 'Cuisine', type: 'choice', choices: ['Italienne', 'Française'] },
+				{ name: 'Tags', type: 'choices', choices: ['Végé'] }
+			]
+		});
+		const target = { base: 'Food', table: 'Meals' };
+
+		const added = (await call('add_rows', {
+			...target,
+			rows: [
+				{ Dish: 'a', Cuisine: 'italienne', Tags: ['vege', 'VÉGÉ', 'Épicé'] },
+				{ Dish: 'b', Cuisine: 'francaise', Tags: ['epice'] },
+				{ Dish: 'c', Cuisine: 'Thaï' }
+			]
+		})) as { added: string[]; new_choices?: Record<string, string[]> };
+		expect(added.new_choices).toEqual({ Tags: ['Épicé'], Cuisine: ['Thaï'] });
+
+		const updated = await call('update_rows', {
+			...target,
+			updates: [{ id: added.added[2], values: { Cuisine: ' thai ' } }]
+		});
+		expect(updated).not.toHaveProperty('new_choices');
+
+		await call('create_view', {
+			...target,
+			name: 'Italian',
+			type: 'grid',
+			config: { filters: [{ field: 'Cuisine', op: 'any-of', value: ['ITALIENNE', 'francaise'] }] }
+		});
+		await call('update_field', { ...target, field: 'Tags', choices: ['vege', 'épicé', 'Cru'] });
+
+		const read = (await call('describe_base', { base: 'Food' })) as {
+			tables: {
+				fields: { name: string; choices?: { name: string }[] }[];
+				views: { name: string; config: { filters?: { value?: unknown }[] } }[];
+			}[];
+		};
+		const choices = (name: string) =>
+			read.tables[0].fields.find((field) => field.name === name)?.choices?.map((c) => c.name);
+		expect(choices('Cuisine')).toEqual(['Italienne', 'Française', 'Thaï']);
+		expect(choices('Tags')).toEqual(['Végé', 'Épicé', 'Cru']);
+		const view = read.tables[0].views.find((item) => item.name === 'Italian');
+		expect(view?.config.filters?.[0].value).toEqual(['Italienne', 'Française']);
+
+		const cells = (await call('query', {
+			base: 'Food',
+			sql: 'select "Cuisine", "Tags" from "Meals" order by "Dish"'
+		})) as { rows: unknown[][] };
+		expect(cells.rows).toEqual([
+			['Italienne', '["Végé","Épicé"]'],
+			['Française', '["Épicé"]'],
+			['Thaï', null]
+		]);
+	});
+
 	it('applies what it writes and reads back its own changes', async () => {
 		const { ctx, actions, call } = session();
 

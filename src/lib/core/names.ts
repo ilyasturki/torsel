@@ -2,6 +2,19 @@ export function sameName(a: string, b: string): boolean {
 	return a.trim().toLowerCase() === b.trim().toLowerCase();
 }
 
+function folded(name: string): string {
+	return name.trim().normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
+}
+
+/** The one of `taken` that `name` stands for: as spelled first, then whatever its case or accents. */
+export function matchName(taken: readonly string[], name: string): string | undefined {
+	return (
+		taken.find((other) => other === name) ??
+		taken.find((other) => sameName(other, name)) ??
+		taken.find((other) => folded(other) === folded(name))
+	);
+}
+
 /** Which of `taken` already holds `name`, leaving out `self`, the record being renamed. */
 export function nameTaken<T extends { id: string; name: string }>(
 	taken: readonly T[],
