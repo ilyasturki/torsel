@@ -144,7 +144,7 @@ function wipe(
 		meta.delete(decisionKeys()),
 		tx.done
 	];
-	for (const key of ['watermark', 'history', ...drop]) {
+	for (const key of ['cursor', 'history', ...drop]) {
 		writes.push(meta.delete(key));
 	}
 	if (owner !== undefined) {
@@ -154,7 +154,7 @@ function wipe(
 	return Promise.all(writes);
 }
 
-/** A watermark that outlived its records would keep the server from ever sending them again. */
+/** A cursor that outlived its records would keep the server from ever sending them again. */
 export async function erase(db: LocalDb, drop: string[] = []): Promise<void> {
 	await wipe(db.transaction(ALL, 'readwrite'), drop);
 }
@@ -189,6 +189,23 @@ export async function keepImage(
 			: tx.objectStore('outbox').put({ base, ref }, outboxKey(base, ref.id)),
 		tx.done
 	]);
+}
+
+/** Queues again the images whose bytes are here and that `held` says the server lost. */
+export async function requeueImages(
+	db: LocalDb,
+	named: Outgoing[],
+	held: ReadonlySet<string>
+): Promise<void> {
+	const tx = db.transaction(['images', 'outbox'], 'readwrite');
+	const kept = new Set(await tx.objectStore('images').getAllKeys());
+	const outbox = tx.objectStore('outbox');
+	const writes: Promise<unknown>[] = [tx.done];
+	for (const { base, ref } of named) {
+		const key = outboxKey(base, ref.id);
+		if (kept.has(ref.id) && !held.has(key)) writes.push(outbox.put({ base, ref }, key));
+	}
+	await Promise.all(writes);
 }
 
 export function readImage(db: LocalDb, id: string): Promise<Blob | undefined> {

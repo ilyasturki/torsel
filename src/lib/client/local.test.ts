@@ -49,10 +49,12 @@ describe('save', () => {
 	it('stores nothing when one entry can’t be stored', async () => {
 		const uncloneable = entry('b', true, { value: () => undefined });
 
-		await expect(save(db, [entry('a', true), uncloneable], { watermark: 9 })).rejects.toThrow();
+		await expect(
+			save(db, [entry('a', true), uncloneable], { cursor: { watermark: 9 } })
+		).rejects.toThrow();
 
 		expect(await records()).toEqual([]);
-		expect(await readMeta(db, 'watermark')).toBeUndefined();
+		expect(await readMeta(db, 'cursor')).toBeUndefined();
 	});
 });
 
@@ -93,7 +95,7 @@ describe('readWritten', () => {
 describe('erase', () => {
 	it('takes the records with what describes them, and leaves the rest', async () => {
 		await save(db, [entry('a', true)], {
-			watermark: 9,
+			cursor: { watermark: 9 },
 			history: { undo: [], redo: [] },
 			owner: 'one',
 			node: 'n',
@@ -103,7 +105,7 @@ describe('erase', () => {
 		await erase(db, ['owner']);
 
 		expect(await records()).toEqual([]);
-		expect(await readMeta(db, 'watermark')).toBeUndefined();
+		expect(await readMeta(db, 'cursor')).toBeUndefined();
 		expect(await readMeta(db, 'history')).toBeUndefined();
 		expect(await readMeta(db, 'owner')).toBeUndefined();
 		expect(await readDecisions(db)).toEqual([]);
@@ -122,12 +124,15 @@ describe('erase', () => {
 
 describe('handOver', () => {
 	it('changes nothing while a record has not reached the server', async () => {
-		await save(db, [entry('a', false), entry('b', true)], { watermark: 9, owner: 'one' });
+		await save(db, [entry('a', false), entry('b', true)], {
+			cursor: { watermark: 9 },
+			owner: 'one'
+		});
 
 		expect(await handOver(db, 'two')).toBe(false);
 
 		expect(await records()).toEqual(['a', 'b']);
-		expect(await readMeta(db, 'watermark')).toBe(9);
+		expect(await readMeta(db, 'cursor')).toEqual({ watermark: 9 });
 		expect(await readMeta(db, 'owner')).toBe('one');
 	});
 
@@ -150,12 +155,12 @@ describe('handOver', () => {
 	});
 
 	it('empties the store for the new owner once everything has', async () => {
-		await save(db, [entry('a', false)], { watermark: 9, owner: 'one' });
+		await save(db, [entry('a', false)], { cursor: { watermark: 9 }, owner: 'one' });
 
 		expect(await handOver(db, 'two')).toBe(true);
 
 		expect(await records()).toEqual([]);
-		expect(await readMeta(db, 'watermark')).toBeUndefined();
+		expect(await readMeta(db, 'cursor')).toBeUndefined();
 		expect(await readMeta(db, 'owner')).toBe('two');
 	});
 });

@@ -40,10 +40,12 @@ export function sameRec(a: Rec | undefined, b: Rec | undefined): boolean {
 	return true;
 }
 
-export function latestClock(rec: Rec): string {
+/** The newest clock of a record, or of these keys of it. */
+export function latestClock(rec: Rec | undefined, keys?: string[]): string {
 	let latest = '';
 
-	for (const clock of Object.values(rec.clocks)) {
+	for (const [key, clock] of Object.entries(rec?.clocks ?? {})) {
+		if (keys !== undefined && !keys.includes(key)) continue;
 		if (clock > latest) {
 			latest = clock;
 		}

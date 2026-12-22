@@ -1,6 +1,7 @@
+import { wallTime } from '../core/clock.ts';
 import type { Rec } from '../core/model.ts';
 import { pushBatch } from '../core/protocol.ts';
-import type { SyncResponse } from '../core/protocol.ts';
+import type { Cursor, SyncAnswer } from '../core/protocol.ts';
 import { ApiError, NO_SERVER, OFFLINE, deviceToken, request } from './api.ts';
 import { app } from './app.svelte.ts';
 import { countOutbox, flushOutbox, retryMissing } from './images.svelte.ts';
@@ -40,40 +41,57 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 let running: Promise<void> | undefined;
 let again = false;
 let blocked = false;
-// The stored watermark, at hand when the page goes and nothing can be awaited.
-let watermark = 0;
+// The stored one, at hand when the page goes and nothing can be awaited.
+let cursor: Cursor = { watermark: 0 };
 
 export function scheduleSync(delay = DEBOUNCE_MS): void {
 	clearTimeout(timer);
 	timer = setTimeout(() => void syncNow(), delay);
 }
 
-/** Whether the server took back any write of this device. */
-async function exchange(): Promise<boolean> {
-	let refused = false;
-	// Before the records, so another device seldom gets a ref ahead of its bytes; an image the server can't take yet holds no record back.
+/** An image the server can't take yet holds no record back. */
+async function sendImages(): Promise<void> {
 	await flushOutbox().catch((error: unknown) => {
 		if (error instanceof ApiError && (error.status === OFFLINE || error.status === 401)) {
 			throw error;
 		}
 	});
+}
+
+/** Whether the server took back any write of this device. */
+async function exchange(): Promise<boolean> {
+	let refused = false;
+	let whole = false;
+	// Before the records, so another device seldom gets a ref ahead of its bytes.
+	await sendImages();
+	let checked = false;
 	for (let round = 0; round < ROUNDS; round += 1) {
 		const push = pushBatch(app.dirtyRecords());
-		watermark = (await app.meta<number>('watermark')) ?? 0;
+		cursor = (await app.meta<Cursor>('cursor')) ?? { watermark: 0 };
 
-		const response = await request<SyncResponse>('/api/sync', {
+		const asked = Date.now();
+		const response = await request<SyncAnswer>('/api/sync', {
 			method: 'POST',
-			body: { watermark, push }
+			body: { ...cursor, push, now: checked ? undefined : wallTime() }
 		});
+		const skewed = 'skewed' in response;
+		app.setTime(response.now, asked, skewed);
+		if (skewed) {
+			// Asked again without its time: a device never stays stuck on its clock.
+			checked = true;
+			continue;
+		}
 
-		await app.settle(push, response.records, response.watermark);
-		watermark = response.watermark;
+		await app.settle(push, response);
+		cursor = { watermark: response.watermark, mark: response.mark };
+		whole ||= response.whole !== null;
 		refused ||= response.refused.length > 0;
 
 		if (app.pending === 0) {
 			break;
 		}
 	}
+	if (whole) await sendImages();
 	return refused;
 }
 
@@ -136,14 +154,21 @@ export function sendOnLeaving(): void {
 	if (push.length === 0) {
 		return;
 	}
-	void request<SyncResponse>('/api/sync', {
+	const asked = Date.now();
+	void request<SyncAnswer>('/api/sync', {
 		method: 'POST',
-		body: { watermark, push },
+		body: { ...cursor, push, now: wallTime() },
 		fetch: (input, init) => fetch(input, { ...init, keepalive: true })
 	}).then(
 		(response) => {
+			const skewed = 'skewed' in response;
+			app.setTime(response.now, asked, skewed);
+			if (skewed) {
+				scheduleSync();
+				return;
+			}
 			sync.at = Date.now();
-			return app.settle(push, response.records, response.watermark);
+			return app.settle(push, response);
 		},
 		// Unsent, the records stay dirty for the next sync.
 		() => undefined
@@ -266,7 +291,7 @@ async function settleSession(): Promise<void> {
 	sync.status = 'idle';
 	// Kept through a shortage of disk, where the browser would otherwise evict unsent changes.
 	void navigator.storage?.persist?.();
-	watermark = (await app.meta<number>('watermark')) ?? 0;
+	cursor = (await app.meta<Cursor>('cursor')) ?? { watermark: 0 };
 	if (await claimOwner(account.id)) {
 		startSync();
 	}

@@ -196,6 +196,12 @@ export class Workspace {
 		return true;
 	}
 
+	/** Puts a record in place of the one held, whichever clocks are newer. */
+	public replace(rec: Rec): void {
+		this.records.delete(rec.id);
+		this.put(rec);
+	}
+
 	/** Moves whenever a row or a field of the table changes: what its SQL copy is built from. */
 	public revision(tableId: string): number {
 		return this.revisions.get(tableId) ?? 0;

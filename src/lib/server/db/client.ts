@@ -26,7 +26,7 @@ export function createDatabase(file: string = databasePath): Database {
 
 	if (file !== ':memory:') {
 		sqlite.exec('pragma journal_mode = wal');
-		sqlite.exec('pragma synchronous = normal');
+		sqlite.exec('pragma synchronous = full');
 	}
 
 	return drizzle({ client: sqlite });

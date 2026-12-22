@@ -3,13 +3,17 @@ import { allowed, canAddRows, canEditValues, canWrite } from '../core/access.ts'
 import { chartSetup } from '../core/actions.ts';
 import type { ChartData } from '../core/chart.ts';
 import { chartData, rowsAt, spanValue } from '../core/chart.ts';
-import { Hlc } from '../core/clock.ts';
+import type { Clock } from '../core/clock.ts';
+import { Hlc, clockOffset, setClockOffset, wallTime } from '../core/clock.ts';
 import type { MemoryEngine } from '../core/engine.ts';
 import { openEngine } from '../core/engine.ts';
+import { imagesIn } from '../core/images.ts';
 import { latestClock, sameRec } from '../core/merge.ts';
 import type { Change, ChartConfig, FieldDef, FilterConfig, Rec } from '../core/model.ts';
+import type { Cursor, SyncResponse } from '../core/protocol.ts';
 import type { Published } from '../core/published.ts';
 import { openPublished as publishedChanges } from '../core/published.ts';
+import { lacking, nodeOf, redated, settled } from '../core/replica.ts';
 import type { FormulaProblems, SqlRow, SqlValue } from '../core/sql.ts';
 import { formulaProblem, formulaTables, formulaValues, materializeTable } from '../core/sql.ts';
 import { DELETED } from '../core/model.ts';
@@ -30,6 +34,7 @@ import {
 	readDecisions,
 	readMeta,
 	readWritten,
+	requeueImages,
 	save
 } from './local.ts';
 
@@ -43,6 +48,8 @@ export type Group = {
 	thread?: string;
 };
 
+type Time = { device: string; offset: number; since: Clock };
+
 type Stacks = { undo: Group[]; redo: Group[] };
 
 /** How much of a step was put back, the rest having changed since. */
@@ -53,6 +60,9 @@ type Written = { ids: string[]; decided: Decision[] } | 'restart';
 
 const HISTORY = 50;
 const HISTORY_KEY = 'history';
+// How far the device's clock is from the server's, and the newest clock of its last exchange.
+const TIME_KEY = 'time';
+
 const SAVE_RETRY_MS = 5000;
 
 function decisionOf(group: Group, status: Decision['status']): Decision | undefined {
@@ -96,6 +106,7 @@ class TorselApp {
 
 	private db: LocalDb | undefined;
 	private hlc = new Hlc('local');
+	private time: Time = { device: randomNode(), offset: 0, since: '' };
 	private engine: MemoryEngine | undefined;
 	private loading: Promise<void> | undefined;
 	private channel: BroadcastChannel | undefined;
@@ -138,16 +149,22 @@ class TorselApp {
 		);
 		this.db = db;
 
-		// Per tab: `merge` takes equal clocks for one write.
-		this.hlc = new Hlc(randomNode());
+		const time = await readMeta<Time>(db, TIME_KEY);
+		if (time === undefined) {
+			this.unsavedMeta.set(TIME_KEY, this.time);
+		} else {
+			this.time = time;
+			setClockOffset(time.offset);
+		}
 
 		for (const stored of await db.getAll('records')) {
 			this.ws.put(stored.rec);
-			this.hlc.observe(latestClock(stored.rec));
 			if (stored.dirty) {
 				this.dirty.add(stored.id);
 			}
 		}
+
+		this.wind();
 
 		const saved = await readMeta<Stacks>(db, HISTORY_KEY);
 		if (saved !== undefined) {
@@ -157,6 +174,37 @@ class TorselApp {
 		this.engine = await openEngine();
 		this.ready = true;
 		this.bump(false);
+	}
+
+	private wind(): void {
+		// A node per tab: `merge` takes equal clocks for one write.
+		this.hlc = new Hlc(nodeOf(this.time.device, randomNode()), wallTime, this.time.since);
+		for (const rec of this.ws.records.values()) {
+			this.hlc.observe(latestClock(rec));
+		}
+	}
+
+	/** Takes the server's time from an answer to what was asked at `asked`, and dates what is unsent by it when `redate`. */
+	public setTime(server: number, asked: number, redate: boolean): void {
+		const answered = Date.now();
+		const offset = Math.round(server - (asked + answered) / 2);
+		const shift = offset - clockOffset();
+		// Closer than the network can tell.
+		if (Math.abs(shift) <= Math.max(1000, answered - asked)) return;
+
+		setClockOffset(offset);
+		this.time = { ...this.time, offset };
+		if (redate) {
+			const { device, since } = this.time;
+			for (const rec of this.dirtyRecords()) {
+				this.ws.replace(redated(rec, { device, since, shift, now: wallTime() }));
+				this.unsaved.add(rec.id);
+			}
+		}
+		this.wind();
+		this.unsavedMeta.set(TIME_KEY, this.time);
+		void this.persist();
+		this.version += 1;
 	}
 
 	/**
@@ -253,7 +301,8 @@ class TorselApp {
 				left = true;
 				if (count === 0) continue;
 			}
-			const stamped = this.ws.stamp({ ...kept, set }, this.hlc.tick());
+			const seen = latestClock(this.ws.get(kept.id), Object.keys(set));
+			const stamped = this.ws.stamp({ ...kept, set }, this.hlc.tick(seen));
 			// A record brought back is taken away again only if nothing of it has changed since.
 			const wrote = set[DELETED] === null ? stamped.rec.data : set;
 			inverse.unshift({ ...stamped.inverse, wrote: { ...wrote } });
@@ -487,7 +536,10 @@ class TorselApp {
 		return out;
 	}
 
-	public async settle(pushed: Rec[], received: Rec[], watermark: number): Promise<void> {
+	public async settle(
+		pushed: Rec[],
+		{ records: received, watermark, mark, whole }: SyncResponse
+	): Promise<void> {
 		// Each stays in `unsaved` until a write holds it: the next watermark passes it, and `put` won't report it again.
 		for (const rec of pushed) {
 			const current = this.ws.get(rec.id);
@@ -498,15 +550,38 @@ class TorselApp {
 		}
 
 		let changed = false;
+		const sent = new Map(pushed.map((rec) => [rec.id, rec]));
 		for (const rec of received) {
 			this.hlc.observe(latestClock(rec));
-			if (this.ws.put(rec)) {
+			const current = this.ws.get(rec.id);
+			const push = sent.get(rec.id);
+			if (current !== undefined && push !== undefined) {
+				const next = settled(current, push, rec);
+				if (!sameRec(current, next)) {
+					this.ws.replace(next);
+					changed = true;
+					this.unsaved.add(rec.id);
+				}
+			} else if (this.ws.put(rec)) {
 				changed = true;
 				this.unsaved.add(rec.id);
 			}
 		}
 
-		this.unsavedMeta.set('watermark', watermark);
+		if (whole !== null) {
+			for (const id of lacking(this.ws, pushed, received)) {
+				this.dirty.add(id);
+				this.unsaved.add(id);
+			}
+			const named = [...this.ws.records.values()].flatMap((rec) =>
+				imagesIn(rec).map((ref) => ({ base: rec.base, ref }))
+			);
+			await requeueImages(this.db as LocalDb, named, new Set(whole.images));
+		}
+
+		this.time = { ...this.time, since: this.hlc.last() };
+		this.unsavedMeta.set(TIME_KEY, this.time);
+		this.unsavedMeta.set('cursor', { watermark, mark } satisfies Cursor);
 		// In the same write: one of its own would retry a failed save and hide the warning.
 		this.unsavedMeta.set('syncedAt', Date.now());
 		const saved = this.persist();

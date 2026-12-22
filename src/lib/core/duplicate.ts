@@ -1,4 +1,5 @@
 import { PATH, SOURCE } from './access.ts';
+import { wallTime } from './clock.ts';
 import { newId } from './ids.ts';
 import type { Change, Kind, Rec, Value } from './model.ts';
 import { CREATED, DELETED } from './model.ts';
@@ -68,7 +69,7 @@ export function duplicateTable(
 			...dataOf(table),
 			name: name.trim(),
 			order: ws.nextOrder(table.base, 'table'),
-			[CREATED]: Date.now()
+			[CREATED]: wallTime()
 		})
 	];
 	for (const rec of fields) {
@@ -118,7 +119,7 @@ export function duplicateView(
 	return {
 		id,
 		changes: [
-			made(view, id, { ...dataOf(view), name: name.trim(), order, [CREATED]: Date.now() }),
+			made(view, id, { ...dataOf(view), name: name.trim(), order, [CREATED]: wallTime() }),
 			...moves
 		]
 	};
@@ -138,7 +139,7 @@ export function duplicateRows(
 	const createdOf = (row: Rec | undefined): number | undefined =>
 		typeof row?.data[CREATED] === 'number' ? row.data[CREATED] : undefined;
 	const lastAt = ordered.indexOf(copied[copied.length - 1]);
-	const from = createdOf(ordered[lastAt]) ?? Date.now();
+	const from = createdOf(ordered[lastAt]) ?? wallTime();
 	const to = createdOf(ordered[lastAt + 1]) ?? from + copied.length + 1;
 	const gap = (to - from) / (copied.length + 1);
 

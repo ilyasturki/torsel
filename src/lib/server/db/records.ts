@@ -1,8 +1,10 @@
+import { randomUUID } from 'node:crypto';
+
 import { and, eq, gt, inArray } from 'drizzle-orm';
 
 import type { Actor, Lookup } from '../../core/access.ts';
 import { canWrite, lockedKeys } from '../../core/access.ts';
-import { Hlc } from '../../core/clock.ts';
+import { Hlc, MAX_AHEAD_MS, parseClock } from '../../core/clock.ts';
 import { stampAll } from '../../core/diff.ts';
 import { latestClock, merge, sameRec } from '../../core/merge.ts';
 import type { Change, Kind, Rec } from '../../core/model.ts';
@@ -12,7 +14,7 @@ import { Workspace } from '../../core/workspace.ts';
 import { track } from '../track.ts';
 import type { Database } from './client.ts';
 import { WRITER } from './client.ts';
-import { records } from './schema.ts';
+import { blobs, records, syncMarks } from './schema.ts';
 import type { Executor } from './seq.ts';
 import { claimSeq } from './seq.ts';
 
@@ -24,13 +26,15 @@ function stored(tx: Executor, userId: string, id: string): Rec | undefined {
 		.get()?.record;
 }
 
+const SERVER_NODE = 'srv';
+
 // Per account: writes in one millisecond stay ordered, and no account's future-dated record skews another's.
 const clocks = new Map<string, Hlc>();
 
 function clockOf(userId: string): Hlc {
 	let hlc = clocks.get(userId);
 	if (hlc === undefined) {
-		hlc = new Hlc('srv');
+		hlc = new Hlc(SERVER_NODE);
 		clocks.set(userId, hlc);
 	}
 	return hlc;
@@ -65,12 +69,7 @@ function moving(existing: Rec | undefined, incoming: Rec): string[] {
 
 /** Refused keys get the stored value back under a newer clock so the writer converges; a refused creation is tombstoned. */
 function guarded(writer: Writer, existing: Rec | undefined, incoming: Rec, refused: string[]): Rec {
-	const hlc = clockOf(writer.actor.user);
-	for (const key of refused) {
-		const refusedClock = incoming.clocks[key];
-		if (refusedClock !== undefined) hlc.observe(refusedClock);
-	}
-	const clock = hlc.tick();
+	const clock = clockOf(writer.actor.user).tick(latestClock(incoming, refused));
 
 	if (
 		existing === undefined &&
@@ -94,26 +93,56 @@ function guarded(writer: Writer, existing: Rec | undefined, incoming: Rec, refus
 	return rec;
 }
 
+/** A clock from the future would beat every later edit: it becomes the server's time. One the record already holds stays. */
+function bounded(writer: Writer, existing: Rec | undefined, incoming: Rec): Rec {
+	const limit = Date.now() + MAX_AHEAD_MS;
+	const late = moving(existing, incoming).filter((key) => {
+		const { wall } = parseClock(incoming.clocks[key]);
+		const held = existing?.clocks[key];
+		return wall > limit && (held === undefined || wall > parseClock(held).wall);
+	});
+	if (late.length === 0) return incoming;
+	const clock = clockOf(writer.actor.user).tick(latestClock(existing, late));
+	return {
+		...incoming,
+		clocks: { ...incoming.clocks, ...Object.fromEntries(late.map((key) => [key, clock])) }
+	};
+}
+
 /** Merges one record into the account's store; the settled record, whether anything moved, and the keys refused. */
 export function mergeRecord(
 	writer: Writer,
-	incoming: Rec
+	pushed: Rec
 ): { rec: Rec; moved: boolean; refused: string[]; created: boolean } {
 	const { tx, actor } = writer;
-	const existing = writer.get(incoming.id);
+	const existing = writer.get(pushed.id);
+	const incoming = bounded(writer, existing, pushed);
 
 	if (existing !== undefined && existing.kind !== incoming.kind) {
 		return { rec: existing, moved: false, refused: [], created: false };
 	}
 
 	const keys = moving(existing, incoming);
+	// After a rollback a device sends back what a connector wrote: the server's own clocks tell it from the device's edits.
+	const ours = (key: string): boolean =>
+		actor.path === 'device' &&
+		key in pushed.clocks &&
+		parseClock(pushed.clocks[key]).node === SERVER_NODE;
+	const returned = existing === undefined && ours(CREATED);
+	const get: Lookup = (id) => (returned && id === incoming.id ? incoming : writer.get(id));
 	// A record it may not create is refused whole, one that carries no key included.
-	const barred = existing === undefined && !canWrite(writer.get, actor, incoming, [CREATED]);
+	const barred =
+		existing === undefined && !returned && !canWrite(writer.get, actor, incoming, [CREATED]);
 	const refused = barred
 		? keys.length === 0
 			? [CREATED]
 			: keys
-		: lockedKeys(writer.get, actor, incoming, keys);
+		: lockedKeys(
+				get,
+				actor,
+				incoming,
+				keys.filter((key) => !ours(key))
+			);
 	const rec =
 		refused.length === 0 ? merge(existing, incoming) : guarded(writer, existing, incoming, refused);
 
@@ -143,6 +172,31 @@ function trackCreated(actor: Actor, created: Kind[]): void {
 	}
 }
 
+function markOf(tx: Executor, userId: string, seq: number): string | undefined {
+	return tx
+		.select({ mark: syncMarks.mark })
+		.from(syncMarks)
+		.where(and(eq(syncMarks.userId, userId), eq(syncMarks.seq, seq)))
+		.get()?.mark;
+}
+
+function giveMark(tx: Executor, userId: string, seq: number): string {
+	const given = markOf(tx, userId, seq);
+	if (given !== undefined) return given;
+	const mark = randomUUID();
+	tx.insert(syncMarks).values({ userId, seq, mark }).run();
+	return mark;
+}
+
+function storedImages(tx: Executor, userId: string): string[] {
+	return tx
+		.select({ baseId: blobs.baseId, id: blobs.id })
+		.from(blobs)
+		.where(eq(blobs.userId, userId))
+		.all()
+		.map(({ baseId, id }) => `${baseId}/${id}`);
+}
+
 export function syncExchange(db: Database, actor: Actor, request: SyncRequest): SyncResponse {
 	const created: Kind[] = [];
 	const response = db.transaction((tx) => {
@@ -165,14 +219,18 @@ export function syncExchange(db: Database, actor: Actor, request: SyncRequest): 
 			}
 		}
 
+		const followed =
+			request.watermark > 0 &&
+			request.mark !== undefined &&
+			markOf(tx, actor.user, request.watermark) === request.mark;
+		let watermark = followed ? request.watermark : 0;
+
 		const fresh = tx
 			.select({ seq: records.seq, record: records.record })
 			.from(records)
-			.where(and(eq(records.userId, actor.user), gt(records.seq, request.watermark)))
+			.where(and(eq(records.userId, actor.user), gt(records.seq, watermark)))
 			.orderBy(records.seq)
 			.all();
-
-		let watermark = request.watermark;
 
 		for (const row of fresh) {
 			watermark = row.seq;
@@ -182,7 +240,13 @@ export function syncExchange(db: Database, actor: Actor, request: SyncRequest): 
 			}
 		}
 
-		return { records: [...out.values()], watermark, refused };
+		return {
+			records: [...out.values()],
+			watermark,
+			mark: giveMark(tx, actor.user, watermark),
+			refused,
+			whole: followed ? null : { images: storedImages(tx, actor.user) }
+		};
 	}, WRITER);
 	trackCreated(actor, created);
 	return response;
@@ -226,14 +290,10 @@ export function writeUndoable(
 /** Writes changes made on the server — an MCP call, a connector run — stamped later than anything they touch. */
 export function writeChanges(db: Database, actor: Actor, ws: Workspace, changes: Change[]): Rec[] {
 	const hlc = clockOf(actor.user);
-	for (const change of changes) {
-		const existing = ws.get(change.id);
-		if (existing !== undefined) {
-			hlc.observe(latestClock(existing));
-		}
-	}
-
-	const stamped = changes.map((change) => ws.stamp(change, hlc.tick()).rec);
+	const stamped = changes.map(
+		(change) =>
+			ws.stamp(change, hlc.tick(latestClock(ws.get(change.id), Object.keys(change.set)))).rec
+	);
 
 	const merged = db.transaction((tx) => {
 		const writer = writerOf(tx, actor);

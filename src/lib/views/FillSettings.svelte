@@ -3,6 +3,7 @@
 	import { applyWithUndo } from '#lib/client/toast.svelte.ts';
 	import { updateRecord } from '#lib/core/actions.ts';
 	import { MAX_FILL_PROMPT, promptToDisplay, promptToStored } from '#lib/core/autofill.ts';
+	import { wallTime } from '#lib/core/clock.ts';
 	import type { FieldDef, FillSpec, Value } from '#lib/core/model.ts';
 	import { assistant as words } from '#lib/i18n/assistant.ts';
 	import { fields as fieldWords } from '#lib/i18n/fields.ts';
@@ -43,7 +44,7 @@
 						prompt,
 						web,
 						auto,
-						since: auto ? (field.fill?.auto ? field.fill.since : Date.now()) : 0
+						since: auto ? (field.fill?.auto ? field.fill.since : wallTime()) : 0
 					}
 				: null;
 		if (JSON.stringify(spec) === JSON.stringify(field.fill)) return;

@@ -1,5 +1,9 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import names from '#lib/i18n/names.ts';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
 	createBase,
@@ -10,15 +14,18 @@ import {
 } from '../../core/actions.ts';
 import type { Actor } from '../../core/access.ts';
 import { PATH, SOURCE } from '../../core/access.ts';
-import { Hlc } from '../../core/clock.ts';
+import { formatClock, Hlc, parseClock } from '../../core/clock.ts';
 import { sameRec } from '../../core/merge.ts';
 import type { Rec } from '../../core/model.ts';
 import { isDeleted } from '../../core/model.ts';
+import type { Cursor, SyncResponse } from '../../core/protocol.ts';
+import { lacking } from '../../core/replica.ts';
 import { Workspace } from '../../core/workspace.ts';
 import { createUser } from '../auth/accounts.ts';
 import { createDatabase } from './client.ts';
 import { runMigrations } from './migrate.ts';
 import { loadWorkspace, syncExchange, writeChanges } from './records.ts';
+import { records } from './schema.ts';
 
 async function setup(): Promise<{ db: ReturnType<typeof createDatabase>; userId: string }> {
 	const db = createDatabase(':memory:');
@@ -154,6 +161,203 @@ describe('sync', () => {
 	});
 });
 
+describe('a database put back to an earlier state', () => {
+	const dirs: string[] = [];
+	afterEach(() => {
+		for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+	});
+
+	async function backed() {
+		const dir = mkdtempSync(join(tmpdir(), 'torsel-restore-'));
+		dirs.push(dir);
+		let db = createDatabase(join(dir, 'live.db'));
+		runMigrations(db);
+		const { id: userId } = await createUser(db, 'me@example.com', 'correct horse');
+		const person: Actor = { user: userId, path: 'device' };
+
+		const joins = (node: string) => {
+			const dev = { ...device(node), cursor: { watermark: 0 } as Cursor };
+			const sync = (): SyncResponse => {
+				const push = [...dev.pending.values()];
+				const answer = syncExchange(db, person, { ...dev.cursor, push });
+				dev.pending.clear();
+				for (const rec of answer.records) dev.ws.put(rec);
+				if (answer.whole !== null) {
+					for (const id of lacking(dev.ws, push, answer.records)) {
+						dev.pending.set(id, dev.ws.get(id) as Rec);
+					}
+				}
+				dev.cursor = { watermark: answer.watermark, mark: answer.mark };
+				return answer;
+			};
+			return { ...dev, sync };
+		};
+
+		const phone = joins('phone');
+		const laptop = joins('laptop');
+		const base = createBase(phone.ws, 'Gym');
+		act(phone, base.changes);
+		const table = createTable(
+			phone.ws,
+			base.id,
+			'Lifts',
+			[
+				{ name: 'Exercise', type: 'text' },
+				{ name: 'Notes', type: 'text' }
+			],
+			() => defaultViews(names.en)
+		);
+		act(phone, table.changes);
+		phone.sync();
+		laptop.sync();
+
+		let copies = 0;
+		return {
+			phone,
+			laptop,
+			table: table.id,
+			fields: table.fieldIds,
+			log: (dev: typeof phone, name: string): string => {
+				const made = insertRows(dev.ws, table.id, [{ [table.fieldIds[0]]: name }]);
+				act(dev, made.changes);
+				return made.ids[0];
+			},
+			backup: (): string => {
+				const file = join(dir, `backup-${(copies += 1)}.db`);
+				db.$client.exec(`vacuum into '${file}'`);
+				return file;
+			},
+			restore: (file: string): void => {
+				db.$client.close();
+				db = createDatabase(file);
+			},
+			write: (path: Actor['path'], build: (ws: Workspace) => ReturnType<typeof updateRecord>) => {
+				const ws = loadWorkspace(db, userId);
+				writeChanges(db, { user: userId, path }, ws, build(ws));
+			},
+			names: (ws: Workspace = loadWorkspace(db, userId)): unknown[] =>
+				ws.rows(table.id).map((row) => row.data[table.fieldIds[0]])
+		};
+	}
+
+	it('gets the lost rows back from the device, and sends it what was written since', async () => {
+		const s = await backed();
+		const backup = s.backup();
+		for (let set = 1; set <= 5; set += 1) s.log(s.phone, `Set ${set}`);
+		s.phone.sync();
+		s.laptop.sync();
+
+		s.restore(backup);
+		expect(s.names()).toEqual([]);
+		s.write(
+			'mcp',
+			(ws) => insertRows(ws, s.table, [{ [s.fields[0]]: 'After the restore' }]).changes
+		);
+
+		s.phone.sync();
+		expect(s.phone.pending.size).toBe(5);
+		s.phone.sync();
+		s.laptop.sync();
+
+		const all = ['Set 1', 'Set 2', 'Set 3', 'Set 4', 'Set 5', 'After the restore'];
+		expect(s.names().toSorted()).toEqual(all.toSorted());
+		expect(s.names(s.phone.ws)).toEqual(s.names());
+		expect(s.names(s.laptop.ws)).toEqual(s.names());
+		expect(s.phone.sync().whole).toBeNull();
+	});
+
+	it('is noticed even once new writes have overtaken the device', async () => {
+		const s = await backed();
+		const backup = s.backup();
+		s.log(s.phone, 'Lost');
+		s.phone.sync();
+
+		s.restore(backup);
+		for (let row = 1; row <= 5; row += 1) {
+			s.write('mcp', (ws) => insertRows(ws, s.table, [{ [s.fields[0]]: `New ${row}` }]).changes);
+		}
+		s.laptop.sync();
+		s.phone.sync();
+		s.phone.sync();
+
+		expect(s.names()).toContain('Lost');
+		expect(s.names(s.phone.ws)).toHaveLength(6);
+	});
+
+	it('gets a linked table’s rows back with the person’s own notes on them', async () => {
+		const s = await backed();
+		const [title, notes] = s.fields;
+		s.write('connector', (ws) => [
+			...updateRecord(ws, s.table, { [SOURCE]: { kind: 'rss' } }),
+			...updateRecord(ws, title, { [PATH]: 'title' })
+		]);
+		const backup = s.backup();
+		s.write('connector', (ws) => insertRows(ws, s.table, [{ [title]: 'Alien' }]).changes);
+		s.phone.sync();
+		const [row] = s.phone.ws.rows(s.table);
+		act(s.phone, updateRecord(s.phone.ws, row.id, { [notes]: 'seen twice' }));
+		s.phone.sync();
+
+		s.restore(backup);
+		s.phone.sync();
+		expect(s.phone.sync().refused).toEqual([]);
+		s.laptop.sync();
+
+		expect(s.laptop.ws.live(row.id)?.data).toMatchObject({
+			[title]: 'Alien',
+			[notes]: 'seen twice'
+		});
+	});
+});
+
+describe('a clock from the future', () => {
+	const YEAR = 365 * 24 * 3_600_000;
+
+	async function synced() {
+		const { db, userId } = await setup();
+		const person: Actor = { user: userId, path: 'device' };
+		const rec = (wall: number, name: string): Rec => ({
+			id: 'r_far',
+			kind: 'row',
+			base: 'b_1',
+			parent: 't_1',
+			data: { f_a: name },
+			clocks: { f_a: formatClock(wall, 0, 'phone') }
+		});
+		const push = (sent: Rec): Rec | undefined => {
+			syncExchange(db, person, { watermark: 0, push: [sent] });
+			return loadWorkspace(db, userId).get('r_far');
+		};
+		return { db, userId, rec, push };
+	}
+
+	it('becomes the server’s time, so a later edit from another device wins', async () => {
+		const s = await synced();
+		const kept = s.push(s.rec(Date.now() + YEAR, 'fast'));
+		expect(kept?.data.f_a).toBe('fast');
+		expect(parseClock(kept?.clocks.f_a ?? '').wall).toBeLessThanOrEqual(Date.now());
+		expect(s.push(s.rec(Date.now() + 1000, 'after'))?.data.f_a).toBe('after');
+	});
+
+	it('stays on a record that already has it, which a write still replaces', async () => {
+		const s = await synced();
+		const old = s.rec(Date.now() + YEAR, 'old');
+		s.db
+			.insert(records)
+			.values({ userId: s.userId, id: old.id, baseId: old.base, seq: 1, record: old })
+			.run();
+		const ws = loadWorkspace(s.db, s.userId);
+		expect(ws.get(old.id)?.clocks).toEqual(old.clocks);
+
+		const edit = {
+			...old,
+			data: { f_a: 'new' },
+			clocks: { f_a: new Hlc('pc').tick(old.clocks.f_a) }
+		};
+		expect(s.push(edit)?.clocks).toEqual(edit.clocks);
+	});
+});
+
 describe('access on the server merge', () => {
 	async function sourced() {
 		const { db, userId } = await setup();
@@ -175,13 +379,17 @@ describe('access on the server merge', () => {
 		const person: Actor = { user: userId, path: 'device' };
 		const rows = insertRows(phone.ws, table.id, [{ [title]: 'Alien' }]);
 		act(phone, rows.changes);
-		const exchange = (watermark: number) => {
-			const response = syncExchange(db, person, { watermark, push: [...phone.pending.values()] });
+		const exchange = ({ watermark, mark }: Cursor) => {
+			const response = syncExchange(db, person, {
+				watermark,
+				mark,
+				push: [...phone.pending.values()]
+			});
 			phone.pending.clear();
 			for (const rec of response.records) phone.ws.put(rec);
 			return response;
 		};
-		const first = exchange(0);
+		const first = exchange({ watermark: 0 });
 		const lock = (): void => {
 			const ws = loadWorkspace(db, userId);
 			writeChanges(db, { user: userId, path: 'connector' }, ws, [
@@ -195,7 +403,7 @@ describe('access on the server merge', () => {
 			phone,
 			exchange,
 			lock,
-			watermark: first.watermark,
+			cursor: first,
 			table: table.id,
 			title,
 			notes,
@@ -208,7 +416,7 @@ describe('access on the server merge', () => {
 		act(s.phone, updateRecord(s.phone.ws, s.row, { [s.title]: 'Aliens', [s.notes]: 'seen twice' }));
 		s.lock();
 
-		const answer = s.exchange(s.watermark);
+		const answer = s.exchange(s.cursor);
 
 		expect(answer.refused).toEqual([{ id: s.row, keys: [s.title] }]);
 		const stored = loadWorkspace(s.db, s.userId).get(s.row);
@@ -217,7 +425,7 @@ describe('access on the server merge', () => {
 		expect(sameRec(s.phone.ws.get(s.row), stored)).toBe(true);
 
 		s.phone.pending.set(s.row, s.phone.ws.get(s.row) as Rec);
-		const again = s.exchange(answer.watermark);
+		const again = s.exchange(answer);
 		expect(again.records).toEqual([]);
 		expect(again.refused).toEqual([]);
 	});
@@ -227,10 +435,10 @@ describe('access on the server merge', () => {
 		act(s.phone, updateRecord(s.phone.ws, s.row, { [s.title]: 'Aliens' }));
 		const refused = s.phone.ws.get(s.row) as Rec;
 		s.lock();
-		const answer = s.exchange(s.watermark);
+		const answer = s.exchange(s.cursor);
 
 		s.phone.pending.set(s.row, refused);
-		const replay = s.exchange(answer.watermark);
+		const replay = s.exchange(answer);
 		expect(replay.refused).toEqual([]);
 		expect(replay.records.map((rec) => rec.id)).toEqual([s.row]);
 	});
@@ -238,11 +446,11 @@ describe('access on the server merge', () => {
 	it('tombstones a row the device added to a source table', async () => {
 		const s = await sourced();
 		s.lock();
-		s.exchange(s.watermark);
+		s.exchange(s.cursor);
 		const added = insertRows(s.phone.ws, s.table, [{ [s.notes]: 'mine' }]);
 		act(s.phone, added.changes);
 
-		const answer = s.exchange(s.watermark);
+		const answer = s.exchange(s.cursor);
 
 		expect(answer.refused.map((refusal) => refusal.id)).toEqual(added.ids);
 		expect(isDeleted(s.phone.ws.get(added.ids[0]) as Rec)).toBe(true);
@@ -256,13 +464,13 @@ describe('access on the server merge', () => {
 	it('tombstones a row added to a source table even when it carries no key', async () => {
 		const s = await sourced();
 		s.lock();
-		const answer = s.exchange(s.watermark);
+		const answer = s.exchange(s.cursor);
 		const base = s.phone.ws.get(s.table)?.base as string;
 		const ghost: Rec = { id: 'r_ghost', kind: 'row', base, parent: s.table, data: {}, clocks: {} };
 		s.phone.ws.put(ghost);
 		s.phone.pending.set(ghost.id, ghost);
 
-		const refused = s.exchange(answer.watermark);
+		const refused = s.exchange(answer);
 
 		expect(refused.refused.map((refusal) => refusal.id)).toEqual([ghost.id]);
 		expect(isDeleted(s.phone.ws.get(ghost.id) as Rec)).toBe(true);
@@ -301,7 +509,7 @@ describe('access on the server merge', () => {
 	it('keeps a device from giving its own field a path', async () => {
 		const s = await sourced();
 		act(s.phone, updateRecord(s.phone.ws, s.notes, { [PATH]: 'notes' }));
-		const answer = s.exchange(s.watermark);
+		const answer = s.exchange(s.cursor);
 		expect(answer.refused).toEqual([{ id: s.notes, keys: [PATH] }]);
 		expect(s.phone.ws.get(s.notes)?.data[PATH]).toBeNull();
 	});

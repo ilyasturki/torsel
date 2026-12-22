@@ -1,6 +1,7 @@
 import type { FieldSpec } from './actions.ts';
 import type { DefaultNames } from './actions.ts';
 import { addField, createTable, deleteRecords } from './actions.ts';
+import { wallTime } from './clock.ts';
 import { newId } from './ids.ts';
 import type { Change, FieldDef, FieldFormat, FieldType, Value } from './model.ts';
 import { CREATED, formatSet, hasChoices, isDated } from './model.ts';
@@ -238,7 +239,7 @@ export function importTable(
 	name: string,
 	rows: string[][],
 	columns: ColumnGuess[] = guessColumns(rows, names),
-	now: number = Date.now()
+	now: number = wallTime()
 ): { id: string; changes: Change[] } {
 	const body = rows.slice(1);
 	const typed = chosenColumns(columns, body);
@@ -305,7 +306,7 @@ export function appendRows(
 	rows: string[][],
 	columns: ColumnGuess[],
 	targets: string[],
-	now: number = Date.now()
+	now: number = wallTime()
 ): { changes: Change[]; count: number; unread: number } {
 	const table = ws.table(tableId);
 	if (table === undefined) {

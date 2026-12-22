@@ -40,6 +40,7 @@
 		Value,
 		ViewDef
 	} from '#lib/core/model.ts';
+	import { wallTime } from '#lib/core/clock.ts';
 	import type { Condition, Paint, Total } from '#lib/core/conditions.ts';
 	import { colorTest, totalsFor } from '#lib/core/conditions.ts';
 	import { CREATED, hasChoices, isDated, isNumeric, sortsOf } from '#lib/core/model.ts';
@@ -1660,7 +1661,7 @@
 			const at = row?.data[CREATED];
 			return typeof at === 'number' ? at : undefined;
 		};
-		const here = created(near) ?? Date.now();
+		const here = created(near) ?? wallTime();
 		const next = created(ordered[index + (below ? 1 : -1)]);
 		const at = next === undefined ? here + (below ? 1 : -1) : (here + next) / 2;
 		const values = todayDates();

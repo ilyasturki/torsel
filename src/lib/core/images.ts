@@ -1,4 +1,4 @@
-import type { Value } from './model.ts';
+import type { Rec, Value } from './model.ts';
 
 export const IMAGE_TYPES = [
 	'image/jpeg',
@@ -99,6 +99,11 @@ export function imagesOf(value: Value | undefined): ImageRef[] {
 		}
 	}
 	return out.slice(0, MAX_IMAGES);
+}
+
+/** Every image a record names, whatever its fields have become. */
+export function imagesIn(rec: Rec): ImageRef[] {
+	return Object.values(rec.data).flatMap((value) => imagesOf(value));
 }
 
 export function imagesValue(refs: ImageRef[]): Value {

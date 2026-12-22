@@ -1,3 +1,4 @@
+import { wallTime } from './clock.ts';
 import { newId } from './ids.ts';
 import type { LookupSpec } from './lookup.ts';
 import type {
@@ -360,7 +361,7 @@ export function createTable(
 	views: (fieldIds: { id: string; type: FieldType }[]) => ViewSpec[]
 ): { id: string; fieldIds: string[]; viewIds: string[]; changes: Change[] } {
 	const id = newId('t');
-	const now = Date.now();
+	const now = wallTime();
 	const changes: Change[] = [
 		{
 			id,
@@ -528,7 +529,7 @@ export function writeRows(
 	tableId: string,
 	updates: RowUpdate[],
 	inserts: Record<string, unknown>[],
-	now: number = Date.now()
+	now: number = wallTime()
 ): { ids: string[]; changes: Change[] } {
 	const table = ws.table(tableId);
 	if (table === undefined) {
@@ -569,7 +570,7 @@ export function insertRows(
 	ws: Workspace,
 	tableId: string,
 	rows: Record<string, unknown>[],
-	now: number = Date.now()
+	now: number = wallTime()
 ): { ids: string[]; changes: Change[] } {
 	return writeRows(ws, tableId, [], rows, now);
 }
@@ -608,7 +609,7 @@ export function createView(
 					type: spec.type,
 					order: ws.nextOrder(tableId, 'view'),
 					config: spec.config ?? {},
-					[CREATED]: Date.now()
+					[CREATED]: wallTime()
 				}
 			}
 		]

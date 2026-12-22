@@ -416,10 +416,7 @@ export function stampAll(ws: Workspace, hlc: Hlc, changes: Change[]): Change[] {
 	for (const change of changes) {
 		const existing = ws.get(change.id);
 		const prior = existing === undefined ? undefined : { ...existing.data };
-		if (existing !== undefined) {
-			hlc.observe(latestClock(existing));
-		}
-		const { inverse } = ws.stamp(change, hlc.tick());
+		const { inverse } = ws.stamp(change, hlc.tick(latestClock(existing, Object.keys(change.set))));
 		before.unshift(
 			change.set[DELETED] === true && prior !== undefined
 				? { ...inverse, set: { ...prior, [DELETED]: prior[DELETED] ?? null } }

@@ -18,16 +18,39 @@ export function isClock(value: unknown): value is Clock {
 	return typeof value === 'string' && /^[0-9a-z]{9}\.[0-9a-z]{4}\.[0-9a-z_-]{1,32}$/u.test(value);
 }
 
+// A clock further ahead than this comes from a device set to the wrong time.
+export const MAX_AHEAD_MS = 5 * 60_000;
+
+let offset = 0;
+
+/** The server's time, as far as this device knows it: its own clock may be wrong. */
+export function wallTime(): number {
+	return Date.now() + offset;
+}
+
+export function clockOffset(): number {
+	return offset;
+}
+
+export function setClockOffset(ms: number): void {
+	offset = ms;
+}
+
 export class Hlc {
 	private wall = 0;
 	private count = 0;
 
 	public constructor(
 		public readonly node: string,
-		private readonly now: () => number = Date.now
-	) {}
+		private readonly now: () => number = wallTime,
+		since: Clock = ''
+	) {
+		if (since !== '') this.adopt(since);
+	}
 
-	public tick(): Clock {
+	/** The next clock, later than `after` too: one from the future is passed for this write alone. */
+	public tick(after: Clock = ''): Clock {
+		if (after !== '') this.observe(after);
 		const time = this.now();
 
 		if (time > this.wall) {
@@ -37,10 +60,21 @@ export class Hlc {
 			this.count += 1;
 		}
 
+		const next = this.last();
+		if (next > after) return next;
+		const { wall, count } = parseClock(after);
+		return formatClock(wall, count + 1, this.node);
+	}
+
+	public last(): Clock {
 		return formatClock(this.wall, this.count, this.node);
 	}
 
 	public observe(clock: Clock): void {
+		if (parseClock(clock).wall <= this.now() + MAX_AHEAD_MS) this.adopt(clock);
+	}
+
+	private adopt(clock: Clock): void {
 		const { wall, count } = parseClock(clock);
 
 		if (wall > this.wall || (wall === this.wall && count > this.count)) {

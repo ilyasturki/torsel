@@ -42,6 +42,13 @@ afterEach(() => {
 	for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
+it('has every commit on disk before it answers', () => {
+	const db = createDatabase(tempFile());
+	const FULL = 2;
+	expect(db.$client.prepare('pragma synchronous').get()).toEqual({ synchronous: FULL });
+	db.$client.close();
+});
+
 // A spawned process and a real lock took 7s at load 40, past vitest's 5s default.
 describe('createDatabase beside another process', { timeout: 60_000 }, () => {
 	it('waits for the lock while opening, not only once it is open', async () => {

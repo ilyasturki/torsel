@@ -164,6 +164,19 @@ export const syncCounters = sqliteTable(
 	(table) => [primaryKey({ columns: [table.userId] })]
 );
 
+// The random mark given with each watermark: a device holding one that isn't here saw writes this database has lost.
+export const syncMarks = sqliteTable(
+	'sync_marks',
+	{
+		userId: text('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		seq: integer('seq').notNull(),
+		mark: text('mark').notNull()
+	},
+	(table) => [primaryKey({ columns: [table.userId, table.seq] })]
+);
+
 export const records = sqliteTable(
 	'records',
 	{
@@ -195,7 +208,9 @@ export const threads = sqliteTable(
 		// The credential of the connected tool whose changes it holds, null for the assistant's own.
 		source: text('source'),
 		createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
-		updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull()
+		updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+		// Out of the history but restorable, its undo with it, until the sweep takes it.
+		deletedAt: integer('deleted_at', { mode: 'timestamp_ms' })
 	},
 	(table) => [
 		primaryKey({ columns: [table.id] }),
