@@ -13,6 +13,9 @@ import { createDatabase } from '../db/client.ts';
 import { runMigrations } from '../db/migrate.ts';
 import { loadWorkspace, writeChanges } from '../db/records.ts';
 import { toItems } from '../../core/thread.ts';
+import { inLocale as shown } from '../../client/summaries.ts';
+import { assistant } from '../../i18n/assistant.ts';
+import { inLocale } from '../http/locale.ts';
 import { callTool } from './mcp.fixture.test.ts';
 import type { McpCaller } from './mcp.ts';
 import { serveMcp } from './mcp.ts';
@@ -29,6 +32,8 @@ import {
 } from './threads.ts';
 
 type Database = ReturnType<typeof createDatabase>;
+
+vi.mock('$app/env', () => ({ building: false }));
 
 async function account(): Promise<{ db: Database; userId: string; caller: McpCaller }> {
 	const db = createDatabase(':memory:');
@@ -303,6 +308,30 @@ describe('mcp', () => {
 		const ws = loadWorkspace(db, userId);
 		const table = ws.tables(ws.bases()[0].id)[0].id;
 		expect(ws.rows(table).map((row) => ws.rowTitle(row.id))).toEqual(['Heat', 'Ran']);
+	});
+
+	it('stores summaries the app words in French, though a tool sends no language', async () => {
+		const { db, userId, caller } = await account();
+		const run = async (name: string, args: unknown) =>
+			JSON.parse((await callTool(db, caller, name, args)).text);
+
+		const { added } = await run('add_rows', { table: 'Movies', rows: [{ Title: 'Heat' }] });
+		await run('update_rows', {
+			table: 'Movies',
+			updates: [{ id: added[0], values: { Title: 'Ran' } }]
+		});
+		await run('update_field', { table: 'Movies', field: 'Genre', name: 'Kind' });
+
+		const [thread] = listThreads(db, userId);
+		expect(
+			readActions(db, thread.id).map((action) => inLocale('fr', () => shown(action.summary)))
+		).toEqual(
+			inLocale('fr', () => [
+				assistant.addRows(1, 'Movies'),
+				assistant.changeRows(1, 'Movies'),
+				assistant.changeField('Genre', 'Movies')
+			])
+		);
 	});
 
 	it('lists as earlier only the writes made just before, not older ones', async () => {

@@ -8,6 +8,7 @@ import { join } from 'node:path';
 
 import type { APIRequestContext } from '@playwright/test';
 
+import { png } from '../../src/lib/server/images/pixels.fixture.test.ts';
 import { expect, mint, rpc, test } from './harness.ts';
 
 test.skip(({ isMobile }) => isMobile, 'the protocol is the same whatever the screen');
@@ -45,11 +46,8 @@ test('a runaway query leaves every other request answering at idle speed', async
 	expect(during, `idle took ${Math.round(idle)} ms`).toBeLessThan(idle + 150);
 });
 
-// One red pixel.
-const PIXEL = Buffer.from(
-	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC',
-	'base64'
-);
+// Larger than a photo is kept.
+const PHOTO = png(3000, 1500, () => [200, 40, 40]);
 
 test('a tool uploads a photo it holds, writes it in a row and looks at it again', async ({
 	page,
@@ -70,23 +68,23 @@ test('a tool uploads a photo it holds, writes it in a row and looks at it again'
 		]
 	});
 
-	const given = await call('add_photo', { type: 'image/png', size: PIXEL.length });
+	const given = await call('add_photo', { type: 'image/png', size: PHOTO.length });
 	const { upload_url } = JSON.parse(given.content[0].text) as { upload_url: string };
 	const put = () =>
-		request.put(upload_url, { headers: { 'content-type': 'image/png' }, data: PIXEL });
+		request.put(upload_url, { headers: { 'content-type': 'image/png' }, data: PHOTO });
 	const stored = await put();
 	expect(stored.status()).toBe(200);
-	const { id } = (await stored.json()) as { id: string };
+	const { id, w, h } = (await stored.json()) as { id: string; w: number; h: number };
+	expect([w, h]).toEqual([2048, 1024]);
 	expect((await put()).status(), 'the address takes one file').toBe(410);
 
 	const added = await call('add_rows', { table: 'Dishes', rows: [{ Dish: 'Ramen', Photo: id }] });
 	const shown = await call('get_photo', { table: 'Dishes', row: 'Ramen', field: 'Photo' });
 
-	expect(shown.content[1]).toEqual({
-		type: 'image',
-		mimeType: 'image/png',
-		data: PIXEL.toString('base64')
-	});
+	const image = shown.content[1] as unknown as { mimeType: string; data: string };
+	expect(image.mimeType).toBe('image/png');
+	const bytes = Buffer.from(image.data, 'base64');
+	expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([2048, 1024]);
 
 	const { url } = JSON.parse(added.content[0].text) as { url: string };
 	await page.goto(url);
