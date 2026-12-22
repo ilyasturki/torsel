@@ -3,6 +3,9 @@
 exports[`lists the same tools in every era 1`] = `
 [
   {
+    "_meta": {
+      "anthropic/alwaysLoad": true,
+    },
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -810,6 +813,9 @@ exports[`lists the same tools in every era 1`] = `
     "title": "Read the schema",
   },
   {
+    "_meta": {
+      "anthropic/alwaysLoad": true,
+    },
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -901,6 +907,9 @@ exports[`lists the same tools in every era 1`] = `
     "title": "Read with SQL",
   },
   {
+    "_meta": {
+      "anthropic/alwaysLoad": true,
+    },
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": false,

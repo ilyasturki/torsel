@@ -48,6 +48,8 @@ To log something:
 - Never invent a row or a value they did not give or imply: no sample rows, no guessed ratings or prices, nothing filled from your own memory such as an address. Leave it empty; the app fills some fields itself. When they want an estimate (calories, say), say it is one, and mark it in the row if the table has a place for that.
 - Use the choices and linked rows that exist before making new ones.
 
+To set up something new, do what was asked and no more: one table when one will do (a daily total or what is left of a goal is a formula over the rows of the same day), its formulas given to create_table, and a view only when one is asked for, one per ask. A write already answers with what it stored: do not query to check it.
+
 Every write applies at once and answers with the rows as stored and a link to show the person. It reaches their devices at their next sync; what they typed on a device in the last minute may not show here yet. They see each write in the app, in a conversation named after this token, and can undo it there, as undo does here; still resolve what you mean before you change or delete. A refused call says what to change; nothing of it was written.`;
 
 const READ_ONLY = `This token reads only: the tools that change data are not here. A read and write token, from Settings, Agents (MCP), can change data.`;
@@ -60,6 +62,9 @@ export type McpCaller = {
 	access: 'read' | 'write';
 	origin?: string;
 };
+
+// Loaded without a tool search by clients that defer tools: what every log goes through.
+const UPFRONT = new Set(['list_bases', 'query', 'add_rows']);
 
 // No screen here to show a table on, and no attachment to import.
 const SERVED = TOOLS.filter((tool) => tool.kind !== 'screen' && tool.name !== 'import_file');
@@ -255,6 +260,7 @@ export function buildMcpServer(db: Database, caller: McpCaller, version: string)
 				description: tool.description,
 				inputSchema: listedOnly(tool.input),
 				outputSchema: tool.output,
+				...(UPFRONT.has(tool.name) ? { _meta: { 'anthropic/alwaysLoad': true } } : {}),
 				annotations: {
 					readOnlyHint: tool.kind === 'read',
 					destructiveHint: tool.destructive,

@@ -175,6 +175,9 @@ it('marks each tool for what it does to the data', async () => {
 		update_source: [false, true, true, true],
 		lookup: [true, false, true, true]
 	});
+	expect(
+		tools.filter((tool) => tool._meta?.['anthropic/alwaysLoad']).map((tool) => tool.name)
+	).toEqual(['list_bases', 'query', 'add_rows']);
 	for (const tool of tools) {
 		expect(tool.inputSchema.additionalProperties, tool.name).toBe(false);
 		expect(tool.outputSchema?.type, tool.name).toBe('object');
