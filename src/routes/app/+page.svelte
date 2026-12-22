@@ -42,13 +42,17 @@
 
 	const groups = $derived.by(() => {
 		void app.version;
-		const owners = Map.groupBy(app.ws.sharedBases(), (base) => base.name);
+		// Not `Map.groupBy`: it is missing before Safari 17.4, and nothing polyfills it.
+		const owners = new Map<string, string[]>();
+		for (const { id, name } of app.ws.sharedBases()) {
+			owners.set(name, [...(owners.get(name) ?? []), id]);
+		}
 		return [
 			...app.ws.bases().map(({ id, name }) => ({ id, name, tables: listed(id) })),
-			...[...owners].map(([owner, bases]) => ({
-				id: bases[0].id,
+			...[...owners].map(([owner, ids]) => ({
+				id: ids[0],
 				name: shareWords.sharedBy(owner),
-				tables: bases.flatMap((base) => listed(base.id))
+				tables: ids.flatMap(listed)
 			}))
 		];
 	});
