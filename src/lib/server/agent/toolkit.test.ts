@@ -786,18 +786,21 @@ describe('assistant tools', () => {
 		const made = (await call('create_table', {
 			name: 'Pesées',
 			fields: [{ name: 'Kg', type: 'number' }]
-		})) as { id: string };
+		})) as { id: string; entry: string };
 
+		await call('open', { table: 'pesées' });
+		await call('add_rows', { table: 'Pesées', rows: [{ Kg: 81 }] });
 		await call('open', { table: 'pesées' });
 		await call('open', { page: 'settings' });
 		await call('export', {});
 		expect(shown).toEqual([
+			{ kind: 'open', table: made.id, view: made.entry },
 			{ kind: 'open', table: made.id, view: null },
 			{ kind: 'settings' },
 			{ kind: 'export' }
 		]);
 		expect(await call('open', { table: 'Nowhere' })).toEqual({ error: expect.any(String) });
-		expect(actions).toHaveLength(1);
+		expect(actions).toHaveLength(2);
 	});
 
 	it('imports an attached sheet into a new table, then appends to it by column name', async () => {

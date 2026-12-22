@@ -1812,7 +1812,7 @@ const ALL: Tool[] = [
 			name: z.string().min(1),
 			fields: z.array(FIELD).min(1)
 		}),
-		output: z.strictObject({ id: z.string(), base: z.string(), alike: ALIKE }),
+		output: z.strictObject({ id: z.string(), base: z.string(), entry: z.string(), alike: ALIKE }),
 		run: async (ctx, input: { base?: string; name: string; fields: FieldInput[] }) => {
 			const base =
 				input.base === undefined
@@ -1839,7 +1839,8 @@ const ALL: Tool[] = [
 					...(await formulaFields(ctx.ws, changes, base.id, made.id, input.fields))
 				]
 			});
-			return { id: made.id, base: base.id, ...likeness(near) };
+			const entry = ctx.ws.views(made.id).find((view) => view.type === 'entry')!;
+			return { id: made.id, base: base.id, entry: entry.id, ...likeness(near) };
 		}
 	},
 	{
@@ -2407,7 +2408,7 @@ const ALL: Tool[] = [
 		name: 'open',
 		title: TITLES.open,
 		description:
-			'Shows the person a table (and one of its views), their home page with every table, or the settings page: one they ask to see, or a table you just made. Never the screen already open.',
+			'Shows the person a table (and one of its views), their home page with every table, or the settings page: one they ask to see, or a table you just made. A table with no rows and no view named opens on its entry form. Never the screen already open.',
 		input: z.strictObject({
 			table: z.string().optional().describe('name or id of the table'),
 			view: z.string().optional().describe('name or id of one of its views'),
@@ -2428,7 +2429,12 @@ const ALL: Tool[] = [
 				'table',
 				''
 			);
-			const view = input.view === undefined ? undefined : findView(ctx.ws, table, input.view);
+			const view =
+				input.view !== undefined
+					? findView(ctx.ws, table, input.view)
+					: ctx.ws.rows(table.id).length === 0
+						? ctx.ws.views(table.id).find((candidate) => candidate.type === 'entry')
+						: undefined;
 			ctx.show?.({ kind: 'open', table: table.id, view: view?.id ?? null });
 			return { shown: table.id };
 		}

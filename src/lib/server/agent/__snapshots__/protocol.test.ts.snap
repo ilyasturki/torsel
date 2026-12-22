@@ -1663,6 +1663,9 @@ exports[`lists the same tools in every era 1`] = `
         "base": {
           "type": "string",
         },
+        "entry": {
+          "type": "string",
+        },
         "id": {
           "type": "string",
         },
@@ -1725,6 +1728,7 @@ exports[`lists the same tools in every era 1`] = `
       "required": [
         "id",
         "base",
+        "entry",
       ],
       "type": "object",
     },

@@ -349,6 +349,60 @@ test('a screen the assistant opens on a phone keeps its last sentence at the foo
 	await expect(bar).toHaveCount(0);
 });
 
+test('a tracker the assistant makes opens on its form, dated by itself', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const { table } = await seedLifts(context.request);
+	const key = await script(context.request, [
+		{
+			blocks: [
+				{
+					type: 'tool',
+					id: 'toolu_table',
+					name: 'create_table',
+					input: {
+						name: 'Calories',
+						fields: [
+							{ name: 'Food', type: 'text' },
+							{ name: 'Calories', type: 'number' },
+							{ name: 'Date', type: 'date' }
+						]
+					}
+				}
+			]
+		},
+		{ blocks: [{ type: 'tool', id: 'toolu_open', name: 'open', input: { table: 'Calories' } }] },
+		{ blocks: [{ type: 'text', text: 'Type what you ate.' }] }
+	]);
+	await page.goto(tablePath(table));
+	await ask(page, `${key} I want to track my calories`);
+
+	const add = page.getByRole('button', { name: 'Add', exact: true });
+	await expect(add).toBeVisible();
+	await expect(page.getByRole('gridcell')).toHaveCount(0);
+	await expect(isPhone() ? page.getByTestId('answer-bar') : thread(page)).toContainText(
+		'Type what you ate.'
+	);
+
+	await page.getByRole('combobox', { name: 'Food' }).fill('Burger');
+	await page.getByRole('textbox', { name: 'Calories' }).fill('650');
+	await add.click();
+	await expect(add).toBeDisabled();
+	const today = new Date().toISOString().slice(0, 10);
+	await expect
+		.poll(async () => {
+			const answered = await context.request.post('/api/sync', {
+				data: { watermark: 0, push: [] }
+			});
+			const { records } = (await answered.json()) as { records: { data: object }[] };
+			return records.map((rec) => Object.values(rec.data));
+		})
+		.toContainEqual(expect.arrayContaining(['Burger', 650, today]));
+});
+
 test('past conversations list by title and date, rename, delete, and reopen where they were', async ({
 	page,
 	context,
