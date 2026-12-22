@@ -87,7 +87,7 @@
 				{#each others as other (other.id)}
 					<button
 						type="button"
-						class="rounded-box px-1.5 text-sm max-sm:py-1.5 {secondary}"
+						class="rounded-box px-1.5 text-sm pointer-coarse:h-control pointer-coarse:px-3 {secondary}"
 						onmousedown={(event) => event.preventDefault()}
 						onclick={() => insert(other.name)}
 					>

@@ -476,7 +476,7 @@
 									if (onSettings && event.detail > 1) event.preventDefault();
 								}}
 							>
-								<span class="col-start-1 row-start-1 {onSettings ? 'invisible' : ''}">
+								<span class="col-start-1 row-start-1 {onSettings ? 'invisible max-sm:hidden' : ''}">
 									{words.settings}
 								</span>
 								<span class="col-start-1 row-start-1 {onSettings ? '' : 'invisible'}">

@@ -203,8 +203,10 @@
 				{@render item(words.clearSort, () => onsort(null))}
 			{/if}
 			<div class="px-2 py-1">{@render filterInput(field)}</div>
-			<div class="px-2 py-1">
+			<div class="flex items-center gap-3 py-1 pr-2 pl-3">
+				<span class="shrink-0 font-medium" aria-hidden="true">{ruleWords.calculate}</span>
 				<Select
+					class="min-w-0 flex-1"
 					aria-label={ruleWords.calculate}
 					placeholder={ruleWords.calculate}
 					options={[

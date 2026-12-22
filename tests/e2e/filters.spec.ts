@@ -250,6 +250,7 @@ test('a column totals the shown rows from its menu, and the totals row takes it 
 
 	await grid.getByRole('columnheader', { name: 'Kg', exact: true }).getByRole('button').click();
 	if (isPhone()) {
+		await expect(page.getByRole('dialog').getByText('Calculate', { exact: true })).toBeVisible();
 		await page.getByRole('combobox', { name: 'Calculate' }).click();
 		await page.getByRole('option', { name: 'Sum' }).click();
 	} else {
