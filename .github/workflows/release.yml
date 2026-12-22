@@ -24,11 +24,14 @@ jobs:
       && github.event.workflow_run.event == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    outputs:
+      moved: ${{ steps.advance.outputs.moved }}
     env:
       GH_TOKEN: ${{ github.token }}
       SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
       - name: Require every workflow green, then fast-forward release
+        id: advance
         run: |
           set -euo pipefail
           for wf in checks e2e nix-build; do
@@ -48,6 +51,7 @@ jobs:
           if [ -z "$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/heads/release" --jq '.[] | select(.ref == "refs/heads/release")')" ]; then
               gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref=refs/heads/release -f sha="$SHA"
               echo "release created at $SHA"
+              echo "moved=true" >> "$GITHUB_OUTPUT"
               exit 0
           fi
 
@@ -56,6 +60,111 @@ jobs:
               ahead)
                   gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/release" -f sha="$SHA" -F force=false
                   echo "release -> $SHA"
+                  echo "moved=true" >> "$GITHUB_OUTPUT"
                   ;;
               *) echo "::error::release is not an ancestor of $SHA; refusing to force"; exit 1 ;;
           esac
+
+  # A job here, not a workflow on `release`: a push made with the workflow's token starts none.
+  apk:
+    needs: advance
+    if: needs.advance.outputs.moved == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # A waiting run that a newer one replaces loses nothing: each builds the head of `release`.
+    concurrency:
+      group: apk
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: release
+          fetch-depth: 0
+
+      - name: Derive the version, unless the app has not changed since the last release
+        id: version
+        run: |
+          set -euo pipefail
+          scripts/release-notes.sh > "$RUNNER_TEMP/notes.md"
+          if [ ! -s "$RUNNER_TEMP/notes.md" ]; then
+              echo "::notice::Neither the app nor its Android shell changed: nothing to release."
+              exit 0
+          fi
+          name=$(scripts/release-version.sh)
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "code=$(git rev-list --count HEAD)" >> "$GITHUB_OUTPUT"
+          echo "::notice::Releasing $name"
+
+      - name: Check for the signing secrets
+        if: steps.version.outputs.name
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          missing=0
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+              if [ -z "${!name}" ]; then
+                  echo "::error::The secret $name is not set."
+                  missing=1
+              fi
+          done
+          exit "$missing"
+
+      - uses: oven-sh/setup-bun@v2
+        if: steps.version.outputs.name
+        with:
+          bun-version: 1.4.2
+      - uses: actions/setup-node@v7
+        if: steps.version.outputs.name
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v5
+        if: steps.version.outputs.name
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v4
+        if: steps.version.outputs.name
+        with:
+          packages: 'platform-tools platforms;android-37.0 build-tools;36.0.0'
+      - uses: gradle/actions/setup-gradle@v6
+        if: steps.version.outputs.name
+
+      - name: Build the app
+        if: steps.version.outputs.name
+        env:
+          DEFAULT_SERVER: ${{ github.repository == 'ilyasturki/torsel' && 'https://torsel.ilyasturki.com' || '' }}
+        run: |
+          bun install --frozen-lockfile
+          bun run app:sync
+
+      - name: Assemble the signed APK
+        if: steps.version.outputs.name
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE: ${{ runner.temp }}/torsel.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+        run: |
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE"
+          android/gradlew -p android assembleRelease -PtorselVersionCode="$VERSION_CODE" -PtorselVersionName="$VERSION_NAME"
+
+      - name: Check the APK is signed and carries the version, then release it
+        if: steps.version.outputs.name
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+        run: |
+          set -euo pipefail
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          scripts/release-verify.sh "$apk" "$VERSION_NAME" "$VERSION_CODE"
+          mv "$apk" "torsel-$VERSION_NAME.apk"
+          gh release create "v$VERSION_NAME" "torsel-$VERSION_NAME.apk" \
+              --target "$(git rev-parse HEAD)" \
+              --title "$VERSION_NAME" \
+              --notes-file "$RUNNER_TEMP/notes.md"
