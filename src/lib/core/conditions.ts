@@ -348,6 +348,13 @@ export function conditionTest(
 }
 
 /** A condition being set up, or on a field that is gone, tests nothing. */
+/** Whether a condition has what its operator asks for; an editor stores it from then on. */
+export function hasValue({ op, value }: Condition): boolean {
+	if (op === 'formula') return typeof value === 'string' && value.trim() !== '';
+	if (arity(op) === 'two') return Array.isArray(value) && value.every((end) => !isBlank(end));
+	return arity(op) === 'none' || !isBlank(value);
+}
+
 export function complete(fields: Map<string, FieldDef>, condition: Condition): boolean {
 	if (condition.op === 'formula') {
 		return typeof condition.value === 'string' && condition.value.trim() !== '';

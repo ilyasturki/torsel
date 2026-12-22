@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { app } from '#lib/client/app.svelte.ts';
 	import type { ColorRule } from '#lib/core/conditions.ts';
-	import { OPS_OF, kindOf } from '#lib/core/conditions.ts';
+	import { OPS_OF, hasValue, kindOf } from '#lib/core/conditions.ts';
 	import { hasChoices } from '#lib/core/model.ts';
 	import { rules as words } from '#lib/i18n/rules.ts';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
@@ -13,6 +13,7 @@
 	import { focus } from '#lib/ui/styles.ts';
 
 	import ConditionRow from './ConditionRow.svelte';
+	import { drafts } from './drafts.svelte.ts';
 
 	function shifted<T>(list: readonly T[], at: number, by: number): T[] {
 		const to = at + by;
@@ -28,6 +29,12 @@
 		onchange
 	}: { tableId: string; rules: ColorRule[]; onchange: (next: ColorRule[]) => void } = $props();
 
+	const editing = drafts(
+		() => rules,
+		(rule) => !('when' in rule) || hasValue(rule.when),
+		(next) => onchange(next)
+	);
+
 	const fields = $derived.by(() => {
 		void app.version;
 		return app.ws.fields(tableId);
@@ -35,7 +42,7 @@
 	const choiceFields = $derived(fields.filter((field) => hasChoices(field.type)));
 	const numberFields = $derived(fields.filter((field) => kindOf(field) === 'number'));
 
-	const matchAt = $derived(rules.findIndex((rule) => 'choices' in rule));
+	const matchAt = $derived(editing.rows.findIndex((rule) => 'choices' in rule));
 
 	function cycle(color: string): string {
 		const at = isDataColor(color) ? DATA_COLORS.indexOf(color) : 0;
@@ -43,25 +50,29 @@
 	}
 
 	function recolor(at: number): void {
-		const rule = rules[at];
+		const rule = editing.rows[at];
 		if ('choices' in rule) return;
-		onchange(rules.with(at, { ...rule, color: cycle(rule.color) }));
+		editing.set(editing.rows.with(at, { ...rule, color: cycle(rule.color) }));
 	}
 
 	function toggleMatch(): void {
-		if (matchAt !== -1) onchange(rules.toSpliced(matchAt, 1));
-		else if (choiceFields[0] !== undefined) onchange([...rules, { choices: choiceFields[0].id }]);
+		if (matchAt !== -1) editing.set(editing.rows.toSpliced(matchAt, 1));
+		else if (choiceFields[0] !== undefined)
+			editing.set([...editing.rows, { choices: choiceFields[0].id }]);
 	}
 
 	function addRule(): void {
 		const field = fields[0];
 		if (field === undefined) return;
-		onchange([...rules, { when: { field: field.id, op: OPS_OF[kindOf(field)][0] }, color: 'red' }]);
+		editing.set([
+			...editing.rows,
+			{ when: { field: field.id, op: OPS_OF[kindOf(field)][0] }, color: 'red' }
+		]);
 	}
 
 	function addScale(): void {
 		const field = numberFields[0];
-		if (field !== undefined) onchange([...rules, { scale: field.id, color: 'green' }]);
+		if (field !== undefined) editing.set([...editing.rows, { scale: field.id, color: 'green' }]);
 	}
 
 	const fieldOptions = (list: typeof fields) =>
@@ -69,12 +80,12 @@
 </script>
 
 {#snippet moveUp(at: number)}
-	{#if rules.length > 1}
+	{#if editing.rows.length > 1}
 		<IconButton
 			icon="arrow-up"
 			label={words.moveUp}
-			class="{at === 0 ? 'invisible' : ''} {'when' in rules[at] ? 'max-sm:mt-2' : ''}"
-			onclick={() => onchange(shifted(rules, at, -1))}
+			class="{at === 0 ? 'invisible' : ''} {'when' in editing.rows[at] ? 'max-sm:mt-2' : ''}"
+			onclick={() => editing.set(shifted(editing.rows, at, -1))}
 		/>
 	{/if}
 {/snippet}
@@ -110,13 +121,13 @@
 					class="w-40"
 					aria-label={words.matchChoices}
 					options={fieldOptions(choiceFields)}
-					value={(rules[matchAt] as { choices: string }).choices}
-					onchange={(field) => onchange(rules.with(matchAt, { choices: field }))}
+					value={(editing.rows[matchAt] as { choices: string }).choices}
+					onchange={(field) => editing.set(editing.rows.with(matchAt, { choices: field }))}
 				/>
 			{/if}
 		</label>
 	{/if}
-	{#each rules as rule, at (at)}
+	{#each editing.rows as rule, at (at)}
 		{#if 'when' in rule}
 			<div class="flex items-start gap-1">
 				{@render moveUp(at)}
@@ -126,8 +137,8 @@
 						{tableId}
 						condition={rule.when}
 						removeLabel={words.removeRule}
-						onchange={(when) => onchange(rules.with(at, { ...rule, when }))}
-						onremove={() => onchange(rules.toSpliced(at, 1))}
+						onchange={(when) => editing.set(editing.rows.with(at, { ...rule, when }))}
+						onremove={() => editing.set(editing.rows.toSpliced(at, 1))}
 					/>
 				</div>
 			</div>
@@ -140,13 +151,13 @@
 					aria-label={words.scale}
 					options={fieldOptions(numberFields)}
 					value={rule.scale}
-					onchange={(field) => onchange(rules.with(at, { ...rule, scale: field }))}
+					onchange={(field) => editing.set(editing.rows.with(at, { ...rule, scale: field }))}
 				/>
 				<span class="flex-1 truncate px-2 text-ink-2 max-sm:hidden">{words.scale}</span>
 				<IconButton
 					icon="x"
 					label={words.removeRule}
-					onclick={() => onchange(rules.toSpliced(at, 1))}
+					onclick={() => editing.set(editing.rows.toSpliced(at, 1))}
 				/>
 			</div>
 		{/if}

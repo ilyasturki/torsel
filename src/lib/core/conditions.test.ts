@@ -5,6 +5,7 @@ import {
 	colorTest,
 	conditionTest,
 	daySpan,
+	hasValue,
 	kindOf,
 	meets,
 	OPS_OF,
@@ -175,6 +176,21 @@ describe('a set of conditions', () => {
 				])
 		);
 		expect(sets.filter((row) => test(row)).map((row) => row.id)).toEqual(['r0', 'r2']);
+	});
+});
+
+describe('a condition worth storing', () => {
+	it.each<[Condition, boolean]>([
+		[{ field: 'f', op: 'contains' }, false],
+		[{ field: 'f', op: 'contains', value: '' }, false],
+		[{ field: 'f', op: 'contains', value: 'a' }, true],
+		[{ field: 'f', op: 'empty' }, true],
+		[{ field: 'f', op: 'between', value: [1, ''] }, false],
+		[{ field: 'f', op: 'between', value: [1, 2] }, true],
+		[{ field: 'gone', op: 'is', value: 0 }, true],
+		[{ field: null, op: 'formula', value: ' ' }, false]
+	])('%o: %s', (condition, stored) => {
+		expect(hasValue(condition)).toBe(stored);
 	});
 });
 
