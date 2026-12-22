@@ -23,7 +23,6 @@ export type Source = {
 	id: RegExp;
 	search(q: string, query: Query): Promise<Searched>;
 	items(ids: string[], language: Locale): Promise<[string, Item][]>;
-	/** The credits owed for showing these ids. */
 	credits(ids: string[]): string[];
 };
 
@@ -78,7 +77,6 @@ export function str(value: unknown): string {
 	return typeof value === 'string' ? value.trim() : '';
 }
 
-/** The values that are there, as text. */
 export function valuesOf(entries: Record<string, unknown>): Record<string, string> {
 	const out: Record<string, string> = {};
 	for (const [key, value] of Object.entries(entries)) {

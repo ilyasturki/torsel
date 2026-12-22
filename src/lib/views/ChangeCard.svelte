@@ -92,8 +92,9 @@
 			return value.sort.map((key) => words.sorted(key.field, key.ascending)).join(', ');
 		if ('conditions' in value) return value.conditions.map(phraseText).join(', ');
 		if ('lookup' in value) {
-			const provider = lookupWords.providers[value.lookup];
-			return value.fields.length === 0 ? provider : `${provider} → ${value.fields.join(', ')}`;
+			const name = lookupWords.providers[value.lookup];
+			const source = value.near === null ? name : `${name} (${value.near})`;
+			return value.fields.length === 0 ? source : `${source} → ${value.fields.join(', ')}`;
 		}
 		if ('totals' in value)
 			return value.totals

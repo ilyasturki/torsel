@@ -51,6 +51,16 @@ describe('places', () => {
 		expect(urls()[1].host).toBe('nominatim.openstreetmap.org');
 	});
 
+	it('lists a place once when the provider repeats it', async () => {
+		const feature = {
+			properties: { osm_type: 'N', osm_id: 1, name: 'Hotel' },
+			geometry: { coordinates: [2, 48] }
+		};
+		fetched.mockImplementation(answers({ features: [feature, feature] }));
+
+		expect((await suggest('places', 'Hotel')).items.map((one) => one.id)).toEqual(['N1']);
+	});
+
 	it('names the cuisine in the language of the person', async () => {
 		const held = await inLocale('fr', () => details('places', ['N2386622236']));
 
@@ -73,6 +83,13 @@ describe('places', () => {
 });
 
 describe('foods', () => {
+	it('keeps the generic food when the product read fails', async () => {
+		fetched.mockImplementation(answers({}, 500));
+
+		const held = await details('foods', ['o3017620422003', 'c13005']);
+		expect([...held.keys()]).toEqual(['c13005']);
+	});
+
 	it('puts the generic food before the packaged ones, per 100 g', async () => {
 		const { items, attribution } = await inLocale('fr', () => suggest('foods', 'banane'));
 

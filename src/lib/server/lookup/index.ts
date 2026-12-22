@@ -87,7 +87,6 @@ export async function suggest(
 	return { items: found, attribution: ids.length === 0 ? [] : source.credits(ids) };
 }
 
-/** What these suggestions hold, in one call to the provider for those not at hand. */
 export async function details(provider: LookupProvider, ids: string[]): Promise<Map<string, Item>> {
 	const source = SOURCES[provider];
 	const language = locale();

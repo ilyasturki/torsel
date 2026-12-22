@@ -132,8 +132,12 @@ export const foods: Source = {
 				const food = foodByCode(Number(id.slice(1)), language);
 				if (food !== undefined) out.push([id, generic(food).item]);
 			} else {
-				const one = await byBarcode(id.slice(1), language);
-				if (one !== null) out.push([id, one.item]);
+				try {
+					const one = await byBarcode(id.slice(1), language);
+					if (one !== null) out.push([id, one.item]);
+				} catch (error) {
+					console.warn('lookup foods:', error instanceof Error ? error.message : error);
+				}
 			}
 		}
 		return out;

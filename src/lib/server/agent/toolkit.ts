@@ -481,7 +481,7 @@ const LOOKUP_SET = z
 	})
 	.nullable()
 	.describe(
-		`for a text field holding a name: suggest real things as it is typed, the pick filling other fields. Outputs by provider, food values per 100 g: ${OUTPUTS}. null turns it off`
+		`for a text field holding a name: suggest real things as it is typed, the pick filling other fields. Outputs by provider, food values per 100 g: ${OUTPUTS}. It replaces the whole setting, so give near and fields again to keep them. null turns it off`
 	);
 
 type LookupInput = {
@@ -500,7 +500,6 @@ function nearOf(near: string | undefined): string | null {
 
 const LOOKED_UP = 5;
 
-/** Values as a row takes them: numbers as numbers, several choices as a list. */
 function typed(
 	provider: LookupProvider,
 	values: Record<string, string>

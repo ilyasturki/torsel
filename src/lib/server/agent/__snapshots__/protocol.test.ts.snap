@@ -1395,7 +1395,7 @@ exports[`lists the same tools in every era 1`] = `
               "type": "null",
             },
           ],
-          "description": "for a text field holding a name: suggest real things as it is typed, the pick filling other fields. Outputs by provider, food values per 100 g: places: address, city, cuisine, website; foods: kcal, protein, serving, brand, barcode; books: author, year, pages, isbn; films: year, director, genres, minutes. null turns it off",
+          "description": "for a text field holding a name: suggest real things as it is typed, the pick filling other fields. Outputs by provider, food values per 100 g: places: address, city, cuisine, website; foods: kcal, protein, serving, brand, barcode; books: author, year, pages, isbn; films: year, director, genres, minutes. It replaces the whole setting, so give near and fields again to keep them. null turns it off",
         },
         "max": {
           "description": "rating: the highest score, 5 when left out",
@@ -1658,7 +1658,7 @@ exports[`lists the same tools in every era 1`] = `
               "type": "null",
             },
           ],
-          "description": "for a text field holding a name: suggest real things as it is typed, the pick filling other fields. Outputs by provider, food values per 100 g: places: address, city, cuisine, website; foods: kcal, protein, serving, brand, barcode; books: author, year, pages, isbn; films: year, director, genres, minutes. null turns it off",
+          "description": "for a text field holding a name: suggest real things as it is typed, the pick filling other fields. Outputs by provider, food values per 100 g: places: address, city, cuisine, website; foods: kcal, protein, serving, brand, barcode; books: author, year, pages, isbn; films: year, director, genres, minutes. It replaces the whole setting, so give near and fields again to keep them. null turns it off",
         },
         "max": {
           "description": "rating: the highest score, 5 when left out",

@@ -73,12 +73,15 @@ export const places: Source = {
 			})
 		);
 		const found = [];
+		// Photon repeats an object that carries two of the tags asked for.
+		const seen = new Set<string>();
 		for (const feature of list(record(answer).features)) {
 			const properties = record(record(feature).properties);
 			const [x, y] = list(record(record(feature).geometry).coordinates);
 			const id = `${str(properties.osm_type)}${String(properties.osm_id)}`;
 			const title = str(properties.name);
-			if (!places.id.test(id) || title === '') continue;
+			if (!places.id.test(id) || title === '' || seen.has(id)) continue;
+			seen.add(id);
 			found.push({
 				id,
 				title,

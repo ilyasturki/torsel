@@ -113,9 +113,10 @@ const TOOLS_SENT: Anthropic.Beta.BetaToolUnion[] = [
 export class AssistantUnavailable extends Error {}
 
 function suggestsLine(ws: Workspace, { provider, near, map }: LookupSpec): string {
-	const into = Object.entries(map).map(
-		([output, id]) => `${output} into "${ws.field(id)?.name ?? id}"`
-	);
+	const into = Object.entries(map).flatMap(([output, id]) => {
+		const target = ws.field(id);
+		return target === undefined ? [] : [`${output} into "${target.name}"`];
+	});
 	const where = near === null ? '' : ` near ${near}`;
 	return [`suggests from ${provider}${where}`, ...into].join(', ');
 }

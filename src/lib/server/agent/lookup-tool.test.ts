@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Hlc } from '../../core/clock.ts';
+import { diffOf } from '../../core/diff.ts';
 import { Workspace } from '../../core/workspace.ts';
 import { resetLookups } from '../lookup/index.ts';
 import { recorded } from '../lookup/recorded.ts';
@@ -97,6 +98,33 @@ describe('the lookup setting', () => {
 		const copy = ws.tables(ws.bases()[0].id)[1];
 		const [name, address] = ws.fields(copy.id);
 		expect(name.lookup?.map.address).toBe(address.id);
+	});
+
+	it('shows a moved point on the change card, naming a field deleted since', async () => {
+		const { ws, call, at } = await restaurants();
+		await call('update_field', { ...at, field: 'Nom', lookup: SETTING });
+		const table = ws.tables(ws.bases()[0].id)[0];
+		const [name, address, cuisine] = ws.fields(table.id);
+		await call('delete', { base: 'City', id: address.id });
+		expect(ws.field(address.id)).toBeUndefined();
+
+		const spec = (near: string) => ({
+			provider: 'places',
+			near,
+			map: { address: address.id, cuisine: cuisine.id }
+		});
+		const change = { id: name.id, kind: 'field' as const, base: table.base, parent: table.id };
+		const diff = diffOf(ws, {
+			id: 'a',
+			turn: 1,
+			status: 'applied',
+			summary: '',
+			changes: [{ ...change, set: { lookup: spec('45.764,4.835') } }],
+			before: [{ ...change, set: { lookup: spec('48.853,2.338') } }]
+		});
+		const card = JSON.stringify(diff);
+		expect(card).toContain('"near":"48.853,2.338","fields":["Adresse","Cuisine"]');
+		expect(card).toContain('"near":"45.764,4.835","fields":["Adresse","Cuisine"]');
 	});
 
 	it.each([

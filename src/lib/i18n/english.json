@@ -103,7 +103,7 @@
 	"src/lib/server/agent/assistant.ts\tto \"{ws.table(field.target)?.name ?? field.target}\"",
 	"src/lib/server/agent/assistant.ts\tunknown tool: {use.name}",
 	"src/lib/server/agent/assistant.ts\twith a web search",
-	"src/lib/server/agent/assistant.ts\t{output} into \"{ws.field(id)?.name ?? id}\"",
+	"src/lib/server/agent/assistant.ts\t{output} into \"{target.name}\"",
 	"src/lib/server/agent/files.ts\tAttached file \"{file.name}\" (id {file.id}, {file.type || 'unknown type'}, {file.size} bytes).",
 	"src/lib/server/agent/files.ts\tunknown type",
 	"src/lib/server/agent/files.ts\t{body} rows, all shown.",

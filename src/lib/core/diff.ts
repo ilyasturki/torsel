@@ -36,7 +36,7 @@ export type Shown =
 			)[];
 	  }
 	| { totals: { field: string; total: Total }[] }
-	| { lookup: LookupProvider; fields: string[] };
+	| { lookup: LookupProvider; near: string | null; fields: string[] };
 
 /** A condition with its field named and its values as text; a formula's field is empty and its value the formula. */
 export type Phrase = { field: string; op: Op; value: string[] };
@@ -203,8 +203,8 @@ function structureLines(
 			const suggests = (value: Value | undefined): Shown => {
 				const spec = lookupOf(value);
 				if (spec === null) return { none: true };
-				const fields = Object.values(spec.map).map((id) => ws.field(id)?.name ?? id);
-				return { lookup: spec.provider, fields };
+				const fields = Object.values(spec.map).map(fieldName);
+				return { lookup: spec.provider, near: spec.near, fields };
 			};
 			lines.push({ label: key, before: suggests(prior), after: suggests(after) });
 		} else if (key === 'target') {
