@@ -131,6 +131,8 @@ it('lists the same tools in every era', async () => {
 	expect(lists[1]).toEqual(lists[0]);
 	expect(lists[2]).toEqual(lists[0]);
 	expect(lists[0]).toMatchSnapshot();
+	// Some model providers refuse a schema whose `type` is a list.
+	expect(JSON.stringify(lists[0])).not.toContain('"type":["');
 });
 
 it('marks each tool for what it does to the data', async () => {

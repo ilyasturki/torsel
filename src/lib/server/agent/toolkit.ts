@@ -916,8 +916,7 @@ const VIEW_CONFIG = z
 			.optional()
 			.describe('line chart: rolling average over N days; null for none'),
 		goal: z
-			.number()
-			.nullable()
+			.union([z.number(), z.null().describe('removes it')])
 			.optional()
 			.describe(
 				'chart: a target per x group (per day when dates are grouped by day), drawn as a line; null removes it'
