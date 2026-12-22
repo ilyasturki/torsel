@@ -15,6 +15,7 @@ describe('costOf', () => {
 		// 1000×0.1 + 500×0.5 + 2000×0.125 + 10000×0.01
 		expect(costOf('claude-haiku-5-5', usage)).toBe(700);
 		expect(costOf('claude-sonnet-5-5', usage)).toBe(13_000);
+		expect(costOf('claude-sonnet-5-6', usage)).toBe(13_000);
 	});
 
 	it('adds a cent per web search', () => {

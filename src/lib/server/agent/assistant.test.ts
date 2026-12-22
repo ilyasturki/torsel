@@ -159,11 +159,11 @@ describe('contextNote', () => {
 		expect(note).toContain("its dates and numbers in their screen's form");
 	});
 
-	it('asks for "Done." in the language of the message, not English', () => {
+	it('asks for the message’s language and for what the diff cannot say', () => {
 		const { ws } = movies();
-		expect(contextNote(ws, at({}), [], false)).toContain(
-			'reply "Done." in that language ("C\'est fait." in French)'
-		);
+		const note = contextNote(ws, at({}), [], false);
+		expect(note).toContain('Answer in the language of the message below');
+		expect(note).toContain('your one or two lines say what it cannot');
 	});
 
 	it('says a filled field searches the web, and fills new rows', () => {
