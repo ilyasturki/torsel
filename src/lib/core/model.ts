@@ -225,6 +225,13 @@ export type ChartConfig = {
 	rolling?: number | null;
 	// Per bucket: a daily goal on a chart grouped by day.
 	goal?: number;
+	// The grouping the goal was set for; absent on goals saved before it.
+	goalBy?: {
+		x: string | null;
+		bucket: 'day' | 'week' | 'month' | null;
+		agg: 'count' | 'sum' | 'avg' | 'max' | 'min';
+		y: string | null;
+	};
 };
 
 export type ViewConfig = FilterConfig & GridConfig & EntryConfig & ListConfig & ChartConfig;

@@ -76,6 +76,7 @@ const en = {
 	chartName: (value: string, x: string) => `${value} per ${x}`,
 	perWeek: 'per week',
 	perMonth: 'per month',
+	weekOf: (day: string) => `Week of ${day}`,
 	perField: (x: string) => `per ${x.toLowerCase()}`,
 	byField: (x: string) => `by ${x.toLowerCase()}`,
 	rolling: (days: number) => `${days}-day rolling average`,
@@ -210,6 +211,7 @@ const fr: typeof en = {
 	chartName: (value, x) => `${value} par ${x}`,
 	perWeek: 'par semaine',
 	perMonth: 'par mois',
+	weekOf: (day) => `Semaine du ${day}`,
 	perField: (x) => `par ${x.toLowerCase()}`,
 	byField: (x) => `par ${x.toLowerCase()}`,
 	rolling: (days) =>

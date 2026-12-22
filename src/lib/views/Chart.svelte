@@ -13,9 +13,10 @@
 	} from '#lib/client/format.ts';
 	import { shell } from '#lib/client/shell.svelte.ts';
 	import { applyWithUndo } from '#lib/client/toast.svelte.ts';
-	import { chartSetup, updateRecord } from '#lib/core/actions.ts';
+	import { chartPatch, chartSetup, updateRecord } from '#lib/core/actions.ts';
 	import type { Aggregate } from '#lib/core/chart.ts';
 	import {
+		axisSpan,
 		axisTicks,
 		bucketAt,
 		bucketIndex,
@@ -23,6 +24,7 @@
 		figure,
 		PERIODS,
 		periodPoints,
+		rhythm,
 		totalled
 	} from '#lib/core/chart.ts';
 	import type { ChartConfig, Value, ViewDef } from '#lib/core/model.ts';
@@ -35,9 +37,10 @@
 	import Dialog from '#lib/ui/Dialog.svelte';
 	import { strongColor } from '#lib/ui/colors.ts';
 	import Empty from '#lib/ui/Empty.svelte';
+	import Icon from '#lib/ui/Icon.svelte';
 	import { wide } from '#lib/ui/media.svelte.ts';
 	import Segmented from '#lib/ui/Segmented.svelte';
-	import { focus, menuItem } from '#lib/ui/styles.ts';
+	import { focus, menuItem, token } from '#lib/ui/styles.ts';
 
 	import ChartNumber from './ChartNumber.svelte';
 	import ChartToken from './ChartToken.svelte';
@@ -64,6 +67,8 @@
 	let listed = $state<{ x: string; ids: string[] }>({ x: '', ids: [] });
 	let rowOpen = $state(false);
 	let rowId = $state<string | null>(null);
+	// A phone folds the settings into one line.
+	let unfolded = $state(false);
 	const W = $derived(Math.max(280, Math.round(width)));
 	const H = $derived(W < 520 ? 220 : 280);
 	const DOTS = 40;
@@ -92,7 +97,8 @@
 	function setChart(patch: ChartConfig): void {
 		const current = app.ws.view(view.id);
 		if (current === undefined) return;
-		const next = JSON.parse(JSON.stringify({ ...current.config, ...patch })) as Value;
+		const merged = chartPatch(fields, current.config, patch, app.ws.rows(tableId));
+		const next = JSON.parse(JSON.stringify(merged)) as Value;
 		applyWithUndo(
 			updateRecord(app.ws, view.id, { config: next }),
 			words.viewChanged(viewName(current))
@@ -121,6 +127,7 @@
 		void view.id;
 		untrack(() => {
 			months = null;
+			unfolded = false;
 			unpin();
 		});
 	});
@@ -136,8 +143,8 @@
 	/** Spanning more than a month, so a shorter period shows less. */
 	const long = $derived.by(() => {
 		if (!byDate || still) return false;
-		const xs = (all?.points ?? []).map((point) => point.x).sort();
-		if (xs.length === 0) return false;
+		if ((all?.points.length ?? 0) === 0) return false;
+		const xs = [...(all?.points ?? []).map((point) => point.x), todayIso()].sort();
 		const day = (x: string): number => bucketIndex(x.length === 7 ? `${x}-01` : x, 'day');
 		return day(xs.at(-1) ?? xs[0]) - day(xs[0]) > 31;
 	});
@@ -171,6 +178,8 @@
 
 	const xs = $derived([...new Set((data?.points ?? []).map((point) => point.x))]);
 
+	const latest = $derived(all === null ? null : figure(all, config, byDate, todayIso()));
+
 	const series = $derived(
 		(data?.series ?? []).map((name, index) => ({
 			name,
@@ -193,6 +202,7 @@
 		const values =
 			config.kind === 'bar' ? [...stacked.values()] : (data?.points ?? []).map((point) => point.y);
 		if (config.goal !== undefined) values.push(config.goal);
+		if (values.length <= 1 && xs.length === 0 && latest !== null) values.push(latest.y);
 		const high = Math.max(0, ...values);
 		const low = config.kind === 'line' ? Math.min(...values) : 0;
 		return axisTicks(Number.isFinite(low) ? low : 0, high, H < 260 ? 3 : 4);
@@ -200,12 +210,27 @@
 	const yMin = $derived(scale[0]);
 	const yMax = $derived(scale.at(-1) ?? 1);
 
+	const at = (x: string, index: number): number =>
+		byDate ? bucketIndex(x, config.bucket ?? 'day') : index;
 	// Dates stand where their time falls, so a day with nothing leaves its room.
-	const units = $derived(
-		xs.map((x, index) => (byDate ? bucketIndex(x, config.bucket ?? 'day') : index))
+	const units = $derived(xs.map(at));
+	/** The first and last unit of the axis: a date one runs up to today, over the period chosen. */
+	const domain = $derived.by((): [number, number] => {
+		if (byDate && !still && all !== null) {
+			return axisSpan(all.points, long ? months : null, config.bucket, todayIso());
+		}
+		return units.length === 0 ? [0, 0] : [Math.min(...units), Math.max(...units)];
+	});
+	const first = $derived(domain[0]);
+	const slots = $derived(domain[1] - domain[0] + 1);
+	/** The widest step drawn as continuous. */
+	const hole = $derived(
+		byDate
+			? rhythm(
+					[...new Set((all?.points ?? []).map((point) => at(point.x, 0)))].sort((a, b) => a - b)
+				)
+			: 1
 	);
-	const first = $derived(Math.min(...units));
-	const slots = $derived(xs.length === 0 ? 1 : Math.max(...units) - first + 1);
 
 	const inner = $derived(W - PAD.left - PAD.right);
 	const band = $derived(inner / slots);
@@ -255,14 +280,14 @@
 					return { unit: units[index], x: xPos(index), y: yPos(point.y) };
 				});
 			const alone = (at: number): boolean =>
-				(at === 0 || points[at].unit - points[at - 1].unit > 1) &&
-				(at === points.length - 1 || points[at + 1].unit - points[at].unit > 1);
+				(at === 0 || points[at].unit - points[at - 1].unit > hole) &&
+				(at === points.length - 1 || points[at + 1].unit - points[at].unit > hole);
 			return {
 				...item,
 				steps: points.slice(1).map((to, at) => ({
 					from: points[at],
 					to,
-					gap: to.unit - points[at].unit > 1
+					gap: to.unit - points[at].unit > hole
 				})),
 				dots: points.length <= DOTS ? points : points.filter((_, at) => alone(at))
 			};
@@ -276,6 +301,10 @@
 		if (xField?.type === 'check') return x === '1' ? words.yes : words.no;
 		return x === '' ? words.noValue : x;
 	}
+
+	/** A week's Monday alone would read as a day. */
+	const named = (x: string): string =>
+		byDate && config.bucket === 'week' ? words.weekOf(label(x)) : label(x);
 
 	const per = $derived(
 		!fixed
@@ -292,14 +321,17 @@
 	);
 	const valueName = $derived(data === null ? '' : words.chartValue[data.agg](data.yName));
 
-	/** Each tick is where it stands and what it says. */
+	/** Each tick is where it stands and what it says, every so many units, dates counted back from the last. */
 	const xTicks = $derived.by(() => {
-		if (xs.length === 0) return [];
-		const room = Math.max(2, Math.floor(inner / (byDate ? 96 : 72)));
-		const count = Math.min(room, slots);
-		const step = count === 1 ? 0 : (slots - 1) / (count - 1);
-		const at = [...new Set(Array.from({ length: count }, (_, n) => Math.round(n * step)))];
-		return at.map((offset) => ({
+		if (all === null || (!byDate && xs.length === 0)) return [];
+		const pitch = config.kind === 'bar' ? band : inner / Math.max(1, slots - 1);
+		const every = Math.max(1, Math.ceil((byDate ? 96 : 72) / pitch));
+		const from = byDate ? (slots - 1) % every : 0;
+		const offsets = Array.from(
+			{ length: Math.floor((slots - 1 - from) / every) + 1 },
+			(_, n) => from + n * every
+		);
+		return offsets.map((offset) => ({
 			x: unitPos(first + offset),
 			text: label(byDate ? bucketAt(first + offset, config.bucket) : xs[offset]),
 			anchor:
@@ -313,15 +345,14 @@
 		}));
 	});
 
-	const latest = $derived(data === null ? null : figure(data, config, byDate, todayIso()));
-
 	const gap = $derived(
-		config.goal === undefined || latest === null ? null : config.goal - latest.y
+		// A goal is for one bar: a total over categories has nothing left of it.
+		config.goal === undefined || latest === null || !byDate ? null : config.goal - latest.y
 	);
 
 	const delta = $derived.by(() => {
 		void app.version;
-		if (data === null || all === null || latest === null || !byDate || latest.x === '') return null;
+		if (all === null || latest === null || !byDate || latest.x === '') return null;
 		const found = change(all, config, latest, todayIso(), (from, to) =>
 			app.chartSpan(tableId, config, from, to)
 		);
@@ -386,6 +417,13 @@
 		listOpen = true;
 	}
 
+	function setRowOpen(open: boolean): void {
+		rowOpen = open;
+		if (open) return;
+		listed = { ...listed, ids: listed.ids.filter((id) => app.ws.live(id) !== undefined) };
+		listOpen = listed.ids.length > 0;
+	}
+
 	function openRow(id: string): void {
 		listOpen = false;
 		rowId = id;
@@ -393,7 +431,19 @@
 	}
 
 	function rowName(id: string): string {
-		return app.ws.rowTitle(id) || words.untitled;
+		const data = app.ws.live(id)?.data ?? {};
+		const primary = app.ws.primaryField(tableId);
+		const value = primary === undefined ? null : (data[primary.id] ?? null);
+		const title =
+			primary === undefined || value === null
+				? ''
+				: primary.type === 'link'
+					? app.ws.rowTitle(id)
+					: formatValue(primary, value);
+		if (title !== '') return title;
+		const dated = byDate ? xField : fields.find((field) => isDated(field.type));
+		const day = dated === undefined ? null : (data[dated.id] ?? null);
+		return dated === undefined || day === null ? words.untitled : formatValue(dated, day);
 	}
 
 	function rowAmount(id: string): string {
@@ -426,9 +476,8 @@
 		if (!box.contains(event.relatedTarget as Node | null)) unpin();
 	}
 
-	const tipLeft = $derived(
-		active === null ? 0 : Math.min(Math.max(xPos(active) / W, 0.12), 0.88) * 100
-	);
+	// Shifted by as much of its own width as the point is across, the bubble never leaves the chart.
+	const tipAt = $derived(active === null ? 0 : (xPos(active) / W) * 100);
 
 	const goalText = $derived(
 		config.goal === undefined ? words.addGoal : words.goalOf(amount(config.goal))
@@ -440,6 +489,17 @@
 				? formatNumber(config.goal, { edit: true, grouping: false })
 				: editText(yField, config.goal)
 	);
+	const summary = $derived.by(() => {
+		const parts: Record<string, string> = {
+			agg: words.aggregates[config.agg ?? 'count'],
+			y: yField?.name ?? words.pickField,
+			x: xField?.name ?? words.pickField,
+			bucketToken: bucket?.label.toLocaleLowerCase() ?? ''
+		};
+		return words
+			.chartLine(config.agg !== 'count', byDate, yField?.name ?? '')
+			.replace(/<(\w+)>\.<\/\1>/gu, (_, tag: string) => parts[tag]);
+	});
 	function readGoal(raw: string): number | null {
 		const value = yField === undefined ? readNumber(raw) : readValue(yField, raw);
 		return typeof value === 'number' ? value : null;
@@ -450,7 +510,22 @@
 	{#if fixed}
 		{#if data !== null}<span class="font-medium text-ink-3">{valueName}</span>{/if}
 	{:else}
-		<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+		<button
+			type="button"
+			class="{token} justify-between gap-2 sm:hidden"
+			aria-expanded={unfolded}
+			aria-controls="chart-settings"
+			onclick={() => (unfolded = !unfolded)}
+		>
+			<span class="min-w-0 truncate">{summary}</span>
+			<Icon name={unfolded ? 'chevron-up' : 'chevron-down'} />
+		</button>
+		<div
+			id="chart-settings"
+			class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 {unfolded
+				? 'max-sm:mt-1'
+				: 'max-sm:hidden'}"
+		>
 			<p class="flex flex-wrap items-center gap-1 text-ink-3" data-testid="chart-line">
 				<Rich text={words.chartLine(config.agg !== 'count', byDate, yField?.name ?? '')}>
 					{#snippet agg(_: string)}
@@ -557,6 +632,9 @@
 						{gap >= 0 ? words.left(amount(gap)) : words.over(amount(-gap))}
 					</span>
 				{/if}
+				{#if app.readOnly && config.goal !== undefined}
+					<span class="text-lg text-ink-3">{goalText}</span>
+				{/if}
 				{#if !fixed}
 					<ChartNumber
 						label={words.goal}
@@ -573,9 +651,9 @@
 			{[
 				latest === null || latest.x === ''
 					? ''
-					: latest.x === bucketAt(bucketIndex(todayIso(), 'day'), 'day')
+					: latest.x === todayIso() && config.bucket !== 'week'
 						? words.today
-						: label(latest.x),
+						: named(latest.x),
 				per,
 				config.rolling && config.kind === 'line' ? words.rolling(config.rolling) : ''
 			]
@@ -602,7 +680,7 @@
 				/>
 			</div>
 		{/if}
-		{#if xs.length === 0}
+		{#if all === null || all.points.length === 0}
 			<Empty text={words.noData}>
 				{#if adds}
 					<Button variant="primary" onclick={() => (shell.newRow = true)}>{words.addARow}</Button>
@@ -734,13 +812,13 @@
 
 				{#if readout !== null}
 					<div
-						class="absolute top-0 z-10 flex min-w-32 -translate-x-1/2 flex-col gap-1 rounded-panel bg-float px-3 py-2 whitespace-nowrap shadow-float {pinned
+						class="absolute top-0 z-10 flex w-max max-w-full min-w-32 flex-col gap-1 rounded-panel bg-float px-3 py-2 whitespace-nowrap shadow-float {pinned
 							? ''
 							: 'pointer-events-none'}"
-						style="left: {tipLeft}%"
+						style="left: {tipAt}%; translate: -{tipAt}%"
 						data-testid="chart-readout"
 					>
-						<span class="text-sm text-ink-3">{label(readout.x)}</span>
+						<span class="text-sm text-ink-3">{named(readout.x)}</span>
 						{#each readout.rows as row (row.name)}
 							<span class="flex items-center gap-2 tabular-nums">
 								{#if series.length > 1}
@@ -782,7 +860,7 @@
 
 <Dialog
 	bind:open={listOpen}
-	title={listed.x === '' && !byDate ? words.noValue : label(listed.x)}
+	title={listed.x === '' && !byDate ? words.noValue : named(listed.x)}
 	readFirst
 >
 	<ul class="flex flex-col">
@@ -797,5 +875,5 @@
 	</ul>
 </Dialog>
 {#if rowOpen}
-	<RowSheet bind:open={rowOpen} {tableId} {rowId} order={listed.ids} />
+	<RowSheet bind:open={() => rowOpen, setRowOpen} {tableId} {rowId} order={listed.ids} />
 {/if}

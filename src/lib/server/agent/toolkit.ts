@@ -21,10 +21,12 @@ import { PATH, hasPath, lockedKeys } from '../../core/access.ts';
 import type { FieldSpec } from '../../core/actions.ts';
 import {
 	addField,
+	chartPatch,
+	chartSetup,
 	createBase,
 	createTable,
-	defaultViews,
 	createView,
+	defaultViews,
 	deleteRecords,
 	homeBase,
 	insertRows,
@@ -1439,7 +1441,11 @@ export function describeView(ws: Workspace, view: ViewDef): z.infer<typeof VIEW_
 	if (config.bucket !== undefined) out.bucket = config.bucket;
 	if (config.agg !== undefined) out.agg = config.agg;
 	if (typeof config.rolling === 'number') out.rolling = config.rolling;
-	if (typeof config.goal === 'number') out.goal = config.goal;
+	// A goal set for another grouping is not on the chart.
+	if (view.type === 'chart') {
+		const { goal } = chartSetup(ws.fields(view.table), config, ws.rows(view.table));
+		if (goal !== undefined) out.goal = goal;
+	}
 
 	return { id: view.id, name: view.name, type: view.type, config: out };
 }
@@ -1993,7 +1999,19 @@ const ALL: Tool[] = [
 				config.fields = [...new Set([...config.fields, ...handFilled(ctx.ws, table.id)])];
 			}
 			await validateConditions(ctx.ws, table.id, config);
-			const made = createView(ctx.ws, table.id, { name, type: input.type, config });
+			const made = createView(ctx.ws, table.id, {
+				name,
+				type: input.type,
+				config:
+					input.type === 'chart' && config.goal !== undefined
+						? chartPatch(
+								ctx.ws.fields(table.id),
+								config,
+								{ goal: config.goal },
+								ctx.ws.rows(table.id)
+							)
+						: config
+			});
 			ctx.commit({
 				summary: words.newView(name, table.name),
 				changes: made.changes
@@ -2200,7 +2218,11 @@ const ALL: Tool[] = [
 			if (input.config !== undefined) {
 				const config = viewConfig(ctx.ws, table.id, input.config);
 				await validateConditions(ctx.ws, table.id, config);
-				set.config = { ...view.config, ...config } as Value;
+				const next =
+					view.type === 'chart'
+						? chartPatch(ctx.ws.fields(table.id), view.config, config, ctx.ws.rows(table.id))
+						: { ...view.config, ...config };
+				set.config = next as Value;
 			}
 			ctx.commit({
 				summary: words.changeView(view.name, table.name),

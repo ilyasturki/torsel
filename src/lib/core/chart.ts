@@ -150,7 +150,42 @@ function bucketDays(index: number, bucket: Bucket): [number, number] {
 
 export const PERIODS = [1, 3, 12] as const;
 
-/** `months` null keeps everything. The window ends today, or at later data. */
+/** A step this many times the usual one is a hole in the data, not its rhythm. */
+const HOLE = 3;
+
+/** The widest step between two x that still keeps the rhythm of `units`, ascending. */
+export function rhythm(units: number[]): number {
+	const steps = units
+		.slice(1)
+		.map((unit, at) => unit - units[at])
+		.filter((step) => step > 0)
+		.sort((a, b) => a - b);
+	return HOLE * (steps[Math.floor((steps.length - 1) / 2)] ?? 1);
+}
+
+/** The date buckets that hold a point, ascending. */
+function units(points: ChartPoint[], bucket: Bucket): number[] {
+	return [...new Set(points.map((point) => bucketIndex(point.x, bucket)))].sort((a, b) => a - b);
+}
+
+/** Nothing for longer than the table's rhythm: its latest data is no longer news of today. */
+export function stale(points: ChartPoint[], bucket: Bucket, today: string): boolean {
+	const held = units(points, bucket);
+	const last = held.at(-1);
+	return last !== undefined && bucketIndex(today, bucket) - last > rhythm(held);
+}
+
+/** The first day `months` back from today, or from later data. */
+function periodStart(points: ChartPoint[], months: number, bucket: Bucket, today: string): number {
+	const last = units(points, bucket).at(-1);
+	const lastDay = last === undefined ? 0 : bucketDays(last, bucket)[0];
+	const end = new Date(Math.max(dayNumber(today), lastDay) * DAY_MS);
+	const month = end.getUTCMonth() - months;
+	const length = new Date(Date.UTC(end.getUTCFullYear(), month + 1, 0)).getUTCDate();
+	return Date.UTC(end.getUTCFullYear(), month, Math.min(end.getUTCDate(), length)) / DAY_MS + 1;
+}
+
+/** `months` null keeps everything. */
 export function periodPoints(
 	points: ChartPoint[],
 	months: number | null,
@@ -158,17 +193,27 @@ export function periodPoints(
 	today: string
 ): ChartPoint[] {
 	if (months === null) return points;
-	const last = points.reduce((late, point) => (point.x > late ? point.x : late), '');
-	const lastDay = last === '' ? 0 : bucketDays(bucketIndex(last, bucket), bucket)[0];
-	const end = new Date(Math.max(dayNumber(today), lastDay) * DAY_MS);
-	const month = end.getUTCMonth() - months;
-	const length = new Date(Date.UTC(end.getUTCFullYear(), month + 1, 0)).getUTCDate();
-	const from =
-		Date.UTC(end.getUTCFullYear(), month, Math.min(end.getUTCDate(), length)) / DAY_MS + 1;
+	const from = periodStart(points, months, bucket, today);
 	return points.filter((point) => bucketDays(bucketIndex(point.x, bucket), bucket)[1] >= from);
 }
 
-/** A total read against a goal is this period's, zero while nothing is logged in it. */
+/** The first and last bucket of a date axis: the period chosen, else all the data, up to today. */
+export function axisSpan(
+	points: ChartPoint[],
+	months: number | null,
+	bucket: Bucket,
+	today: string
+): [number, number] {
+	const held = units(points, bucket);
+	const now = bucketIndex(today, bucket);
+	const first =
+		months === null
+			? (held[0] ?? now)
+			: bucketIndex(isoDay(periodStart(points, months, bucket, today)), bucket);
+	return [first, Math.max(now, held.at(-1) ?? now)];
+}
+
+/** A total read against a goal is this period's, zero while nothing is logged in it, unless the data is old. */
 export function figure(
 	data: ChartData,
 	config: ChartConfig,
@@ -177,7 +222,15 @@ export function figure(
 ): { x: string; y: number } | null {
 	const lead = headline(data, config, byDate);
 	const flow = config.agg === 'sum' || config.agg === 'count';
-	if (lead === null || config.goal === undefined || !byDate || !flow) return lead;
+	if (
+		lead === null ||
+		config.goal === undefined ||
+		!byDate ||
+		!flow ||
+		stale(data.points, config.bucket, today)
+	) {
+		return lead;
+	}
 	const x = bucketAt(bucketIndex(today, config.bucket), config.bucket);
 	const y = data.points
 		.filter((point) => point.x === x)
@@ -220,6 +273,8 @@ export function change(
 
 	const [first, last] = bucketDays(index, bucket);
 	const end = current ? Math.min(dayNumber(today), last) : last;
+	// A total of one unfinished day is not read against a whole one.
+	if (flow && current && end === first) return null;
 	const partial = end < last;
 	const [from, until] = bucketDays(index - 1, bucket);
 	const to = partial ? Math.min(from + (end - first), until) : until;
@@ -227,6 +282,25 @@ export function change(
 	if (before === null) return null;
 	const day = bucket === 'day' ? isoDay(from) : null;
 	return { delta: lead.y - before, day, bucket, current, partial };
+}
+
+/** The ranges `change` reads on each of `days`, for a page that cannot ask for them later. */
+export function changeRanges(
+	data: ChartData,
+	config: ChartConfig,
+	byDate: boolean,
+	days: string[]
+): [string, string][] {
+	const ranges = new Map<string, [string, string]>();
+	for (const today of byDate ? days : []) {
+		const lead = figure(data, config, byDate, today);
+		if (lead === null || lead.x === '') continue;
+		change(data, config, lead, today, (from, to) => {
+			ranges.set(`${from} ${to}`, [from, to]);
+			return null;
+		});
+	}
+	return [...ranges.values()];
 }
 
 /** The calculation over the rows dated between two days, null without any. */

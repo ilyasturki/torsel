@@ -1,8 +1,19 @@
 import { describe, expect, it } from 'vitest';
 
-import { chartSetup } from './actions.ts';
+import { chartPatch, chartSetup } from './actions.ts';
 import type { ChartData } from './chart.ts';
-import { axisTicks, bucketAt, bucketIndex, change, figure, periodPoints } from './chart.ts';
+import {
+	axisSpan,
+	axisTicks,
+	bucketAt,
+	bucketIndex,
+	change,
+	changeRanges,
+	figure,
+	periodPoints,
+	rhythm,
+	stale
+} from './chart.ts';
 import type { FieldDef, FieldType, Rec, Value } from './model.ts';
 
 describe('axis ticks', () => {
@@ -87,6 +98,45 @@ describe('the first guess of a chart', () => {
 		expect(chartSetup([field('title', 'text'), field('n', 'number')], {}, []).x).toBeNull();
 	});
 
+	it('gives a saved axis of another kind way to the date, and keeps it when there is no other', () => {
+		const amount = field('amount', 'currency');
+		const fields = [field('paid', 'date'), amount];
+		const rows = ['01', '03'].map((day) => row({ paid: `2026-11-${day}` }));
+		expect(chartSetup(fields, { x: 'amount' }, rows)).toMatchObject({
+			x: 'paid',
+			agg: 'sum',
+			y: 'amount'
+		});
+		expect(chartSetup([amount], { x: 'amount' }, []).x).toBe('amount');
+	});
+
+	it('keeps the calculation and its field on another axis', () => {
+		const fields = [field('paid', 'date'), field('kind', 'choice'), field('amount', 'currency')];
+		const rows = ['01', '03'].map((day) => row({ paid: `2026-11-${day}` }));
+		const next = chartPatch(fields, {}, { x: 'kind' }, rows);
+		expect(chartSetup(fields, next, rows)).toMatchObject({ x: 'kind', agg: 'sum', y: 'amount' });
+	});
+
+	it('shows a goal only in the grouping it was set for', () => {
+		const fields = [field('day', 'date'), field('kind', 'choice'), field('kcal', 'number')];
+		const rows = ['01', '01', '02', '02', '02'].map((day, at) =>
+			row({ day: `2026-11-${day}`, at })
+		);
+		const goal = chartPatch(fields, {}, { goal: 2200 }, rows);
+		const goalOn = (config: typeof goal) => chartSetup(fields, config, rows).goal;
+		expect(goalOn(goal)).toBe(2200);
+		for (const patch of [{ bucket: 'week' }, { agg: 'avg' }, { x: 'kind' }] as const) {
+			const other = chartPatch(fields, goal, patch, rows);
+			expect(goalOn(other)).toBeUndefined();
+			const back = chartPatch(fields, other, { bucket: 'day', agg: 'sum', x: 'day' }, rows);
+			expect(goalOn(back)).toBe(2200);
+		}
+		// A goal saved before it kept its grouping takes the one on screen at the first change.
+		expect(goalOn({ goal: 90 })).toBe(90);
+		expect(goalOn(chartPatch(fields, { goal: 90 }, { bucket: 'month' }, rows))).toBeUndefined();
+		expect(chartPatch(fields, goal, { goal: undefined }, rows).goalBy).toBeUndefined();
+	});
+
 	it('counts by a choice when the table has no date', () => {
 		const fields = [field('title', 'text'), field('status', 'choice')];
 		expect(chartSetup(fields, {}, [])).toMatchObject({ x: 'status', agg: 'count' });
@@ -125,6 +175,32 @@ describe('time on the axis', () => {
 	});
 });
 
+describe('a hole in the data', () => {
+	it('is several times the usual step, not every other day', () => {
+		expect(rhythm([0, 2, 4, 6, 20])).toBe(6);
+		expect(rhythm([0, 1, 2, 3])).toBe(3);
+		expect(rhythm([7])).toBe(3);
+	});
+
+	it('makes the latest data old', () => {
+		const weighed = data([
+			['2026-08-24', 1],
+			['2026-08-26', 1],
+			['2026-08-28', 1]
+		]).points;
+		expect(stale(weighed, 'day', '2026-09-01')).toBe(false);
+		expect(stale(weighed, 'day', '2026-12-22')).toBe(true);
+	});
+
+	it('leaves the axis on the chosen period, up to today', () => {
+		const points = data([['2026-08-28', 1]]).points;
+		const days = (months: number | null) =>
+			axisSpan(points, months, 'day', '2026-12-22').map((unit) => bucketAt(unit, 'day'));
+		expect(days(1)).toEqual(['2026-11-23', '2026-12-22']);
+		expect(days(null)).toEqual(['2026-08-28', '2026-12-22']);
+	});
+});
+
 describe('a figure against a goal and the period before', () => {
 	const sum = { agg: 'sum', bucket: 'day', kind: 'bar', goal: 2200 } as const;
 
@@ -133,6 +209,32 @@ describe('a figure against a goal and the period before', () => {
 		expect(figure(logged, sum, true, '2026-12-22')).toEqual({ x: '2026-12-22', y: 0 });
 		expect(figure(logged, { ...sum, goal: undefined }, true, '2026-12-22')?.y).toBe(1800);
 		expect(figure(logged, { ...sum, agg: 'avg' }, true, '2026-12-22')?.x).toBe('2026-12-20');
+	});
+
+	it('keeps an old figure and its date rather than a zero today', () => {
+		expect(figure(data([['2026-08-28', 1800]]), sum, true, '2026-12-22')).toEqual({
+			x: '2026-08-28',
+			y: 1800
+		});
+	});
+
+	it('does not compare an unfinished day or week of one day with a whole one', () => {
+		const asked = () => 2000;
+		const today = { x: '2026-12-22', y: 0 };
+		expect(change(data([['2026-12-21', 5]]), sum, today, '2026-12-22', asked)).toBeNull();
+		const week = { agg: 'sum', bucket: 'week', kind: 'bar' } as const;
+		const monday = { x: '2026-12-21', y: 5 };
+		expect(change(data([['2026-12-21', 5]]), week, monday, '2026-12-21', asked)).toBeNull();
+	});
+
+	it('lists the day ranges its change reads', () => {
+		const week = { agg: 'sum', bucket: 'week', kind: 'bar' } as const;
+		expect(
+			changeRanges(data([['2026-12-21', 5]]), week, true, ['2026-12-22', '2026-12-23'])
+		).toEqual([
+			['2026-12-14', '2026-12-15'],
+			['2026-12-14', '2026-12-16']
+		]);
 	});
 
 	it('compares a week in progress with the same days of the one before', () => {

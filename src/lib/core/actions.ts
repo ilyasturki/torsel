@@ -244,11 +244,16 @@ export function listLayout(fields: FieldDef[], config: ViewConfig): ListLayout {
 	};
 }
 
-function chartAxis(fields: FieldDef[], config: ViewConfig): string | null {
+const charted = (field: FieldDef): boolean => isDated(field.type) || field.type === 'choice';
+
+/** The view's own axis; one saved before only a date or a choice could be gives way to either. */
+function chartAxis(fields: FieldDef[], saved: string | null | undefined): string | null {
+	const own = fields.find((field) => field.id === saved);
+	if (own !== undefined && charted(own)) return own.id;
 	return (
-		config.x ??
 		fields.find((field) => isDated(field.type))?.id ??
 		fields.find((field) => field.type === 'choice')?.id ??
+		own?.id ??
 		null
 	);
 }
@@ -287,14 +292,64 @@ function chartGuess(fields: FieldDef[], rows: Rec[], x: string | null): ChartCon
 	return { kind: 'bar', agg: 'count', bucket };
 }
 
-/** The chart a view draws: its own settings over a guess read from the table's rows. */
+type Grouping = NonNullable<ChartConfig['goalBy']>;
+
+function groupingOf(fields: FieldDef[], setup: ChartConfig): Grouping {
+	const axis = fields.find((field) => field.id === setup.x);
+	const agg = setup.agg ?? 'count';
+	return {
+		x: setup.x ?? null,
+		bucket: isDated(axis?.type ?? 'text') ? (setup.bucket ?? 'day') : null,
+		agg,
+		y: agg === 'count' ? null : (setup.y ?? null)
+	};
+}
+
+const defined = (config: object): ChartConfig =>
+	Object.fromEntries(
+		Object.entries(config).filter(([, value]) => value !== undefined && value !== null)
+	);
+
+/** The chart a view draws: its own settings over a guess read from the table's rows, its goal only in the grouping it was set for. */
 export function chartSetup(fields: FieldDef[], config: ViewConfig, rows: Rec[] = []): ChartConfig {
-	const x = chartAxis(fields, config);
+	const { goal, goalBy, ...own } = config;
 	const set = Object.fromEntries(
-		Object.entries(config).filter(([, value]) => value !== undefined)
+		Object.entries(own).filter(([, value]) => value !== undefined)
 	) as ChartConfig;
-	const merged = { ...chartGuess(fields, rows, x), ...set };
-	return { ...merged, x, kind: merged.kind ?? 'bar', agg: merged.agg ?? 'count' };
+	const held = defined(goalBy ?? {});
+	const x = chartAxis(fields, set.x ?? held.x);
+	const merged = { ...chartGuess(fields, rows, x), ...held, ...set };
+	const setup = { ...merged, x, kind: merged.kind ?? 'bar', agg: merged.agg ?? 'count' };
+	const grouping = groupingOf(fields, setup);
+	const holds =
+		goalBy === undefined ||
+		(Object.keys(grouping) as (keyof Grouping)[]).every((key) => grouping[key] === goalBy[key]);
+	return goal !== undefined && holds ? { ...setup, goal } : setup;
+}
+
+/** A chart view's settings once `patch` is picked on it. */
+export function chartPatch(
+	fields: FieldDef[],
+	config: ViewConfig,
+	patch: ViewConfig,
+	rows: Rec[] = []
+): ViewConfig {
+	const before = chartSetup(fields, config, rows);
+	const next: ViewConfig = { ...config, ...patch };
+	// Another axis keeps the calculation, perhaps only guessed until now.
+	if (patch.x !== undefined) {
+		next.agg ??= before.agg;
+		next.y ??= before.y;
+	}
+	if ('goal' in patch) {
+		next.goalBy =
+			patch.goal === undefined
+				? undefined
+				: groupingOf(fields, chartSetup(fields, { ...next, goal: undefined }, rows));
+	} else if (config.goal !== undefined && config.goalBy === undefined) {
+		next.goalBy = groupingOf(fields, before);
+	}
+	return next;
 }
 
 export function createTable(
