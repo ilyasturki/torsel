@@ -69,6 +69,15 @@
 		}
 	}
 
+	// The installed app's own version: the bundle's doesn't move with a release.
+	let version = $state(import.meta.env.APP_VERSION);
+	if (import.meta.env.APP_BUILD) {
+		void import('@capacitor/app')
+			.then(({ App }) => App.getInfo())
+			.then((info) => (version = info.version))
+			.catch(() => undefined);
+	}
+
 	$effect(() => {
 		if (!me.account) return;
 		void refreshTokens();
@@ -388,5 +397,5 @@
 		onconfirm={() => void leave()}
 	/>
 
-	<p class="text-sm text-ink-3 sm:py-6">Torsel {import.meta.env.APP_VERSION}</p>
+	<p class="text-sm text-ink-3 sm:py-6">Torsel {version}</p>
 </div>
