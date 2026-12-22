@@ -4,13 +4,14 @@
 	import type { FieldDef, Value } from '#lib/core/model.ts';
 	import { imagesOf } from '#lib/core/images.ts';
 	import { isContact } from '#lib/core/model.ts';
-	import { hrefOf, ratingScale } from '#lib/core/values.ts';
+	import { hrefOf, isAddress, ratingScale } from '#lib/core/values.ts';
 	import { fields as words } from '#lib/i18n/fields.ts';
 	import { images as imageWords } from '#lib/i18n/images.ts';
 	import Chip from '#lib/ui/Chip.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import Rating from '#lib/ui/Rating.svelte';
 
+	import AddressLink from './AddressLink.svelte';
 	import ImageThumb from './ImageThumb.svelte';
 
 	let {
@@ -48,7 +49,11 @@
 {:else if field.type === 'choices' && Array.isArray(value)}
 	<span class="flex min-w-0 items-center gap-1 overflow-hidden {wrap ? 'flex-wrap' : ''}">
 		{#each value as name, at (at)}
-			<span class="shrink-0"><Chip name={String(name)} color={colorOf(String(name))} /></span>
+			{@const color = colorOf(String(name))}
+			<!-- Without pills, only a comma says where one plain choice ends. -->
+			<span class="flex shrink-0 items-center">
+				<Chip name={String(name)} {color} />{color === null && at < value.length - 1 ? ',' : ''}
+			</span>
 		{/each}
 	</span>
 {:else if field.type === 'image'}
@@ -80,6 +85,8 @@
 	>
 		{formatValue(field, value)}
 	</a>
+{:else if (field.type === 'text' || field.type === 'longtext' || field.type === 'formula') && isAddress(value)}
+	<AddressLink href={value} />
 {:else}
 	<span class={line}>{formatValue(field, value)}</span>
 {/if}

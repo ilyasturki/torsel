@@ -316,6 +316,11 @@ export function isPhone(text: string): boolean {
 	return PHONE.test(text) && digits >= 3 && digits <= 20;
 }
 
+/** A text that is nothing but a secure web address, shown as a link rather than spelled out. */
+export function isAddress(value: unknown): value is string {
+	return typeof value === 'string' && /^https:\/\/\S+$/u.test(value);
+}
+
 export function hrefOf(type: FieldType, value: string): string {
 	if (type === 'email') {
 		return `mailto:${value}`;

@@ -7,7 +7,6 @@
 	import { beforeLeaving } from '#lib/client/leaving.ts';
 	import { applyWithUndo, showToast } from '#lib/client/toast.svelte.ts';
 	import { deleteRecords, insertRows, updateRow } from '#lib/core/actions.ts';
-	import { namesIn, toDisplay } from '#lib/core/formula.ts';
 	import type { ImageRef } from '#lib/core/images.ts';
 	import { imagesOf, imagesValue } from '#lib/core/images.ts';
 	import type { FieldDef, Value } from '#lib/core/model.ts';
@@ -341,13 +340,10 @@
 					<span class="truncate">{field.name}</span>
 				</label>
 				{#if field.type === 'formula'}
-					<p id="row-{field.id}" class="flex min-h-control min-w-0 items-center gap-3 px-2">
-						<span class="truncate">{formatValue(field, computed?.[field.id] ?? null)}</span>
-						{#if field.expr}
-							<span class="ml-auto truncate text-sm text-ink-3">
-								{toDisplay(field.expr, namesIn(app.ws, field.base))}
-							</span>
-						{/if}
+					<p id="row-{field.id}" class="flex min-h-control min-w-0 items-center px-2">
+						<span class="min-w-0 truncate">
+							<CellValue {field} value={computed?.[field.id] ?? null} />
+						</span>
 					</p>
 				{:else if locked.has(field.id)}
 					<p

@@ -5,7 +5,7 @@
 	import type { ImageRef } from '#lib/core/images.ts';
 	import type { FieldDef, Value } from '#lib/core/model.ts';
 	import { isContact, isNumeric } from '#lib/core/model.ts';
-	import { ratingScale } from '#lib/core/values.ts';
+	import { isAddress, ratingScale } from '#lib/core/values.ts';
 	import { fields as words } from '#lib/i18n/fields.ts';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import Input from '#lib/ui/Input.svelte';
@@ -15,6 +15,7 @@
 	import Select from '#lib/ui/Select.svelte';
 	import Textarea from '#lib/ui/Textarea.svelte';
 
+	import AddressLink from './AddressLink.svelte';
 	import { typedIn } from './cell-limit.ts';
 	import AmountInput from './AmountInput.svelte';
 	import ContactInput from './ContactInput.svelte';
@@ -117,18 +118,26 @@
 	<ImageInput {id} {field} bind:value onadd={onimages} />
 {:else if field.type === 'formula'}
 	<p class="flex h-control items-center px-2 text-ink-2">
-		{formatValue(field, computed ?? null)}
+		{#if isAddress(computed)}
+			<AddressLink href={computed} />
+		{:else}
+			{formatValue(field, computed ?? null)}
+		{/if}
 	</p>
 {:else if field.type === 'longtext'}
-	<Textarea
-		{id}
-		rows={3}
-		maxRows={12}
-		placeholder={field.name}
-		value={typeof value === 'string' ? value : ''}
-		oninput={(event) => type(event.currentTarget)}
-		onkeydown={(event) => insertStamp(event, field)}
-	/>
+	<div class="flex min-w-0 items-start gap-1">
+		<Textarea
+			{id}
+			rows={3}
+			class="min-w-0 flex-1"
+			maxRows={12}
+			placeholder={field.name}
+			value={typeof value === 'string' ? value : ''}
+			oninput={(event) => type(event.currentTarget)}
+			onkeydown={(event) => insertStamp(event, field)}
+		/>
+		{@render opener()}
+	</div>
 {:else if isContact(field.type)}
 	<ContactInput
 		{id}
@@ -137,11 +146,21 @@
 		placeholder={field.name}
 	/>
 {:else}
-	<Input
-		{id}
-		placeholder={field.name}
-		value={typeof value === 'string' ? value : ''}
-		oninput={(event) => type(event.currentTarget)}
-		onkeydown={(event) => insertStamp(event, field)}
-	/>
+	<div class="flex min-w-0 items-center gap-1">
+		<Input
+			class="flex-1"
+			{id}
+			placeholder={field.name}
+			value={typeof value === 'string' ? value : ''}
+			oninput={(event) => type(event.currentTarget)}
+			onkeydown={(event) => insertStamp(event, field)}
+		/>
+		{@render opener()}
+	</div>
 {/if}
+
+{#snippet opener()}
+	{#if isAddress(value)}
+		<AddressLink href={value} class="inline-flex h-control shrink-0 items-center px-2" />
+	{/if}
+{/snippet}
