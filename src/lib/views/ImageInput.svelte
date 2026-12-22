@@ -6,6 +6,7 @@
 	import { imageLinks, imagesOf, imagesValue } from '#lib/core/images.ts';
 	import type { FieldDef, Value } from '#lib/core/model.ts';
 	import { images as words } from '#lib/i18n/images.ts';
+	import Input from '#lib/ui/Input.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import IconButton from '#lib/ui/IconButton.svelte';
 	import Menu from '#lib/ui/Menu.svelte';
@@ -180,9 +181,9 @@
 
 	{#if linking}
 		<!-- svelte-ignore a11y_autofocus -->
-		<input
+		<Input
 			type="url"
-			class="{input} basis-60 self-center"
+			class="basis-60 self-center"
 			placeholder={words.imageLink}
 			aria-label={words.imageLink}
 			aria-busy={fetching}
@@ -256,8 +257,9 @@
 			/>
 		{/if}
 	{/if}
-	<input
-		bind:this={picker}
+	<Input
+		bare
+		bind:ref={picker}
 		type="file"
 		accept="image/*"
 		multiple
@@ -265,8 +267,9 @@
 		data-images={field.id}
 		onchange={picked}
 	/>
-	<input
-		bind:this={camera}
+	<Input
+		bare
+		bind:ref={camera}
 		type="file"
 		accept="image/*"
 		capture="environment"

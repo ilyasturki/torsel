@@ -3,8 +3,8 @@
 
 	import { editText, readValue } from '#lib/client/format.ts';
 	import type { FieldFormat, Value } from '#lib/core/model.ts';
+	import Input from '#lib/ui/Input.svelte';
 	import Calendar from '#lib/ui/Calendar.svelte';
-	import { input } from '#lib/ui/styles.ts';
 
 	import { dayPicked } from './dates.ts';
 	import { stampOf, stampText } from './stamp.ts';
@@ -44,8 +44,8 @@
 </script>
 
 <div class="flex flex-col gap-3">
-	<input
-		class="{input} h-11 text-lg"
+	<Input
+		class="h-11 text-lg"
 		aria-label={label}
 		placeholder={label}
 		autocomplete="off"

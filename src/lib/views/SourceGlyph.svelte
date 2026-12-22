@@ -1,12 +1,11 @@
 <script lang="ts">
-	import { backLayer } from '#lib/client/back.ts';
-	import { Popover } from 'bits-ui';
-
 	import { app } from '#lib/client/app.svelte.ts';
 	import { timeFrom } from '#lib/client/format.ts';
 	import { refreshing } from '#lib/client/sources.ts';
 	import { sourceMark } from '#lib/core/source.ts';
 	import { sources as words } from '#lib/i18n/sources.ts';
+	import { mergeProps } from '#lib/ui/props.ts';
+	import Popover from '#lib/ui/Popover.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import Tooltip from '#lib/ui/Tooltip.svelte';
@@ -49,27 +48,23 @@
 
 {#if mark !== null}
 	{#if wide.current}
-		<Popover.Root bind:open>
-			<Tooltip text={tip} disabled={open}>
-				{#snippet children(props)}
-					<Popover.Trigger {...props} aria-label={words.source} class={look}>
-						{@render glyph()}
-					</Popover.Trigger>
-				{/snippet}
-			</Tooltip>
-			<Popover.Portal>
-				<Popover.Content
-					{@attach backLayer(() => (open = false))}
-					side="bottom"
-					align="start"
-					sideOffset={4}
-					collisionPadding={8}
-					class="z-40 w-96 max-w-full rounded-panel bg-float p-3 shadow-float outline-none"
-				>
-					<SourcePanel {table} name={mark.name} onstop={() => (open = false)} />
-				</Popover.Content>
-			</Popover.Portal>
-		</Popover.Root>
+		<Popover bind:open side="bottom" align="start" class="z-40 w-96 max-w-full p-3">
+			{#snippet trigger(popover)}
+				<Tooltip text={tip} disabled={open}>
+					{#snippet children(props)}
+						<button
+							{...mergeProps(props, popover)}
+							type="button"
+							aria-label={words.source}
+							class={look}
+						>
+							{@render glyph()}
+						</button>
+					{/snippet}
+				</Tooltip>
+			{/snippet}
+			<SourcePanel {table} name={mark.name} onstop={() => (open = false)} />
+		</Popover>
 	{:else}
 		<button type="button" aria-label={words.source} class={look} onclick={() => (open = true)}>
 			{@render glyph()}

@@ -19,6 +19,7 @@
 	import { totalsFor } from '#lib/core/conditions.ts';
 	import type { FieldDef, FieldType } from '#lib/core/model.ts';
 	import { rules as ruleWords } from '#lib/i18n/rules.ts';
+	import Input from '#lib/ui/Input.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import { common } from '#lib/i18n/common.ts';
 	import { assistant as assistantWords } from '#lib/i18n/assistant.ts';
@@ -33,7 +34,6 @@
 	import MenuSeparator from '#lib/ui/MenuSeparator.svelte';
 	import MenuSub from '#lib/ui/MenuSub.svelte';
 	import { keys } from '#lib/ui/keys.ts';
-	import { input } from '#lib/ui/styles.ts';
 
 	import { typeOptions } from './field-types.ts';
 
@@ -124,8 +124,7 @@
 </script>
 
 {#snippet filterInput(current: FieldDef)}
-	<input
-		class={input}
+	<Input
 		aria-label={words.filterOf(current.name)}
 		placeholder={words.filter}
 		value={filter}

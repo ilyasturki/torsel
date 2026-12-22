@@ -12,10 +12,11 @@
 	import type { Every, Missing, SourceState } from '#lib/core/source.ts';
 	import { EVERY, MISSING, sourceName } from '#lib/core/source.ts';
 	import { sources as words } from '#lib/i18n/sources.ts';
+	import Input from '#lib/ui/Input.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import Segmented from '#lib/ui/Segmented.svelte';
-	import { focus, input, menuItem } from '#lib/ui/styles.ts';
+	import { focus, menuItem } from '#lib/ui/styles.ts';
 
 	// `name` heads the panel where nothing else names the source, as in the popover.
 	let { table, name, onstop }: { table: string; name?: string; onstop?: () => void } = $props();
@@ -111,8 +112,7 @@
 					void saveKey();
 				}}
 			>
-				<input
-					class={input}
+				<Input
 					type="password"
 					autocomplete="off"
 					autocapitalize="off"
@@ -165,8 +165,7 @@
 						void saveLink();
 					}}
 				>
-					<input
-						class={input}
+					<Input
 						aria-label={words.link}
 						autocapitalize="off"
 						spellcheck="false"

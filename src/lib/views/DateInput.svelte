@@ -1,11 +1,12 @@
 <script lang="ts">
-	import { Popover } from 'bits-ui';
 	import { untrack } from 'svelte';
 
 	import { editText, formatDate, formatValue, readValue } from '#lib/client/format.ts';
 	import type { FieldFormat, Value } from '#lib/core/model.ts';
 	import { todayIso } from '#lib/core/values.ts';
 	import { ui as words } from '#lib/i18n/ui.ts';
+	import Popover from '#lib/ui/Popover.svelte';
+	import Input from '#lib/ui/Input.svelte';
 	import CalendarPopover from '#lib/ui/CalendarPopover.svelte';
 	import Drawer from '#lib/ui/Drawer.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
@@ -89,23 +90,14 @@
 </script>
 
 {#if asChip && wide.current}
-	<Popover.Root bind:open>
-		<Popover.Trigger {id} class="{chip} {chipOff}" aria-label="{label}: {said}">
-			{said}
-		</Popover.Trigger>
-		<Popover.Portal>
-			<Popover.Content
-				side="bottom"
-				align="start"
-				sideOffset={4}
-				collisionPadding={8}
-				aria-label={label}
-				class="z-50 w-72 rounded-panel bg-float p-2 shadow-float outline-none"
-			>
-				<DatePanel {field} {label} {value} onchoose={choose} />
-			</Popover.Content>
-		</Popover.Portal>
-	</Popover.Root>
+	<Popover bind:open side="bottom" align="start" aria-label={label} class="z-50 w-72 p-2">
+		{#snippet trigger(popover)}
+			<button {...popover} {id} type="button" class="{chip} {chipOff}" aria-label="{label}: {said}">
+				{said}
+			</button>
+		{/snippet}
+		<DatePanel {field} {label} {value} onchoose={choose} />
+	</Popover>
 {:else if asChip}
 	<button
 		{id}
@@ -128,7 +120,8 @@
 			name={field.type === 'datetime' ? 'date-time' : 'date'}
 			class="ml-2 size-4 shrink-0 text-ink-3"
 		/>
-		<input
+		<Input
+			bare
 			{id}
 			class="h-full min-w-0 flex-1 bg-transparent px-2 outline-none placeholder:text-ink-3"
 			aria-label={label}

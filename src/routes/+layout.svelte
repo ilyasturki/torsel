@@ -1,10 +1,9 @@
 <script lang="ts">
 	import '../app.css';
 
-	import { Tooltip } from 'bits-ui';
-
 	import { loadAnalytics } from '#lib/client/analytics.ts';
 	import { keepFieldInView } from '#lib/client/keyboard.ts';
+	import Tooltips from '#lib/ui/Tooltips.svelte';
 
 	let { children } = $props();
 
@@ -13,6 +12,6 @@
 	$effect(() => keepFieldInView());
 </script>
 
-<Tooltip.Provider delayDuration={500} disableHoverableContent>
+<Tooltips>
 	{@render children()}
-</Tooltip.Provider>
+</Tooltips>

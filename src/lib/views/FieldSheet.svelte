@@ -29,6 +29,8 @@
 	import { common } from '#lib/i18n/common.ts';
 	import { fields as words } from '#lib/i18n/fields.ts';
 	import { formatLocale } from '#lib/i18n/runtime.ts';
+	import Checkbox from '#lib/ui/Checkbox.svelte';
+	import Input from '#lib/ui/Input.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import { DATA_COLORS, nextChoice, swatch } from '#lib/ui/colors.ts';
 	import Field from '#lib/ui/Field.svelte';
@@ -37,7 +39,6 @@
 	import IconButton from '#lib/ui/IconButton.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import { selectAll } from '#lib/ui/select-all.ts';
-	import { checkbox, input } from '#lib/ui/styles.ts';
 
 	import { typeLabel, typeOptions } from './field-types.ts';
 	import FillSettings from './FillSettings.svelte';
@@ -457,7 +458,7 @@
 >
 	<div class="flex flex-col gap-3">
 		<Field label={words.name}>
-			<input class={input} bind:value={name} placeholder={words.namePlaceholder} onblur={apply} />
+			<Input bind:value={name} placeholder={words.namePlaceholder} onblur={apply} />
 		</Field>
 
 		{#if retypable}
@@ -492,8 +493,7 @@
 					{/each}
 				</div>
 				<div class="flex gap-2">
-					<input
-						class={input}
+					<Input
 						bind:value={newChoice}
 						placeholder={words.addChoice}
 						aria-label={words.addChoice}
@@ -546,11 +546,10 @@
 					<Select options={DECIMALS} bind:value={decimals} />
 				</Field>
 				<Field label={words.unit}>
-					<input class={input} bind:value={unit} placeholder="kg" onblur={apply} />
+					<Input bind:value={unit} placeholder="kg" onblur={apply} />
 				</Field>
 				<Field label={words.step}>
-					<input
-						class={input}
+					<Input
 						inputmode="decimal"
 						{@attach selectAll}
 						bind:value={step}
@@ -560,7 +559,7 @@
 				</Field>
 			</div>
 			<label class="flex items-center gap-2">
-				<input type="checkbox" class={checkbox} bind:checked={grouping} />
+				<Checkbox bind:checked={grouping} />
 				{words.groupThousands}
 			</label>
 		{:else if type === 'currency'}
@@ -590,7 +589,7 @@
 				</Field>
 			</div>
 			<label class="flex items-center gap-2">
-				<input type="checkbox" class={checkbox} bind:checked={half} />
+				<Checkbox bind:checked={half} />
 				{words.halfPoints}
 			</label>
 		{:else if type === 'duration'}
@@ -633,7 +632,7 @@
 		{/if}
 
 		<Field label={words.description}>
-			<input class={input} bind:value={description} onblur={apply} />
+			<Input bind:value={description} onblur={apply} />
 		</Field>
 
 		{#if existing !== undefined && existing.type === type && canFill(type) && assistant.available === true && me.account}

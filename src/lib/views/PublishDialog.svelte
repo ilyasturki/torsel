@@ -5,9 +5,9 @@
 	import type { ViewDef } from '#lib/core/model.ts';
 	import { viewName } from '#lib/i18n/names.ts';
 	import { publish as words } from '#lib/i18n/publish.ts';
+	import Input from '#lib/ui/Input.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
-	import { input } from '#lib/ui/styles.ts';
 
 	let { open = $bindable(false), view }: { open?: boolean; view: ViewDef } = $props();
 
@@ -80,8 +80,8 @@
 	<div class="flex flex-col gap-3">
 		<p class="text-ink-2">{words.who}</p>
 		{#if token !== null}
-			<input
-				class="{input} w-full"
+			<Input
+				class="w-full"
 				readonly
 				aria-label={words.link}
 				value={link}

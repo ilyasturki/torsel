@@ -34,6 +34,15 @@ describe('design tokens', () => {
 		expect(sources.filter(({ text }) => pattern.test(text)).map(({ path }) => path)).toEqual([]);
 	});
 
+	const views = sources.filter(({ path }) => !path.startsWith('src/lib/ui/'));
+
+	it.each([
+		['bits-ui directly', /from\s+'bits-ui'/u],
+		['a raw form control', /<(?:input|textarea|select)(?=[\s/>])/u]
+	])('no view uses %s: src/lib/ui has the part', (_, pattern) => {
+		expect(views.filter(({ text }) => pattern.test(text)).map(({ path }) => path)).toEqual([]);
+	});
+
 	it('finds the views it checks', () => {
 		expect(sources.length).toBeGreaterThan(20);
 	});

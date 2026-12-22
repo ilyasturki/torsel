@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { common } from '#lib/i18n/common.ts';
+	import Input from '#lib/ui/Input.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
-	import { input } from '#lib/ui/styles.ts';
 
 	let {
 		open = $bindable(false),
@@ -40,7 +40,7 @@
 </script>
 
 <Dialog bind:open {title} dirty={name !== initial} onsubmit={save}>
-	<input class={input} bind:value={name} {placeholder} aria-label={title} />
+	<Input bind:value={name} {placeholder} aria-label={title} />
 
 	{#snippet footer()}
 		<div class="flex-1"></div>

@@ -4,10 +4,11 @@
 	import { updateRecord } from '#lib/core/actions.ts';
 	import type { FieldDef, Value } from '#lib/core/model.ts';
 	import { views as words } from '#lib/i18n/views.ts';
+	import Input from '#lib/ui/Input.svelte';
 	import { nextChoice, swatch } from '#lib/ui/colors.ts';
 	import Icon from '#lib/ui/Icon.svelte';
 	import Select from '#lib/ui/Select.svelte';
-	import { chip, chipOff, chipOn, input } from '#lib/ui/styles.ts';
+	import { chip, chipOff, chipOn } from '#lib/ui/styles.ts';
 
 	let {
 		field,
@@ -84,8 +85,7 @@
 	<span class="text-sm font-medium text-ink-2">{field.name}</span>
 	{#if field.type === 'choice'}
 		{#if field.choices.length > MANY}
-			<input
-				class={input}
+			<Input
 				bind:value={search}
 				placeholder={words.searchIn(field.name)}
 				aria-label={words.searchIn(field.name)}
@@ -115,8 +115,8 @@
 					}}
 				>
 					<!-- svelte-ignore a11y_autofocus -->
-					<input
-						class="{input} w-40"
+					<Input
+						class="w-40"
 						bind:value={fresh}
 						placeholder={words.newChoice}
 						aria-label={words.newChoice}
@@ -140,8 +140,7 @@
 			onchange={(picked) => onpick(picked || null)}
 		/>
 	{:else}
-		<input
-			class={input}
+		<Input
 			aria-label={field.name}
 			placeholder={field.name}
 			value={value ?? ''}

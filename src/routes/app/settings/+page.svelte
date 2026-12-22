@@ -23,12 +23,12 @@
 	import { home as homeWords } from '#lib/i18n/home.ts';
 	import { settings as words } from '#lib/i18n/settings.ts';
 	import { shell as shellWords } from '#lib/i18n/shell.ts';
+	import Input from '#lib/ui/Input.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import PasswordInput from '#lib/ui/PasswordInput.svelte';
 	import type { Option } from '#lib/ui/Select.svelte';
 	import Select from '#lib/ui/Select.svelte';
-	import { input } from '#lib/ui/styles.ts';
 	import BaseSettings from '#lib/views/BaseSettings.svelte';
 	import LeaveDialog from '#lib/views/LeaveDialog.svelte';
 	import RecentlyDeleted from '#lib/views/RecentlyDeleted.svelte';
@@ -225,14 +225,15 @@
 							void savePassword();
 						}}
 					>
-						<input
+						<Input
+							bare
 							class="sr-only"
 							type="text"
 							name="email"
 							autocomplete="username"
 							value={me.account.email}
 							readonly
-							tabindex="-1"
+							tabindex={-1}
 							aria-hidden="true"
 						/>
 						<Field
@@ -291,8 +292,8 @@
 						void mint();
 					}}
 				>
-					<input
-						class="{input} min-w-0 basis-full sm:flex-1 sm:basis-auto"
+					<Input
+						class="min-w-0 basis-full sm:flex-1 sm:basis-auto"
 						bind:value={label}
 						aria-label={words.tokenName}
 					/>

@@ -21,13 +21,14 @@
 	import { returnPath, returnTarget } from '#lib/core/return-path.ts';
 	import Rich from '#lib/i18n/Rich.svelte';
 	import { login as words } from '#lib/i18n/login.ts';
+	import Input from '#lib/ui/Input.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import CodeInput from '#lib/ui/CodeInput.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import Logo from '#lib/ui/Logo.svelte';
 	import PasswordInput from '#lib/ui/PasswordInput.svelte';
-	import { input, linkButton } from '#lib/ui/styles.ts';
+	import { linkButton } from '#lib/ui/styles.ts';
 	import ServerForm from '#lib/views/ServerForm.svelte';
 
 	const inApp = import.meta.env.APP_BUILD;
@@ -184,14 +185,15 @@
 
 {#snippet hiddenUsername()}
 	<!-- The email's own form is gone by now: password managers read the pair from this one. -->
-	<input
+	<Input
+		bare
 		class="sr-only"
 		type="text"
 		name="email"
 		autocomplete="username"
 		value={email}
 		readonly
-		tabindex="-1"
+		tabindex={-1}
 		aria-hidden="true"
 	/>
 {/snippet}
@@ -237,8 +239,7 @@
 				}}
 			>
 				<Field label={words.email}>
-					<input
-						class={input}
+					<Input
 						type="email"
 						name="email"
 						autocomplete="username"

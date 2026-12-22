@@ -14,6 +14,7 @@
 	import { rules as ruleWords } from '#lib/i18n/rules.ts';
 	import { inLocale } from '#lib/client/summaries.ts';
 	import { isDataColor } from '#lib/ui/colors.ts';
+	import Rows from '#lib/ui/Rows.svelte';
 
 	import CellValue from './CellValue.svelte';
 	import { phraseText } from './rules.ts';
@@ -185,28 +186,18 @@
 	{/if}
 	{#if split.varying.length > 0}
 		<div class="overflow-x-auto">
-			<table class="text-sm">
-				<thead>
-					<tr>
-						{#each split.varying as field (field.id)}
-							<th class="py-0.5 pr-3 text-left align-bottom font-medium text-ink-3">
-								{field.name}
-							</th>
-						{/each}
-					</tr>
-				</thead>
-				<tbody>
-					{#each rows(list) as row (row.id)}
-						<tr class={tone === 'removed' ? 'text-removed-ink line-through' : ''}>
-							{#each split.varying as field (field.id)}
-								<td class="py-0.5 pr-3 align-top">
-									<CellValue {field} value={valueOf(row, field.id, tone)} />
-								</td>
-							{/each}
-						</tr>
-					{/each}
-				</tbody>
-			</table>
+			<Rows
+				rows={rows(list)}
+				count={split.varying.length}
+				id={(row) => row.id}
+				class="text-sm {tone === 'removed' ? 'text-removed-ink line-through' : ''}"
+			>
+				{#snippet head(at)}{split.varying[at].name}{/snippet}
+				{#snippet cell(row, at)}
+					{@const field = split.varying[at]}
+					<CellValue {field} value={valueOf(row, field.id, tone)} />
+				{/snippet}
+			</Rows>
 		</div>
 	{/if}
 {/snippet}

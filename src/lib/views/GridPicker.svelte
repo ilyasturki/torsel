@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { backLayer } from '#lib/client/back.ts';
-	import { Popover } from 'bits-ui';
 	import { onMount, untrack } from 'svelte';
 
 	import { beforeLeaving } from '#lib/client/leaving.ts';
 	import { common } from '#lib/i18n/common.ts';
 	import { grid as words } from '#lib/i18n/grid.ts';
 
+	import Popover from '#lib/ui/Popover.svelte';
+	import Input from '#lib/ui/Input.svelte';
 	import Chip from '#lib/ui/Chip.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 
@@ -145,8 +145,9 @@
 	}
 </script>
 
-<input
-	bind:this={input}
+<Input
+	bare
+	bind:ref={input}
 	bind:value={query}
 	oninput={(event) => onquery(event.currentTarget.value)}
 	{@attach (node: HTMLInputElement) => {
@@ -169,60 +170,57 @@
 />
 
 {#if input}
-	<Popover.Root open={true}>
-		<Popover.Portal>
-			<Popover.Content
-				{@attach backLayer(() => (multiple ? done(0, 0) : oncancel()))}
-				customAnchor={input}
-				side="bottom"
-				align="start"
-				sideOffset={2}
-				trapFocus={false}
-				onOpenAutoFocus={(event) => event.preventDefault()}
-				onCloseAutoFocus={(event) => event.preventDefault()}
-				onInteractOutside={(event) => event.preventDefault()}
-				onEscapeKeydown={(event) => event.preventDefault()}
-				class="z-30 w-64 max-w-full rounded-panel bg-float shadow-float outline-none"
-			>
-				<div
-					bind:this={list}
-					id="grid-picker"
-					role="listbox"
-					aria-label={label}
-					aria-multiselectable={multiple}
+	<Popover
+		open={true}
+		anchor={input}
+		onback={() => (multiple ? done(0, 0) : oncancel())}
+		side="bottom"
+		align="start"
+		sideOffset={2}
+		trapFocus={false}
+		onOpenAutoFocus={(event) => event.preventDefault()}
+		onCloseAutoFocus={(event) => event.preventDefault()}
+		onInteractOutside={(event) => event.preventDefault()}
+		onEscapeKeydown={(event) => event.preventDefault()}
+		class="z-30 w-64 max-w-full"
+	>
+		<div
+			bind:this={list}
+			id="grid-picker"
+			role="listbox"
+			aria-label={label}
+			aria-multiselectable={multiple}
+			tabindex="-1"
+			class="max-h-64 overflow-y-auto p-1"
+			onmousedown={(event) => event.preventDefault()}
+		>
+			{#each items as item, index (item.key)}
+				<button
+					type="button"
+					id="grid-picker-{index}"
+					role="option"
+					aria-selected={multiple
+						? item.value !== null && picked.includes(item.value)
+						: index === active}
 					tabindex="-1"
-					class="max-h-64 overflow-y-auto p-1"
-					onmousedown={(event) => event.preventDefault()}
+					class="flex h-control w-full min-w-0 items-center rounded-box px-2 text-left {index ===
+					active
+						? 'bg-tint-2'
+						: 'hover:bg-tint'} {item.value === null ? 'text-ink-3' : ''}"
+					onclick={() => choose(item, 0, 0)}
 				>
-					{#each items as item, index (item.key)}
-						<button
-							type="button"
-							id="grid-picker-{index}"
-							role="option"
-							aria-selected={multiple
-								? item.value !== null && picked.includes(item.value)
-								: index === active}
-							tabindex="-1"
-							class="flex h-control w-full min-w-0 items-center rounded-box px-2 text-left {index ===
-							active
-								? 'bg-tint-2'
-								: 'hover:bg-tint'} {item.value === null ? 'text-ink-3' : ''}"
-							onclick={() => choose(item, 0, 0)}
-						>
-							{#if !item.key.startsWith('option')}
-								<span class="truncate">{item.label}</span>
-							{:else}
-								<Chip name={item.label} color={item.color ?? null} />
-							{/if}
-							{#if multiple && item.value !== null && picked.includes(item.value)}
-								<Icon name="check" class="ml-auto size-4 text-ink-2" />
-							{/if}
-						</button>
+					{#if !item.key.startsWith('option')}
+						<span class="truncate">{item.label}</span>
 					{:else}
-						<p class="flex h-control items-center px-2 text-ink-3">{words.noMatch}</p>
-					{/each}
-				</div>
-			</Popover.Content>
-		</Popover.Portal>
-	</Popover.Root>
+						<Chip name={item.label} color={item.color ?? null} />
+					{/if}
+					{#if multiple && item.value !== null && picked.includes(item.value)}
+						<Icon name="check" class="ml-auto size-4 text-ink-2" />
+					{/if}
+				</button>
+			{:else}
+				<p class="flex h-control items-center px-2 text-ink-3">{words.noMatch}</p>
+			{/each}
+		</div>
+	</Popover>
 {/if}

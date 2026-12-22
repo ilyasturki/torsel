@@ -4,12 +4,13 @@
 	import { OPS_OF, kindOf } from '#lib/core/conditions.ts';
 	import { hasChoices } from '#lib/core/model.ts';
 	import { rules as words } from '#lib/i18n/rules.ts';
+	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import { DATA_COLORS, isDataColor, scaleStep, swatch } from '#lib/ui/colors.ts';
 	import Icon from '#lib/ui/Icon.svelte';
 	import IconButton from '#lib/ui/IconButton.svelte';
 	import Select from '#lib/ui/Select.svelte';
-	import { checkbox, focus } from '#lib/ui/styles.ts';
+	import { focus } from '#lib/ui/styles.ts';
 
 	import ConditionRow from './ConditionRow.svelte';
 
@@ -102,7 +103,7 @@
 <div class="flex flex-col gap-2">
 	{#if choiceFields.length > 0}
 		<label class="flex min-h-control items-center gap-2">
-			<input type="checkbox" class={checkbox} checked={matchAt !== -1} onchange={toggleMatch} />
+			<Checkbox checked={matchAt !== -1} onchange={toggleMatch} />
 			<span class="flex-1">{words.matchChoices}</span>
 			{#if matchAt !== -1 && choiceFields.length > 1}
 				<Select

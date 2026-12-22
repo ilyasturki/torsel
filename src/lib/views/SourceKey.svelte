@@ -5,8 +5,8 @@
 	import type { SourceState } from '#lib/core/source.ts';
 	import type { ThreadAction } from '#lib/core/thread.ts';
 	import { sources as words } from '#lib/i18n/sources.ts';
+	import Input from '#lib/ui/Input.svelte';
 	import Button from '#lib/ui/Button.svelte';
-	import { input } from '#lib/ui/styles.ts';
 
 	let { action }: { action: ThreadAction } = $props();
 
@@ -66,8 +66,7 @@
 		}}
 	>
 		<div class="flex gap-2">
-			<input
-				class={input}
+			<Input
 				type="password"
 				autocomplete="off"
 				autocapitalize="off"

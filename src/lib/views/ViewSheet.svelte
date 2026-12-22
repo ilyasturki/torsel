@@ -18,6 +18,8 @@
 	import { common } from '#lib/i18n/common.ts';
 	import { viewName } from '#lib/i18n/names.ts';
 	import { views as words } from '#lib/i18n/views.ts';
+	import Checkbox from '#lib/ui/Checkbox.svelte';
+	import Input from '#lib/ui/Input.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
 	import Field from '#lib/ui/Field.svelte';
@@ -25,7 +27,7 @@
 	import Icon from '#lib/ui/Icon.svelte';
 	import IconButton from '#lib/ui/IconButton.svelte';
 	import Select, { type Option } from '#lib/ui/Select.svelte';
-	import { checkbox, focus, input, legend } from '#lib/ui/styles.ts';
+	import { focus, legend } from '#lib/ui/styles.ts';
 
 	import { conditionText } from './rules.ts';
 	import { VIEW_TYPES, viewLabel } from './views.ts';
@@ -161,8 +163,7 @@
 <Dialog bind:open title={words.viewSettings} onsubmit={() => (open = false)}>
 	<div class="flex flex-col gap-3">
 		<Field label={words.name}>
-			<input
-				class={input}
+			<Input
 				value={draft ?? (existing === undefined ? '' : viewName(existing))}
 				placeholder={viewLabel(type)}
 				oninput={(event) => (draft = event.currentTarget.value)}
@@ -265,9 +266,7 @@
 				<legend class={legend}>{words.fieldsShown}</legend>
 				{#each fields as field (field.id)}
 					<label class="flex min-h-control items-center gap-2">
-						<input
-							type="checkbox"
-							class={checkbox}
+						<Checkbox
 							checked={!checked('hidden', field, [])}
 							onchange={() => toggle('hidden', field.id, [])}
 						/>
@@ -280,9 +279,7 @@
 				<legend class={legend}>{words.fieldsToFill}</legend>
 				{#each fillable as field (field.id)}
 					<label class="flex min-h-control items-center gap-2">
-						<input
-							type="checkbox"
-							class={checkbox}
+						<Checkbox
 							checked={checked('fields', field, fillIn)}
 							onchange={() => toggle('fields', field.id, fillIn)}
 						/>
@@ -294,9 +291,7 @@
 				<legend class={legend}>{words.lastTimeMatches}</legend>
 				{#each keyCandidates as field (field.id)}
 					<label class="flex min-h-control items-center gap-2">
-						<input
-							type="checkbox"
-							class={checkbox}
+						<Checkbox
 							checked={checked('match', field, fallbackMatch)}
 							onchange={() => toggle('match', field.id, fallbackMatch)}
 						/>
@@ -344,9 +339,7 @@
 				<legend class={legend}>{words.fieldsUnderTitle}</legend>
 				{#each fields as field (field.id)}
 					<label class="flex min-h-control items-center gap-2">
-						<input
-							type="checkbox"
-							class={checkbox}
+						<Checkbox
 							checked={layout.show.some((item) => item.id === field.id)}
 							onchange={() =>
 								toggle(

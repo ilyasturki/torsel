@@ -12,6 +12,7 @@
 	import { createdAt } from '#lib/core/workspace.ts';
 	import { table as tableWords } from '#lib/i18n/table.ts';
 	import { views as words } from '#lib/i18n/views.ts';
+	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Chip from '#lib/ui/Chip.svelte';
 	import { swatch } from '#lib/ui/colors.ts';
@@ -20,7 +21,7 @@
 	import Menu from '#lib/ui/Menu.svelte';
 	import MenuItem from '#lib/ui/MenuItem.svelte';
 	import Rating from '#lib/ui/Rating.svelte';
-	import { checkbox, focus } from '#lib/ui/styles.ts';
+	import { focus } from '#lib/ui/styles.ts';
 
 	import CellValue from './CellValue.svelte';
 	import { filteredRows } from './grid.ts';
@@ -212,9 +213,7 @@
 
 {#snippet checkboxes(row: Rec)}
 	{#each checks as field (field.id)}
-		<input
-			type="checkbox"
-			class={checkbox}
+		<Checkbox
 			aria-label={field.name}
 			checked={valueOf(row, field) === true}
 			disabled={locked.has(field.id)}

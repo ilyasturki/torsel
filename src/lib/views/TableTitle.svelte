@@ -8,6 +8,7 @@
 	import { nameTaken } from '#lib/core/names.ts';
 	import type { TableDef } from '#lib/core/model.ts';
 	import { table as words } from '#lib/i18n/table.ts';
+	import Input from '#lib/ui/Input.svelte';
 	import { fieldFill, fieldFocus } from '#lib/ui/styles.ts';
 
 	import SourceGlyph from './SourceGlyph.svelte';
@@ -69,8 +70,9 @@
 
 <h1 bind:this={heading} class="flex min-w-0" aria-label={table.name}>
 	{#if editing}
-		<input
-			use:select
+		<Input
+			bare
+			{@attach select}
 			class="-mx-1.5 field-sizing-content h-control max-w-full rounded-box px-1.5 font-semibold {fieldFill} {fieldFocus}"
 			style="min-width: {width + 12}px"
 			aria-label={words.tableName}

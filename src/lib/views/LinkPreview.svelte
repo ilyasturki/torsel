@@ -6,12 +6,14 @@
 	import { importing as words } from '#lib/i18n/importing.ts';
 	import { sources as sourceWords } from '#lib/i18n/sources.ts';
 	import { table as tableWords } from '#lib/i18n/table.ts';
+	import Checkbox from '#lib/ui/Checkbox.svelte';
+	import Input from '#lib/ui/Input.svelte';
+	import Rows from '#lib/ui/Rows.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import { fieldIcon } from '#lib/ui/field-icons.ts';
 	import Segmented from '#lib/ui/Segmented.svelte';
 	import Select from '#lib/ui/Select.svelte';
-	import { checkbox, input } from '#lib/ui/styles.ts';
 
 	import CellValue from './CellValue.svelte';
 
@@ -71,44 +73,37 @@
 		</div>
 
 		<div class="max-h-72 overflow-auto rounded-box ring-1 ring-rule">
-			<table class="w-full text-sm">
-				<thead class="sticky top-0 bg-band">
-					<tr>
-						{#each link.columns as column (column.path)}
-							{@const kept = !link.dropped.has(column.path)}
-							<th class="border-b border-rule px-2 py-1.5 text-left font-medium whitespace-nowrap">
-								<label class="flex items-center gap-1.5 {kept ? 'text-ink' : 'text-ink-3'}">
-									<input
-										type="checkbox"
-										class={checkbox}
-										checked={kept}
-										onchange={() => toggle(column.path)}
-									/>
-									<Icon name={fieldIcon(column.type)} />
-									<span>{column.name}</span>
-								</label>
-							</th>
-						{/each}
-					</tr>
-				</thead>
-				<tbody>
-					{#each preview.items.slice(0, SHOWN) as item, index (index)}
-						<tr>
-							{#each fields as field (field.id)}
-								<td
-									class="max-w-48 truncate border-b border-rule px-2 py-1 whitespace-nowrap {link.dropped.has(
-										field.id
-									)
-										? 'opacity-40'
-										: ''}"
-								>
-									<CellValue {field} value={coerce(field, item[field.id] ?? null)} />
-								</td>
-							{/each}
-						</tr>
-					{/each}
-				</tbody>
-			</table>
+			<Rows
+				rows={preview.items.slice(0, SHOWN).map((item, index) => ({ item, index }))}
+				count={link.columns.length}
+				id={(row) => String(row.index)}
+				column="minmax(max-content, 1fr)"
+				ruled
+				class="text-sm"
+			>
+				{#snippet head(at)}
+					{@const column = link.columns[at]}
+					{@const kept = !link.dropped.has(column.path)}
+					<Checkbox
+						class="min-h-0! gap-1.5! {kept ? 'text-ink' : 'text-ink-3'}"
+						checked={kept}
+						onchange={() => toggle(column.path)}
+					>
+						<Icon name={fieldIcon(column.type)} />
+						<span>{column.name}</span>
+					</Checkbox>
+				{/snippet}
+				{#snippet cell(row, at)}
+					{@const field = fields[at]}
+					<span
+						class="block max-w-48 truncate whitespace-nowrap {link.dropped.has(field.id)
+							? 'opacity-40'
+							: ''}"
+					>
+						<CellValue {field} value={coerce(field, row.item[field.id] ?? null)} />
+					</span>
+				{/snippet}
+			</Rows>
 		</div>
 
 		{#if bases.length > 1}
@@ -121,14 +116,12 @@
 		{/if}
 
 		<Field label={tableWords.tableName}>
-			<input class={input} bind:value={link.name} />
+			<Input bind:value={link.name} />
 		</Field>
 
 		<div class="flex min-h-control flex-wrap items-center gap-x-4 gap-y-2">
 			<label class="flex items-center gap-2">
-				<input
-					type="checkbox"
-					class={checkbox}
+				<Checkbox
 					checked={link.refresh !== 'never'}
 					onchange={(event) =>
 						(link.refresh = event.currentTarget.checked

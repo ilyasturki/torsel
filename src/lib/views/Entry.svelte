@@ -39,6 +39,8 @@
 	import { grid as gridWords } from '#lib/i18n/grid.ts';
 	import { table as tableWords } from '#lib/i18n/table.ts';
 	import { views as words } from '#lib/i18n/views.ts';
+	import Input from '#lib/ui/Input.svelte';
+	import Rows from '#lib/ui/Rows.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import { swatch } from '#lib/ui/colors.ts';
 	import Empty from '#lib/ui/Empty.svelte';
@@ -575,6 +577,15 @@
 		].join(' ')
 	);
 
+	// The history's columns: the day, the field that names a row, then the others.
+	const dated = $derived<(FieldDef | null)[]>([
+		null,
+		...(lead === undefined ? [] : [lead]),
+		...columns
+	]);
+	const numbered = (at: number): boolean =>
+		at > (lead === undefined ? 0 : 1) && !wordy(dated[at] as FieldDef);
+
 	// The desktop plan sets last time and today side by side, one column each per number.
 	const wide = $derived(
 		others.filter((field) => isNumeric(field.type)).filter((field) => fields.includes(field))
@@ -689,9 +700,8 @@
 			<EntryKey {field} {value} recent={recentOf(field)} onpick={(next) => set(field, next)} />
 		{:else if field.type === 'url' || field.type === 'email' || field.type === 'phone'}
 			{@render label(field)}
-			<input
+			<Input
 				id="entry-{field.id}"
-				class={input}
 				type={field.type === 'phone' ? 'tel' : field.type}
 				autocomplete="off"
 				enterkeyhint="done"
@@ -729,7 +739,7 @@
 	{/each}
 {/snippet}
 
-{#snippet cell(field: FieldDef, row: Rec)}
+{#snippet valued(field: FieldDef, row: Rec)}
 	{#if field.type === 'rating'}
 		{blank(row.data[field.id]) ? '' : formatValue(field, row.data[field.id])}
 	{:else}
@@ -1067,45 +1077,33 @@
 						</button>
 					</p>
 				{/if}
-				{#if history.length > 0}
-					<div
-						class="sticky top-0 z-10 grid h-8 shrink-0 items-center gap-2 border-b border-rule bg-band px-4 text-sm font-medium text-ink-3"
-						style:grid-template-columns={listed}
-					>
-						<span class="truncate">{dateField?.name ?? ''}</span>
-						{#if lead !== undefined}<span class="truncate">{lead.name}</span>{/if}
-						{#each columns as field (field.id)}
-							<span class="truncate {wordy(field) ? '' : 'text-right'}">{field.name}</span>
-						{/each}
-					</div>
-				{/if}
-				<ul class="flex shrink-0 flex-col">
-					{#each history.slice(0, limit) as row, at (row.id)}
-						<li>
-							<button
-								type="button"
-								class="grid min-h-row w-full items-center gap-2 border-b border-rule px-4 text-left transition-colors motion {focus} {row.id ===
-								flashed
-									? 'bg-selected'
-									: 'hover:bg-tint'}"
-								style:grid-template-columns={listed}
-								onclick={() => open(row)}
-							>
-								<span class="truncate text-ink-2">
-									{at > 0 && dayOf(history[at - 1]) === dayOf(row) ? '' : listedDay(dayOf(row))}
-								</span>
-								{#if lead !== undefined}
-									<span class="truncate">{@render cell(lead, row)}</span>
-								{/if}
-								{#each columns as field (field.id)}
-									<span class="truncate tabular-nums {wordy(field) ? '' : 'text-right'}">
-										{@render cell(field, row)}
-									</span>
-								{/each}
-							</button>
-						</li>
-					{/each}
-				</ul>
+				<Rows
+					rows={history.slice(0, limit)}
+					count={dated.length}
+					id={(row) => row.id}
+					template={listed}
+					lit={(row) => row.id === flashed}
+					onpick={open}
+				>
+					{#snippet head(at)}
+						{@const field = at === 0 ? dateField : dated[at]}
+						<span class="block truncate {numbered(at) ? 'text-right' : ''}">
+							{field?.name ?? ''}
+						</span>
+					{/snippet}
+					{#snippet cell(row, at, line)}
+						{@const field = dated[at]}
+						{#if field === null}
+							<span class="text-ink-2">
+								{line > 0 && dayOf(history[line - 1]) === dayOf(row) ? '' : listedDay(dayOf(row))}
+							</span>
+						{:else}
+							<span class="block truncate tabular-nums {numbered(at) ? 'text-right' : ''}">
+								{@render valued(field, row)}
+							</span>
+						{/if}
+					{/snippet}
+				</Rows>
 				{#if history.length > limit}
 					<button
 						type="button"

@@ -9,6 +9,8 @@
 	import Section from '#lib/dev/Section.svelte';
 	import Specimen from '#lib/dev/Specimen.svelte';
 	import { forceTheme, type Theme } from '#lib/dev/theme.ts';
+	import Input from '#lib/ui/Input.svelte';
+	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import AffixInput from '#lib/ui/AffixInput.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Chip from '#lib/ui/Chip.svelte';
@@ -33,7 +35,9 @@
 	import MenuSeparator from '#lib/ui/MenuSeparator.svelte';
 	import MenuSub from '#lib/ui/MenuSub.svelte';
 	import PasswordInput from '#lib/ui/PasswordInput.svelte';
+	import Popover from '#lib/ui/Popover.svelte';
 	import Rating from '#lib/ui/Rating.svelte';
+	import Rows from '#lib/ui/Rows.svelte';
 	import Segmented from '#lib/ui/Segmented.svelte';
 	import Select, { type Option } from '#lib/ui/Select.svelte';
 	import Spark from '#lib/ui/Spark.svelte';
@@ -62,6 +66,11 @@
 	import Toast from '#lib/views/Toast.svelte';
 	import ViewSheet from '#lib/views/ViewSheet.svelte';
 
+	const lifts = [
+		{ name: 'Squat', kg: 100 },
+		{ name: 'Bench press with a long name that has to be cut', kg: 72.5 }
+	];
+
 	const NAV: { group: string; names: string[] }[] = [
 		{
 			group: 'Tokens',
@@ -76,6 +85,8 @@
 				'Icon',
 				'Field icons',
 				'Fields',
+				'Popover',
+				'Rows',
 				'Textarea',
 				'AffixInput',
 				'Select',
@@ -622,25 +633,25 @@
 			</div>
 		</Section>
 
-		<Section name="Fields" from="ui/styles.ts, ui/Field.svelte">
+		<Section name="Fields" from="ui/Input.svelte, ui/Checkbox.svelte, ui/Field.svelte">
 			<div class="grid w-full gap-6 sm:grid-cols-3">
 				<Specimen label="input, empty" wide>
-					<input class={input} placeholder="Exercise" aria-label="Empty input" />
+					<Input placeholder="Exercise" aria-label="Empty input" />
 				</Specimen>
 				<Specimen label="input, filled" wide>
-					<input class={input} bind:value={text} aria-label="Filled input" />
+					<Input bind:value={text} aria-label="Filled input" />
 				</Specimen>
 				<Specimen label="input, disabled" wide>
-					<input class={input} value="Squat" disabled aria-label="Disabled input" />
+					<Input value="Squat" disabled aria-label="Disabled input" />
 				</Specimen>
 				<Specimen label="Field with a hint" wide>
 					<Field label="Name" hint="Every value carries over.">
-						<input class={input} value="Kg" />
+						<Input value="Kg" />
 					</Field>
 				</Specimen>
 				<Specimen label="error" wide>
 					<div class="flex w-full flex-col gap-2">
-						<input class={input} value="&quot;Kg * 2" aria-label="Formula" />
+						<Input value="&quot;Kg * 2" aria-label="Formula" />
 						<p class="rounded-box bg-tint p-2" role="alert">
 							SQLite refused the formula: unrecognized token
 						</p>
@@ -648,13 +659,58 @@
 				</Specimen>
 				<Specimen label="checkbox" wide>
 					<label class="flex min-h-control items-center gap-2">
-						<input type="checkbox" class={checkbox} checked />Done
+						<Checkbox checked />Done
 					</label>
 				</Specimen>
 				<Specimen label="textarea (formula)" wide>
-					<textarea class="{textarea} h-24" aria-label="Formula text">"Kg" * "Reps"</textarea>
+					<Textarea
+						fixed
+						class="{textarea} h-24"
+						aria-label="Formula text"
+						value={'"Kg" * "Reps"'}
+					/>
 				</Specimen>
 			</div>
+		</Section>
+
+		<Section name="Popover" from="ui/Popover.svelte">
+			<Specimen label="trigger, sized by its use">
+				<Popover role="dialog" aria-label="Colours" class="z-40 flex w-72 flex-col gap-2 p-3">
+					{#snippet trigger(props)}
+						<Button {...props}>Open</Button>
+					{/snippet}
+					<Input placeholder="Exercise" aria-label="Popover input" />
+				</Popover>
+			</Specimen>
+		</Section>
+
+		<Section name="Rows" from="ui/Rows.svelte">
+			<Specimen label="a table to read">
+				<Rows rows={lifts} count={2} id={(row) => row.name}>
+					{#snippet head(at)}{at === 0 ? 'Exercise' : 'Kg'}{/snippet}
+					{#snippet cell(row, at)}{at === 0 ? row.name : row.kg}{/snippet}
+				</Rows>
+			</Specimen>
+			<Specimen label="ruled">
+				<Rows rows={lifts} count={2} id={(row) => row.name} column="10rem" ruled>
+					{#snippet head(at)}{at === 0 ? 'Exercise' : 'Kg'}{/snippet}
+					{#snippet cell(row, at)}{at === 0 ? row.name : row.kg}{/snippet}
+				</Rows>
+			</Specimen>
+			<Specimen label="onpick: a list to open from" wide>
+				<Rows
+					rows={lifts}
+					count={2}
+					id={(row) => row.name}
+					template="minmax(0, 1fr) 4rem"
+					lit={(row) => row.name === 'Squat'}
+					onpick={(row) => showToast(row.name)}
+					class="w-full"
+				>
+					{#snippet head(at)}{at === 0 ? 'Exercise' : 'Kg'}{/snippet}
+					{#snippet cell(row, at)}{at === 0 ? row.name : row.kg}{/snippet}
+				</Rows>
+			</Specimen>
 		</Section>
 
 		<Section name="Textarea" from="ui/Textarea.svelte">
@@ -839,7 +895,7 @@
 					dirty={dirtyName !== ''}
 					onsubmit={() => (dialogOpen = false)}
 				>
-					<input class={input} bind:value={dirtyName} placeholder="Gym" aria-label="Base name" />
+					<Input bind:value={dirtyName} placeholder="Gym" aria-label="Base name" />
 					{#snippet footer()}
 						<div class="flex-1"></div>
 						<Button variant="primary" onclick={() => (dialogOpen = false)}>Rename</Button>

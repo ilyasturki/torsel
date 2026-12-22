@@ -7,8 +7,9 @@
 	import type { FieldDef, FillSpec, Value } from '#lib/core/model.ts';
 	import { assistant as words } from '#lib/i18n/assistant.ts';
 	import { fields as fieldWords } from '#lib/i18n/fields.ts';
+	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import Field from '#lib/ui/Field.svelte';
-	import { checkbox, secondary } from '#lib/ui/styles.ts';
+	import { secondary } from '#lib/ui/styles.ts';
 	import Textarea from '#lib/ui/Textarea.svelte';
 
 	let { field }: { field: FieldDef } = $props();
@@ -67,7 +68,7 @@
 
 <div class="flex flex-col gap-2" data-testid="fill-settings">
 	<label class="flex items-center gap-2">
-		<input type="checkbox" class={checkbox} bind:checked={on} onchange={apply} />
+		<Checkbox bind:checked={on} onchange={apply} />
 		{words.fillWithAi}
 	</label>
 	{#if on}
@@ -96,11 +97,11 @@
 			</div>
 		{/if}
 		<label class="flex items-center gap-2">
-			<input type="checkbox" class={checkbox} bind:checked={web} onchange={apply} />
+			<Checkbox bind:checked={web} onchange={apply} />
 			{words.fillWeb}
 		</label>
 		<label class="flex items-center gap-2">
-			<input type="checkbox" class={checkbox} bind:checked={auto} onchange={apply} />
+			<Checkbox bind:checked={auto} onchange={apply} />
 			{words.fillNew}
 		</label>
 	{/if}

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { common } from '#lib/i18n/common.ts';
 	import { views as words } from '#lib/i18n/views.ts';
+	import Input from '#lib/ui/Input.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
 	import { selectAll } from '#lib/ui/select-all.ts';
@@ -51,8 +52,7 @@
 	<span class="max-w-48 truncate pr-1">{text}</span>
 </button>
 <Dialog bind:open title={label} onsubmit={save}>
-	<input
-		class={input}
+	<Input
 		inputmode="decimal"
 		enterkeyhint="done"
 		aria-label={label}

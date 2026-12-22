@@ -7,11 +7,12 @@
 	import { isContact, isNumeric } from '#lib/core/model.ts';
 	import { ratingScale } from '#lib/core/values.ts';
 	import { fields as words } from '#lib/i18n/fields.ts';
+	import Checkbox from '#lib/ui/Checkbox.svelte';
+	import Input from '#lib/ui/Input.svelte';
 	import ChipPicker from '#lib/ui/ChipPicker.svelte';
 	import { nextChoice } from '#lib/ui/colors.ts';
 	import Rating from '#lib/ui/Rating.svelte';
 	import Select from '#lib/ui/Select.svelte';
-	import { checkbox, input } from '#lib/ui/styles.ts';
 	import Textarea from '#lib/ui/Textarea.svelte';
 
 	import { typedIn } from './cell-limit.ts';
@@ -100,13 +101,7 @@
 		oncreate={addChoice}
 	/>
 {:else if field.type === 'check'}
-	<input
-		{id}
-		type="checkbox"
-		class={checkbox}
-		checked={value === true}
-		onchange={() => (value = value !== true)}
-	/>
+	<Checkbox {id} checked={value === true} onchange={() => (value = value !== true)} />
 {:else if field.type === 'link'}
 	<Select
 		{id}
@@ -142,9 +137,8 @@
 		placeholder={field.name}
 	/>
 {:else}
-	<input
+	<Input
 		{id}
-		class={input}
 		placeholder={field.name}
 		value={typeof value === 'string' ? value : ''}
 		oninput={(event) => type(event.currentTarget)}

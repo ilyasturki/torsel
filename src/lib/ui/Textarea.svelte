@@ -9,7 +9,9 @@
 		rows = 1,
 		maxRows = 8,
 		bare = false,
+		fixed = false,
 		class: extra = '',
+		oninput,
 		...rest
 	}: Omit<HTMLTextareaAttributes, 'value'> & {
 		value?: string;
@@ -19,12 +21,14 @@
 		maxRows?: number;
 		/** No surface of its own: the wrapper draws it, focus ring included (`fieldFocusWithin`). */
 		bare?: boolean;
+		/** A shape of its own: no growing, no surface. */
+		fixed?: boolean;
 	} = $props();
 
 	let height = $state<number | null>(null);
 
 	function measure(): void {
-		if (ref === undefined) return;
+		if (ref === undefined || fixed) return;
 		const style = getComputedStyle(ref);
 		const line = parseFloat(style.lineHeight);
 		const border = parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
@@ -58,9 +62,18 @@
 <textarea
 	bind:this={ref}
 	bind:value
+	oninput={(event) => {
+		oninput?.(event);
+		// A caller may have cut the text back in the box: what it holds is what stays.
+		value = event.currentTarget.value;
+	}}
 	{rows}
 	style:height={height === null ? undefined : `${height}px`}
-	class="block resize-none {bare
-		? 'w-full min-w-0 bg-transparent text-ink outline-none placeholder:text-ink-3'
-		: `${textarea} font-sans`} {extra}"
+	class={fixed
+		? extra
+		: `block resize-none ${
+				bare
+					? 'w-full min-w-0 bg-transparent text-ink outline-none placeholder:text-ink-3'
+					: `${textarea} font-sans`
+			} ${extra}`}
 	{...rest}></textarea>

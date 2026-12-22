@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { ApiError, DEFAULT_SERVER, apiBase, checkServer, setApiBase } from '#lib/client/api.ts';
 	import { shell as words } from '#lib/i18n/shell.ts';
+	import Input from '#lib/ui/Input.svelte';
 	import Button from '#lib/ui/Button.svelte';
-	import { input } from '#lib/ui/styles.ts';
 
 	let { onconnected }: { onconnected: (address: string) => void } = $props();
 
@@ -29,8 +29,7 @@
 		void connect();
 	}}
 >
-	<input
-		class={input}
+	<Input
 		bind:value={server}
 		inputmode="url"
 		placeholder="https://torsel.example.com"

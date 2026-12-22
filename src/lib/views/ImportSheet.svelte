@@ -30,13 +30,13 @@
 	import { common } from '#lib/i18n/common.ts';
 	import { importing as words } from '#lib/i18n/importing.ts';
 	import { table as tableWords } from '#lib/i18n/table.ts';
+	import Input from '#lib/ui/Input.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import { fieldIcon } from '#lib/ui/field-icons.ts';
 	import Select from '#lib/ui/Select.svelte';
-	import { input } from '#lib/ui/styles.ts';
 
 	import { typeOptions } from './field-types.ts';
 	import LinkKey from './LinkKey.svelte';
@@ -244,12 +244,13 @@
 		{#if linked}
 			<LinkPreview {link} {bases} bind:base />
 		{:else if !ready}
-			<input
-				bind:this={picker}
+			<Input
+				bare
+				bind:ref={picker}
 				type="file"
 				accept=".csv,.tsv,.txt,.json,.xlsx,text/csv,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 				aria-label={words.fileToImport}
-				tabindex="-1"
+				tabindex={-1}
 				class="sr-only"
 				onchange={(event) => {
 					const file = event.currentTarget.files?.[0];
@@ -260,8 +261,8 @@
 				<span class="pointer-events-none absolute inset-y-0 left-2 flex items-center text-ink-3">
 					<Icon name="url" />
 				</span>
-				<input
-					class="{input} px-control"
+				<Input
+					class="px-control"
 					aria-label={words.fileOrLink}
 					placeholder={words.fileOrLink}
 					autocapitalize="off"
@@ -319,7 +320,7 @@
 					</Field>
 				{/if}
 				<Field label={tableWords.tableName}>
-					<input class={input} bind:value={tableName} />
+					<Input bind:value={tableName} />
 				</Field>
 			{/if}
 
@@ -331,8 +332,8 @@
 					{#each columns as column, index (index)}
 						{#if into === NEW_TABLE}
 							<div class="grid grid-cols-3 items-center gap-2">
-								<input
-									class="{input} col-span-2"
+								<Input
+									class="col-span-2"
 									bind:value={column.name}
 									aria-label={words.columnName(index + 1)}
 								/>

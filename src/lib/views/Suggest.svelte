@@ -8,7 +8,8 @@
 <script lang="ts">
 	import type { HTMLInputAttributes } from 'svelte/elements';
 
-	import { input, popup } from '#lib/ui/styles.ts';
+	import Input from '#lib/ui/Input.svelte';
+	import { popup } from '#lib/ui/styles.ts';
 
 	let {
 		text,
@@ -62,10 +63,9 @@
 </script>
 
 <div class="relative min-w-0">
-	<input
+	<Input
 		{...rest}
 		{id}
-		class={input}
 		role="combobox"
 		aria-label={label}
 		aria-autocomplete="list"

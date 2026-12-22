@@ -16,12 +16,12 @@
 	import { todayIso } from '#lib/core/values.ts';
 	import { fields as fieldWords, formulaProblem, refusalText } from '#lib/i18n/fields.ts';
 	import { rules as words } from '#lib/i18n/rules.ts';
+	import Input from '#lib/ui/Input.svelte';
 	import ChipPicker from '#lib/ui/ChipPicker.svelte';
 	import { fieldIcon } from '#lib/ui/field-icons.ts';
 	import IconButton from '#lib/ui/IconButton.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import { selectAll } from '#lib/ui/select-all.ts';
-	import { input } from '#lib/ui/styles.ts';
 
 	import DateInput from './DateInput.svelte';
 	import FormulaInput from './FormulaInput.svelte';
@@ -280,8 +280,7 @@
 						{:else if past !== null}
 							<div class="flex min-w-0 gap-2">
 								<div class="w-20 shrink-0">
-									<input
-										class={input}
+									<Input
 										aria-label={words.pastCount}
 										inputmode="numeric"
 										value={past.count}
@@ -306,8 +305,8 @@
 			</div>
 		{:else if shape !== 'none'}
 			{#each shape === 'two' ? [0, 1] : [0] as at (at)}
-				<input
-					class="{input} min-w-0 flex-1"
+				<Input
+					class="min-w-0 flex-1"
 					aria-label={shape === 'two' ? (at === 0 ? words.from : words.to) : words.value}
 					placeholder={shape === 'two' ? (at === 0 ? words.from : words.to) : words.value}
 					inputmode={kind === 'number' ? 'decimal' : undefined}

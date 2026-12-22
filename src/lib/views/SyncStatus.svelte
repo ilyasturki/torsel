@@ -1,6 +1,4 @@
 <script lang="ts">
-	import { Popover } from 'bits-ui';
-
 	import { page } from '$app/state';
 
 	import { app } from '#lib/client/app.svelte.ts';
@@ -13,7 +11,8 @@
 	import Rich from '#lib/i18n/Rich.svelte';
 	import { settings as settingsWords } from '#lib/i18n/settings.ts';
 	import { shell as words } from '#lib/i18n/shell.ts';
-	import { focus, popup } from '#lib/ui/styles.ts';
+	import Popover from '#lib/ui/Popover.svelte';
+	import { focus } from '#lib/ui/styles.ts';
 
 	import LeaveDialog from './LeaveDialog.svelte';
 
@@ -81,20 +80,21 @@
 		{/if}
 	</p>
 {:else if !problem && me.asked && part !== 'problem'}
-	<Popover.Root>
-		<Popover.Trigger
-			class="h-control shrink-0 rounded-box px-1 text-sm font-medium whitespace-nowrap {unsent === 0
-				? 'text-ink-3 hover:text-ink'
-				: 'text-ink'} {focus}"
-		>
-			<span role={offline && unsent > 0 ? 'status' : undefined}>{said}</span>
-		</Popover.Trigger>
-		<Popover.Portal>
-			<Popover.Content sideOffset={4} collisionPadding={8} class="{popup} px-3 py-2 text-sm">
-				{me.account || offline ? syncedLine(sync.at) : words.onlyHere}
-			</Popover.Content>
-		</Popover.Portal>
-	</Popover.Root>
+	<Popover class="z-50 px-3 py-2 text-sm">
+		{#snippet trigger(popover)}
+			<button
+				{...popover}
+				type="button"
+				class="h-control shrink-0 rounded-box px-1 text-sm font-medium whitespace-nowrap {unsent ===
+				0
+					? 'text-ink-3 hover:text-ink'
+					: 'text-ink'} {focus}"
+			>
+				<span role={offline && unsent > 0 ? 'status' : undefined}>{said}</span>
+			</button>
+		{/snippet}
+		{me.account || offline ? syncedLine(sync.at) : words.onlyHere}
+	</Popover>
 {/if}
 
 <LeaveDialog

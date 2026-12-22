@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { mergeProps } from 'bits-ui';
+	import { mergeProps } from '#lib/ui/props.ts';
 	import { tick } from 'svelte';
 
 	import { goto } from '$app/navigation';

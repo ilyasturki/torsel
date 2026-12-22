@@ -1,9 +1,9 @@
 <script lang="ts">
 	import type { LinkImport } from '#lib/client/link.svelte.ts';
 	import { sources as words } from '#lib/i18n/sources.ts';
+	import Input from '#lib/ui/Input.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Select from '#lib/ui/Select.svelte';
-	import { input } from '#lib/ui/styles.ts';
 
 	// `onretry` reads the link again with the key; the import moves on when it answers.
 	let { link, onretry }: { link: LinkImport; onretry: () => void } = $props();
@@ -23,8 +23,7 @@
 			onchange={(kind) => (link.auth = { kind, name: link.auth.name })}
 		/>
 		{#if named}
-			<input
-				class={input}
+			<Input
 				aria-label={link.auth.kind === 'query' ? words.authName.query : words.authName.header}
 				placeholder={link.auth.kind === 'query' ? words.authName.query : words.authName.header}
 				autocapitalize="off"
@@ -35,8 +34,7 @@
 		{/if}
 	</div>
 	<div class="flex gap-2">
-		<input
-			class={input}
+		<Input
 			type="password"
 			autocomplete="off"
 			autocapitalize="off"

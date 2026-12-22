@@ -1,7 +1,4 @@
 <script lang="ts">
-	import { backLayer } from '#lib/client/back.ts';
-	import { Popover } from 'bits-ui';
-
 	import { goto } from '$app/navigation';
 
 	import { app } from '#lib/client/app.svelte.ts';
@@ -9,9 +6,12 @@
 	import { shell, startTable } from '#lib/client/shell.svelte.ts';
 	import { shell as shellWords } from '#lib/i18n/shell.ts';
 	import { table as words } from '#lib/i18n/table.ts';
+	import { mergeProps } from '#lib/ui/props.ts';
+	import Popover from '#lib/ui/Popover.svelte';
+	import Input from '#lib/ui/Input.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import { keys } from '#lib/ui/keys.ts';
-	import { focus, input } from '#lib/ui/styles.ts';
+	import { focus } from '#lib/ui/styles.ts';
 	import Tooltip from '#lib/ui/Tooltip.svelte';
 
 	let { name, current }: { name: string; current: string | null } = $props();
@@ -110,7 +110,7 @@
 
 <svelte:window onkeydowncapture={onwindowkey} />
 
-<Popover.Root
+<Popover
 	bind:open={shell.switching}
 	onOpenChange={(open) => {
 		if (!open) {
@@ -118,89 +118,84 @@
 			before = null;
 		}
 	}}
+	onback={() => (shell.switching = false)}
+	side="bottom"
+	align="start"
+	onCloseAutoFocus={(event) => {
+		// A pick moves on, often to a field that takes focus: only Escape returns to the name.
+		if (picked) event.preventDefault();
+		picked = false;
+	}}
+	class="z-40 flex w-72 max-w-full flex-col gap-1 p-1"
 >
-	<Tooltip text={words.jump} shortcut={keys('mod', 'p')} disabled={shell.switching}>
-		{#snippet children(props)}
-			<Popover.Trigger
-				{...props}
-				class="-mx-1.5 flex h-control min-w-0 items-center gap-1 rounded-box px-1.5 font-semibold transition-colors motion hover:bg-tint aria-expanded:bg-tint {focus}"
-			>
-				<span class="truncate">{name}</span>
-				<Icon name="chevron-down" class="size-3 shrink-0 text-ink-3" />
-			</Popover.Trigger>
-		{/snippet}
-	</Tooltip>
-	<Popover.Portal>
-		<Popover.Content
-			{@attach backLayer(() => (shell.switching = false))}
-			side="bottom"
-			align="start"
-			sideOffset={4}
-			collisionPadding={8}
-			onCloseAutoFocus={(event) => {
-				// A pick moves on, often to a field that takes focus: only Escape returns to the name.
-				if (picked) event.preventDefault();
-				picked = false;
-			}}
-			class="z-40 flex w-72 max-w-full flex-col gap-1 rounded-panel bg-float p-1 shadow-float outline-none"
-		>
-			<input
-				{@attach (node: HTMLInputElement) => {
-					// Keys typed right after Ctrl P land here, not wherever focus was before the list's own focus pass.
-					node.focus();
-				}}
-				bind:value={query}
-				class={input}
-				role="combobox"
-				aria-label={words.jump}
-				aria-expanded="true"
-				aria-autocomplete="list"
-				aria-controls="table-switcher"
-				aria-activedescendant="table-switcher-{active}"
-				placeholder={words.jump}
-				autocomplete="off"
-				inputmode={tables.length <= NO_KEYBOARD ? 'none' : undefined}
-				{onkeydown}
-			/>
-			<div
-				bind:this={list}
-				id="table-switcher"
-				role="listbox"
-				aria-label={shellWords.tables}
+	{#snippet trigger(popover)}
+		<Tooltip text={words.jump} shortcut={keys('mod', 'p')} disabled={shell.switching}>
+			{#snippet children(props)}
+				<button
+					{...mergeProps(props, popover)}
+					type="button"
+					class="-mx-1.5 flex h-control min-w-0 items-center gap-1 rounded-box px-1.5 font-semibold transition-colors motion hover:bg-tint aria-expanded:bg-tint {focus}"
+				>
+					<span class="truncate">{name}</span>
+					<Icon name="chevron-down" class="size-3 shrink-0 text-ink-3" />
+				</button>
+			{/snippet}
+		</Tooltip>
+	{/snippet}
+	<Input
+		{@attach (node: HTMLInputElement) => {
+			// Keys typed right after Ctrl P land here, not wherever focus was before the list's own focus pass.
+			node.focus();
+		}}
+		bind:value={query}
+		role="combobox"
+		aria-label={words.jump}
+		aria-expanded="true"
+		aria-autocomplete="list"
+		aria-controls="table-switcher"
+		aria-activedescendant="table-switcher-{active}"
+		placeholder={words.jump}
+		autocomplete="off"
+		inputmode={tables.length <= NO_KEYBOARD ? 'none' : undefined}
+		{onkeydown}
+	/>
+	<div
+		bind:this={list}
+		id="table-switcher"
+		role="listbox"
+		aria-label={shellWords.tables}
+		tabindex="-1"
+		class="flex max-h-80 flex-col overflow-y-auto"
+		onmousedown={(event) => event.preventDefault()}
+	>
+		{#each items as item, index (item.key)}
+			<button
+				type="button"
+				id="table-switcher-{index}"
+				role="option"
+				aria-label={item.label}
+				aria-selected={index === active}
 				tabindex="-1"
-				class="flex max-h-80 flex-col overflow-y-auto"
-				onmousedown={(event) => event.preventDefault()}
+				class="flex h-control w-full min-w-0 shrink-0 items-center gap-2 rounded-box px-2 text-left {index ===
+				active
+					? 'bg-tint-2'
+					: 'hover:bg-tint'} {item.count === undefined ? 'text-ink-2' : ''} {item.key === 'all'
+					? 'mt-1 border-t border-hair'
+					: ''}"
+				onclick={() => pick(item)}
 			>
-				{#each items as item, index (item.key)}
-					<button
-						type="button"
-						id="table-switcher-{index}"
-						role="option"
-						aria-label={item.label}
-						aria-selected={index === active}
-						tabindex="-1"
-						class="flex h-control w-full min-w-0 shrink-0 items-center gap-2 rounded-box px-2 text-left {index ===
-						active
-							? 'bg-tint-2'
-							: 'hover:bg-tint'} {item.count === undefined ? 'text-ink-2' : ''} {item.key === 'all'
-							? 'mt-1 border-t border-hair'
-							: ''}"
-						onclick={() => pick(item)}
-					>
-						<span class="flex size-4 shrink-0 items-center justify-center">
-							{#if item.key === current}
-								<Icon name="check" class="size-3.5" />
-							{:else if item.key === 'new'}
-								<Icon name="plus" class="size-3.5" />
-							{/if}
-						</span>
-						<span class="min-w-0 flex-1 truncate">{item.label}</span>
-						{#if item.count !== undefined}
-							<span class="shrink-0 text-sm text-ink-3">{item.count}</span>
-						{/if}
-					</button>
-				{/each}
-			</div>
-		</Popover.Content>
-	</Popover.Portal>
-</Popover.Root>
+				<span class="flex size-4 shrink-0 items-center justify-center">
+					{#if item.key === current}
+						<Icon name="check" class="size-3.5" />
+					{:else if item.key === 'new'}
+						<Icon name="plus" class="size-3.5" />
+					{/if}
+				</span>
+				<span class="min-w-0 flex-1 truncate">{item.label}</span>
+				{#if item.count !== undefined}
+					<span class="shrink-0 text-sm text-ink-3">{item.count}</span>
+				{/if}
+			</button>
+		{/each}
+	</div>
+</Popover>

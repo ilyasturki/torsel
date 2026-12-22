@@ -10,9 +10,10 @@
 	import { HOME } from '#lib/client/nav.ts';
 	import { signInPath } from '#lib/core/return-path.ts';
 	import { authorize as words } from '#lib/i18n/authorize.ts';
+	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Logo from '#lib/ui/Logo.svelte';
-	import { checkbox, linkButton } from '#lib/ui/styles.ts';
+	import { linkButton } from '#lib/ui/styles.ts';
 
 	type Shown =
 		| { kind: 'loading' }
@@ -107,7 +108,7 @@
 			{/if}
 			{#if request.access === 'write'}
 				<label class="flex min-h-control items-center gap-2">
-					<input type="checkbox" class={checkbox} bind:checked={readOnly} disabled={busy} />
+					<Checkbox bind:checked={readOnly} disabled={busy} />
 					{words.readOnly}
 				</label>
 			{/if}

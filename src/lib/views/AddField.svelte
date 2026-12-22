@@ -1,6 +1,4 @@
 <script lang="ts">
-	import { backLayer } from '#lib/client/back.ts';
-	import { Popover } from 'bits-ui';
 	import { tick } from 'svelte';
 
 	import { app } from '#lib/client/app.svelte.ts';
@@ -11,10 +9,11 @@
 	import type { FieldType } from '#lib/core/model.ts';
 	import { common } from '#lib/i18n/common.ts';
 	import { fields as words } from '#lib/i18n/fields.ts';
+	import Popover from '#lib/ui/Popover.svelte';
+	import Input from '#lib/ui/Input.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import Select from '#lib/ui/Select.svelte';
-	import { input } from '#lib/ui/styles.ts';
 
 	import { needsSettings, typeOptions } from './field-types.ts';
 
@@ -96,50 +95,41 @@
 	}
 </script>
 
-<Popover.Root bind:open>
-	{#if anchor === null}
-		<Popover.Trigger bind:ref={trigger} class={extra} aria-label={words.addField}>
-			<Icon name="plus" />
-		</Popover.Trigger>
+{#snippet add_(props: Record<string, unknown>)}
+	<button bind:this={trigger} {...props} type="button" class={extra} aria-label={words.addField}>
+		<Icon name="plus" />
+	</button>
+{/snippet}
+
+<Popover
+	bind:open
+	{anchor}
+	role="dialog"
+	aria-label={words.addField}
+	align={anchor === null ? 'end' : 'start'}
+	sticky="always"
+	class="z-30 flex w-72 max-w-full flex-col gap-2 p-2"
+	trigger={anchor === null ? add_ : undefined}
+>
+	<Input
+		bind:ref={field}
+		bind:value={name}
+		placeholder={words.fieldName}
+		aria-label={words.fieldName}
+		onkeydown={(event) => {
+			if (event.key === 'Enter') {
+				event.preventDefault();
+				add();
+			}
+		}}
+	/>
+	{#if taken}
+		<p class="px-1 text-sm text-ink-2" role="alert">{words.nameTaken(taken.name)}</p>
 	{/if}
-	<Popover.Portal>
-		<Popover.Content
-			{@attach backLayer(() => (open = false))}
-			role="dialog"
-			aria-label={words.addField}
-			customAnchor={anchor}
-			align={anchor === null ? 'end' : 'start'}
-			sideOffset={4}
-			collisionPadding={8}
-			sticky="always"
-			class="z-30 flex w-72 max-w-full flex-col gap-2 rounded-panel bg-float p-2 shadow-float outline-none"
-		>
-			<input
-				bind:this={field}
-				class={input}
-				bind:value={name}
-				placeholder={words.fieldName}
-				aria-label={words.fieldName}
-				onkeydown={(event) => {
-					if (event.key === 'Enter') {
-						event.preventDefault();
-						add();
-					}
-				}}
-			/>
-			{#if taken}
-				<p class="px-1 text-sm text-ink-2" role="alert">{words.nameTaken(taken.name)}</p>
-			{/if}
-			<div class="flex gap-2">
-				<Select class="flex-1" aria-label={words.fieldType} options={TYPES} bind:value={type} />
-				<Button
-					variant="primary"
-					disabled={name.trim() === '' || taken !== undefined}
-					onclick={add}
-				>
-					{common.add}
-				</Button>
-			</div>
-		</Popover.Content>
-	</Popover.Portal>
-</Popover.Root>
+	<div class="flex gap-2">
+		<Select class="flex-1" aria-label={words.fieldType} options={TYPES} bind:value={type} />
+		<Button variant="primary" disabled={name.trim() === '' || taken !== undefined} onclick={add}>
+			{common.add}
+		</Button>
+	</div>
+</Popover>

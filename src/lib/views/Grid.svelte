@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { mergeProps } from 'bits-ui';
+	import { mergeProps } from '#lib/ui/props.ts';
 	import { flushSync, onDestroy, onMount, tick, untrack } from 'svelte';
 
 	import { app } from '#lib/client/app.svelte.ts';
@@ -56,6 +56,8 @@
 	import { rules as ruleWords } from '#lib/i18n/rules.ts';
 	import { views as viewWords } from '#lib/i18n/views.ts';
 	import { common } from '#lib/i18n/common.ts';
+	import Textarea from '#lib/ui/Textarea.svelte';
+	import Input from '#lib/ui/Input.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import CalendarPopover from '#lib/ui/CalendarPopover.svelte';
 	import Drawer from '#lib/ui/Drawer.svelte';
@@ -67,7 +69,7 @@
 	import MenuItem from '#lib/ui/MenuItem.svelte';
 	import { wide } from '#lib/ui/media.svelte.ts';
 	import Rating from '#lib/ui/Rating.svelte';
-	import { focus, input as inputStyle } from '#lib/ui/styles.ts';
+	import { focus } from '#lib/ui/styles.ts';
 	import Tooltip from '#lib/ui/Tooltip.svelte';
 
 	import AddField from './AddField.svelte';
@@ -2126,7 +2128,8 @@
 					}}
 				/>
 			{:else if field.type === 'longtext'}
-				<textarea
+				<Textarea
+					fixed
 					{@attach (node: HTMLTextAreaElement) => {
 						node.focus();
 						node.setSelectionRange(node.value.length, node.value.length);
@@ -2138,7 +2141,8 @@
 					value={draft}
 					oninput={(event) => (draft = typedIn(event.currentTarget, draft))}
 					onkeydown={ondraftkeydown}
-					onblur={onfieldblur}></textarea>
+					onblur={onfieldblur}
+				/>
 			{:else if drawer !== null}
 				<div class="absolute inset-0 z-1 ring-2 ring-accent ring-inset" aria-hidden="true"></div>
 			{:else}
@@ -2150,7 +2154,8 @@
 					{#if marks?.prefix}
 						<span class="shrink-0 pl-3 text-ink-3" aria-hidden="true">{marks.prefix}</span>
 					{/if}
-					<input
+					<Input
+						bare
 						{@attach (node: HTMLInputElement) => {
 							node.focus();
 							// A number is replaced more than edited; one opened by typing keeps what was typed.
@@ -2198,14 +2203,16 @@
 {/snippet}
 
 <div bind:this={panel} class="relative flex h-full flex-col">
-	<textarea
-		bind:this={catcher}
+	<Textarea
+		fixed
+		bind:ref={catcher}
 		class="pointer-events-none fixed top-0 left-0 size-px opacity-0"
 		aria-hidden="true"
-		tabindex="-1"
+		tabindex={-1}
 		oncopy={(event) => oncatchercopy(event)}
 		oncut={(event) => oncatchercopy(event, true)}
-		onpaste={oncatcherpaste}></textarea>
+		onpaste={oncatcherpaste}
+	/>
 	{#if summary !== null}
 		<p
 			class="pointer-events-none absolute right-3 bottom-3 z-40 flex gap-3 rounded-box bg-raised px-2 py-1 text-sm text-ink tabular-nums ring-1 ring-edge"
@@ -2220,9 +2227,9 @@
 			class="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-rule px-3 py-1.5"
 		>
 			<div class="flex min-w-0 flex-1 items-center gap-1 sm:max-w-sm">
-				<input
-					bind:this={findInput}
-					class="{inputStyle} min-w-0 flex-1"
+				<Input
+					bind:ref={findInput}
+					class="min-w-0 flex-1"
 					aria-label={words.find}
 					placeholder={words.find}
 					autocomplete="off"
@@ -2258,8 +2265,8 @@
 				<div
 					class="order-last flex min-w-0 basis-full items-center gap-1 sm:order-none sm:max-w-sm sm:flex-1 sm:basis-auto"
 				>
-					<input
-						class="{inputStyle} min-w-0 flex-1"
+					<Input
+						class="min-w-0 flex-1"
 						aria-label={words.replaceWith}
 						placeholder={words.replaceWith}
 						autocomplete="off"
@@ -2364,12 +2371,12 @@
 									: 'z-20 border-r-rule-col'} {columnDrag?.field === field.id ? 'text-ink' : ''}"
 							>
 								{#if renaming === field.id}
-									<input
+									<Input
 										{@attach (node: HTMLInputElement) => {
 											node.focus();
 											node.select();
 										}}
-										class="{inputStyle} absolute inset-0 h-full rounded-none font-medium"
+										class="absolute inset-0 h-full rounded-none font-medium"
 										aria-label={words.nameOf(field.name)}
 										placeholder={field.name}
 										autocomplete="off"
@@ -2445,7 +2452,7 @@
 													ondblclick: () => refit(field)
 												})}
 												aria-hidden="true"
-												tabindex="-1"
+												tabindex={-1}
 												class="absolute inset-y-0 right-0 w-2 cursor-col-resize touch-none hover:bg-tint-2 pointer-coarse:hidden"
 											></div>
 										{/snippet}

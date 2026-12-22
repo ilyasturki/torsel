@@ -57,6 +57,7 @@
 	import { common } from '#lib/i18n/common.ts';
 	import { viewName } from '#lib/i18n/names.ts';
 	import { formatLocale } from '#lib/i18n/runtime.ts';
+	import Input from '#lib/ui/Input.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import { fieldIcon } from '#lib/ui/field-icons.ts';
 	import Icon from '#lib/ui/Icon.svelte';
@@ -553,7 +554,8 @@
 				>
 					{#if renaming === thread.id}
 						<!-- svelte-ignore a11y_autofocus -->
-						<input
+						<Input
+							bare
 							class="h-control min-w-0 flex-1 rounded-box bg-tint-2 px-2 outline-none"
 							aria-label={words.threadName}
 							bind:value={title}
@@ -646,12 +648,13 @@
 									finishSaving(item.text);
 								}}
 							>
-								<input
+								<Input
+									bare
 									class="h-control min-w-0 flex-1 rounded-box px-2 outline-none {fieldFill} {fieldFocusWithin}"
 									aria-label={words.savedName}
 									maxlength={MAX_SAVED_NAME}
 									bind:value={savingName}
-									bind:this={nameField}
+									bind:ref={nameField}
 								/>
 								<Button variant="ghost" onclick={() => (saving = null)}>{common.cancel}</Button>
 								<Button variant="primary" type="submit" disabled={savingName.trim() === ''}>
@@ -882,8 +885,9 @@
 							{keys('tab')}
 						</kbd>
 					{/if}
-					<input
-						bind:this={picker}
+					<Input
+						bare
+						bind:ref={picker}
 						type="file"
 						multiple
 						accept={ATTACHABLE}
