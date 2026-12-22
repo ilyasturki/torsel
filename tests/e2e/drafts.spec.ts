@@ -184,8 +184,8 @@ test('a row dialog field changed elsewhere keeps the newer value and offers the 
 	pageErrors
 }) => {
 	await openRow(page);
-	await dialog(page).getByLabel('Kg').fill('95');
 	await dialog(page).getByLabel('Exercise').fill('Bench');
+	await dialog(page).getByLabel('Kg').fill('95');
 	const gone = await LEAVES['a killed app'](page);
 	watchErrors(gone, pageErrors);
 	await writtenElsewhere(context.request, 100, 82);

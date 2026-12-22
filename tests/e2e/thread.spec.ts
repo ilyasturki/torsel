@@ -4,7 +4,6 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test';
 
 import { createBase, createTable, defaultViews, insertRows } from '../../src/lib/core/actions.ts';
 import {
-	cell,
 	expect,
 	mint,
 	openAsk as tapAsk,
@@ -310,11 +309,23 @@ test('a screen the assistant opens on a phone keeps its last sentence at the foo
 					type: 'tool',
 					id: 'toolu_table',
 					name: 'create_table',
-					input: { name: 'Movies', fields: [{ name: 'Title', type: 'text' }] }
+					input: {
+						name: 'Movies to watch before the summer ends',
+						fields: [{ name: 'Title', type: 'text' }]
+					}
 				}
 			]
 		},
-		{ blocks: [{ type: 'tool', id: 'toolu_open', name: 'open', input: { table: 'Movies' } }] },
+		{
+			blocks: [
+				{
+					type: 'tool',
+					id: 'toolu_open',
+					name: 'open',
+					input: { table: 'Movies to watch before the summer ends' }
+				}
+			]
+		},
 		{ blocks: [{ type: 'text', text: 'Your **Movies** table is ready. Add a film below.' }] },
 		{ blocks: [{ type: 'tool', id: 'toolu_back', name: 'open', input: { table: 'Lifts' } }] },
 		{ blocks: [{ type: 'text', text: 'Here are your lifts.' }] }
@@ -337,10 +348,8 @@ test('a screen the assistant opens on a phone keeps its last sentence at the foo
 	await panel(page).getByRole('button', { name: 'Close' }).click();
 	await expect(bar).toBeVisible();
 
-	await page.getByRole('banner').getByRole('button', { name: 'New row' }).click();
-	await page.getByRole('gridcell').getByRole('textbox').fill('Alien');
-	await page.getByRole('gridcell').getByRole('textbox').press('Enter');
-	await expect(cell(page, 'Alien')).toBeVisible();
+	await page.getByRole('combobox', { name: 'Title' }).fill('Alien');
+	await page.getByRole('button', { name: 'Add', exact: true }).click();
 	await expect(bar).toHaveCount(0);
 
 	await ask(page, `${key} show my lifts`);

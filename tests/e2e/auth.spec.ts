@@ -21,8 +21,7 @@ import {
 	newRowButton,
 	nameTable,
 	cell,
-	editCell,
-	seedLifts
+	editCell
 } from './harness.ts';
 
 const GOOGLE = process.env.TORSEL_TEST_GOOGLE ?? '';
@@ -474,12 +473,10 @@ test.describe('local data at sign-in', () => {
 
 	test('signed out with a change never sent, the header does not say it is saved', async ({
 		page,
-		context,
 		account
 	}) => {
 		void account;
-		const path = await seedLifts(context.request);
-		await page.goto(path);
+		await page.goto(tablePath(await seedLifts(page)));
 		await expect(cell(page, 'Squat')).toBeVisible();
 		await page.route('**/api/sync', (route) => route.abort('internetdisconnected'));
 		await editCell(page, 'Squat', 'Bench');
