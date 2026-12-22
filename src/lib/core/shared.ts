@@ -38,7 +38,6 @@ export function sharedBase(id: string, owner: string, role: Role): Rec {
 	return { id, kind: 'base', base: id, parent: '', data: { name: owner, role }, clocks: {} };
 }
 
-/** What `rec`, a shared base, lets its guest do. */
 export function roleOf(rec: Rec | undefined): Role | null {
 	const role = rec?.kind === 'base' ? rec.data.role : undefined;
 	return isRole(role) ? role : null;
@@ -108,7 +107,6 @@ export function crossing(ws: Workspace, tableId: string): FieldDef | null {
 
 const OWN = 'own';
 
-/** The clock of a view setting a guest changed on their device. */
 export function ownClock(clock: Clock): Clock {
 	return clock.replace(/[^.]+$/u, OWN);
 }

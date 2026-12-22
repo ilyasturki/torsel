@@ -89,7 +89,11 @@
 			return;
 		}
 		busy = true;
-		await syncNow();
+		try {
+			await syncNow();
+		} finally {
+			busy = false;
+		}
 		const answer = await send('PUT', { email: to, role });
 		if (answer === null) return;
 		email = '';

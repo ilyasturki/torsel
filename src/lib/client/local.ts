@@ -106,7 +106,6 @@ export async function save(
 	await Promise.all(writes);
 }
 
-/** The cursor of each shared base this device holds. */
 export async function readShares(db: LocalDb): Promise<Record<string, Cursor>> {
 	const tx = db.transaction('meta', 'readonly');
 	const [keys, cursors] = await Promise.all([

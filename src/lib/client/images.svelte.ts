@@ -263,7 +263,7 @@ async function fetchImage(base: string, ref: ImageRef): Promise<string | null> {
 }
 
 // Refusals that sending again won't change: asked again only at the next load, or by hand.
-const FINAL = new Set([400, 413, 415, 422, 507]);
+const FINAL = new Set([400, 404, 413, 415, 422, 507]);
 
 const refused = new Map<string, string>();
 

@@ -37,7 +37,6 @@ export function peopleOf(db: Database, ownerId: string, table: string): Person[]
 		.all();
 }
 
-/** Gives an address the table, or changes what it may do there. */
 export function share(
 	db: Database,
 	owner: User,

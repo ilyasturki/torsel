@@ -121,7 +121,6 @@ async function settle(
 	return { gone, refused: response.refused.some(({ id }) => !lost.has(id)) };
 }
 
-/** Says what left the device, and whether the server took back any write of it. */
 function tell(gone: Gone[], refused: boolean): void {
 	if (gone.length > 0) {
 		showToast(gone.map(({ name, unsent }) => shareWords.gone(name, unsent)).join(' '));

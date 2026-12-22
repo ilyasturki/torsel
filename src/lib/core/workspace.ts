@@ -305,7 +305,6 @@ export class Workspace {
 		return out;
 	}
 
-	/** The account's own bases. */
 	public bases(): BaseDef[] {
 		return this.everyBase().filter((base) => base.role === null);
 	}
@@ -315,7 +314,6 @@ export class Workspace {
 		return this.everyBase().filter((base) => base.role !== null);
 	}
 
-	/** The account's own first. */
 	public everyBase(): BaseDef[] {
 		return this.liveChildren('', 'base')
 			.map(baseDef)

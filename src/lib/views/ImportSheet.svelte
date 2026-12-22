@@ -104,7 +104,7 @@
 			records = null;
 			problem = '';
 			base = bases.length > 1 ? homeBase(app.ws, names).id : '';
-			into = start.into ?? NEW_TABLE;
+			into = tables.find((table) => table.id === start.into)?.id ?? NEW_TABLE;
 			tableName = '';
 			link.reset();
 			linked = false;

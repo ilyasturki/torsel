@@ -491,6 +491,23 @@ describe('two people in one table', () => {
 		await owner.sync();
 		expect(deletedBy(storedRec(owner, row) as Rec)).toBeNull();
 	});
+
+	it('lets a guest undo a guest’s deletion, never the owner’s', async () => {
+		await invite('editor');
+		await guest.sync();
+		const restore = () => forged(guest.hlc, row, { _del: null });
+		guest.act(deleteRecords(guest.ws, [row]));
+		await guest.sync();
+		await guest.send({ push: [restore()] });
+		expect(isDeleted(storedRec(owner, row) as Rec)).toBe(false);
+
+		await owner.sync();
+		owner.act(deleteRecords(owner.ws, [row]));
+		await owner.sync();
+		const answer = await guest.send({ push: [restore()] });
+		expect(answer.refused).toEqual([{ id: row, keys: ['_del'] }]);
+		expect(isDeleted(storedRec(owner, row) as Rec)).toBe(true);
+	});
 });
 
 describe('what a guest is sent', () => {

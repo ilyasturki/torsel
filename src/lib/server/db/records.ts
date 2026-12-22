@@ -17,7 +17,7 @@ import type {
 	SharedTable,
 	SyncResponse
 } from '../../core/protocol.ts';
-import { DELETED_BY, fitsCell, isSharedBase } from '../../core/shared.ts';
+import { DELETED_BY, deletedBy, fitsCell, isSharedBase } from '../../core/shared.ts';
 import { Workspace } from '../../core/workspace.ts';
 import type { Grant, Shown } from '../shares/grants.ts';
 import {
@@ -222,8 +222,11 @@ function mergeShared(guest: Guest, pushed: Rec): Omit<Merged, 'rec'> & { rec: Re
 		// Deleted again, the row would forget who deleted it first.
 		(key) => !(gone && key === DELETED && pushed.data[key] === true)
 	);
+	// A guest undoes a guest's deletion, never the owner's.
+	const owners = gone && deletedBy(existing) === null;
 	const refused = moved.filter(
 		(key) =>
+			(owners && key === DELETED) ||
 			locked.has(key) ||
 			pushed.clocks[key] === undefined ||
 			pushed.data[key] === undefined ||
@@ -372,7 +375,7 @@ function sharedChanges(
 		: tx
 				.select({ record: records.record })
 				.from(records)
-				.where(and(eq(records.userId, ownerId), gt(records.seq, cursor.watermark)))
+				.where(and(within(grant), gt(records.seq, cursor.watermark)))
 				.orderBy(records.seq)
 				.all()
 				.map(({ record }) => record);
