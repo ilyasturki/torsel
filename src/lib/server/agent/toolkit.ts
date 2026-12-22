@@ -110,6 +110,7 @@ import type { ImageHost } from '../images/host.ts';
 import { MAX_QUERY, details, overLookupLimit, suggest } from '../lookup/index.ts';
 import type { IngestProblem } from '../images/ingest.ts';
 import { IngestFailed, ingestAll } from '../images/ingest.ts';
+import { Unreadable, shownImage } from '../images/normalize.ts';
 import type { SqlResult, SqlTask } from '../sql/jobs.ts';
 import { SQL_LIMITS, SqlRefusal, sqlPool } from '../sql/pool.ts';
 import type { Sheet } from './files.ts';
@@ -2522,7 +2523,7 @@ const ALL: Tool[] = [
 		name: 'add_photo',
 		title: TITLES.add_photo,
 		description:
-			'For a photo file you hold (a link needs no upload: write the URL into the image field). Gives an address that takes the file once, for 5 minutes: send its bytes as the body of a PUT, e.g. curl -X PUT -H "content-type: image/jpeg" --data-binary @photo.jpg "<upload_url>". The answer holds the photo\'s id: write it into an image field with add_rows or update_rows. Resize a large photo to 2048 px on its long side first.',
+			'For a photo file you hold (a link needs no upload: write the URL into the image field). Gives an address that takes the file once, for 5 minutes: send its bytes as the body of a PUT, e.g. curl -X PUT -H "content-type: image/jpeg" --data-binary @photo.jpg "<upload_url>". The answer holds the photo\'s id: write it into an image field with add_rows or update_rows. It is stored upright, at most 2048 px on its long side, without its metadata.',
 		input: z.strictObject({
 			base: BASE,
 			type: z.enum(IMAGE_TYPES).describe('the media type of the file'),
@@ -2571,7 +2572,7 @@ const ALL: Tool[] = [
 		outside: true,
 		destructive: false,
 		idempotent: true,
-		run: (
+		run: async (
 			ctx,
 			input: { base?: string; table: string; row: string; field: string; index?: number }
 		) => {
@@ -2598,15 +2599,21 @@ const ALL: Tool[] = [
 					'this photo has not reached the server yet; it syncs from the device that added it'
 				);
 			}
-			if (found.type === 'image/avif' || found.data.length > MAX_SHOWN_BYTES) {
-				throw new ToolError(
-					`this photo is too large or in a format that cannot be shown here (${found.type}, ${found.data.length} bytes); the person sees it in the app`
-				);
-			}
 			if (ctx.attach === undefined) {
 				throw new ToolError('photos cannot be shown from here');
 			}
-			ctx.attach(found);
+			let shown = found;
+			if (found.type === 'image/avif' || found.data.length > MAX_SHOWN_BYTES) {
+				try {
+					shown = await shownImage(found.data, MAX_SHOWN_BYTES);
+				} catch (error) {
+					if (!(error instanceof Unreadable)) throw error;
+					throw new ToolError(
+						`this photo cannot be read here (${found.type}); the person sees it in the app`
+					);
+				}
+			}
+			ctx.attach(shown);
 			return {
 				index,
 				count: images.length,

@@ -10,19 +10,15 @@ import { insertUser } from '../auth/accounts.ts';
 import { createDatabase } from '../db/client.ts';
 import { runMigrations } from '../db/migrate.ts';
 import { IngestFailed, ingestAll, ingestImage } from './ingest.ts';
+import { normalizeImage } from './normalize.ts';
 import { readImage } from './store.ts';
-
-function png(w: number, h: number): Buffer {
-	const head = Buffer.alloc(64);
-	Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(head);
-	head.writeUInt32BE(13, 8);
-	head.write('IHDR', 12, 'latin1');
-	head.writeUInt32BE(w, 16);
-	head.writeUInt32BE(h, 20);
-	return head;
-}
+import { png } from './pixels.fixture.test.ts';
 
 const POSTER = png(342, 513);
+// Only its header claims the size: nothing may decode it.
+const BOMB = png(1, 1);
+BOMB.writeUInt32BE(20_000, 16);
+BOMB.writeUInt32BE(20_000, 20);
 
 let server: Server;
 let origin: string;
@@ -56,7 +52,7 @@ beforeAll(async () => {
 				return;
 			case '/bomb':
 				response.writeHead(200, { 'content-type': 'image/png' });
-				response.end(png(20_000, 20_000));
+				response.end(BOMB);
 				return;
 			default:
 				response.writeHead(404);
@@ -123,7 +119,8 @@ describe('ingestImage: what it never reaches', () => {
 	});
 });
 
-describe('ingestImage: what it stores', () => {
+// Each image is decoded in a worker of its own, which a loaded machine starts slowly.
+describe('ingestImage: what it stores', { timeout: 60_000 }, () => {
 	const open = { allowPrivate: true };
 
 	it('stores the image under the hash of its bytes, with where it came from', async () => {
@@ -132,17 +129,18 @@ describe('ingestImage: what it stores', () => {
 
 		const ref = await ingestImage(db, user, 'b_home', url, open);
 
-		const id = createHash('sha256').update(POSTER).digest('hex');
+		const stored = await normalizeImage(POSTER);
+		const id = createHash('sha256').update(stored).digest('hex');
 		expect(ref).toEqual({
 			id,
 			type: 'image/png',
 			w: 342,
 			h: 513,
-			size: POSTER.length,
+			size: stored.length,
 			name: 'dune part two.png',
 			src: url
 		});
-		expect(readImage(db, user, 'b_home', id)?.data.equals(POSTER)).toBe(true);
+		expect(readImage(db, user, 'b_home', id)?.data.equals(stored)).toBe(true);
 	});
 
 	it('follows a redirect, and stores the same bytes once', async () => {
@@ -176,14 +174,12 @@ describe('ingestImage: what it stores', () => {
 	it('refuses an image past the account’s storage', async () => {
 		const { db, user } = setup();
 		expect(
-			await problem(
-				ingestImage(db, user, 'b_home', `${origin}/poster`, { ...open, limit: POSTER.length - 1 })
-			)
+			await problem(ingestImage(db, user, 'b_home', `${origin}/poster`, { ...open, limit: 100 }))
 		).toBe('full');
 	});
 });
 
-describe('ingestAll', () => {
+describe('ingestAll', { timeout: 60_000 }, () => {
 	it('fetches each URL once and keeps each failure apart', async () => {
 		const { db, user } = setup();
 		hits = [];

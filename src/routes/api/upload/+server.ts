@@ -3,8 +3,7 @@ import { error, json } from '@sveltejs/kit';
 import { storageLimit } from '#lib/server/config.ts';
 import { getDatabase } from '#lib/server/db/client.ts';
 import { mediaType } from '#lib/server/http/body.ts';
-import { IngestFailed, storeImage } from '#lib/server/images/ingest.ts';
-import { withoutLocation } from '#lib/server/images/location.ts';
+import { IngestFailed, storePhoto } from '#lib/server/images/ingest.ts';
 import { sniffImage } from '#lib/server/images/sniff.ts';
 import { redeemTicket } from '#lib/server/images/tickets.ts';
 
@@ -28,7 +27,7 @@ export const PUT: RequestHandler = async ({ url, request }) => {
 	}
 	try {
 		const { userId, baseId } = ticket;
-		const ref = storeImage(getDatabase(), userId, baseId, withoutLocation(bytes), storageLimit());
+		const ref = await storePhoto(getDatabase(), userId, baseId, bytes, storageLimit());
 		return json({ id: ref.id, w: ref.w, h: ref.h, size: ref.size });
 	} catch (thrown) {
 		if (!(thrown instanceof IngestFailed)) throw thrown;

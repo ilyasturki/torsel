@@ -52,7 +52,7 @@ let
 
     outputHashMode = "recursive";
     outputHashAlgo = "sha256";
-    outputHash = "sha256-uMdDAv6/XRhpBd13jLn9q9NGb0Q+nEdK51S2+97l//c=";
+    outputHash = "sha256-6yF3sBzcI/azfjKMyFg6KXzSil8y6+ynl/OJmyA79qo=";
   };
 in
 stdenv.mkDerivation {
@@ -69,6 +69,7 @@ stdenv.mkDerivation {
       ../static
       ../drizzle
       ../scripts/account.ts
+      ../scripts/image-worker-plugin.ts
       ../scripts/sql-worker-plugin.ts
     ];
   };

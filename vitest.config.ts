@@ -1,9 +1,10 @@
 import { configDefaults, defineConfig } from 'vitest/config';
 
+import { imageWorker } from './scripts/image-worker-plugin.ts';
 import { sqlWorker } from './scripts/sql-worker-plugin.ts';
 
 export default defineConfig({
-	plugins: [sqlWorker()],
+	plugins: [sqlWorker(), imageWorker()],
 	define: {
 		'import.meta.env.CHEAP_SCRYPT': 'true'
 	},

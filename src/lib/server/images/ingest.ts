@@ -6,6 +6,7 @@ import { perMinute } from '../auth/rate-limit.ts';
 import { storageLimit } from '../config.ts';
 import type { Database } from '../db/client.ts';
 import { FetchRefused, guardedFetch } from '../net/guard.ts';
+import { Unreadable, normalizeImage } from './normalize.ts';
 import { receiveImagePart } from './store.ts';
 
 export type IngestProblem =
@@ -50,6 +51,27 @@ function nameOf(url: URL): string | undefined {
 	return /\.[a-z0-9]{2,5}$/iu.test(name) ? name : undefined;
 }
 
+/** A photo from outside the app, stored as the app would have prepared it. */
+export async function storePhoto(
+	db: Database,
+	userId: string,
+	baseId: string,
+	bytes: Buffer,
+	limit: number
+): Promise<ImageRef> {
+	let prepared: Buffer;
+	try {
+		prepared = await normalizeImage(bytes);
+	} catch (error) {
+		if (error instanceof Unreadable) throw new IngestFailed(error.problem);
+		throw error;
+	}
+	if (prepared.length > MAX_IMAGE_BYTES) {
+		throw new IngestFailed('size');
+	}
+	return storeImage(db, userId, baseId, prepared, limit);
+}
+
 /** The image at `url`, fetched once through the SSRF guard and stored in `baseId` like an upload. */
 export async function ingestImage(
 	db: Database,
@@ -90,7 +112,7 @@ export async function ingestImage(
 		throw new IngestFailed('not-an-image');
 	}
 
-	const ref = storeImage(db, userId, baseId, body, options.limit ?? storageLimit());
+	const ref = await storePhoto(db, userId, baseId, body, options.limit ?? storageLimit());
 	const name = nameOf(new URL(given));
 	return { ...ref, ...(name === undefined ? {} : { name }), src: given };
 }

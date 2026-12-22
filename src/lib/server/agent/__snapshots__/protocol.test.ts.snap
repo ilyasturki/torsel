@@ -4105,7 +4105,7 @@ exports[`lists the same tools in every era 1`] = `
       "openWorldHint": false,
       "readOnlyHint": false,
     },
-    "description": "For a photo file you hold (a link needs no upload: write the URL into the image field). Gives an address that takes the file once, for 5 minutes: send its bytes as the body of a PUT, e.g. curl -X PUT -H "content-type: image/jpeg" --data-binary @photo.jpg "<upload_url>". The answer holds the photo's id: write it into an image field with add_rows or update_rows. Resize a large photo to 2048 px on its long side first.",
+    "description": "For a photo file you hold (a link needs no upload: write the URL into the image field). Gives an address that takes the file once, for 5 minutes: send its bytes as the body of a PUT, e.g. curl -X PUT -H "content-type: image/jpeg" --data-binary @photo.jpg "<upload_url>". The answer holds the photo's id: write it into an image field with add_rows or update_rows. It is stored upright, at most 2048 px on its long side, without its metadata.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,

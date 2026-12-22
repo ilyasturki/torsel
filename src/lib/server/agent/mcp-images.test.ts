@@ -17,16 +17,7 @@ import type { McpCaller } from './mcp.ts';
 import { execute } from './mcp.ts';
 import { callTool, within } from './mcp.fixture.test.ts';
 import type { Tool } from './toolkit.ts';
-
-function png(w: number, h: number): Buffer {
-	const head = Buffer.alloc(64);
-	Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(head);
-	head.writeUInt32BE(13, 8);
-	head.write('IHDR', 12, 'latin1');
-	head.writeUInt32BE(w, 16);
-	head.writeUInt32BE(h, 20);
-	return head;
-}
+import { png } from '../images/pixels.fixture.test.ts';
 
 let server: Server;
 let origin: string;
