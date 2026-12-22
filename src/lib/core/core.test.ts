@@ -23,6 +23,7 @@ import {
 	completeName,
 	nameAt,
 	namesFor,
+	rollupsOf,
 	toDisplay,
 	toStored
 } from './formula.ts';
@@ -318,6 +319,16 @@ describe('formulas', () => {
 
 	it('leaves functions and string literals alone', () => {
 		expect(toStored("max(reps, 1) || 'Poids'", fields)).toBe("max({{f_reps}}, 1) || 'Poids'");
+	});
+
+	it('leaves a block comment as it was typed', () => {
+		const typed = "/* Poids; it's ( */ reps";
+		expect(toStored(typed, fields)).toBe("/* Poids; it's ( */ {{f_reps}}");
+		expect(nameAt(typed, 8)).toBeNull();
+		const rolled = "/* it's */ SUM({{t_sets}}.{{f_reps}} /* ) */) /* it's */";
+		expect(rollupsOf(rolled, (id) => id === 't_sets')).toEqual([
+			expect.objectContaining({ fn: 'SUM', table: 't_sets', close: rolled.indexOf(') /*', 40) })
+		]);
 	});
 
 	it('refuses an unknown field and a second statement', () => {

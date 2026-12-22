@@ -5,7 +5,7 @@ import { chartData } from './chart.ts';
 import { Hlc } from './clock.ts';
 import type { MemoryEngine } from './engine.ts';
 import { openEngine } from './engine.ts';
-import { BARE_AGGREGATE } from './formula.ts';
+import { BARE_AGGREGATE, isOneExpression } from './formula.ts';
 import type { Aggregate } from './chart.ts';
 import type { Kind, Value } from './model.ts';
 import type { FormulaProblems, Trial } from './sql.ts';
@@ -165,6 +165,14 @@ describe('a formula written to harm', () => {
 		expect(built(ws).size).toBe(0);
 		const cells = computedCells(engine, ws, TABLE).map(([, row]) => row.f_noted);
 		expect(cells).toEqual([3, 5]);
+	});
+
+	it('is not held up by openings never closed', () => {
+		const started = Date.now();
+		for (const opening of ['--', ' /*', '[']) {
+			expect(isOneExpression(opening.repeat(200_000))).toBe(false);
+		}
+		expect(Date.now() - started).toBeLessThan(1_000);
 	});
 
 	it('is worked out all the same when it only refers to itself', () => {

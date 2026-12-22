@@ -51,7 +51,9 @@ export type Scope = {
 };
 
 // Literals, quoted names and closed comments: what is left between them is read as SQL.
-const QUOTED = /'[^']*'|"[^"]*"|`[^`]*`|\[[^\]]*\]|--[^\n]*\n|\/\*[\s\S]*?\*\//gu;
+// The last branch takes all that follows an opening never closed, or each later one scans to the end again.
+const QUOTED =
+	/'[^']*'|"[^"]*"|`[^`]*`|\[[^\]]*\]|--[^\n]*\n|\/\*[\s\S]*?\*\/|(['"`[]|--|\/\*)[\s\S]*$/gu;
 
 // A quote or a comment left open, a second statement, a bound value.
 const BEYOND = /['"`[;?:@#$]|--|\/\*/u;
@@ -59,7 +61,7 @@ const BEYOND = /['"`[;?:@#$]|--|\/\*/u;
 /** Whether this SQL is one expression that ends where it began: put in parentheses, nothing of it gets out. */
 export function isOneExpression(sql: string): boolean {
 	if (sql.includes('\0')) return false;
-	const bare = sql.replace(QUOTED, ' ');
+	const bare = sql.replace(QUOTED, (_, open?: string) => open ?? ' ');
 	if (BEYOND.test(bare)) return false;
 	let depth = 0;
 	for (const [paren] of bare.matchAll(/[()]/gu)) {
@@ -120,6 +122,12 @@ function readQuoted(expr: string, start: number, close: string): { text: string;
 	}
 
 	throw new FormulaError(close === "'" ? 'unclosed-text' : 'unclosed-name');
+}
+
+/** Where the block comment opening at `i` ends, the end of the text if it never closes. */
+function pastComment(expr: string, i: number): number {
+	const close = expr.indexOf('*/', i + 2);
+	return close < 0 ? expr.length : close + 2;
 }
 
 function skipSpaces(expr: string, from: number): number {
@@ -195,6 +203,12 @@ export function toStored(expr: string, fields: Named[] | Scope): string {
 		if (char === '-' && expr[i + 1] === '-') {
 			const end = expr.indexOf('\n', i);
 			i = end < 0 ? expr.length : end;
+			continue;
+		}
+		if (char === '/' && expr[i + 1] === '*') {
+			const end = pastComment(expr, i);
+			out += expr.slice(i, end);
+			i = end;
 			continue;
 		}
 
@@ -311,6 +325,11 @@ export function rollupsOf(
 			i = close < 0 ? stored.length : close + 1;
 			if (stored[i] === "'") continue;
 			word = null;
+		} else if (stored.startsWith('/*', i)) {
+			i = pastComment(stored, i);
+		} else if (stored.startsWith('--', i)) {
+			const end = stored.indexOf('\n', i);
+			i = end < 0 ? stored.length : end + 1;
 		} else if (stored.startsWith('{{', i)) {
 			const close = stored.indexOf('}}', i);
 			const id = stored.slice(i + 2, close < 0 ? stored.length : close);
@@ -404,6 +423,10 @@ export function nameAt(expr: string, caret: number): NameAt | null {
 			const end = expr.indexOf('\n', i);
 			if (end < 0 || end >= caret) return null;
 			i = end + 1;
+		} else if (char === '/' && expr[i + 1] === '*') {
+			const close = expr.indexOf('*/', i + 2);
+			if (close < 0 || close + 2 > caret) return null;
+			i = close + 2;
 		} else {
 			i += 1;
 		}
