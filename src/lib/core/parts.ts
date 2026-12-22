@@ -40,10 +40,7 @@ function whole(key: string, parts: Map<string, Value>): Value {
 	) as Value;
 }
 
-/**
- * The later write of each part. The key's own clock dates the parts that have none,
- * and a whole write takes with it every part written before.
- */
+/** The later write of each part; one with no clock of its own is as old as the key's last whole write. */
 export function mergeParts(key: string, mine: Side, theirs: Side): Side {
 	const base = [mine.clocks[key] ?? '', theirs.clocks[key] ?? ''];
 	const latest = base[0] >= base[1] ? base[0] : base[1];
@@ -91,6 +88,23 @@ function ranked(before: Value, after: Value): Value {
 
 const same = (a: Value | undefined, b: Value | undefined): boolean =>
 	JSON.stringify(a) === JSON.stringify(b);
+
+/** `current` with the named parts as `from` has them, one `from` lacks taken out. */
+export function withParts(
+	key: string,
+	current: Value | undefined,
+	from: Value,
+	names: string[]
+): Value {
+	if (typeof current !== 'object' || current === null || from === null) return from;
+	const [parts, source] = [partsOf(current), partsOf(from)];
+	for (const name of names) {
+		const value = source.get(name);
+		if (value === undefined) parts.delete(name);
+		else parts.set(name, value);
+	}
+	return whole(key, parts);
+}
 
 /** What a write of the key changes, part by part; null when it writes the key whole. */
 export function changedParts(

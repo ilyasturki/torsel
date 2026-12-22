@@ -25,6 +25,8 @@ export type Change = {
 	base: string;
 	parent: string;
 	set: Record<string, Value>;
+	// An undo's: the only parts of the choices or view config that `set` takes back.
+	parts?: string[];
 };
 
 export const DELETED = '_del';

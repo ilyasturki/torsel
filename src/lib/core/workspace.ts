@@ -2,7 +2,7 @@ import { fillOf } from './autofill.ts';
 import type { Clock } from './clock.ts';
 import { lookupOf } from './lookup.ts';
 import { merge, sameRec } from './merge.ts';
-import { changedParts, compositeOf } from './parts.ts';
+import { changedParts, compositeOf, withParts } from './parts.ts';
 import type {
 	BaseDef,
 	Change,
@@ -222,10 +222,20 @@ export class Workspace {
 
 		const data = { ...change.set };
 		const clocks: Record<string, Clock> = {};
+		let moved: string[] | undefined;
 		for (const [key, value] of Object.entries(change.set)) {
-			const parts =
-				key === compositeOf(change.kind) ? changedParts(key, existing?.data[key], value) : null;
-			if (parts !== null) data[key] = parts.value;
+			let parts: ReturnType<typeof changedParts> = null;
+			if (key === compositeOf(change.kind)) {
+				const before = existing?.data[key];
+				if (change.parts !== undefined) {
+					data[key] = withParts(key, before, value, change.parts);
+				}
+				parts = changedParts(key, before, data[key]);
+			}
+			if (parts !== null) {
+				data[key] = parts.value;
+				moved = parts.keys.map((part) => part.slice(key.length + 1));
+			}
 			for (const dated of parts?.keys ?? [key]) clocks[dated] = clock;
 		}
 
@@ -245,7 +255,8 @@ export class Workspace {
 				kind: change.kind,
 				base: change.base,
 				parent: change.parent,
-				set: previous
+				set: previous,
+				...(moved !== undefined && { parts: moved })
 			}
 		};
 	}

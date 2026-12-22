@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { formatClock } from './clock.ts';
 import { merge, sameRec } from './merge.ts';
-import type { Rec, Value } from './model.ts';
+import type { Change, Rec, Value } from './model.ts';
 import { settled } from './replica.ts';
 import { Workspace } from './workspace.ts';
 
@@ -84,6 +84,44 @@ describe('two devices changing one view', () => {
 		const current = edit(pushed, { ...(pushed.data.config as object), group: 'f_b' }, 6);
 		const answer = rec('view', 'config', { group: 'f_a', totals: {} });
 		expect(settled(current, pushed, answer).data.config).toEqual({ group: 'f_b', totals: {} });
+	});
+});
+
+describe('taking a change back after another device wrote', () => {
+	/** A device's change, another's write on top of it, then the first one's undo. */
+	function undone(from: Rec, mine: Value, theirs: Value): { ws: Workspace; redo: Change } {
+		const key = from.kind === 'field' ? 'choices' : 'config';
+		const { id, kind, base, parent } = from;
+		const ws = new Workspace();
+		ws.put(from);
+		const made = ws.stamp({ id, kind, base, parent, set: { [key]: mine } }, at(2, 'a'));
+		ws.put(edit(made.rec, theirs, 3, 'b'));
+		return { ws, redo: ws.stamp(made.inverse, at(4, 'a')).inverse };
+	}
+
+	it('leaves the choice the other added, on undo and on redo', () => {
+		const { ws, redo } = undone(
+			field,
+			listed('Rock', 'Jazz', 'Soul'),
+			listed('Rock', 'Jazz', 'Soul', 'Funk')
+		);
+		expect(names(ws.get('x') as Rec)).toEqual(['Rock', 'Jazz', 'Funk']);
+		expect(names(ws.stamp(redo, at(5, 'a')).rec)).toEqual(['Rock', 'Jazz', 'Soul', 'Funk']);
+	});
+
+	it('takes back only the setting it changed', () => {
+		const from = view.data.config as { [key: string]: Value };
+		const { ws, redo } = undone(
+			view,
+			{ ...from, tall: true },
+			{ ...from, tall: true, group: 'f_b' }
+		);
+		expect(ws.get('x')?.data.config).toEqual({ group: 'f_b', widths: { f_a: 80 } });
+		expect(ws.stamp(redo, at(5, 'a')).rec.data.config).toEqual({
+			group: 'f_b',
+			widths: { f_a: 80 },
+			tall: true
+		});
 	});
 });
 
