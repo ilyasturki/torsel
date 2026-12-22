@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { backLayer } from '#lib/client/back.ts';
 	import { Popover } from 'bits-ui';
 	import { untrack } from 'svelte';
 
@@ -62,6 +63,7 @@
 <Popover.Root open={true}>
 	<Popover.Portal>
 		<Popover.Content
+			{@attach backLayer(() => onclose())}
 			customAnchor={anchor}
 			side="bottom"
 			align="start"

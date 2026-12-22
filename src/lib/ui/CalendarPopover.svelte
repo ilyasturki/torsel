@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { backLayer } from '#lib/client/back.ts';
 	import { Popover } from 'bits-ui';
 
 	import Calendar from './Calendar.svelte';
@@ -20,6 +21,7 @@
 <Popover.Root open={true}>
 	<Popover.Portal>
 		<Popover.Content
+			{@attach backLayer(() => onoutside?.(null))}
 			customAnchor={anchor}
 			side="bottom"
 			align="start"

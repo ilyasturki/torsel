@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { backLayer } from '#lib/client/back.ts';
 	import { Popover } from 'bits-ui';
 
 	import { app } from '#lib/client/app.svelte.ts';
@@ -58,6 +59,7 @@
 			</Tooltip>
 			<Popover.Portal>
 				<Popover.Content
+					{@attach backLayer(() => (open = false))}
 					side="bottom"
 					align="start"
 					sideOffset={4}

@@ -13,6 +13,7 @@
 </script>
 
 <script lang="ts" generics="T extends string">
+	import { backLayer } from '#lib/client/back.ts';
 	import { Combobox } from 'bits-ui';
 
 	import { ui as words } from '#lib/i18n/ui.ts';
@@ -147,6 +148,7 @@
 	</span>
 	<Combobox.Portal>
 		<Combobox.Content
+			{@attach backLayer(() => (open = false))}
 			sideOffset={4}
 			collisionPadding={8}
 			class="{popup} flex max-h-(--bits-combobox-content-available-height) w-(--bits-combobox-anchor-width) min-w-48 flex-col"

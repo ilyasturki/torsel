@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { backLayer } from '#lib/client/back.ts';
 	import { Dialog } from 'bits-ui';
 	import type { Snippet } from 'svelte';
 
@@ -73,6 +74,7 @@
 			class="fixed inset-0 z-50 bg-scrim transition-opacity motion {leaving ? 'opacity-0' : ''}"
 		/>
 		<Dialog.Content
+			{@attach backLayer(dismiss)}
 			bind:ref={sheet}
 			class="fixed inset-x-0 bottom-0 z-50 flex max-h-sheet-max rise flex-col rounded-panel bg-float pb-safe shadow-float outline-none {dragging
 				? ''

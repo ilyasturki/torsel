@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { backLayer } from '#lib/client/back.ts';
 	import { Dialog } from 'bits-ui';
 	import { flushSync } from 'svelte';
 	import type { Snippet } from 'svelte';
@@ -123,6 +124,7 @@
 	<Dialog.Portal>
 		<Dialog.Overlay class="fixed inset-0 z-40 bg-scrim" />
 		<Dialog.Content
+			{@attach backLayer(() => (confirming ? keepEditing() : close()))}
 			class="fixed inset-x-0 bottom-0 z-50 flex max-h-sheet-max enter flex-col rounded-panel bg-float pb-safe shadow-float outline-none sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 {wide
 				? 'sm:w-sheet-wide'
 				: 'sm:w-sheet'} sm:-translate-x-1/2 sm:-translate-y-1/2 sm:pb-0"

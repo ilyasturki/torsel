@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { backLayer } from '#lib/client/back.ts';
 	import { DropdownMenu } from 'bits-ui';
 	import type { Snippet } from 'svelte';
 
@@ -37,6 +38,7 @@
 	{/if}
 	<DropdownMenu.Portal>
 		<DropdownMenu.Content
+			{@attach backLayer(() => (open = false))}
 			customAnchor={trigger ? undefined : anchor}
 			aria-label={label}
 			{side}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { backLayer } from '#lib/client/back.ts';
 	import { Popover } from 'bits-ui';
 
 	import { goto } from '$app/navigation';
@@ -131,6 +132,7 @@
 	</Tooltip>
 	<Popover.Portal>
 		<Popover.Content
+			{@attach backLayer(() => (shell.switching = false))}
 			side="bottom"
 			align="start"
 			sideOffset={4}

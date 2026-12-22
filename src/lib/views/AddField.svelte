@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { backLayer } from '#lib/client/back.ts';
 	import { Popover } from 'bits-ui';
 	import { tick } from 'svelte';
 
@@ -103,6 +104,7 @@
 	{/if}
 	<Popover.Portal>
 		<Popover.Content
+			{@attach backLayer(() => (open = false))}
 			role="dialog"
 			aria-label={words.addField}
 			customAnchor={anchor}

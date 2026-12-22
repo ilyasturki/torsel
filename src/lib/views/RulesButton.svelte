@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { backLayer } from '#lib/client/back.ts';
 	import { Popover } from 'bits-ui';
 
 	import type { ViewDef } from '#lib/core/model.ts';
@@ -39,6 +40,7 @@
 	</Tooltip>
 	<Popover.Portal>
 		<Popover.Content
+			{@attach backLayer(() => (open = false))}
 			side="bottom"
 			align="end"
 			sideOffset={4}

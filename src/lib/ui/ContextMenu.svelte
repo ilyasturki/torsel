@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { backLayer } from '#lib/client/back.ts';
 	import { ContextMenu } from 'bits-ui';
 	import type { Snippet } from 'svelte';
 
@@ -26,6 +27,7 @@
 	</ContextMenu.Trigger>
 	<ContextMenu.Portal>
 		<ContextMenu.Content
+			{@attach backLayer(() => (open = false))}
 			aria-label={label}
 			collisionPadding={8}
 			class="{popup} flex min-w-48 enter flex-col"

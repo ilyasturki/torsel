@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { backLayer } from '#lib/client/back.ts';
 	import { tick } from 'svelte';
 
 	import { page } from '$app/state';
@@ -491,6 +492,7 @@
 <svelte:window {onkeydown} />
 
 <aside
+	{@attach open && !roomy.current ? backLayer(() => (open = false)) : null}
 	class="absolute top-3 right-gutter bottom-5 z-20 flex w-ask flex-col rounded-panel bg-float shadow-float transition-[transform,visibility] motion-slow max-lg:fixed max-lg:inset-0 max-lg:z-30 max-lg:w-auto max-lg:rounded-none max-lg:pt-safe max-lg:pb-safe {open
 		? 'visible translate-x-0'
 		: 'invisible translate-x-ask-out'} {dropping ? 'ring-2 ring-ink ring-inset' : ''}"
