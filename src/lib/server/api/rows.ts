@@ -53,7 +53,7 @@ function cell(field: FieldDef, value: Value | undefined): Row['fields'][string] 
 }
 
 /** The computed formula values of these rows, by row id then field id; empty when the worker refuses. */
-async function formulas(
+export async function formulas(
 	ws: Workspace,
 	table: string,
 	fields: FieldDef[],

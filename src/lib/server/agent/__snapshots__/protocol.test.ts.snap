@@ -988,6 +988,61 @@ exports[`lists the same tools in every era 1`] = `
           },
           "type": "object",
         },
+        "omitted": {
+          "description": "rows written but not repeated here",
+          "type": "number",
+        },
+        "url": {
+          "description": "opens the table or view written to in the app: give it to the person",
+          "type": "string",
+        },
+        "written": {
+          "description": "the rows as stored, by field name with "_id": formulas computed, a link as the text of the linked row, empty cells left out",
+          "items": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                },
+                {
+                  "type": "number",
+                },
+                {
+                  "type": "boolean",
+                },
+                {
+                  "items": {
+                    "type": "string",
+                  },
+                  "type": "array",
+                },
+                {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                      },
+                      "name": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "id",
+                    ],
+                    "type": "object",
+                  },
+                  "type": "array",
+                },
+              ],
+            },
+            "propertyNames": {
+              "type": "string",
+            },
+            "type": "object",
+          },
+          "type": "array",
+        },
       },
       "required": [
         "added",
@@ -1088,8 +1143,63 @@ exports[`lists the same tools in every era 1`] = `
           },
           "type": "object",
         },
+        "omitted": {
+          "description": "rows written but not repeated here",
+          "type": "number",
+        },
         "updated": {
           "type": "number",
+        },
+        "url": {
+          "description": "opens the table or view written to in the app: give it to the person",
+          "type": "string",
+        },
+        "written": {
+          "description": "the rows as stored, by field name with "_id": formulas computed, a link as the text of the linked row, empty cells left out",
+          "items": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                },
+                {
+                  "type": "number",
+                },
+                {
+                  "type": "boolean",
+                },
+                {
+                  "items": {
+                    "type": "string",
+                  },
+                  "type": "array",
+                },
+                {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                      },
+                      "name": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "id",
+                    ],
+                    "type": "object",
+                  },
+                  "type": "array",
+                },
+              ],
+            },
+            "propertyNames": {
+              "type": "string",
+            },
+            "type": "object",
+          },
+          "type": "array",
         },
       },
       "required": [
@@ -1142,6 +1252,61 @@ exports[`lists the same tools in every era 1`] = `
         "deleted": {
           "type": "number",
         },
+        "omitted": {
+          "description": "rows written but not repeated here",
+          "type": "number",
+        },
+        "url": {
+          "description": "opens the table or view written to in the app: give it to the person",
+          "type": "string",
+        },
+        "written": {
+          "description": "the rows as stored, by field name with "_id": formulas computed, a link as the text of the linked row, empty cells left out",
+          "items": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                },
+                {
+                  "type": "number",
+                },
+                {
+                  "type": "boolean",
+                },
+                {
+                  "items": {
+                    "type": "string",
+                  },
+                  "type": "array",
+                },
+                {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                      },
+                      "name": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "id",
+                    ],
+                    "type": "object",
+                  },
+                  "type": "array",
+                },
+              ],
+            },
+            "propertyNames": {
+              "type": "string",
+            },
+            "type": "object",
+          },
+          "type": "array",
+        },
       },
       "required": [
         "deleted",
@@ -1179,6 +1344,61 @@ exports[`lists the same tools in every era 1`] = `
       "properties": {
         "id": {
           "type": "string",
+        },
+        "omitted": {
+          "description": "rows written but not repeated here",
+          "type": "number",
+        },
+        "url": {
+          "description": "opens the table or view written to in the app: give it to the person",
+          "type": "string",
+        },
+        "written": {
+          "description": "the rows as stored, by field name with "_id": formulas computed, a link as the text of the linked row, empty cells left out",
+          "items": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                },
+                {
+                  "type": "number",
+                },
+                {
+                  "type": "boolean",
+                },
+                {
+                  "items": {
+                    "type": "string",
+                  },
+                  "type": "array",
+                },
+                {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                      },
+                      "name": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "id",
+                    ],
+                    "type": "object",
+                  },
+                  "type": "array",
+                },
+              ],
+            },
+            "propertyNames": {
+              "type": "string",
+            },
+            "type": "object",
+          },
+          "type": "array",
         },
       },
       "required": [
@@ -1373,6 +1593,61 @@ exports[`lists the same tools in every era 1`] = `
         },
         "id": {
           "type": "string",
+        },
+        "omitted": {
+          "description": "rows written but not repeated here",
+          "type": "number",
+        },
+        "url": {
+          "description": "opens the table or view written to in the app: give it to the person",
+          "type": "string",
+        },
+        "written": {
+          "description": "the rows as stored, by field name with "_id": formulas computed, a link as the text of the linked row, empty cells left out",
+          "items": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                },
+                {
+                  "type": "number",
+                },
+                {
+                  "type": "boolean",
+                },
+                {
+                  "items": {
+                    "type": "string",
+                  },
+                  "type": "array",
+                },
+                {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                      },
+                      "name": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "id",
+                    ],
+                    "type": "object",
+                  },
+                  "type": "array",
+                },
+              ],
+            },
+            "propertyNames": {
+              "type": "string",
+            },
+            "type": "object",
+          },
+          "type": "array",
         },
       },
       "required": [
@@ -1604,6 +1879,61 @@ exports[`lists the same tools in every era 1`] = `
       "properties": {
         "id": {
           "type": "string",
+        },
+        "omitted": {
+          "description": "rows written but not repeated here",
+          "type": "number",
+        },
+        "url": {
+          "description": "opens the table or view written to in the app: give it to the person",
+          "type": "string",
+        },
+        "written": {
+          "description": "the rows as stored, by field name with "_id": formulas computed, a link as the text of the linked row, empty cells left out",
+          "items": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                },
+                {
+                  "type": "number",
+                },
+                {
+                  "type": "boolean",
+                },
+                {
+                  "items": {
+                    "type": "string",
+                  },
+                  "type": "array",
+                },
+                {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                      },
+                      "name": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "id",
+                    ],
+                    "type": "object",
+                  },
+                  "type": "array",
+                },
+              ],
+            },
+            "propertyNames": {
+              "type": "string",
+            },
+            "type": "object",
+          },
+          "type": "array",
         },
       },
       "required": [
@@ -1860,8 +2190,63 @@ exports[`lists the same tools in every era 1`] = `
         "lost": {
           "type": "number",
         },
+        "omitted": {
+          "description": "rows written but not repeated here",
+          "type": "number",
+        },
         "updated": {
           "type": "string",
+        },
+        "url": {
+          "description": "opens the table or view written to in the app: give it to the person",
+          "type": "string",
+        },
+        "written": {
+          "description": "the rows as stored, by field name with "_id": formulas computed, a link as the text of the linked row, empty cells left out",
+          "items": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                },
+                {
+                  "type": "number",
+                },
+                {
+                  "type": "boolean",
+                },
+                {
+                  "items": {
+                    "type": "string",
+                  },
+                  "type": "array",
+                },
+                {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                      },
+                      "name": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "id",
+                    ],
+                    "type": "object",
+                  },
+                  "type": "array",
+                },
+              ],
+            },
+            "propertyNames": {
+              "type": "string",
+            },
+            "type": "object",
+          },
+          "type": "array",
         },
       },
       "required": [
@@ -2386,6 +2771,61 @@ exports[`lists the same tools in every era 1`] = `
         "id": {
           "type": "string",
         },
+        "omitted": {
+          "description": "rows written but not repeated here",
+          "type": "number",
+        },
+        "url": {
+          "description": "opens the table or view written to in the app: give it to the person",
+          "type": "string",
+        },
+        "written": {
+          "description": "the rows as stored, by field name with "_id": formulas computed, a link as the text of the linked row, empty cells left out",
+          "items": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                },
+                {
+                  "type": "number",
+                },
+                {
+                  "type": "boolean",
+                },
+                {
+                  "items": {
+                    "type": "string",
+                  },
+                  "type": "array",
+                },
+                {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                      },
+                      "name": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "id",
+                    ],
+                    "type": "object",
+                  },
+                  "type": "array",
+                },
+              ],
+            },
+            "propertyNames": {
+              "type": "string",
+            },
+            "type": "object",
+          },
+          "type": "array",
+        },
       },
       "required": [
         "id",
@@ -2426,6 +2866,61 @@ exports[`lists the same tools in every era 1`] = `
       "properties": {
         "deleted": {
           "type": "string",
+        },
+        "omitted": {
+          "description": "rows written but not repeated here",
+          "type": "number",
+        },
+        "url": {
+          "description": "opens the table or view written to in the app: give it to the person",
+          "type": "string",
+        },
+        "written": {
+          "description": "the rows as stored, by field name with "_id": formulas computed, a link as the text of the linked row, empty cells left out",
+          "items": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                },
+                {
+                  "type": "number",
+                },
+                {
+                  "type": "boolean",
+                },
+                {
+                  "items": {
+                    "type": "string",
+                  },
+                  "type": "array",
+                },
+                {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                      },
+                      "name": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "id",
+                    ],
+                    "type": "object",
+                  },
+                  "type": "array",
+                },
+              ],
+            },
+            "propertyNames": {
+              "type": "string",
+            },
+            "type": "object",
+          },
+          "type": "array",
         },
       },
       "required": [
@@ -2470,8 +2965,63 @@ exports[`lists the same tools in every era 1`] = `
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
       "properties": {
+        "omitted": {
+          "description": "rows written but not repeated here",
+          "type": "number",
+        },
         "renamed": {
           "type": "string",
+        },
+        "url": {
+          "description": "opens the table or view written to in the app: give it to the person",
+          "type": "string",
+        },
+        "written": {
+          "description": "the rows as stored, by field name with "_id": formulas computed, a link as the text of the linked row, empty cells left out",
+          "items": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                },
+                {
+                  "type": "number",
+                },
+                {
+                  "type": "boolean",
+                },
+                {
+                  "items": {
+                    "type": "string",
+                  },
+                  "type": "array",
+                },
+                {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                      },
+                      "name": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "id",
+                    ],
+                    "type": "object",
+                  },
+                  "type": "array",
+                },
+              ],
+            },
+            "propertyNames": {
+              "type": "string",
+            },
+            "type": "object",
+          },
+          "type": "array",
         },
       },
       "required": [
@@ -2540,6 +3090,61 @@ exports[`lists the same tools in every era 1`] = `
         },
         "created": {
           "type": "string",
+        },
+        "omitted": {
+          "description": "rows written but not repeated here",
+          "type": "number",
+        },
+        "url": {
+          "description": "opens the table or view written to in the app: give it to the person",
+          "type": "string",
+        },
+        "written": {
+          "description": "the rows as stored, by field name with "_id": formulas computed, a link as the text of the linked row, empty cells left out",
+          "items": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                },
+                {
+                  "type": "number",
+                },
+                {
+                  "type": "boolean",
+                },
+                {
+                  "items": {
+                    "type": "string",
+                  },
+                  "type": "array",
+                },
+                {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                      },
+                      "name": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "id",
+                    ],
+                    "type": "object",
+                  },
+                  "type": "array",
+                },
+              ],
+            },
+            "propertyNames": {
+              "type": "string",
+            },
+            "type": "object",
+          },
+          "type": "array",
         },
       },
       "type": "object",
@@ -3050,8 +3655,63 @@ exports[`lists the same tools in every era 1`] = `
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
       "properties": {
+        "omitted": {
+          "description": "rows written but not repeated here",
+          "type": "number",
+        },
         "updated": {
           "type": "string",
+        },
+        "url": {
+          "description": "opens the table or view written to in the app: give it to the person",
+          "type": "string",
+        },
+        "written": {
+          "description": "the rows as stored, by field name with "_id": formulas computed, a link as the text of the linked row, empty cells left out",
+          "items": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                },
+                {
+                  "type": "number",
+                },
+                {
+                  "type": "boolean",
+                },
+                {
+                  "items": {
+                    "type": "string",
+                  },
+                  "type": "array",
+                },
+                {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                      },
+                      "name": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "id",
+                    ],
+                    "type": "object",
+                  },
+                  "type": "array",
+                },
+              ],
+            },
+            "propertyNames": {
+              "type": "string",
+            },
+            "type": "object",
+          },
+          "type": "array",
         },
       },
       "required": [
@@ -3109,8 +3769,63 @@ exports[`lists the same tools in every era 1`] = `
         "moved": {
           "type": "string",
         },
+        "omitted": {
+          "description": "rows written but not repeated here",
+          "type": "number",
+        },
         "position": {
           "type": "number",
+        },
+        "url": {
+          "description": "opens the table or view written to in the app: give it to the person",
+          "type": "string",
+        },
+        "written": {
+          "description": "the rows as stored, by field name with "_id": formulas computed, a link as the text of the linked row, empty cells left out",
+          "items": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                },
+                {
+                  "type": "number",
+                },
+                {
+                  "type": "boolean",
+                },
+                {
+                  "items": {
+                    "type": "string",
+                  },
+                  "type": "array",
+                },
+                {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                      },
+                      "name": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "id",
+                    ],
+                    "type": "object",
+                  },
+                  "type": "array",
+                },
+              ],
+            },
+            "propertyNames": {
+              "type": "string",
+            },
+            "type": "object",
+          },
+          "type": "array",
         },
       },
       "required": [
@@ -3511,11 +4226,66 @@ exports[`lists the same tools in every era 1`] = `
         "needs_key": {
           "type": "boolean",
         },
+        "omitted": {
+          "description": "rows written but not repeated here",
+          "type": "number",
+        },
         "problem": {
           "type": "string",
         },
         "rows": {
           "type": "number",
+        },
+        "url": {
+          "description": "opens the table or view written to in the app: give it to the person",
+          "type": "string",
+        },
+        "written": {
+          "description": "the rows as stored, by field name with "_id": formulas computed, a link as the text of the linked row, empty cells left out",
+          "items": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                },
+                {
+                  "type": "number",
+                },
+                {
+                  "type": "boolean",
+                },
+                {
+                  "items": {
+                    "type": "string",
+                  },
+                  "type": "array",
+                },
+                {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                      },
+                      "name": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "id",
+                    ],
+                    "type": "object",
+                  },
+                  "type": "array",
+                },
+              ],
+            },
+            "propertyNames": {
+              "type": "string",
+            },
+            "type": "object",
+          },
+          "type": "array",
         },
       },
       "required": [
@@ -3561,11 +4331,66 @@ exports[`lists the same tools in every era 1`] = `
         "changed": {
           "type": "number",
         },
+        "omitted": {
+          "description": "rows written but not repeated here",
+          "type": "number",
+        },
         "problem": {
           "type": "string",
         },
         "removed": {
           "type": "number",
+        },
+        "url": {
+          "description": "opens the table or view written to in the app: give it to the person",
+          "type": "string",
+        },
+        "written": {
+          "description": "the rows as stored, by field name with "_id": formulas computed, a link as the text of the linked row, empty cells left out",
+          "items": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                },
+                {
+                  "type": "number",
+                },
+                {
+                  "type": "boolean",
+                },
+                {
+                  "items": {
+                    "type": "string",
+                  },
+                  "type": "array",
+                },
+                {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                      },
+                      "name": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "id",
+                    ],
+                    "type": "object",
+                  },
+                  "type": "array",
+                },
+              ],
+            },
+            "propertyNames": {
+              "type": "string",
+            },
+            "type": "object",
+          },
+          "type": "array",
         },
       },
       "type": "object",
@@ -3627,6 +4452,10 @@ exports[`lists the same tools in every era 1`] = `
         "changed": {
           "type": "number",
         },
+        "omitted": {
+          "description": "rows written but not repeated here",
+          "type": "number",
+        },
         "problem": {
           "type": "string",
         },
@@ -3635,6 +4464,57 @@ exports[`lists the same tools in every era 1`] = `
         },
         "updated": {
           "type": "string",
+        },
+        "url": {
+          "description": "opens the table or view written to in the app: give it to the person",
+          "type": "string",
+        },
+        "written": {
+          "description": "the rows as stored, by field name with "_id": formulas computed, a link as the text of the linked row, empty cells left out",
+          "items": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                },
+                {
+                  "type": "number",
+                },
+                {
+                  "type": "boolean",
+                },
+                {
+                  "items": {
+                    "type": "string",
+                  },
+                  "type": "array",
+                },
+                {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                      },
+                      "name": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "id",
+                    ],
+                    "type": "object",
+                  },
+                  "type": "array",
+                },
+              ],
+            },
+            "propertyNames": {
+              "type": "string",
+            },
+            "type": "object",
+          },
+          "type": "array",
         },
       },
       "required": [

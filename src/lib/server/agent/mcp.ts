@@ -47,6 +47,7 @@ export type McpCaller = {
 	tokenId: string;
 	label: string;
 	access: 'read' | 'write';
+	origin?: string;
 };
 
 // No screen here to show a table on, and no attachment to import.
@@ -122,6 +123,11 @@ function fetchedFirst(host: ImageHost): {
 // A workspace changed between passes can name new links; past this many passes the call answers busy.
 const FETCH_PASSES = 3;
 
+function linkFrom(origin: string | undefined): ToolContext['link'] {
+	if (origin === undefined) return undefined;
+	return (table, view) => `${origin}/app/t/${table}${view === undefined ? '' : `/${view}`}`;
+}
+
 /** Runs a tool for a credential outside the app; the workspace it ran on, writes included. */
 export async function execute(
 	db: Database,
@@ -165,7 +171,8 @@ export async function execute(
 				}
 			},
 			sources: sourceHost(db, caller.userId),
-			images: inTurn ? images.host : host
+			images: inTurn ? images.host : host,
+			link: linkFrom(caller.origin)
 		};
 		return { outcome: await runTool(ctx, tool, input), ws };
 	};
@@ -265,7 +272,8 @@ export async function serveMcp(
 	request: Request,
 	version: string
 ): Promise<Response> {
-	const refused = originValidationResponse(request, allowedHostnames(new URL(request.url)));
+	const url = new URL(request.url);
+	const refused = originValidationResponse(request, allowedHostnames(url));
 	if (refused !== undefined) {
 		return refused;
 	}
@@ -274,7 +282,7 @@ export async function serveMcp(
 		token: caller.tokenId,
 		clientId: caller.tokenId,
 		scopes: [],
-		extra: caller
+		extra: { ...caller, origin: siteOrigin(url) ?? url.origin }
 	};
 	return handlerFor(db, version).fetch(request, { authInfo });
 }

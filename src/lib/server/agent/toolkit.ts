@@ -104,6 +104,8 @@ import { SQL_LIMITS, SqlRefusal, sqlPool } from '../sql/pool.ts';
 import type { Sheet } from './files.ts';
 import type { SourceHost } from './source-tools.ts';
 import { sourceTools } from './source-tools.ts';
+import type { Link } from './written.ts';
+import { WRITTEN, written } from './written.ts';
 
 // `applied`: the server already wrote these changes (a linked table); the action only shows and undoes them.
 export type Action = { summary: string; changes: Change[]; applied?: boolean };
@@ -117,6 +119,8 @@ export type ToolContext = {
 	sheet?(file: string): Sheet | null;
 	sources?: SourceHost;
 	images?: ImageHost;
+	// Given to a client outside the app: every write then answers with a link and the rows.
+	link?: Link;
 };
 
 // `screen` tools act on what the person sees, `write` tools change records.
@@ -1377,7 +1381,7 @@ function sourceOf(ws: Workspace, tableId: string): { source?: string } {
 
 const ID = z.strictObject({ id: z.string() });
 
-export const TOOLS: Tool[] = [
+const ALL: Tool[] = [
 	{
 		name: 'list_bases',
 		title: TITLES.list_bases,
@@ -2360,6 +2364,10 @@ export const TOOLS: Tool[] = [
 	})
 ];
 
+export const TOOLS: Tool[] = ALL.map((tool) =>
+	tool.kind === 'write' ? { ...tool, output: tool.output.extend(WRITTEN) } : tool
+);
+
 export function toolNamed(name: string): Tool | undefined {
 	return TOOLS.find((tool) => tool.name === name);
 }
@@ -2447,6 +2455,17 @@ function refuseLocked(ws: Workspace, actor: Actor, changes: Change[]): void {
 	}
 }
 
+async function echo(ctx: ToolContext, changes: Change[]): Promise<ToolResult> {
+	if (ctx.link === undefined || changes.length === 0) return {};
+	try {
+		return await written(ctx.ws, changes, ctx.link, `echo:${ctx.actor.user}`);
+	} catch (error) {
+		// The write stands: answering a failure would have it written twice.
+		console.error('write echo failed:', error);
+		return {};
+	}
+}
+
 export async function runTool(
 	ctx: ToolContext,
 	tool: Tool,
@@ -2457,16 +2476,19 @@ export async function runTool(
 		return { ok: false, error: inputProblem(tool.input, parsed.error) };
 	}
 
+	const changes: Change[] = [];
 	const guarded: ToolContext = {
 		...ctx,
 		commit(action) {
 			if (action.applied !== true) refuseLocked(ctx.ws, ctx.actor, action.changes);
 			ctx.commit(action);
+			changes.push(...action.changes);
 		}
 	};
 
 	try {
-		return { ok: true, result: await tool.run(guarded, parsed.data as never) };
+		const result = await tool.run(guarded, parsed.data as never);
+		return { ok: true, result: { ...result, ...(await echo(ctx, changes)) } };
 	} catch (error) {
 		if (error instanceof ToolError) {
 			return { ok: false, error: error.message };

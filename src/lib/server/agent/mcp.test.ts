@@ -121,6 +121,68 @@ describe('mcp', () => {
 		expect(ws.rows(table.id)).toHaveLength(12);
 	});
 
+	it('answers a write with the rows as stored, computed fields included, and a link', async () => {
+		const { db, userId, caller } = await account();
+		const run = async (name: string, args: Record<string, unknown>) => {
+			const answer = await result(await serveMcp(db, caller, call(name, args), 'test'));
+			expect(answer.isError, answer.text).toBeUndefined();
+			return JSON.parse(answer.text) as Record<string, unknown>;
+		};
+
+		const days = await run('create_table', {
+			name: 'Days',
+			fields: [{ name: 'Day', type: 'text' }]
+		});
+		await run('add_rows', { table: 'Days', rows: [{ Day: '2026-12-22' }] });
+		const made = await run('create_table', {
+			name: 'Meals',
+			fields: [
+				{ name: 'Food', type: 'text' },
+				{ name: 'Kcal', type: 'number' },
+				{ name: 'Kind', type: 'choices' },
+				{ name: 'Day', type: 'link', target: 'Days' }
+			]
+		});
+		await run('add_field', {
+			table: 'Meals',
+			name: 'Double',
+			type: 'formula',
+			formula: '"Kcal" * 2'
+		});
+		const link = `http://torsel.test/app/t/${String(made.id)}`;
+
+		const added = await run('add_rows', {
+			table: 'Meals',
+			rows: [{ Food: 'Rice', Kcal: 200, Kind: ['lunch'], Day: '2026-12-22' }, { Food: 'Tea' }]
+		});
+		const [rice, tea] = added.added as string[];
+		expect(added.url).toBe(link);
+		expect(added.written).toEqual([
+			{ _id: rice, Food: 'Rice', Kcal: 200, Kind: ['lunch'], Day: '2026-12-22', Double: 400 },
+			{ _id: tea, Food: 'Tea' }
+		]);
+
+		const changed = await run('update_rows', {
+			table: 'Meals',
+			updates: [{ id: tea, values: { Kcal: 5 } }]
+		});
+		expect(changed.written).toEqual([{ _id: tea, Food: 'Tea', Kcal: 5, Double: 10 }]);
+
+		const view = await run('create_view', {
+			table: 'Meals',
+			name: 'Big',
+			type: 'grid',
+			config: {}
+		});
+		expect(view.url).toBe(`${link}/${String(view.id)}`);
+		const removed = await run('delete_rows', { table: 'Meals', ids: [tea] });
+		expect(removed).toMatchObject({ url: link });
+		expect(removed).not.toHaveProperty('written');
+		expect(await run('delete', { id: made.id })).not.toHaveProperty('url');
+
+		expect(loadWorkspace(db, userId).tables(String(days.base))).toHaveLength(2);
+	});
+
 	it("shows each write as an undoable change in the token's own conversation, reads none", async () => {
 		const { db, userId, caller } = await account();
 		await serveMcp(db, caller, call('list_bases', {}), 'test');
