@@ -28,7 +28,7 @@ const SERVER_KEY = 'torsel.server';
 
 const TOKEN_KEY = 'torsel.token';
 
-// A default for the Server form only, never a fallback for `apiBase`.
+// The server an app build starts on, until another is chosen.
 export const DEFAULT_SERVER = import.meta.env.DEFAULT_SERVER;
 
 let restored = false;
@@ -37,7 +37,7 @@ let restored = false;
 function restore(): void {
 	if (import.meta.env.APP_BUILD && !restored) {
 		restored = true;
-		configured = localStorage.getItem(SERVER_KEY);
+		configured = localStorage.getItem(SERVER_KEY) ?? (DEFAULT_SERVER || null);
 		credential = localStorage.getItem(TOKEN_KEY);
 	}
 }

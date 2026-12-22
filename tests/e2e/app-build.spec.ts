@@ -104,6 +104,18 @@ test('the assistant stays hidden until signed in, a server connected or not', as
 	await expect(page.getByRole('button', { name: /^Ask/u })).toHaveCount(0);
 });
 
+test('the first screen of a phone on a server offers to sign in', async ({ page }) => {
+	await page.goto('/app/settings');
+	await page.getByLabel('Server address').fill(SERVER);
+	await page.getByRole('button', { name: 'Connect' }).click();
+	await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible();
+
+	await page.goto('/app');
+	await page.getByRole('link', { name: 'Sign in', exact: true }).click();
+	await passwordSignIn(page, newAccount());
+	await expect(page).toHaveURL(/\/app$/u);
+});
+
 test('a wrong server address reads in plain words', async ({ page }) => {
 	await page.goto('/app/settings');
 	await page.getByLabel('Server address').fill('http://127.0.0.1:9');
