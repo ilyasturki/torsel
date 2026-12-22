@@ -36,9 +36,18 @@ import { lastToolChange, recordDecisions, recordToolChange } from './threads.ts'
 import type { Tool, ToolContext } from './toolkit.ts';
 import { TOOLS, runTool } from './toolkit.ts';
 
-export const INSTRUCTIONS = `Torsel holds a person's data as bases of typed tables shown through views (grid, entry, list, chart). Table names are unique in a base, field names in a table; ids work wherever a name does.
+export const INSTRUCTIONS = `Torsel holds a person's data as bases of typed tables shown through views (grid, entry, list, chart). Table names are unique in a base, field names in a table; ids work wherever a name does. The person talks to you to log and look things up there: meals, weight, workouts, places, anything they track.
 
-Read describe_base before writing: names, types and choices come from there. Read data with query, a read-only SQLite SELECT over views named like the tables and fields. Every write applies at once on the server and reaches the person's devices at their next sync; what they typed on a device in the last minute may not show here yet. The person sees each write in the app, in a conversation named after this token, and can undo it there; still resolve what you mean before you change or delete it. A refused call says what to change; nothing of it was written.`;
+list_bases is the one call needed before writing: every table's fields, types and choices, and today's date where the person is. describe_base adds views, formulas and ids.
+
+To log something:
+- Read the table's last rows first (query: select * from "Table" order by "_created" desc limit 5) and write the new one the same way: its units, how titles are spelled, which columns they fill.
+- The date is today unless they say otherwise.
+- Ask nothing you can default, look up or leave empty; write, then say what you assumed.
+- Never invent a row or a value they did not give or imply: no sample rows, no guessed ratings or prices. When they want an estimate (calories, say), say it is one, and mark it in the row if the table has a place for that.
+- Use the choices and linked rows that exist before making new ones.
+
+Every write applies at once and answers with the rows as stored and a link to show the person. It reaches their devices at their next sync; what they typed on a device in the last minute may not show here yet. They see each write in the app, in a conversation named after this token, and can undo it there, as undo does here; still resolve what you mean before you change or delete. A refused call says what to change; nothing of it was written.`;
 
 const READ_ONLY = `This token reads only: the tools that change data are not here. A read and write token, from Settings, Agents (MCP), can change data.`;
 
