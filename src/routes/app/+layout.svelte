@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { followBack } from '#lib/client/back.ts';
+	import { atSpentGuard, followBack } from '#lib/client/back.ts';
 	import { onMount, untrack } from 'svelte';
 
 	import { dev } from '$app/env';
@@ -89,7 +89,7 @@
 		if (!import.meta.env.APP_BUILD) return;
 		const listening = import('@capacitor/app').then(({ App }) =>
 			App.addListener('backButton', ({ canGoBack }) => {
-				if (canGoBack) history.back();
+				if (canGoBack && !atSpentGuard()) history.back();
 				// Not exitApp: the process, and with it what is typed, stays.
 				else void App.minimizeApp();
 			})

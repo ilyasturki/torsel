@@ -6,34 +6,27 @@ const closers: (() => void)[] = [];
 
 const MARK = 'torsel.layer';
 
-// Whether the current history entry is the guard: a copy of the page's own, which SvelteKit's popstate ignores.
-let guarded = false;
+// The history index of the guard: a copy of the page's own entry, which SvelteKit's popstate ignores.
+let guardAt = -1;
+let leftAt = -1;
 let ignored = 0;
 let pending: ReturnType<typeof setTimeout> | undefined;
 
 const marked = (state: unknown): boolean =>
 	typeof state === 'object' && state !== null && MARK in state;
 
-// Late, so that a menu item which closes its menu and navigates gets to navigate first.
-function later(): void {
-	clearTimeout(pending);
-	pending = setTimeout(settle, 50);
-}
+const at = (): number => navigation.currentEntry?.index ?? -1;
 
-function settle(): void {
+// Nothing takes the guard out when its layer closes: history.back() is late, and would cancel a navigation started meanwhile.
+function guard(): void {
+	clearTimeout(pending);
+	if (closers.length === 0) return;
 	if (navigating.to !== null) {
-		later();
+		pending = setTimeout(guard, 50);
 		return;
 	}
-	guarded = marked(history.state);
-	if (closers.length > 0 && !guarded) {
-		history.pushState({ ...history.state, [MARK]: true }, '');
-		guarded = true;
-	} else if (closers.length === 0 && guarded) {
-		guarded = false;
-		ignored += 1;
-		history.back();
-	}
+	if (!marked(history.state)) history.pushState({ ...history.state, [MARK]: true }, '');
+	guardAt = at();
 }
 
 /** Makes Back call `close` while the element it is attached to is on screen. */
@@ -41,39 +34,59 @@ export function backLayer(close: () => void): Attachment {
 	return () => {
 		closers.push(close);
 		// At once: a Back pressed before the guard is in would leave the page under the layer.
-		queueMicrotask(settle);
+		queueMicrotask(guard);
 		return () => {
 			closers.splice(closers.lastIndexOf(close), 1);
-			later();
 		};
 	};
 }
+
+/** Whether Back has nothing left to do but drop a spent guard on the first page. */
+export const atSpentGuard = (): boolean =>
+	closers.length === 0 && marked(history.state) && at() === 1;
 
 function onpopstate(event: PopStateEvent): void {
 	if (ignored > 0) {
 		ignored -= 1;
 		return;
 	}
-	const stale = marked(event.state);
-	if (!guarded || stale) {
-		guarded = stale;
-		// A guard left behind by a navigation: there is nothing on screen for it.
-		if (stale && closers.length === 0) later();
+	if (marked(event.state)) {
+		// Back or Forward into a guard with nothing to close: carry on the same way.
+		const back = at() < leftAt;
+		guardAt = at();
+		if (closers.length === 0) {
+			if (back) history.back();
+			else history.forward();
+		}
 		return;
 	}
-	guarded = false;
+	if (leftAt !== guardAt || at() !== guardAt - 1) return;
+	guardAt = -1;
+	if (closers.length === 0) {
+		history.back();
+		return;
+	}
 	closers.at(-1)?.();
 	// A layer that stayed (a sheet asking before it drops a draft) takes the guard back: forward needs no user gesture, a push would.
 	setTimeout(() => {
 		if (closers.length > 0 && !marked(history.state)) {
-			guarded = true;
 			ignored += 1;
+			guardAt = at() + 1;
 			history.forward();
 		}
 	}, 50);
 }
 
 export function followBack(): () => void {
+	const onleave = (event: NavigationCurrentEntryChangeEvent): void => {
+		leftAt = event.from.index;
+	};
+	// A reload keeps the entry it was on.
+	if (marked(history.state)) guardAt = at();
+	navigation.addEventListener('currententrychange', onleave);
 	addEventListener('popstate', onpopstate);
-	return () => removeEventListener('popstate', onpopstate);
+	return () => {
+		navigation.removeEventListener('currententrychange', onleave);
+		removeEventListener('popstate', onpopstate);
+	};
 }

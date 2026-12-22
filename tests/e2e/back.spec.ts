@@ -67,6 +67,33 @@ test('a menu closed by hand leaves no extra Back', async ({ page, context, accou
 	await expect(page).toHaveURL(/\/app$/u);
 });
 
+test('a sheet closed and a page left in the same tick lands there', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const paths = await seedTable(context.request);
+	await arrive(page);
+	await page.goto(paths.list);
+	await expect(page).toHaveURL(/\/all$/u);
+	const table = page.url();
+	await page.getByRole('banner').getByRole('button', { name: 'New row' }).click();
+	await expect(page.getByRole('dialog')).toBeVisible();
+
+	await page.evaluate(() => {
+		document.querySelector<HTMLElement>('[role=dialog] button[aria-label=Close]')?.click();
+		document.querySelector<HTMLElement>('a[aria-label="All tables"]')?.click();
+	});
+	await expect(page).toHaveURL(/\/app$/u);
+	await page.waitForTimeout(300);
+	await expect(page).toHaveURL(/\/app$/u);
+
+	await page.goBack();
+	await expect(page).toHaveURL(table);
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
 test('Back on a half-written row asks, and keeps what was typed', async ({
 	page,
 	context,
