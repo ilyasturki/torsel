@@ -53,6 +53,19 @@ describe('what a step may put back', () => {
 });
 
 describe('what a take-back leaves in place', () => {
+	it('takes back a linked table its source has run since', () => {
+		const { step, elsewhere, left } = stepped({}, {});
+		const made: Step = {
+			...step,
+			set: { [DELETED]: true },
+			wrote: { name: 'Watched', source: 'never run' }
+		};
+		elsewhere({ name: 'Watched', source: 'run now' });
+		expect(left(made)).toEqual({ [DELETED]: true });
+		elsewhere({ name: 'Films' });
+		expect(left(made)).toEqual({});
+	});
+
 	it('keeps a table whose new row was written to since, with all made inside it', () => {
 		const ws = new Workspace();
 		const hlc = new Hlc('test');

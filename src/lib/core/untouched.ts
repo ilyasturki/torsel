@@ -1,3 +1,4 @@
+import { PATH, SOURCE } from './access.ts';
 import { DELETED } from './model.ts';
 import type { Change, Rec, Value } from './model.ts';
 
@@ -14,7 +15,10 @@ export function untouched(rec: Rec | undefined, { set, wrote }: Step): Record<st
 	const ours = (key: string): boolean => same(rec.data[key], wrote[key]);
 	// Taking a new record back takes all of it: not one written to since.
 	if (set[DELETED] === true && wrote[DELETED] !== true) {
-		const all = Object.keys({ ...rec.data, ...wrote });
+		// A source's own runs rewrite its table's mark and its fields' choices.
+		const all = Object.keys({ ...rec.data, ...wrote }).filter(
+			(key) => key !== SOURCE && !(key === 'choices' && rec.data[PATH] != null)
+		);
 		return rec.data[DELETED] === true || all.every(ours) ? set : {};
 	}
 	return Object.fromEntries(
