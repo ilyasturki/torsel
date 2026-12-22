@@ -86,8 +86,16 @@ import {
 	sortsOf
 } from '../../core/model.ts';
 import { matchName, nameTaken, numberedName, sameName } from '../../core/names.ts';
-import type { ImageRef } from '../../core/images.ts';
-import { MAX_IMAGES, imagesValue, isImageId, isImageSource } from '../../core/images.ts';
+import type { ImageRef, ImageType } from '../../core/images.ts';
+import {
+	IMAGE_TYPES,
+	MAX_IMAGES,
+	MAX_IMAGE_BYTES,
+	imagesOf,
+	imagesValue,
+	isImageId,
+	isImageSource
+} from '../../core/images.ts';
 import { imageLinksOf, retypeField } from '../../core/retype.ts';
 import { sourceMark } from '../../core/source.ts';
 import type { SqlValue } from '../../core/sql.ts';
@@ -132,6 +140,9 @@ export type ToolContext = {
 	// Given to a client outside the app: every write then answers with a link and the rows.
 	link?: Link;
 	history?: History;
+	// A one-time address a client uploads a photo to.
+	upload?(baseId: string, type: ImageType, size: number): { url: string; seconds: number };
+	attach?(image: { type: string; data: Buffer }): void;
 };
 
 // `screen` tools act on what the person sees, `write` tools change records.
@@ -186,7 +197,9 @@ const TITLES = {
 	export_table: 'Download a table as CSV',
 	move: 'Move a field or view',
 	lookup: 'Look up a name',
-	undo: 'Undo the last change'
+	undo: 'Undo the last change',
+	add_photo: 'Upload a photo',
+	get_photo: 'Look at a photo'
 };
 
 const LISTED = 30;
@@ -1069,6 +1082,9 @@ function imageHostOf(ctx: ToolContext): ImageHost {
 	}
 	return ctx.images;
 }
+
+// Vision reads 5 MB of base64 and no AVIF.
+const MAX_SHOWN_BYTES = 3_700_000;
 
 /** Links, attached files and stored ids given for image fields, as the images they name; any one that fails refuses the call. */
 async function storedImages(
@@ -2399,6 +2415,105 @@ const ALL: Tool[] = [
 			const { changes, kept } = revert(ctx.ws, last);
 			ctx.commit({ summary: last.summary, changes, undoes: last.id });
 			return { undone: last.summary, ...(kept.length === 0 ? {} : { kept }) };
+		}
+	},
+	{
+		name: 'add_photo',
+		title: TITLES.add_photo,
+		description:
+			'For a photo file you hold (a link needs no upload: write the URL into the image field). Gives an address that takes the file once, for 5 minutes: send its bytes as the body of a PUT, e.g. curl -X PUT -H "content-type: image/jpeg" --data-binary @photo.jpg "<upload_url>". The answer holds the photo\'s id: write it into an image field with add_rows or update_rows. Resize a large photo to 2048 px on its long side first.',
+		input: z.strictObject({
+			base: BASE,
+			type: z.enum(IMAGE_TYPES).describe('the media type of the file'),
+			size: z
+				.number()
+				.int()
+				.positive()
+				.max(MAX_IMAGE_BYTES)
+				.describe('the exact size of the file in bytes')
+		}),
+		output: z.strictObject({ upload_url: z.string(), expires_in_seconds: z.number() }),
+		kind: 'write',
+		outside: true,
+		destructive: false,
+		idempotent: false,
+		run: (ctx, input: { base?: string; type: ImageType; size: number }) => {
+			const base = findBase(ctx.ws, input.base);
+			if (ctx.upload === undefined) {
+				throw new ToolError('photos cannot be uploaded from here');
+			}
+			const { url, seconds } = ctx.upload(base.id, input.type, input.size);
+			return { upload_url: url, expires_in_seconds: seconds };
+		}
+	},
+	{
+		name: 'get_photo',
+		title: TITLES.get_photo,
+		description:
+			'Shows you the photo in an image field of a row, as an image: to read a menu, a receipt or a plate. A cell can hold several; count says how many.',
+		input: z.strictObject({
+			base: BASE,
+			table: TABLE,
+			row: z.string().describe('the row\'s title or "_id"'),
+			field: z.string().describe('name or id of the image field'),
+			index: z.number().int().min(1).optional().describe('which one, from 1; 1 by default')
+		}),
+		output: z.strictObject({
+			index: z.number(),
+			count: z.number(),
+			id: z.string(),
+			w: z.number(),
+			h: z.number(),
+			name: z.string().optional()
+		}),
+		kind: 'read',
+		outside: true,
+		destructive: false,
+		idempotent: true,
+		run: (
+			ctx,
+			input: { base?: string; table: string; row: string; field: string; index?: number }
+		) => {
+			const base = findBase(ctx.ws, input.base);
+			const table = findTable(ctx.ws, base.id, input.table);
+			const field = findField(ctx.ws, table.id, input.field);
+			if (field.type !== 'image') {
+				throw new ToolError(`${field.name} is not an image field`);
+			}
+			const row = ctx.ws.get(findTitled(ctx.ws, table.id, input.row));
+			const images = imagesOf(row?.data[field.id]);
+			const index = input.index ?? 1;
+			const image = images[index - 1];
+			if (image === undefined) {
+				throw new ToolError(
+					images.length === 0
+						? `${field.name} is empty on that row`
+						: `${field.name} holds ${images.length} on that row, not ${index}`
+				);
+			}
+			const found = imageHostOf(ctx).read(base.id, image.id);
+			if (found === null) {
+				throw new ToolError(
+					'this photo has not reached the server yet; it syncs from the device that added it'
+				);
+			}
+			if (found.type === 'image/avif' || found.data.length > MAX_SHOWN_BYTES) {
+				throw new ToolError(
+					`this photo is too large or in a format that cannot be shown here (${found.type}, ${found.data.length} bytes); the person sees it in the app`
+				);
+			}
+			if (ctx.attach === undefined) {
+				throw new ToolError('photos cannot be shown from here');
+			}
+			ctx.attach(found);
+			return {
+				index,
+				count: images.length,
+				id: image.id,
+				w: image.w,
+				h: image.h,
+				...(image.name === undefined ? {} : { name: image.name })
+			};
 		}
 	},
 	...sourceTools((message) => {

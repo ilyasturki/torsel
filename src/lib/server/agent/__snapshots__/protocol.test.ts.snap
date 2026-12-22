@@ -3936,6 +3936,198 @@ exports[`lists the same tools in every era 1`] = `
   {
     "annotations": {
       "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "For a photo file you hold (a link needs no upload: write the URL into the image field). Gives an address that takes the file once, for 5 minutes: send its bytes as the body of a PUT, e.g. curl -X PUT -H "content-type: image/jpeg" --data-binary @photo.jpg "<upload_url>". The answer holds the photo's id: write it into an image field with add_rows or update_rows. Resize a large photo to 2048 px on its long side first.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "base": {
+          "description": "name or id of the base; leave out when there is only one",
+          "type": "string",
+        },
+        "size": {
+          "description": "the exact size of the file in bytes",
+          "exclusiveMinimum": 0,
+          "maximum": 10485760,
+          "type": "integer",
+        },
+        "type": {
+          "description": "the media type of the file",
+          "enum": [
+            "image/jpeg",
+            "image/png",
+            "image/webp",
+            "image/gif",
+            "image/avif",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "type",
+        "size",
+      ],
+      "type": "object",
+    },
+    "name": "add_photo",
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "expires_in_seconds": {
+          "type": "number",
+        },
+        "omitted": {
+          "description": "rows written but not repeated here",
+          "type": "number",
+        },
+        "upload_url": {
+          "type": "string",
+        },
+        "url": {
+          "description": "opens the table or view written to in the app: give it to the person",
+          "type": "string",
+        },
+        "written": {
+          "description": "the rows as stored, by field name with "_id": formulas computed, a link as the text of the linked row, empty cells left out",
+          "items": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                },
+                {
+                  "type": "number",
+                },
+                {
+                  "type": "boolean",
+                },
+                {
+                  "items": {
+                    "type": "string",
+                  },
+                  "type": "array",
+                },
+                {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                      },
+                      "name": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "id",
+                    ],
+                    "type": "object",
+                  },
+                  "type": "array",
+                },
+              ],
+            },
+            "propertyNames": {
+              "type": "string",
+            },
+            "type": "object",
+          },
+          "type": "array",
+        },
+      },
+      "required": [
+        "upload_url",
+        "expires_in_seconds",
+      ],
+      "type": "object",
+    },
+    "title": "Upload a photo",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+    },
+    "description": "Shows you the photo in an image field of a row, as an image: to read a menu, a receipt or a plate. A cell can hold several; count says how many.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "base": {
+          "description": "name or id of the base; leave out when there is only one",
+          "type": "string",
+        },
+        "field": {
+          "description": "name or id of the image field",
+          "type": "string",
+        },
+        "index": {
+          "description": "which one, from 1; 1 by default",
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer",
+        },
+        "row": {
+          "description": "the row's title or "_id"",
+          "type": "string",
+        },
+        "table": {
+          "description": "name or id of the table",
+          "type": "string",
+        },
+      },
+      "required": [
+        "table",
+        "row",
+        "field",
+      ],
+      "type": "object",
+    },
+    "name": "get_photo",
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "type": "number",
+        },
+        "h": {
+          "type": "number",
+        },
+        "id": {
+          "type": "string",
+        },
+        "index": {
+          "type": "number",
+        },
+        "name": {
+          "type": "string",
+        },
+        "w": {
+          "type": "number",
+        },
+      },
+      "required": [
+        "index",
+        "count",
+        "id",
+        "w",
+        "h",
+      ],
+      "type": "object",
+    },
+    "title": "Look at a photo",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": true,
       "readOnlyHint": true,

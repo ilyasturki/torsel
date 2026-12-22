@@ -1160,7 +1160,8 @@ describe('image writes', () => {
 				if (name === 'notes.pdf') throw new IngestFailed('not-an-image');
 				return name === 'receipt.jpg' ? { ...ref('c'), name } : null;
 			},
-			fromId: (_, id) => (id === 'd'.repeat(64) ? ref('d') : null)
+			fromId: (_, id) => (id === 'd'.repeat(64) ? ref('d') : null),
+			read: () => null
 		};
 		s.ctx.images = images;
 		return { ...s, fetched };

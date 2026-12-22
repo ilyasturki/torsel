@@ -45,6 +45,54 @@ test('a runaway query leaves every other request answering at idle speed', async
 	expect(during, `idle took ${Math.round(idle)} ms`).toBeLessThan(idle + 150);
 });
 
+// One red pixel.
+const PIXEL = Buffer.from(
+	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC',
+	'base64'
+);
+
+test('a tool uploads a photo it holds, writes it in a row and looks at it again', async ({
+	page,
+	context,
+	request,
+	account
+}) => {
+	void account;
+	const token = await mint(context.request);
+	const call = (name: string, args: Record<string, unknown>) =>
+		rpc(context.request, token, name, args);
+	await call('create_base', { name: 'Meals' });
+	await call('create_table', {
+		name: 'Dishes',
+		fields: [
+			{ name: 'Dish', type: 'text' },
+			{ name: 'Photo', type: 'image' }
+		]
+	});
+
+	const given = await call('add_photo', { type: 'image/png', size: PIXEL.length });
+	const { upload_url } = JSON.parse(given.content[0].text) as { upload_url: string };
+	const put = () =>
+		request.put(upload_url, { headers: { 'content-type': 'image/png' }, data: PIXEL });
+	const stored = await put();
+	expect(stored.status()).toBe(200);
+	const { id } = (await stored.json()) as { id: string };
+	expect((await put()).status(), 'the address takes one file').toBe(410);
+
+	const added = await call('add_rows', { table: 'Dishes', rows: [{ Dish: 'Ramen', Photo: id }] });
+	const shown = await call('get_photo', { table: 'Dishes', row: 'Ramen', field: 'Photo' });
+
+	expect(shown.content[1]).toEqual({
+		type: 'image',
+		mimeType: 'image/png',
+		data: PIXEL.toString('base64')
+	});
+
+	const { url } = JSON.parse(added.content[0].text) as { url: string };
+	await page.goto(url);
+	await expect(page.locator('img[src^="blob:"]').first()).toBeVisible();
+});
+
 test.describe('far from the server', () => {
 	// 14 hours ahead of UTC.
 	test.use({ timezoneId: 'Pacific/Kiritimati' });

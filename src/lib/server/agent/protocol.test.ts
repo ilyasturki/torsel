@@ -106,7 +106,12 @@ describe.each(MODES)('the official client, as %s', (_, mode, version) => {
 
 		const { tools } = await client.listTools();
 
-		expect(tools.map((tool) => tool.name)).toEqual(['list_bases', 'describe_base', 'query']);
+		expect(tools.map((tool) => tool.name)).toEqual([
+			'list_bases',
+			'describe_base',
+			'query',
+			'get_photo'
+		]);
 		expect(client.getInstructions()).toMatch(/This token reads only/u);
 		await expect(
 			client.callTool({ name: 'create_base', arguments: { name: 'Nope' } })
@@ -162,6 +167,8 @@ it('marks each tool for what it does to the data', async () => {
 		update_view: [false, true, true, false],
 		move: [false, false, true, false],
 		undo: [false, true, false, false],
+		add_photo: [false, false, false, false],
+		get_photo: [true, false, true, false],
 		read_source: [true, false, true, true],
 		connect_source: [false, false, false, true],
 		refresh_source: [false, true, true, true],

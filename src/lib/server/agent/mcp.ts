@@ -25,6 +25,7 @@ import type { Database } from '../db/client.ts';
 import { loadWorkspace, writeUndoable } from '../db/records.ts';
 import { serially } from '../db/serial.ts';
 import type { ImageHost } from '../images/host.ts';
+import { TICKET_SECONDS, issueTicket } from '../images/tickets.ts';
 import { imageHost } from '../images/host.ts';
 import { IngestFailed, ingestAll } from '../images/ingest.ts';
 import { sourceHost } from '../sources/host.ts';
@@ -71,7 +72,13 @@ const overLimit = perMinute(mcpCallsPerMinute);
 
 type Outcome = Awaited<ReturnType<typeof runTool>>;
 
-async function call(db: Database, caller: McpCaller, tool: Tool, input: unknown): Promise<Outcome> {
+async function call(
+	db: Database,
+	caller: McpCaller,
+	tool: Tool,
+	input: unknown,
+	attached: Attached[]
+): Promise<Outcome> {
 	if ((tool.kind !== 'read' || tool.openWorld === true) && caller.access !== 'write') {
 		return { ok: false, error: READ_ONLY };
 	}
@@ -83,7 +90,7 @@ async function call(db: Database, caller: McpCaller, tool: Tool, input: unknown)
 		};
 	}
 
-	return (await execute(db, caller, tool, input, 'mcp')).outcome;
+	return (await execute(db, caller, tool, input, 'mcp', attached)).outcome;
 }
 
 /** Image links answered from what was fetched before the turn: a link not fetched yet is noted and refused as busy. */
@@ -128,13 +135,24 @@ function linkFrom(origin: string | undefined): ToolContext['link'] {
 	return (table, view) => `${origin}/app/t/${table}${view === undefined ? '' : `/${view}`}`;
 }
 
+function uploadFrom({ origin, userId }: McpCaller): ToolContext['upload'] {
+	if (origin === undefined) return undefined;
+	return (baseId, type, size) => ({
+		url: `${origin}/api/upload?ticket=${issueTicket({ userId, baseId, type, size })}`,
+		seconds: TICKET_SECONDS
+	});
+}
+
+type Attached = Parameters<NonNullable<ToolContext['attach']>>[0];
+
 /** Runs a tool for a credential outside the app; the workspace it ran on, writes included. */
 export async function execute(
 	db: Database,
 	caller: McpCaller,
 	tool: Tool,
 	input: unknown,
-	path: Path
+	path: Path,
+	attached?: Attached[]
 ): Promise<{ outcome: Outcome; ws: Workspace }> {
 	const inTurn = tool.kind !== 'read' && tool.openWorld !== true;
 	const host = imageHost(db, caller.userId);
@@ -175,6 +193,8 @@ export async function execute(
 					console.error('mcp change record:', thrown instanceof Error ? thrown.message : thrown);
 				}
 			},
+			upload: uploadFrom(caller),
+			attach: (image) => attached?.push(image),
 			sources: sourceHost(db, caller.userId),
 			images: inTurn ? images.host : host,
 			link: linkFrom(caller.origin),
@@ -233,12 +253,20 @@ export function buildMcpServer(db: Database, caller: McpCaller, version: string)
 				}
 			},
 			async (input: unknown): Promise<CallToolResult> => {
-				const outcome = await call(db, caller, tool, input);
+				const attached: Attached[] = [];
+				const outcome = await call(db, caller, tool, input, attached);
 				if (!outcome.ok) {
 					return { content: [{ type: 'text', text: outcome.error }], isError: true };
 				}
 				return {
-					content: [{ type: 'text', text: JSON.stringify(outcome.result) }],
+					content: [
+						{ type: 'text', text: JSON.stringify(outcome.result) },
+						...attached.map(({ type, data }) => ({
+							type: 'image' as const,
+							mimeType: type,
+							data: data.toString('base64')
+						}))
+					],
 					structuredContent: outcome.result
 				};
 			}

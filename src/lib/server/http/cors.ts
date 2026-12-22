@@ -1,6 +1,7 @@
 import { allowedOrigins } from '../config.ts';
 
-const ALLOWED_HEADERS = 'authorization, content-type, mcp-protocol-version, mcp-method, mcp-name, x-time-zone';
+const ALLOWED_HEADERS =
+	'authorization, content-type, mcp-protocol-version, mcp-method, mcp-name, x-time-zone';
 const ALLOWED_METHODS = 'GET, POST, PATCH, DELETE, OPTIONS';
 
 const MAX_AGE_SECONDS = 86_400;

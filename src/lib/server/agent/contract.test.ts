@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { updateRecord } from '../../core/actions.ts';
+import { addField, updateRecord } from '../../core/actions.ts';
+import { Hlc } from '../../core/clock.ts';
 import type { Gym } from './tools.fixture.test.ts';
 import { gym } from './tools.fixture.test.ts';
 import { TOOLS } from './toolkit.ts';
@@ -441,6 +442,42 @@ const CONTRACTS: Record<string, Contract> = {
 			]
 		],
 		actions: 0
+	},
+	add_photo: {
+		valid: (g) => {
+			g.ctx.upload = () => ({ url: 'https://torsel.example/api/upload?ticket=t', seconds: 300 });
+			return { type: 'image/jpeg', size: 1200 };
+		},
+		refused: [[() => ({ type: 'image/jpeg', size: 1 }), /^photos cannot be uploaded from here$/u]],
+		actions: 0
+	},
+	get_photo: {
+		valid: (g) => {
+			const id = 'a'.repeat(64);
+			const made = addField(g.ctx.ws, g.sets, { name: 'Photo', type: 'image' });
+			for (const change of [
+				...made.changes,
+				{
+					id: g.row,
+					kind: 'row' as const,
+					base: g.base,
+					parent: g.sets,
+					set: { [made.id]: [{ id, type: 'image/jpeg', w: 4, h: 3, size: 9 }] }
+				}
+			]) {
+				g.ctx.ws.stamp(change, new Hlc('test').tick());
+			}
+			g.ctx.images = {
+				fromUrl: () => Promise.reject(new Error('not fetched')),
+				fromFile: () => null,
+				fromId: () => null,
+				read: () => ({ type: 'image/jpeg', data: Buffer.from('jpeg') })
+			};
+			g.ctx.attach = () => undefined;
+			return { table: 'Sets', row: g.row, field: 'Photo' };
+		},
+		check: (_, result) => expect(result).toMatchObject({ index: 1, count: 1 }),
+		refused: [[() => ({ table: 'Sets', row: 'x', field: 'Reps' }), /^Reps is not an image field$/u]]
 	},
 	undo: {
 		valid: () => ({}),

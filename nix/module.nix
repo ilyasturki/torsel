@@ -219,6 +219,8 @@ in
         HOST = cfg.host;
         PORT = toString cfg.port;
         NODE_ENV = "production";
+        # A photo uploaded by a connected tool arrives whole, up to 10 MB.
+        BODY_SIZE_LIMIT = "10M";
         DATABASE_PATH = cfg.databasePath;
         TORSEL_AI_DAILY_BUDGET = toString cfg.aiDailyBudget;
         TORSEL_AI_INSTANCE_DAILY_BUDGET = toString cfg.aiInstanceDailyBudget;
