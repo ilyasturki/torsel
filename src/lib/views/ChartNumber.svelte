@@ -3,6 +3,7 @@
 	import { views as words } from '#lib/i18n/views.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
+	import { selectAll } from '#lib/ui/select-all.ts';
 	import { input, token } from '#lib/ui/styles.ts';
 
 	let {
@@ -59,7 +60,7 @@
 		{placeholder}
 		bind:value={draft}
 		oninput={() => (invalid = false)}
-		onfocus={(event) => event.currentTarget.select()}
+		{@attach selectAll}
 	/>
 	{#if invalid}
 		<p class="mt-1 text-sm text-ink" role="alert">{words.notANumber}</p>
