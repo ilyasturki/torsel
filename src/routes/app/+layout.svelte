@@ -149,13 +149,20 @@
 
 	// A row typed into and not saved when the page went comes back in its sheet.
 	const shownTable = $derived(table?.id);
-	let resumed = $state<string | null>(null);
+	let resumed = $state<{ table: string; row: string }>();
 	let resuming = $state(false);
 
 	// Not before the server has been asked: the row may have changed on another device.
 	const askable = $derived(caughtUp());
 
 	let waiting = $state<string[]>([]);
+
+	// A sheet closes, or stays open, on the table it opened on, whichever is shown by then.
+	let newRowTable = $state<string>();
+
+	$effect.pre(() => {
+		if (shell.newRow) newRowTable = untrack(() => shownTable);
+	});
 
 	$effect(() => {
 		void shownTable;
@@ -183,7 +190,7 @@
 		if (row === '') shell.newRow = true;
 		else if (app.ws.live(row) === undefined) dropDraft(key);
 		else {
-			resumed = row;
+			resumed = { table: shownTable, row };
 			resuming = true;
 		}
 	});
@@ -609,8 +616,8 @@
 		{#if settingsView !== null}
 			<ViewSheet bind:open={viewSettings} tableId={table.id} viewId={settingsView} />
 		{/if}
-		<RowSheet bind:open={shell.newRow} tableId={table.id} />
-		<RowSheet bind:open={resuming} tableId={table.id} rowId={resumed} />
+		<RowSheet bind:open={shell.newRow} tableId={newRowTable ?? table.id} />
+		<RowSheet bind:open={resuming} tableId={resumed?.table ?? table.id} rowId={resumed?.row} />
 	{:else}
 		<LogSheet bind:open={choosing} tables={loggable} />
 		{#if shell.addingTo !== null}

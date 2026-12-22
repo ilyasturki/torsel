@@ -235,6 +235,66 @@ test('a new row and an edited one left typed come back one after the other', asy
 	await expect(cell(gone, 'Deadlift')).toBeVisible();
 });
 
+/** A second table, reached without leaving the page. */
+function seedRuns(request: APIRequestContext): Promise<string> {
+	return seed(request, (ws, commit) => {
+		const base = createBase(ws, 'Road');
+		commit(base.changes);
+		const runs = createTable(ws, base.id, 'Runs', [{ name: 'Route', type: 'text' }], () =>
+			defaultViews(names.en)
+		);
+		commit(runs.changes);
+		commit(insertRows(ws, runs.id, [{ [runs.fieldIds[0]]: 'Canal' }]).changes);
+		return tablePath(runs.id);
+	});
+}
+
+async function jumpTo(page: Page, name: string): Promise<void> {
+	await page.keyboard.press('Control+p');
+	await page.getByRole('combobox', { name: 'Jump to a table' }).fill(name);
+	await page.keyboard.press('Enter');
+	await expect(page.getByRole('heading', { name, includeHidden: true })).toHaveCount(1);
+}
+
+test('a row sheet brought back keeps what it holds when its table is left', async ({
+	page,
+	context,
+	pageErrors
+}) => {
+	await seedRuns(context.request);
+	await page.reload();
+	await openRow(page);
+	await dialog(page).getByLabel('Exercise').fill('Bench');
+	const next = await left(page, LEAVES['a killed app'], pageErrors);
+	await expect(dialog(next).getByLabel('Exercise')).toHaveValue('Bench');
+
+	await jumpTo(next, 'Runs');
+	await expect(sheets(next)).toHaveCount(0);
+	await jumpTo(next, 'Lifts');
+	await expect(cell(next, 'Bench')).toBeVisible();
+	await expect(sheets(next)).toHaveCount(0);
+});
+
+test('a new row brought back stays with its table', async ({ page, context, pageErrors }) => {
+	const runs = await seedRuns(context.request);
+	await page.goto(runs);
+	await addRow(page).click();
+	await dialog(page).getByLabel('Route').fill('Hill');
+	await page.goto(path);
+	await addRow(page).click();
+	await dialog(page).getByLabel('Exercise').fill('Deadlift');
+	const next = await left(page, LEAVES['a killed app'], pageErrors);
+	await expect(dialog(next).getByLabel('Exercise')).toHaveValue('Deadlift');
+	await jumpTo(next, 'Runs');
+	await expect(dialog(next).getByLabel('Exercise')).toHaveValue('Deadlift');
+	await dialog(next).getByRole('button', { name: 'Add', exact: true }).click();
+	await expect(dialog(next).getByLabel('Route')).toHaveValue('Hill');
+	await dialog(next).getByRole('button', { name: 'Add', exact: true }).click();
+	await expect(cell(next, 'Hill')).toBeVisible();
+	await jumpTo(next, 'Lifts');
+	await expect(cell(next, 'Deadlift')).toBeVisible();
+});
+
 test('text a number field cannot read never erases the number in the row dialog', async ({
 	page
 }) => {
