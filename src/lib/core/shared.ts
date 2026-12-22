@@ -14,6 +14,19 @@ export type Role = (typeof ROLES)[number];
 export const isRole = (value: unknown): value is Role =>
 	(ROLES as readonly unknown[]).includes(value);
 
+export type ShareState = 'pending' | 'accepted' | 'refused';
+
+/** A table someone shares with the account, before its yes: all it gets to know of it. `id` is the base that will hold it. */
+export type Invitation = { id: string; owner: string; table: string; role: Role };
+
+const MAX_NAME = 60;
+
+/** A stranger's name for a table as one line of plain text. */
+export function plainName(name: string): string {
+	const letters = [...name.replace(/[\p{C}\s]+/gu, ' ').trim()];
+	return letters.length > MAX_NAME ? `${letters.slice(0, MAX_NAME).join('')}…` : letters.join('');
+}
+
 /** Who deleted a row that isn't theirs, under the clock of that deletion. */
 export const DELETED_BY = '_by';
 

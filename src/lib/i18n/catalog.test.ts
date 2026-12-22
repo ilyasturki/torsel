@@ -83,7 +83,8 @@ const SAME = new Set([
 	'rules.colorNames.orange',
 	'rules.colorNames.violet',
 	'rules.condition',
-	'rules.operator'
+	'rules.operator',
+	'share.invitations'
 ]);
 
 const SAMPLES: unknown[][] = [

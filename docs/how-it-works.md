@@ -23,8 +23,9 @@ A text field can suggest real things as you type a name, the pick filling other 
 
 ## Sharing a table
 
-Share, in a table's menu, invites people by email, each to view the table or to edit its rows. The table shows on their home under the owner's name and works offline there like their own; an address without an account finds it once it signs up. The rows stay in the owner's account and its images count on the owner's storage.
+Share, in a table's menu, invites people by email, each to view the table or to edit its rows. The invitation waits on their home, with the owner's address and the table's name, and the email's link opens it; an address without an account finds it once it signs up. Nothing else of the table reaches them before they accept. Then it shows on their home under the owner's name and works offline there like their own. The rows stay in the owner's account and its images count on the owner's storage.
 
+- The Share dialog says who hasn't answered yet and who declined.
 - Only the owner changes the table, its fields and its views. A guest's sorts, filters and column widths stay on their device.
 - A guest's assistant and MCP clients reach the table with the guest's rights.
 - Rows deleted by a guest are listed in the owner's Settings, with who deleted them.

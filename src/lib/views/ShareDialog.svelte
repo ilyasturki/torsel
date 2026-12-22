@@ -6,7 +6,7 @@
 	import { syncNow } from '#lib/client/sync.svelte.ts';
 	import { showToast } from '#lib/client/toast.svelte.ts';
 	import type { TableDef } from '#lib/core/model.ts';
-	import type { Role } from '#lib/core/shared.ts';
+	import type { Role, ShareState } from '#lib/core/shared.ts';
 	import { ROLES, crossing } from '#lib/core/shared.ts';
 	import { share as words } from '#lib/i18n/share.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -18,7 +18,7 @@
 
 	let { open = $bindable(false), table }: { open?: boolean; table: TableDef } = $props();
 
-	type Person = { email: string; role: Role };
+	type Person = { email: string; role: Role; state: ShareState };
 	type Answer = { people: Person[]; mailed?: boolean };
 
 	let people = $state<Person[]>([]);
@@ -120,7 +120,7 @@
 
 	/** Undoes a change, even once the dialog has closed. */
 	async function back(person: Person): Promise<void> {
-		if ((await send('PUT', { ...person, notify: false })) !== null) {
+		if ((await send('PUT', { email: person.email, role: person.role, notify: false })) !== null) {
 			showToast(words.roleChanged(person.email, words.roles[person.role]));
 		} else if (!open && problem !== null) showToast(problem);
 	}
@@ -130,16 +130,24 @@
 	{#if people.length > 0}
 		<ul class="flex flex-col gap-3 sm:gap-1" bind:this={list} aria-label={words.people}>
 			{#each people as person (person.email)}
-				<li class="flex items-center gap-x-2 max-sm:flex-wrap">
-					<span class="min-w-0 truncate max-sm:basis-full sm:flex-1" title={person.email}>
-						{person.email}
+				{@const asked = person.state !== 'refused'}
+				<li class="flex items-center gap-x-2 {asked ? 'max-sm:flex-wrap' : ''}">
+					<span class="flex min-w-0 flex-1 items-baseline gap-2 {asked ? 'max-sm:basis-full' : ''}">
+						<span class="min-w-0 truncate" title={person.email}>{person.email}</span>
+						{#if person.state !== 'accepted'}
+							<span class="shrink-0 text-sm text-ink-3">{words.states[person.state]}</span>
+						{/if}
 					</span>
-					<Select
-						class="max-sm:flex-1 sm:w-52"
-						aria-label={words.roleOf(person.email)}
-						options={roles}
-						bind:value={() => person.role, (next) => next !== undefined && void give(person, next)}
-					/>
+					{#if asked}
+						<Select
+							class="max-sm:flex-1 sm:w-52"
+							aria-label={words.roleOf(person.email)}
+							options={roles}
+							bind:value={
+								() => person.role, (next) => next !== undefined && void give(person, next)
+							}
+						/>
+					{/if}
 					<IconButton
 						icon="x"
 						label={words.remove(person.email)}

@@ -22,6 +22,7 @@ import { Workspace } from '../../core/workspace.ts';
 import type { Grant, Shown } from '../shares/grants.ts';
 import {
 	baseOf,
+	copiedIn,
 	grantOf,
 	grantsOf,
 	recordsIn,
@@ -31,6 +32,7 @@ import {
 	within
 } from '../shares/grants.ts';
 import { guestCell } from '../shares/images.ts';
+import { invitationsOf } from '../shares/invitations.ts';
 import { track } from '../track.ts';
 import type { Database } from './client.ts';
 import { WRITER } from './client.ts';
@@ -380,7 +382,13 @@ function sharedChanges(
 				.all()
 				.map(({ record }) => record);
 	const out = new Map<string, Rec>();
+	const copied = copiedIn(
+		tx,
+		grant,
+		found.map(({ id }) => id)
+	);
 	const show = (rec: Rec): void => {
+		if (copied.has(rec.id)) return;
 		const seen = shown().of(rec);
 		if (seen === null || (whole && isDeleted(seen))) return;
 		if (whole || !sameShown(seen, pushed.get(rec.id))) out.set(rec.id, seen);
@@ -461,6 +469,8 @@ export function syncExchange(db: Database, actor: Actor, request: RawSyncRequest
 			];
 		});
 
+		const invitations = invitationsOf(tx, actor.user);
+
 		return {
 			records: [...out.values()],
 			watermark,
@@ -468,7 +478,8 @@ export function syncExchange(db: Database, actor: Actor, request: RawSyncRequest
 			refused,
 			rejected,
 			whole: followed ? null : { images: storedImages(tx, actor.user) },
-			...((shared.length > 0 || request.shares !== undefined) && { shared })
+			...((shared.length > 0 || request.shares !== undefined) && { shared }),
+			...(invitations.length > 0 && { invitations })
 		};
 	}, WRITER);
 	trackCreated(actor, created);
@@ -503,9 +514,14 @@ export function openWorkspace(db: Database, userId: string): Workspace {
 function addShared(tx: Executor, ws: Workspace, grant: Grant): void {
 	const found = recordsIn(tx, grant);
 	const shown = shownIn(tx, grant);
+	const copied = copiedIn(
+		tx,
+		grant,
+		found.map(({ id }) => id)
+	);
 	ws.put(baseOf(grant));
 	for (const rec of found) {
-		const seen = shown.of(rec);
+		const seen = copied.has(rec.id) ? null : shown.of(rec);
 		// An id the account already holds keeps its own record: another's can't stand in for it.
 		if (seen !== null && ws.get(rec.id) === undefined) ws.put(seen);
 	}

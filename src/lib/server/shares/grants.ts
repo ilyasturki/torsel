@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
 import type { SQL } from 'drizzle-orm';
-import { and, asc, eq, isNotNull, or, sql } from 'drizzle-orm';
+import { and, asc, eq, or, sql } from 'drizzle-orm';
 
 import { PATH, SOURCE, hasPath, hasSource } from '../../core/access.ts';
 import type { Kind, Rec, Value } from '../../core/model.ts';
@@ -49,40 +49,31 @@ export function guestBase(ownerId: string, table: string): string | null {
 }
 
 function grants(tx: Executor, userId: string, table?: string): Grant[] {
-	const me = tx
-		.select({ email: users.email })
-		.from(users)
-		.where(and(eq(users.id, userId), isNotNull(users.emailVerifiedAt)))
-		.get();
-	if (me === undefined) return [];
-	const found = tx
+	return tx
 		.select({
 			ownerId: shares.ownerId,
 			owner: users.email,
+			guest: shares.email,
 			table: shares.tableId,
 			role: shares.role
 		})
 		.from(shares)
 		.innerJoin(users, eq(users.id, shares.ownerId))
 		.where(
-			and(eq(shares.email, me.email), table === undefined ? undefined : eq(shares.tableId, table))
+			and(eq(shares.guestId, userId), table === undefined ? undefined : eq(shares.tableId, table))
 		)
 		.orderBy(asc(shares.createdAt), asc(shares.ownerId))
-		.all();
-	const out = new Map<string, Grant>();
-	for (const share of found) {
-		const base = guestBase(share.ownerId, share.table);
-		if (share.ownerId === userId || base === null || out.has(share.table)) continue;
-		// Ids are the owner's to choose: one naming a record of the guest's would slip rows under it.
-		if (storedRecord(tx, userId, share.table) !== undefined) continue;
-		const home = sharedHome(tx, share.ownerId, share.table);
-		if (home !== null)
-			out.set(share.table, { ...share, guestId: userId, guest: me.email, base, home });
-	}
-	return [...out.values()];
+		.all()
+		.flatMap((share) => {
+			const base = guestBase(share.ownerId, share.table);
+			// Ids are the owner's to choose: one naming a record of the guest's would slip rows under it.
+			if (base === null || storedRecord(tx, userId, share.table) !== undefined) return [];
+			const home = sharedHome(tx, share.ownerId, share.table);
+			return home === null ? [] : [{ ...share, guestId: userId, base, home }];
+		});
 }
 
-/** The tables shared with an account; of two under one id, the first shared. */
+/** The tables an account said yes to. */
 export function grantsOf(tx: Executor, userId: string): Grant[] {
 	return grants(tx, userId);
 }
@@ -90,12 +81,56 @@ export function grantsOf(tx: Executor, userId: string): Grant[] {
 /** The grant behind a shared base, null once it is gone. */
 export function grantOf(tx: Executor, userId: string, base: string): Grant | null {
 	const table = sharedTableId(base);
-	const grant = table === null ? null : grantFor(tx, userId, table);
-	return grant?.base === base ? grant : null;
+	if (table === null) return null;
+	return grants(tx, userId, table).find((grant) => grant.base === base) ?? null;
 }
 
-export function grantFor(tx: Executor, userId: string, table: string): Grant | null {
-	return grants(tx, userId, table)[0] ?? null;
+/** The records of these ids in the other owners' tables the account said yes to; with `before`, only those older than `ownerId`'s own. */
+function clashes(tx: Executor, userId: string, ownerId: string, ids: string[], before: boolean) {
+	return tx.all<{ id: string; ownerId: string; tableId: string }>(sql`
+		select theirs.id as id, held.owner_id as ownerId, held.table_id as tableId
+		from json_each(${JSON.stringify(ids)}) as asked
+		join shares as held on held.guest_id = ${userId} and held.owner_id <> ${ownerId}
+		join records as theirs on theirs.user_id = held.owner_id and theirs.id = asked.value
+		where (theirs.id = held.table_id or json_extract(theirs.record, '$.parent') = held.table_id)
+		${
+			before
+				? sql`and theirs.rowid < (
+					select mine.rowid from records as mine
+					where mine.user_id = ${ownerId} and mine.id = theirs.id
+				)`
+				: sql``
+		}`);
+}
+
+/** The ids of a shared table that another one shared with the guest had first: whoever copies an id never stands in for its owner. */
+export function copiedIn(tx: Executor, grant: Grant, ids: string[]): Set<string> {
+	return new Set(
+		ids.length === 0
+			? []
+			: clashes(tx, grant.guestId, grant.ownerId, ids, true).map((held) => held.id)
+	);
+}
+
+/** The table shared with the account that keeps it from taking this one too, null when none does. */
+export function rivalOf(
+	tx: Executor,
+	userId: string,
+	ownerId: string,
+	table: string
+): { ownerId: string; tableId: string } | null {
+	const ids = tx
+		.select({ id: records.id })
+		.from(records)
+		.where(
+			and(
+				eq(records.userId, ownerId),
+				or(eq(records.id, table), eq(sql`json_extract(${records.record}, '$.parent')`, table))
+			)
+		)
+		.all()
+		.map(({ id }) => id);
+	return clashes(tx, userId, ownerId, ids, false)[0] ?? null;
 }
 
 /** The records of the shared table and nothing else of its base. */

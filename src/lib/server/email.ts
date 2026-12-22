@@ -1,3 +1,4 @@
+import { plainName } from '../core/shared.ts';
 import { email as words } from '../i18n/email.ts';
 import { locale } from '../i18n/runtime.ts';
 import { brevoKey, emailSender } from './config.ts';
@@ -134,15 +135,13 @@ export function passwordNoticeMail(to: string, kind: 'set' | 'dropped'): Mail {
 	};
 }
 
-const MAX_NAME = 60;
-
 /** A table's name fit for a mail to a stranger: null when it could pass for a link or an address. */
 function mailable(name: string): string | null {
-	const plain = name.replace(/[\p{C}\s]+/gu, ' ').trim();
+	const plain = plainName(name);
 	// As a mail client reads it: full-width letters and dots make links too.
 	const read = plain.normalize('NFKC').replaceAll('\u3002', '.');
 	if (plain === '' || /:\/\/|@|[\p{L}\p{N}]\.\p{L}|\d\.\d+\.\d/u.test(read)) return null;
-	return plain.length > MAX_NAME ? `${plain.slice(0, MAX_NAME)}…` : plain;
+	return plain;
 }
 
 export function shareMail(

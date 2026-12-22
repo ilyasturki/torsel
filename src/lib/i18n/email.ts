@@ -16,13 +16,15 @@ const en = {
 		'You confirmed your Torsel account from a different browser than the one that created it, so its password was removed. Set a new one in Settings, or keep signing in with an emailed code.',
 	passwordSubject: 'Your Torsel password changed',
 	shareSubject: (owner: string, table: string | null) =>
-		table === null ? `${owner} shared a table with you` : `${owner} shared “${table}” with you`,
+		table === null
+			? `${owner} wants to share a table with you`
+			: `${owner} wants to share “${table}” with you`,
 	shareIntro: (owner: string, table: string | null, edits: boolean) =>
-		`${owner} shared ${table === null ? 'a table' : `the table “${table}”`} with you on Torsel. You can ${edits ? 'see it and edit its rows' : 'see it'}.`,
+		`${owner} wants to share ${table === null ? 'a table' : `the table “${table}”`} with you on Torsel. Once you accept, you can ${edits ? 'see it and edit its rows' : 'see it'}.`,
 	shareAccount: (to: string) =>
-		`No Torsel account yet? Create one with this address (${to}) and the table will be there.`,
-	shareAction: 'Open the table',
-	shareLink: (link: string) => `Open it: ${link}`,
+		`No Torsel account yet? Create one with this address (${to}) and the invitation will be there.`,
+	shareAction: 'See the invitation',
+	shareLink: (link: string) => `See the invitation: ${link}`,
 	shareIgnore: 'If you don’t know this person, ignore this email.'
 };
 
@@ -44,14 +46,14 @@ const fr: typeof en = {
 	passwordSubject: 'Ton mot de passe Torsel a changé',
 	shareSubject: (owner, table) =>
 		table === null
-			? `${owner} partage une table avec toi`
-			: `${owner} partage « ${table} » avec toi`,
+			? `${owner} veut partager une table avec toi`
+			: `${owner} veut partager « ${table} » avec toi`,
 	shareIntro: (owner, table, edits) =>
-		`${owner} partage ${table === null ? 'une table' : `la table « ${table} »`} avec toi sur Torsel. Tu peux ${edits ? 'la voir et modifier ses lignes' : 'la voir'}.`,
+		`${owner} veut partager ${table === null ? 'une table' : `la table « ${table} »`} avec toi sur Torsel. Si tu acceptes, tu pourras ${edits ? 'la voir et modifier ses lignes' : 'la voir'}.`,
 	shareAccount: (to) =>
-		`Pas encore de compte Torsel ? Crée-en un avec cette adresse (${to}) et tu y trouveras la table.`,
-	shareAction: 'Ouvrir la table',
-	shareLink: (link) => `Pour l’ouvrir : ${link}`,
+		`Pas encore de compte Torsel ? Crée-en un avec cette adresse (${to}) et tu y trouveras l’invitation.`,
+	shareAction: 'Voir l’invitation',
+	shareLink: (link) => `Voir l’invitation : ${link}`,
 	shareIgnore: 'Si tu ne connais pas cette personne, ignore cet email.'
 };
 

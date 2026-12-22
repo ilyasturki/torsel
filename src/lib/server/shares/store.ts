@@ -1,6 +1,6 @@
 import { and, asc, eq } from 'drizzle-orm';
 
-import type { Role } from '../../core/shared.ts';
+import type { Role, ShareState } from '../../core/shared.ts';
 import { crossing } from '../../core/shared.ts';
 import { tableDef } from '../../core/workspace.ts';
 import { normalizeEmail } from '../auth/accounts.ts';
@@ -9,75 +9,128 @@ import { WRITER } from '../db/client.ts';
 import { loadWorkspace } from '../db/records.ts';
 import type { User } from '../db/schema.ts';
 import { shares } from '../db/schema.ts';
-import { grantFor, sharedHome, storedRecord } from './grants.ts';
+import type { Executor } from '../db/seq.ts';
+import { guestBase, rivalOf, sharedHome, storedRecord } from './grants.ts';
+import { MAX_WAITING, waitingFor, waitingOf } from './invitations.ts';
 
-export type Person = { email: string; role: Role };
+export type Person = { email: string; role: Role; state: ShareState };
 
 const MAX_PEOPLE = 50;
 
 export type Shared =
-	{ status: 'added' | 'kept' } | { status: 'refused'; reason: 'self' | 'crossing' | 'many' };
+	| { status: 'added' | 'kept' }
+	| { status: 'refused'; reason: 'self' | 'crossing' | 'many' | 'waiting' | 'sent' };
 
 const rowOf = (ownerId: string, table: string, email: string) =>
 	and(eq(shares.ownerId, ownerId), eq(shares.tableId, table), eq(shares.email, email));
 
-/** The table's name while the account owns it, undefined for any other. */
+const stateOf = (share: { guestId: string | null; refused: boolean }): ShareState =>
+	share.guestId !== null ? 'accepted' : share.refused ? 'refused' : 'pending';
+
+type Answer = { guestId: string | null; refused: boolean };
+
+const UNDO_MS = 60 * 60 * 1000;
+const MAX_REMOVED = 1000;
+
+// What people had answered to the shares just taken back, so that undoing it asks them nothing again.
+const removed = new Map<string, Answer & { at: number }>();
+
+const keyOf = (ownerId: string, table: string, email: string): string =>
+	JSON.stringify([ownerId, table, email]);
+
+function answered(tx: Executor, ownerId: string, table: string, email: string): Answer {
+	const held = removed.get(keyOf(ownerId, table, email));
+	if (held === undefined || Date.now() - held.at > UNDO_MS)
+		return { guestId: null, refused: false };
+	const { guestId, refused } = held;
+	return guestId !== null && rivalOf(tx, guestId, ownerId, table) !== null
+		? { guestId: null, refused: false }
+		: { guestId, refused };
+}
+
+/** The table's name while the account owns it and may share it, undefined for any other. */
 export function ownTable(db: Database, ownerId: string, table: string): string | undefined {
 	const rec =
-		sharedHome(db, ownerId, table) === null ? undefined : storedRecord(db, ownerId, table);
+		sharedHome(db, ownerId, table) === null || guestBase(ownerId, table) === null
+			? undefined
+			: storedRecord(db, ownerId, table);
 	return rec === undefined ? undefined : tableDef(rec).name;
 }
 
 export function peopleOf(db: Database, ownerId: string, table: string): Person[] {
 	return db
-		.select({ email: shares.email, role: shares.role })
+		.select()
 		.from(shares)
 		.where(and(eq(shares.ownerId, ownerId), eq(shares.tableId, table)))
 		.orderBy(asc(shares.createdAt), asc(shares.email))
-		.all();
+		.all()
+		.map((share) => ({ email: share.email, role: share.role, state: stateOf(share) }));
 }
 
+/** Invites `email`, or changes what it may do. `undo` takes back a removal, with the answer they had given. */
 export function share(
 	db: Database,
 	owner: User,
 	table: string,
-	{ email: given, role }: Person
+	{ email: given, role, undo = false }: { email: string; role: Role; undo?: boolean }
 ): Shared {
 	const email = normalizeEmail(given);
 	if (email === owner.email) return { status: 'refused', reason: 'self' };
-	return db.transaction((tx) => {
-		const kept = tx
-			.update(shares)
-			.set({ role })
-			.where(rowOf(owner.id, table, email))
-			.returning({ email: shares.email })
-			.get();
-		if (kept !== undefined) return { status: 'kept' };
+	const shared = db.transaction((tx): Shared => {
+		const people = tx
+			.select()
+			.from(shares)
+			.where(and(eq(shares.ownerId, owner.id), eq(shares.tableId, table)))
+			.all();
+		const held = people.find((person) => person.email === email);
+		if (held !== undefined && !held.refused) {
+			tx.update(shares)
+				.set({ role })
+				.where(rowOf(owner.id, table, email))
+				.run();
+			return { status: 'kept' };
+		}
 		const home = sharedHome(tx, owner.id, table);
 		if (home === null || crossing(loadWorkspace(tx, owner.id, home), table) !== null) {
 			return { status: 'refused', reason: 'crossing' };
 		}
-		const people = tx
-			.select({ email: shares.email })
-			.from(shares)
-			.where(and(eq(shares.ownerId, owner.id), eq(shares.tableId, table)))
-			.all();
-		if (people.length >= MAX_PEOPLE) return { status: 'refused', reason: 'many' };
+		if (held === undefined && people.length >= MAX_PEOPLE) {
+			return { status: 'refused', reason: 'many' };
+		}
+		const answer = undo ? answered(tx, owner.id, table, email) : { guestId: null, refused: false };
+		if (stateOf(answer) === 'pending') {
+			const waiting = waitingFor(tx, email);
+			const mine = waiting.filter((invitation) => invitation.ownerId === owner.id);
+			if (waiting.length >= MAX_WAITING.person || mine.length >= MAX_WAITING.pair) {
+				return { status: 'refused', reason: 'waiting' };
+			}
+			if (waitingOf(tx, owner.id) >= MAX_WAITING.owner) {
+				return { status: 'refused', reason: 'sent' };
+			}
+		}
+		const values = { ...answer, role, createdAt: new Date() };
 		tx.insert(shares)
-			.values({ ownerId: owner.id, tableId: table, email, role, createdAt: new Date() })
+			.values({ ownerId: owner.id, tableId: table, email, ...values })
+			.onConflictDoUpdate({ target: [shares.ownerId, shares.tableId, shares.email], set: values })
 			.run();
 		return { status: 'added' };
 	}, WRITER);
+	if (shared.status === 'added') removed.delete(keyOf(owner.id, table, email));
+	return shared;
 }
 
-export function unshare(db: Database, ownerId: string, table: string, email: string): void {
-	db.delete(shares)
-		.where(rowOf(ownerId, table, normalizeEmail(email)))
-		.run();
-}
-
-/** Drops the share that gives an account the table, whoever owns it. */
-export function leave(db: Database, guest: User, table: string): void {
-	const grant = grantFor(db, guest.id, table);
-	if (grant !== null) unshare(db, grant.ownerId, table, grant.guest);
+export function unshare(db: Database, ownerId: string, table: string, given: string): void {
+	const email = normalizeEmail(given);
+	const gone = db
+		.delete(shares)
+		.where(rowOf(ownerId, table, email))
+		.returning()
+		.get();
+	if (gone === undefined || stateOf(gone) === 'pending') return;
+	for (const [key, { at }] of removed) {
+		if (removed.size < MAX_REMOVED && Date.now() - at <= UNDO_MS) break;
+		removed.delete(key);
+	}
+	const { guestId, refused } = gone;
+	removed.set(keyOf(ownerId, table, email), { guestId, refused, at: Date.now() });
 }

@@ -4,7 +4,6 @@
 	import { ApiError, request, sentence } from '#lib/client/api.ts';
 	import { app } from '#lib/client/app.svelte.ts';
 	import { HOME } from '#lib/client/nav.ts';
-	import { me } from '#lib/client/session.svelte.ts';
 	import { syncNow } from '#lib/client/sync.svelte.ts';
 	import type { TableDef } from '#lib/core/model.ts';
 	import { share as words } from '#lib/i18n/share.ts';
@@ -29,10 +28,7 @@
 		try {
 			// What was edited here still belongs in the owner's table.
 			await syncNow();
-			await request(`/api/shares/${table.id}`, {
-				method: 'DELETE',
-				body: { email: me.account?.email }
-			});
+			await request(`/api/invitations/${table.base}`, { method: 'DELETE' });
 			open = false;
 			await goto(HOME);
 			await syncNow();

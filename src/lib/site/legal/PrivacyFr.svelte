@@ -111,11 +111,12 @@
 <LegalSection title="Tables partagées">
 	<p>
 		Quand tu partages une table avec une adresse e-mail, le compte qui prouve que cette adresse est
-		à lui voit les champs, les vues, les lignes et les images de la table, ainsi que ton adresse
-		e-mail. Il peut modifier les lignes si tu le permets. L’e-mail d’invitation donne ton adresse et
-		le nom de la table. Le serveur garde l’adresse invitée jusqu’à ce que tu la retires de la table
-		ou que tu supprimes ton compte. Ce que cette personne copie ailleurs, ou fait lire à son
-		assistant ou à son client MCP, ne dépend plus de toi.
+		à lui voit d’abord ton adresse e-mail et le nom de la table. S’il accepte, il voit ses champs,
+		ses vues, ses lignes et ses images. Il peut modifier les lignes si tu le permets. L’e-mail
+		d’invitation donne ton adresse et le nom de la table. La fenêtre de partage te dit si cette
+		personne a accepté ou refusé. Le serveur garde l’adresse invitée et cette réponse jusqu’à ce que
+		tu la retires de la table ou que tu supprimes ton compte. Ce que cette personne copie ailleurs,
+		ou fait lire à son assistant ou à son client MCP, ne dépend plus de toi.
 	</p>
 	<p>
 		Quand tu retires quelqu’un, la table quitte ses appareils à leur prochaine synchronisation.

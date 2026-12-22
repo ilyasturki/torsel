@@ -1,4 +1,5 @@
 import type { Rec } from './model.ts';
+import type { Invitation } from './shared.ts';
 
 /** What a device has seen of the server's writes; `mark` names the history they belong to. */
 export type Cursor = { watermark: number; mark?: string };
@@ -11,7 +12,7 @@ export type SyncRequest = Cursor & {
 	shares?: Record<string, Cursor>;
 };
 
-/** A table someone shares with the account: with its records when the request named it. */
+/** A shared table the account said yes to: with its records when the request named it. */
 export type SharedTable = {
 	table: string;
 	base: Rec;
@@ -37,8 +38,10 @@ export type SyncResponse = Cursor & {
 	rejected: number[];
 	// Set when `records` is all the server has, with the `base/id` of its images: what a device holds beyond it, the server lacks.
 	whole: { images: string[] } | null;
-	// Every table shared with the account; left out when there is none and the request named none.
+	// Every shared table the account said yes to; left out when there is none and the request named none.
 	shared?: SharedTable[];
+	// What waits for the account's answer; left out when nothing does.
+	invitations?: Invitation[];
 };
 
 export const MAX_PUSH = 1000;

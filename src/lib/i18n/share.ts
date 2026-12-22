@@ -11,8 +11,10 @@ const en = {
 	roleOf: (person: string) => `What ${person} can do`,
 	people: 'Shared with',
 	remove: (person: string) => `Remove ${person}`,
-	invited: (person: string) => `Shared with ${person}`,
-	notMailed: (person: string) => `${person} has access, but the email couldn’t be sent.`,
+	invited: (person: string) => `Invitation sent to ${person}`,
+	notMailed: (person: string) =>
+		`The email couldn’t be sent. ${person} will find the invitation in Torsel.`,
+	states: { pending: 'waiting', refused: 'declined' },
 	roleChanged: (person: string, role: string) => `${person}: ${role.toLowerCase()}`,
 	removed: (person: string) => `No longer shared with ${person}`,
 	crosses: (field: string) =>
@@ -31,8 +33,23 @@ const en = {
 	refused: {
 		self: 'This is your own address.',
 		crossing: 'A table with link fields can’t be shared yet.',
-		many: 'A table can be shared with 50 people at most.'
-	}
+		many: 'A table can be shared with 50 people at most.',
+		waiting: 'This person already has too many invitations waiting.',
+		sent: 'Too many of your invitations are still waiting for an answer.'
+	},
+	invitations: 'Invitations',
+	untitled: 'Untitled',
+	invites: (owner: string, table: string) => `${owner} wants to share “${table}” with you`,
+	accept: 'Accept',
+	refuse: 'Decline',
+	refusedOne: 'Invitation declined',
+	moreInvitations: (count: number) =>
+		plural('en', count, { one: '1 more invitation', other: `${count} more invitations` }),
+	noInvitation: 'This invitation is gone, or was sent to another address.',
+	ownTwin: 'You already have this table: yours and this one can’t be open together.',
+	rival: (table: string, owner: string) =>
+		`This table can’t be open together with “${table}”, shared by ${owner}. Leave that one first.`,
+	full: 'You already hold as many shared tables as you can. Leave one first.'
 };
 
 const fr: typeof en = {
@@ -45,8 +62,9 @@ const fr: typeof en = {
 	roleOf: (person) => `Ce que ${person} peut faire`,
 	people: 'Partagée avec',
 	remove: (person) => `Retirer ${person}`,
-	invited: (person) => `Partagée avec ${person}`,
-	notMailed: (person) => `${person} a accès à la table, mais l’email n’est pas parti.`,
+	invited: (person) => `Invitation envoyée à ${person}`,
+	notMailed: (person) => `L’email n’est pas parti. ${person} trouvera l’invitation dans Torsel.`,
+	states: { pending: 'en attente', refused: 'refusée' },
 	roleChanged: (person, role) => `${person}\u00a0: ${role.toLowerCase()}`,
 	removed: (person) => `La table n’est plus partagée avec ${person}`,
 	crosses: (field) =>
@@ -65,8 +83,24 @@ const fr: typeof en = {
 	refused: {
 		self: 'C’est ta propre adresse.',
 		crossing: 'Une table avec des champs lien ne peut pas encore être partagée.',
-		many: 'Une table se partage avec 50 personnes au plus.'
-	}
+		many: 'Une table se partage avec 50 personnes au plus.',
+		waiting: 'Cette personne a déjà trop d’invitations en attente.',
+		sent: 'Trop de tes invitations attendent encore une réponse.'
+	},
+	invitations: 'Invitations',
+	untitled: 'Sans titre',
+	invites: (owner, table) => `${owner} veut partager «\u00a0${table}\u00a0» avec toi`,
+	accept: 'Accepter',
+	refuse: 'Refuser',
+	refusedOne: 'Invitation refusée',
+	moreInvitations: (count) =>
+		plural('fr', count, { one: '1 autre invitation', other: `${count} autres invitations` }),
+	noInvitation: 'Cette invitation n’existe plus, ou elle a été envoyée à une autre adresse.',
+	ownTwin:
+		'Tu as déjà cette table\u00a0: la tienne et celle-ci ne peuvent pas être ouvertes ensemble.',
+	rival: (table, owner) =>
+		`Cette table ne peut pas être ouverte avec «\u00a0${table}\u00a0», partagée par ${owner}. Quitte d’abord celle-là.`,
+	full: 'Tu as déjà autant de tables partagées que possible. Quittes-en une d’abord.'
 };
 
 export default { en, fr };

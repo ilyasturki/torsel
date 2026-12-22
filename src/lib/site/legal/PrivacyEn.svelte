@@ -103,11 +103,13 @@
 
 <LegalSection title="Shared tables">
 	<p>
-		When you share a table with an email address, the account that proves it owns that address can
-		see the table's fields, views, rows and images, and your email address. It can change the rows
-		if you allow it. The email that invites this person names you and the table. The server keeps
-		the invited address until you remove it from the table or delete your account. What this person
-		copies elsewhere, or has their assistant or MCP client read, is out of your hands.
+		When you share a table with an email address, the account that proves it owns that address first
+		sees your email address and the table's name. Once it accepts, it can see the table's fields,
+		views, rows and images. It can change the rows if you allow it. The email that invites this
+		person names you and the table. The Share dialog tells you whether this person has accepted or
+		declined. The server keeps the invited address and that answer until you remove it from the
+		table or delete your account. What this person copies elsewhere, or has their assistant or MCP
+		client read, is out of your hands.
 	</p>
 	<p>
 		Removing someone takes the table off their devices the next time they sync. When you delete a

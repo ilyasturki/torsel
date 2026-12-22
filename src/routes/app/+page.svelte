@@ -19,6 +19,7 @@
 	import { focus } from '#lib/ui/styles.ts';
 	import HomeFigure from '#lib/views/HomeFigure.svelte';
 	import HomeTrend from '#lib/views/HomeTrend.svelte';
+	import Invitations from '#lib/views/Invitations.svelte';
 
 	// A touch screen has no file to drop on it nor cells to paste.
 	const touch = new MediaQuery('pointer: coarse', false);
@@ -81,6 +82,7 @@
 </script>
 
 <div class="@container flex min-h-full flex-col">
+	{#if me.account !== null}<Invitations />{/if}
 	{#if filled.length === 0}
 		<Empty text={inApp || touch.current ? words.noTablesApp : words.noTables}>
 			{#if signingIn}

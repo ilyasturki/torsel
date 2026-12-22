@@ -12,7 +12,8 @@ import type { User } from '#lib/server/db/schema.ts';
 import { deliver, shareMail } from '#lib/server/email.ts';
 import { readJsonBody, requiredString } from '#lib/server/http/body.ts';
 import { requireCredential } from '#lib/server/http/guards.ts';
-import { leave, ownTable, peopleOf, share, unshare } from '#lib/server/shares/store.ts';
+import { guestBase } from '#lib/server/shares/grants.ts';
+import { ownTable, peopleOf, share, unshare } from '#lib/server/shares/store.ts';
 
 import type { RequestHandler } from './$types';
 
@@ -30,7 +31,7 @@ export const GET: RequestHandler = ({ locals, params }) => {
 	return json({ people: peopleOf(getDatabase(), user.id, params.table) });
 };
 
-/** Shares the table with `{email}` as `{role}`, or changes that role. Whether the address has an account is never told. */
+/** Invites `{email}` to the table as `{role}`, or changes that role. Whether the address has an account is never told. */
 export const PUT: RequestHandler = async ({ locals, params, request, url }) => {
 	const { user } = requireCredential(locals);
 	const name = owned(user, params.table);
@@ -49,21 +50,27 @@ export const PUT: RequestHandler = async ({ locals, params, request, url }) => {
 	}
 
 	const db = getDatabase();
-	const known = peopleOf(db, user.id, params.table).some((person) => person.email === email);
+	const known = peopleOf(db, user.id, params.table).some(
+		(person) => person.email === email && person.state !== 'refused'
+	);
 	// Taking back a removal tells the person nothing new.
-	const mails = !known && body.notify !== false;
-	if (!known && INVITES.owner.hit(user.id)) {
-		error(429, errors.tooMany);
+	const undo = body.notify === false;
+	if (!known) {
+		const often = INVITES.pair.hit(JSON.stringify([user.id, email]));
+		if (INVITES.owner.hit(user.id) || often) {
+			error(429, errors.tooMany);
+		}
 	}
-	const shared = share(db, user, params.table, { email, role });
+	const shared = share(db, user, params.table, { email, role, undo });
 	if (shared.status === 'refused') {
 		error(422, words.refused[shared.reason]);
 	}
 
 	let mailed = true;
-	if (mails && shared.status === 'added') {
+	if (!undo && shared.status === 'added') {
 		const origin = siteOrigin(url);
-		const link = origin === null ? null : `${origin}${signInPath(`/app/t/${params.table}`)}`;
+		const invitation = `/app/invitation/${guestBase(user.id, params.table)}`;
+		const link = origin === null ? null : `${origin}${signInPath(invitation)}`;
 		const from = { owner: user.email, table: name, edits: role === 'editor' };
 		mailed =
 			!INVITES.address.hit(email) && (await deliver(shareMail(email, from, link))) !== 'failed';
@@ -71,12 +78,11 @@ export const PUT: RequestHandler = async ({ locals, params, request, url }) => {
 	return json({ people: peopleOf(db, user.id, params.table), mailed });
 };
 
-/** Takes the table back from `{email}`; a guest naming their own address leaves it. */
+/** Takes the table back from `{email}`. */
 export const DELETE: RequestHandler = async ({ locals, params, request }) => {
 	const { user } = requireCredential(locals);
 	const email = requiredString(await readJsonBody(request), 'email');
 	const db = getDatabase();
-	if (normalizeEmail(email) === user.email) leave(db, user, params.table);
-	else unshare(db, user.id, params.table, email);
+	unshare(db, user.id, params.table, email);
 	return json({ people: peopleOf(db, user.id, params.table) });
 };

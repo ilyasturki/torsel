@@ -195,7 +195,7 @@ export const records = sqliteTable(
 	]
 );
 
-// Access is the match of `email` with a verified account's: an address with none yet waits here for it.
+// An invitation to `email`, which has an account or not. Access is `guestId`, set once that account said yes.
 export const shares = sqliteTable(
 	'shares',
 	{
@@ -205,11 +205,15 @@ export const shares = sqliteTable(
 		tableId: text('table_id').notNull(),
 		email: text('email').notNull(),
 		role: text('role', { enum: ['viewer', 'editor'] }).notNull(),
-		createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull()
+		createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+		guestId: text('guest_id').references(() => users.id, { onDelete: 'set null' }),
+		refused: integer('refused', { mode: 'boolean' }).notNull().default(false)
 	},
 	(table) => [
 		primaryKey({ columns: [table.ownerId, table.tableId, table.email] }),
-		index('shares_email_idx').on(table.email)
+		index('shares_email_idx').on(table.email),
+		// A device holds records by id alone: never two tables of one id.
+		uniqueIndex('shares_guest_table_idx').on(table.guestId, table.tableId)
 	]
 );
 

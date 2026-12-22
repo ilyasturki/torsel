@@ -49,7 +49,7 @@ A chart draws a count, sum or average by day, week or month, with a rolling aver
 
 ## Share a table
 
-Invite someone by email to one table, to view it or to edit its rows. Nothing else in your account is shared.
+Invite someone by email to one table, to view it or to edit its rows. They see it once they accept. Nothing else in your account is shared.
 
 ## Talk to it from Claude
 

@@ -80,8 +80,12 @@ export const LIMITS = {
 	code: { ip: slidingWindow(30, 15 * MINUTE), email: slidingWindow(30, 15 * MINUTE) }
 };
 
-// An invitation is a mail to someone who didn't ask for it.
-export const INVITES = { owner: slidingWindow(30, HOUR), address: slidingWindow(5, 24 * HOUR) };
+// An invitation is a mail and a line on the home of someone who didn't ask for it.
+export const INVITES = {
+	owner: slidingWindow(30, HOUR),
+	address: slidingWindow(5, 24 * HOUR),
+	pair: slidingWindow(10, 24 * HOUR)
+};
 
 // Per address: a link is opened by anyone, and each image of it is one more request.
 export const PUBLISHED = { page: slidingWindow(60, MINUTE), files: slidingWindow(600, MINUTE) };
@@ -110,6 +114,7 @@ export function resetRateLimits(): void {
 	lookups.reset();
 	INVITES.owner.reset();
 	INVITES.address.reset();
+	INVITES.pair.reset();
 	PUBLISHED.page.reset();
 	PUBLISHED.files.reset();
 	for (const limit of Object.values(LIMITS)) {

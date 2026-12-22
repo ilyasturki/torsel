@@ -84,6 +84,15 @@ async function invite(page: Page, email: string, role: string): Promise<void> {
 	await expect(dialog(page)).toHaveCount(0);
 }
 
+const waiting = (page: Page) => page.getByRole('list', { name: 'Invitations' });
+
+/** Says yes on the home. */
+async function accept(page: Page): Promise<void> {
+	await page.goto('/app');
+	await waiting(page).getByRole('button', { name: 'Accept' }).click();
+	await expect(waiting(page)).toHaveCount(0);
+}
+
 const synced = (page: Page) =>
 	page.waitForResponse((response) => response.url().endsWith('/api/sync') && response.ok());
 
@@ -117,7 +126,7 @@ test('two accounts edit one table, and it leaves the guest once taken back', asy
 	await expect(cell(page, 'Squat')).toBeVisible();
 	await invite(page, guest.account.email, 'Can edit rows');
 
-	await guest.page.goto('/app');
+	await accept(guest.page);
 	const owned = guest.page.getByRole('list', { name: `Shared by ${account.email}` });
 	await expect(owned.getByRole('link')).toHaveCount(1);
 	await owned.getByRole('link', { name: 'Sets' }).click();
@@ -172,7 +181,7 @@ test('a guest’s deleted row comes back from the owner’s Settings, with who d
 	const guest = await join(browser, pageErrors);
 	await page.goto(path);
 	await invite(page, guest.account.email, 'Can edit rows');
-	await guest.page.goto('/app');
+	await accept(guest.page);
 	await guest.page.getByRole('link', { name: 'Sets' }).click();
 	await cell(guest.page, 'Squat').click();
 	await guest.page.getByRole('button', { name: 'Open row' }).first().click();
@@ -223,6 +232,7 @@ test('a guest’s photo shows in the owner’s table', async ({
 
 	const photo = (at: Page) =>
 		at.getByRole('row').filter({ hasText: 'Squat' }).locator('td[aria-colindex="3"]');
+	await accept(guest.page);
 	await guest.page.goto(path);
 	await photo(guest.page).click();
 	await guest.page.keyboard.press('Enter');
@@ -269,7 +279,7 @@ test('a viewer reads and sorts, with nothing that would be refused', async ({
 	await invite(page, guest.account.email, 'Can view');
 	await seedSets(guest.context);
 
-	await guest.page.goto('/app');
+	await accept(guest.page);
 	await expect(guest.page.getByRole('link', { name: 'Sets' })).toHaveCount(2);
 	await expectListedByOwner(guest.page, account.email);
 	await openTable(guest.page, `Sets, Shared by ${account.email}`);
@@ -313,7 +323,7 @@ async function expectListedByOwner(page: Page, owner: string): Promise<void> {
 	await tableList(page);
 }
 
-test('an invited address without an account finds the table once it signs up', async ({
+test('an invited address without an account finds the invitation once it signs up', async ({
 	page,
 	context,
 	account,
@@ -336,6 +346,8 @@ test('an invited address without an account finds the table once it signs up', a
 	await expect(guest.getByRole('heading', { name: 'Check your email' })).toBeVisible();
 	await guest.getByLabel('Digit 1 of 6').fill((await mailTo(email)).code);
 
+	await expect(guest.getByText(`${account.email} wants to share “⁨Sets⁩” with you`)).toBeVisible();
+	await guest.getByRole('button', { name: 'Accept' }).click();
 	await expect(cell(guest, 'Squat')).toBeVisible();
 	await expect(guest).toHaveURL(/\/app\/t\/sets/u);
 	await guest.goto('/app');
@@ -357,6 +369,7 @@ test('a guest leaves a table, and what they wrote stays', async ({
 	await expect(cell(page, 'Squat')).toBeVisible();
 	await invite(page, guest.account.email, 'Can edit rows');
 
+	await accept(guest.page);
 	await guest.page.goto(path);
 	await editCell(guest.page, '100', '105');
 	await tableMenu(guest.page, 'Leave table');
@@ -397,4 +410,67 @@ test('the owner changes a role and takes back a removal; a linked table says why
 	await tableMenu(page, 'Share');
 	await expect(dialog(page)).toContainText('“Coach” reads rows of another table');
 	await expect(dialog(page).getByRole('textbox')).toHaveCount(0);
+});
+
+test('nothing of the table comes before the yes, and the owner sees the answer', async ({
+	page,
+	context,
+	browser,
+	account,
+	pageErrors
+}) => {
+	const path = await seedSets(context);
+	const guest = await join(browser, pageErrors);
+	await page.goto(path);
+	await expect(cell(page, 'Squat')).toBeVisible();
+	await invite(page, guest.account.email, 'Can edit rows');
+
+	const answer = guest.page.waitForResponse('**/api/sync');
+	await guest.page.goto('/app');
+	expect(await (await answer).text()).not.toMatch(/Squat|Exercise/u);
+	await expect(waiting(guest.page)).toContainText(
+		`${account.email} wants to share “⁨Sets⁩” with you`
+	);
+	await expect(guest.page.getByRole('link', { name: 'Sets' })).toHaveCount(0);
+
+	const people = dialog(page).getByRole('list', { name: 'Shared with' });
+	await tableMenu(page, 'Share');
+	await expect(people).toContainText('waiting');
+	await page.keyboard.press('Escape');
+
+	await waiting(guest.page).getByRole('button', { name: 'Decline' }).click();
+	await expect(waiting(guest.page)).toHaveCount(0);
+	await tableMenu(page, 'Share');
+	await expect(people).toContainText('declined');
+	await expect(people.getByRole('combobox')).toHaveCount(0);
+	await page.keyboard.press('Escape');
+
+	await toastButton(guest.page, 'Undo').click();
+	await expect(waiting(guest.page)).toHaveCount(1);
+	await guest.page.goto(await mailedLink(guest.account.email));
+	await guest.page.getByRole('button', { name: 'Accept' }).click();
+	await expect(cell(guest.page, 'Squat')).toBeVisible();
+	await guest.page.goBack();
+	await guest.page.goto(await mailedLink(guest.account.email));
+	await expect(cell(guest.page, 'Squat')).toBeVisible();
+	await guest.context.close();
+});
+
+test('an invitation is answered in French', async ({
+	page,
+	context,
+	browser,
+	account,
+	pageErrors
+}) => {
+	await page.goto(await seedSets(context));
+	await expect(cell(page, 'Squat')).toBeVisible();
+	const guest = await join(browser, pageErrors, 'fr-FR');
+	await invite(page, guest.account.email, 'Can view');
+	await guest.page.goto('/app');
+	const line = guest.page.getByRole('list', { name: 'Invitations' });
+	await expect(line).toContainText(`${account.email} veut partager`);
+	await line.getByRole('button', { name: 'Refuser' }).click();
+	await expect(line).toHaveCount(0);
+	await guest.context.close();
 });

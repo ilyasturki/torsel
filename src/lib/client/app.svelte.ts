@@ -14,7 +14,7 @@ import type { Cursor, SharedTable, SyncResponse } from '../core/protocol.ts';
 import type { Published } from '../core/published.ts';
 import { openPublished as publishedChanges } from '../core/published.ts';
 import { lacking, nodeOf, redated, settled, takeShared } from '../core/replica.ts';
-import type { Role } from '../core/shared.ts';
+import type { Invitation, Role } from '../core/shared.ts';
 import { isSharedBase, ownClock, roleOf, sharedTableId } from '../core/shared.ts';
 import type { FormulaProblems, SqlRow, SqlValue } from '../core/sql.ts';
 import { formulaProblem, formulaTables, formulaValues, materializeTable } from '../core/sql.ts';
@@ -73,6 +73,9 @@ const HISTORY_KEY = 'history';
 // How far the device's clock is from the server's, and the newest clock of its last exchange.
 const TIME_KEY = 'time';
 
+// What waits for an answer, kept so the home opens with its line in place.
+const INVITATIONS_KEY = 'invitations';
+
 const SAVE_RETRY_MS = 5000;
 
 function decisionOf(group: Group, status: Decision['status']): Decision | undefined {
@@ -108,6 +111,7 @@ class TorselApp {
 	public history = $state.raw<Group[]>([]);
 	public undone = $state.raw<Group[]>([]);
 	public saveFailed = $state(false);
+	public invitations = $state.raw<Invitation[]>([]);
 	public onChange: (() => void) | null = null;
 	public onSynced: (() => void) | null = null;
 	public onUndo: ((group: Group) => void) | null = null;
@@ -186,6 +190,8 @@ class TorselApp {
 		if (saved !== undefined) {
 			this.adopt(saved);
 		}
+
+		this.invitations = (await readMeta<Invitation[]>(db, INVITATIONS_KEY)) ?? [];
 
 		this.engine = await openEngine();
 		this.ready = true;
@@ -687,7 +693,7 @@ class TorselApp {
 	/** `named` are the shared bases the request told the server of: one the answer leaves out is gone. */
 	public async settle(
 		pushed: Rec[],
-		{ records: received, watermark, mark, whole, shared = [] }: SyncResponse,
+		{ records: received, watermark, mark, whole, shared = [], invitations = [] }: SyncResponse,
 		named: string[] = []
 	): Promise<Gone[]> {
 		const gone: Gone[] = [];
@@ -729,6 +735,11 @@ class TorselApp {
 		}
 
 		changed = this.settleShared(shared, sent) || changed;
+
+		if (JSON.stringify(invitations) !== JSON.stringify(this.invitations)) {
+			this.invitations = invitations;
+			this.unsavedMeta.set(INVITATIONS_KEY, invitations);
+		}
 
 		if (whole) {
 			for (const id of lacking(this.ws, pushed, received)) {
