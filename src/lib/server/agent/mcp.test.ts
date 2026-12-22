@@ -324,6 +324,27 @@ describe('mcp', () => {
 		expect(readActions(db, thread.id)).toEqual([]);
 	});
 
+	it('undoes a table deleted by a tool, its rows with it', async () => {
+		const { db, userId, caller } = await account();
+		const before = loadWorkspace(db, userId);
+		const table = before.tables(before.bases()[0].id)[0].id;
+		await serveMcp(
+			db,
+			caller,
+			call('add_rows', { base: 'Films', table: 'Movies', rows: [{ Title: 'Heat' }] }),
+			'test'
+		).then(result);
+		await serveMcp(db, caller, call('delete', { base: 'Films', id: table }), 'test').then(result);
+		const gone = loadWorkspace(db, userId);
+		expect(gone.table(table)).toBeUndefined();
+
+		const action = readActions(db, listThreads(db, userId)[0].id).at(-1);
+		writeChanges(db, { user: userId, path: 'device' }, gone, action?.before ?? []);
+
+		expect(loadWorkspace(db, userId).table(table)?.name).toBe('Movies');
+		expect(loadWorkspace(db, userId).rows(table)).toHaveLength(1);
+	});
+
 	it("shows each write as an undoable change in the token's own conversation, reads none", async () => {
 		const { db, userId, caller } = await account();
 		await serveMcp(db, caller, call('list_bases', {}), 'test');

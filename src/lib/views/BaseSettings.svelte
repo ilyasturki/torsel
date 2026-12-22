@@ -40,7 +40,9 @@
 				</span>
 			</span>
 			<Button variant="ghost" onclick={() => (renaming = base)}>{common.rename}</Button>
-			<Button variant="ghost" onclick={() => (deleting = base)}>{common.delete}</Button>
+			{#if bases.length > 1}
+				<Button variant="ghost" onclick={() => (deleting = base)}>{common.delete}</Button>
+			{/if}
 		</div>
 	{/each}
 </div>

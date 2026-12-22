@@ -2028,7 +2028,7 @@ const ALL: Tool[] = [
 		name: 'delete',
 		title: TITLES.delete,
 		description:
-			'Deletes a base, table, field or view by its id. A base goes with its tables, a table with its rows.',
+			'Deletes a base, table, field or view by its id. A base goes with its tables, a table with its rows. The last base stays.',
 		input: z.strictObject({ base: BASE, id: z.string() }),
 		output: z.strictObject({ deleted: z.string() }),
 		kind: 'write',
@@ -2047,6 +2047,11 @@ const ALL: Tool[] = [
 				}
 				throw new ToolError(
 					`no base, table, field or view ${input.id} in ${base.name}; describe_base gives the ids`
+				);
+			}
+			if (rec.kind === 'base' && ctx.ws.bases().length === 1) {
+				throw new ToolError(
+					`${base.name} is the last base, and it stays; delete its tables instead`
 				);
 			}
 			const name = typeof rec.data.name === 'string' ? rec.data.name : rec.id;

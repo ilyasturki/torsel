@@ -2897,7 +2897,7 @@ exports[`lists the same tools in every era 1`] = `
       "openWorldHint": false,
       "readOnlyHint": false,
     },
-    "description": "Deletes a base, table, field or view by its id. A base goes with its tables, a table with its rows.",
+    "description": "Deletes a base, table, field or view by its id. A base goes with its tables, a table with its rows. The last base stays.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,

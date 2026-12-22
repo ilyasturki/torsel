@@ -560,8 +560,16 @@ describe('assistant tools', () => {
 		});
 		expect(ctx.ws.view(grid.id)?.config.sort).toBeNull();
 
+		const written = actions.length;
+		expect(await call('delete', { base: made.base, id: made.base })).toEqual({
+			error: expect.stringContaining('is the last base')
+		});
+		expect(ctx.ws.bases()).toHaveLength(1);
+		expect(actions).toHaveLength(written);
+
+		await call('create_base', { name: 'Second' });
 		await call('delete', { base: made.base, id: made.base });
-		expect(ctx.ws.bases()).toEqual([]);
+		expect(ctx.ws.bases().map((base) => base.name)).toEqual(['Second']);
 		expect(actions.at(-1)?.summary).toMatch(/^Delete base/u);
 	});
 
