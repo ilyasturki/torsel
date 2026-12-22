@@ -126,7 +126,7 @@ test('on a phone the remove button sits beside the photo, not on it', async ({
 	void account;
 	const movies = await seedMovies(context.request);
 	await page.goto(movies.grid);
-	await posterCell(page, 'Dune').click();
+	await posterCell(page, 'Dune').tap();
 	const dialog = page.getByRole('dialog');
 	await dialog.locator('input[type="file"]').first().setInputFiles({
 		name: 'still.jpg',

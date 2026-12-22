@@ -10,7 +10,8 @@ import {
 	tablePath,
 	test,
 	toastButton,
-	writtenElsewhere
+	writtenElsewhere,
+	newRowButton
 } from './harness.ts';
 
 function seedFilms(request: APIRequestContext) {
@@ -159,7 +160,7 @@ test('a tick, a searched link and a new row’s photo are saved from the sheet',
 	await expect(sheet.getByLabel('Who')).toHaveValue('Ivy');
 	await page.keyboard.press('Escape');
 
-	await page.getByRole('button', { name: 'New row', exact: true }).first().click();
+	await newRowButton(page).click();
 	const added = page.getByRole('dialog');
 	await added.getByLabel('Chore').fill('Laundry');
 	await added.locator('input[type="file"]:not([capture])').setInputFiles({

@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 
-import common from '../../src/lib/i18n/common.ts';
 import email from '../../src/lib/i18n/email.ts';
 import errors from '../../src/lib/i18n/errors.ts';
 import home from '../../src/lib/i18n/home.ts';
@@ -143,12 +142,7 @@ test.describe('in fr-FR', () => {
 			).toHaveAttribute('aria-current', 'page');
 		}
 
-		if (test.info().project.name === 'phone') {
-			await page.getByRole('banner').getByRole('button', { name: common.fr.more }).click();
-			await page.getByRole('dialog').getByRole('button', { name: views.fr.viewSettings }).click();
-		} else {
-			await page.getByRole('button', { name: views.fr.viewSettings, exact: true }).click();
-		}
+		await tableMenu(page, views.fr.viewSettings);
 		const sheet = page.getByRole('dialog', { name: views.fr.viewSettings });
 		await expect(sheet.getByLabel(views.fr.name, { exact: true })).toHaveValue(names.fr.views.grid);
 		await page.keyboard.press('Escape');

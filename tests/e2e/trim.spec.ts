@@ -77,7 +77,10 @@ function smallTargets(page: Page): Promise<string[]> {
 					? (node.closest('label') ?? node)
 					: node;
 			const box = target.getBoundingClientRect();
-			if (box.width === 0 || box.height === 0 || getComputedStyle(node).visibility === 'hidden') {
+			const style = getComputedStyle(node);
+			// The grid's clipboard catcher lets a finger through: nothing to hit.
+			if (style.pointerEvents === 'none') continue;
+			if (box.width === 0 || box.height === 0 || style.visibility === 'hidden') {
 				continue;
 			}
 			if (box.width < 43.5 || box.height < 43.5) {
@@ -107,9 +110,9 @@ test('the header keeps filter, new row and the menu, which holds the rest', asyn
 	for (const kept of ['View settings', 'Rename table', 'Delete table']) {
 		await expect(item(kept)).toBeVisible();
 	}
-	await expect(item('Export CSV')).toHaveCount(0);
+	await expect(item('Export as CSV')).toHaveCount(0);
 	await openMore(page);
-	for (const rare of ['Duplicate table', 'Publish to web', 'Export CSV', 'New list view']) {
+	for (const rare of ['Duplicate table', 'Publish to web', 'Export as CSV', 'New list view']) {
 		await expect(item(rare)).toBeVisible();
 	}
 	await page.keyboard.press('Escape');
@@ -137,7 +140,7 @@ test('row height, rare column actions and narrow field types sit one level deepe
 	await expect(sheet).toHaveCount(0);
 
 	await columnMenu(page, 'Title', 'Duplicate');
-	await expect(page.getByRole('columnheader', { name: 'Title 2' })).toBeVisible();
+	await expect(page.getByRole('columnheader', { name: 'Title copy' })).toBeVisible();
 });
 
 test('a condition is kept once it has a value', async ({ page }) => {

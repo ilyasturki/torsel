@@ -12,6 +12,7 @@ import {
 	cell,
 	expect,
 	RETRY_RESET,
+	newRowButton,
 	seed,
 	seedLifts,
 	tablePath,
@@ -54,7 +55,8 @@ async function serverRecords(request: APIRequestContext): Promise<string> {
 
 const grid = (page: Page) => page.getByRole('gridcell').getByRole('textbox');
 const dialog = (page: Page) => page.getByRole('dialog');
-const addRow = (page: Page) => page.getByRole('button', { name: 'New row', exact: true }).first();
+// The header's "New row" goes to the grid's blank row: the dialog opens from that row.
+const addRow = (page: Page) => newRowButton(page);
 const openRow = (page: Page) => page.getByRole('button', { name: 'Open row' }).click();
 
 let path: string;

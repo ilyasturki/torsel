@@ -14,6 +14,9 @@ import { columnMenu, expect, pick, seed, tablePath, test, toastButton, undo } fr
 
 const onPhone = (): boolean => test.info().project.name === 'phone';
 const press = (target: Locator): Promise<void> => (onPhone() ? target.tap() : target.click());
+// The view is named "Add" too, and so is its button in the header.
+const addButton = (page: Page): Locator =>
+	page.getByRole('group', { name: 'New row' }).getByRole('button', { name: 'Add', exact: true });
 
 const CREDIT = '© OpenStreetMap contributors';
 
@@ -135,7 +138,7 @@ test('the entry form offers outside names under past ones; one pick fills, one u
 			.or(page.getByRole('combobox', { name: 'Address' }))
 	).toHaveValue('4 rue Neuve');
 	await expect(page.getByTestId('entry-filled')).toContainText('Italian');
-	await press(page.getByRole('button', { name: 'Add', exact: true }));
+	await press(addButton(page));
 	await press(toastButton(page, 'Undo'));
 	await expect(page.getByText('Chez Nouveau')).toHaveCount(0);
 });
@@ -172,6 +175,7 @@ test('a grid cell and the new row take a pick as one change', async ({
 	await expect(gridText(page, '1 rue Vieille')).toBeVisible();
 	await expect(gridText(page, 'Lille')).toHaveCount(0);
 
+	await press(page.getByRole('main').getByText('New row', { exact: true }));
 	const added = await editCell(page, cell(page, 1, 0));
 	await added.fill('Chez N');
 	await press(outside(page));
@@ -219,7 +223,7 @@ test('without an answer there is no list, and the typed name saves', async ({
 	let asked = 0;
 	await page.route('**/api/lookup**', (route) => {
 		asked += 1;
-		return route.abort();
+		return route.abort('internetdisconnected');
 	});
 	await page.goto(entry);
 	const name = page.getByRole('combobox', { name: 'Name' });
@@ -227,7 +231,7 @@ test('without an answer there is no list, and the typed name saves', async ({
 	await expect.poll(() => asked).toBeGreaterThan(0);
 	await expect(list(page)).toHaveCount(0);
 	await name.press('Enter');
-	await press(page.getByRole('button', { name: 'Add', exact: true }));
+	await press(addButton(page));
 	await expect(page.getByRole('status').filter({ hasText: 'Row added' })).toBeVisible();
 });
 

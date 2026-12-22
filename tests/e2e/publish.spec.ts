@@ -11,6 +11,7 @@ import {
 	RETRY_RESET,
 	expect,
 	newAddress,
+	openMore,
 	seed,
 	tableMenu,
 	tablePath,
@@ -307,6 +308,7 @@ test.describe('in French', () => {
 		const paths = await seedGarden(page.request);
 		await page.goto(paths.grid);
 		await page.getByRole('button', { name: 'Plus', exact: true }).click();
+		await openMore(page);
 		await page
 			.getByRole('menuitem', { name: 'Publier sur le web' })
 			.or(page.getByRole('dialog').getByRole('button', { name: 'Publier sur le web' }))

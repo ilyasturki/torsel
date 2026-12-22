@@ -10,7 +10,16 @@ import {
 } from '../../src/lib/core/actions.ts';
 import type { Value } from '../../src/lib/core/model.ts';
 import type { FakeStep } from './fake-anthropic.ts';
-import { cell, columnMenu, expect, seed, tablePath, test, toastButton } from './harness.ts';
+import {
+	cell,
+	columnMenu,
+	expect,
+	seed,
+	tablePath,
+	test,
+	toastButton,
+	openMore
+} from './harness.ts';
 
 const FAKE = process.env.TORSEL_TEST_FAKE ?? '';
 
@@ -156,6 +165,7 @@ test.describe('fr-FR', () => {
 		await expect(sheet.getByLabel('Consigne')).toHaveValue('IMDb rating of {Title}');
 		await sheet.getByRole('button', { name: 'Fermer' }).click();
 		await page.getByRole('columnheader', { name: 'IMDb', exact: true }).getByRole('button').click();
+		await openMore(page);
 		await expect(page.getByText('Remplir les cellules vides')).toBeVisible();
 	});
 });

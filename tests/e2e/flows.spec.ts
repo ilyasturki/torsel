@@ -212,6 +212,8 @@ test.describe('the first table', () => {
 		await expectListed(page, 'Expenses');
 
 		await undo(page);
+		await expect(page.getByText('This table no longer exists.')).toBeVisible();
+		await page.getByRole('link', { name: 'See your tables' }).click();
 		await expect(page.getByText('No tables yet.')).toBeVisible();
 	});
 
