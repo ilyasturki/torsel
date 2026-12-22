@@ -789,18 +789,23 @@ describe('assistant tools', () => {
 		})) as { id: string; entry: string };
 
 		await call('open', { table: 'pesées' });
+		await call('create_view', { table: 'Pesées', name: 'Courbe', type: 'chart', config: {} });
+		await call('open', { table: 'pesées', view: 'Courbe' });
 		await call('add_rows', { table: 'Pesées', rows: [{ Kg: 81 }] });
+		await call('open', { table: 'pesées', view: 'Courbe' });
 		await call('open', { table: 'pesées' });
 		await call('open', { page: 'settings' });
 		await call('export', {});
 		expect(shown).toEqual([
+			{ kind: 'open', table: made.id, view: made.entry },
+			{ kind: 'open', table: made.id, view: made.entry },
 			{ kind: 'open', table: made.id, view: made.entry },
 			{ kind: 'open', table: made.id, view: null },
 			{ kind: 'settings' },
 			{ kind: 'export' }
 		]);
 		expect(await call('open', { table: 'Nowhere' })).toEqual({ error: expect.any(String) });
-		expect(actions).toHaveLength(2);
+		expect(actions).toHaveLength(3);
 	});
 
 	it('imports an attached sheet into a new table, then appends to it by column name', async () => {

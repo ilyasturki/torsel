@@ -150,6 +150,8 @@ export type ToolContext = {
 	commit(action: Action): void;
 	// What the app shows for the person; absent where there is no screen, as over MCP.
 	show?(effect: Effect): void;
+	// Tables created through this context, so in this turn.
+	made?: Set<string>;
 	sheet?(file: string): Sheet | null;
 	sources?: SourceHost;
 	images?: ImageHost;
@@ -1839,6 +1841,7 @@ const ALL: Tool[] = [
 					...(await formulaFields(ctx.ws, changes, base.id, made.id, input.fields))
 				]
 			});
+			ctx.made?.add(made.id);
 			const entry = ctx.ws.views(made.id).find((view) => view.type === 'entry')!;
 			return { id: made.id, base: base.id, entry: entry.id, ...likeness(near) };
 		}
@@ -2408,13 +2411,13 @@ const ALL: Tool[] = [
 		name: 'open',
 		title: TITLES.open,
 		description:
-			'Shows the person a table (and one of its views), their home page with every table, or the settings page: one they ask to see, or a table you just made. A table with no rows and no view named opens on its entry form. Never the screen already open.',
+			'Shows the person a table (and one of its views), their home page with every table, or the settings page: one they ask to see, or a table you just made. A table you just made opens on its entry view, where they log: naming its chart opens the entry view, as naming no view of an empty table does. The result names the view on screen. Never the screen already open.',
 		input: z.strictObject({
 			table: z.string().optional().describe('name or id of the table'),
 			view: z.string().optional().describe('name or id of one of its views'),
 			page: z.enum(['home', 'settings']).optional()
 		}),
-		output: z.strictObject({ shown: z.string() }),
+		output: z.strictObject({ shown: z.string(), view: z.string().optional() }),
 		kind: 'screen',
 		destructive: false,
 		idempotent: true,
@@ -2429,14 +2432,16 @@ const ALL: Tool[] = [
 				'table',
 				''
 			);
-			const view =
-				input.view !== undefined
-					? findView(ctx.ws, table, input.view)
-					: ctx.ws.rows(table.id).length === 0
-						? ctx.ws.views(table.id).find((candidate) => candidate.type === 'entry')
-						: undefined;
+			let view = input.view === undefined ? undefined : findView(ctx.ws, table, input.view);
+			// A new tracker or an empty table opens where a row is typed, not on a near-empty chart.
+			const empty = ctx.ws.rows(table.id).length === 0;
+			if (
+				view === undefined ? empty : view.type === 'chart' && (empty || ctx.made?.has(table.id))
+			) {
+				view = ctx.ws.views(table.id).find((candidate) => candidate.type === 'entry') ?? view;
+			}
 			ctx.show?.({ kind: 'open', table: table.id, view: view?.id ?? null });
-			return { shown: table.id };
+			return { shown: table.id, view: view?.name };
 		}
 	},
 	{
@@ -2851,6 +2856,7 @@ export async function runTool(
 	}
 
 	const changes: Change[] = [];
+	ctx.made ??= new Set();
 	const guarded: ToolContext = {
 		...ctx,
 		commit(action) {
