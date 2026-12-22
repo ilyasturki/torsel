@@ -357,7 +357,7 @@ test('a table still on its way offers no home button to tap', async ({
 		await route.continue();
 	});
 	await page.goto(tablePath(lifts));
-	const more = page.getByRole('button', { name: 'More' });
+	const more = page.getByRole('banner').getByRole('button', { name: 'More' });
 
 	await expect(page.getByRole('link', { name: 'All tables' })).toBeVisible();
 	await expect(more).toBeHidden();
