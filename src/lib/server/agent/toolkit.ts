@@ -101,7 +101,7 @@ import { sourceMark } from '../../core/source.ts';
 import type { SqlValue } from '../../core/sql.ts';
 import { coerce, parseCheck, ratingScale } from '../../core/values.ts';
 import type { Effect } from '../../core/thread.ts';
-import type { Workspace } from '../../core/workspace.ts';
+import { Workspace } from '../../core/workspace.ts';
 import { DATA_COLORS, isDataColor, nextChoice } from '../../ui/colors.ts';
 import type { ImageHost } from '../images/host.ts';
 import { MAX_QUERY, details, overLookupLimit, suggest } from '../lookup/index.ts';
@@ -111,6 +111,7 @@ import type { SqlResult, SqlTask } from '../sql/jobs.ts';
 import { SQL_LIMITS, SqlRefusal, sqlPool } from '../sql/pool.ts';
 import type { Sheet } from './files.ts';
 import type { SourceHost } from './source-tools.ts';
+import { Hlc } from '../../core/clock.ts';
 import { sourceTools } from './source-tools.ts';
 import { todayIso } from '../../core/values.ts';
 import { personNow } from '../zone.ts';
@@ -418,6 +419,32 @@ async function validateFormula(ws: Workspace, tableId: string, stored: string): 
 	if (problem !== null) {
 		throw new ToolError(formulaRefusal(problem));
 	}
+}
+
+/** The formula fields of a table not written yet, each checked on a copy that holds what comes before it. */
+async function formulaFields(
+	ws: Workspace,
+	table: Change[],
+	baseId: string,
+	tableId: string,
+	fields: FieldInput[]
+): Promise<Change[]> {
+	if (!fields.some((field) => field.type === 'formula')) return [];
+	const draft = new Workspace();
+	const clock = new Hlc('ai');
+	for (const record of ws.records.values()) draft.put(record);
+	for (const change of table) draft.stamp(change, clock.tick());
+
+	const out: Change[] = [];
+	for (const [index, field] of fields.entries()) {
+		if (field.type !== 'formula') continue;
+		const spec = fieldSpec(draft, baseId, field, tableId);
+		await validateFormula(draft, tableId, spec.expr ?? '');
+		const made = addField(draft, tableId, spec, index);
+		for (const change of made.changes) draft.stamp(change, clock.tick());
+		out.push(...made.changes);
+	}
+	return out;
 }
 
 async function validateConditions(
@@ -1686,7 +1713,7 @@ const ALL: Tool[] = [
 		name: 'create_table',
 		title: TITLES.create_table,
 		description:
-			'Creates a table with its fields and its Grid and Entry views. Formulas come afterwards through add_field, once the fields they read are in place. Table names are unique in a base, field names in a table.',
+			'Creates a table with its fields, formulas included, and its Grid and Entry views. A formula may read any other field of the table that is not itself a formula listed after it. Table names are unique in a base, field names in a table.',
 		kind: 'write',
 		destructive: false,
 		idempotent: false,
@@ -1695,12 +1722,10 @@ const ALL: Tool[] = [
 				'name or id of the base; leave it out for the default base, unless the person names one'
 			),
 			name: z.string().min(1),
-			fields: z
-				.array(FIELD.omit({ formula: true }).extend({ type: TYPE.exclude(['formula']) }))
-				.min(1)
+			fields: z.array(FIELD).min(1)
 		}),
 		output: z.strictObject({ id: z.string(), base: z.string() }),
-		run: (ctx, input: { base?: string; name: string; fields: FieldInput[] }) => {
+		run: async (ctx, input: { base?: string; name: string; fields: FieldInput[] }) => {
 			const base =
 				input.base === undefined
 					? homeBase(ctx.ws, names)
@@ -1714,11 +1739,17 @@ const ALL: Tool[] = [
 					name: freeName(seen, field.name, 'field', `"${name}"`)
 				});
 			}
-			const specs = input.fields.map((field) => fieldSpec(ctx.ws, base.id, field));
+			const specs = input.fields
+				.filter((field) => field.type !== 'formula')
+				.map((field) => fieldSpec(ctx.ws, base.id, field));
 			const made = createTable(ctx.ws, base.id, name, specs, () => defaultViews(names));
+			const changes = [...base.changes, ...made.changes];
 			ctx.commit({
 				summary: words.newTable(name),
-				changes: [...base.changes, ...made.changes]
+				changes: [
+					...changes,
+					...(await formulaFields(ctx.ws, changes, base.id, made.id, input.fields))
+				]
 			});
 			return { id: made.id, base: base.id };
 		}

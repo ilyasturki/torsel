@@ -178,6 +178,35 @@ describe('assistant tools', () => {
 		).toHaveProperty('id');
 	});
 
+	it('creates a table with its formulas in one call, or nothing at all', async () => {
+		const { actions, call } = session();
+		await call('create_base', { name: 'Food' });
+		const fields = [
+			{ name: 'Left', type: 'formula', formula: '2000 - "kcal"' },
+			{ name: 'kcal', type: 'number' },
+			{ name: 'Half', type: 'formula', formula: '"Left" / 2' }
+		];
+		const before = actions.length;
+
+		expect(
+			await call('create_table', {
+				name: 'Meals',
+				fields: [...fields, { name: 'Bad', type: 'formula', formula: '"Nope" + 1' }]
+			})
+		).toMatchObject({ error: expect.stringContaining('Nope') });
+		expect(actions).toHaveLength(before);
+
+		await call('create_table', { name: 'Meals', fields });
+		await call('add_rows', { table: 'Meals', rows: [{ kcal: 500 }] });
+
+		expect(
+			await call('query', { sql: 'select "Left", "kcal", "Half" from "Meals"' })
+		).toMatchObject({
+			rows: [[1500, 500, 750]]
+		});
+		expect(actions).toHaveLength(before + 2);
+	});
+
 	it('applies what it writes and reads back its own changes', async () => {
 		const { ctx, actions, call } = session();
 

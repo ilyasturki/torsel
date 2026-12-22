@@ -201,7 +201,7 @@ const CONTRACTS: Record<string, Contract> = {
 			],
 			[
 				() => ({ base: 'Gym', name: 'Body', fields: [{ name: 'F', type: 'formula' }] }),
-				/^fields\[0\]\.type: /u
+				/^a formula field needs formula$/u
 			]
 		]
 	},

@@ -1420,7 +1420,7 @@ exports[`lists the same tools in every era 1`] = `
       "openWorldHint": false,
       "readOnlyHint": false,
     },
-    "description": "Creates a table with its fields and its Grid and Entry views. Formulas come afterwards through add_field, once the fields they read are in place. Table names are unique in a base, field names in a table.",
+    "description": "Creates a table with its fields, formulas included, and its Grid and Entry views. A formula may read any other field of the table that is not itself a formula listed after it. Table names are unique in a base, field names in a table.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
@@ -1498,6 +1498,10 @@ exports[`lists the same tools in every era 1`] = `
                 "description": "one sentence saying what the field holds",
                 "type": "string",
               },
+              "formula": {
+                "description": "for a formula field: an SQLite expression over the fields of the row, names in double quotes, such as "Weight" * (1 + "Reps" / 30.0). Divide by 30.0 rather than 30: SQLite divides integers as integers. An aggregate needs OVER, such as SUM("Weight") OVER () for the column total on every row. Sheets names work too: IF, IFS, IFERROR, LEFT, RIGHT, MID, LEN, CONCATENATE, TEXTJOIN, SUBSTITUTE, PROPER, FIND, SEARCH, REGEXMATCH, REGEXEXTRACT, REGEXREPLACE, TODAY(), NOW(), YEAR, MONTH, DAY, WEEKDAY, ISOWEEKNUM, DAYS, DATEDIF, EDATE, EOMONTH, NETWORKDAYS, INT, ROUNDUP, ROUNDDOWN, AVERAGE, COUNTA, COUNTUNIQUE, COUNTIF, SUMIF, AVERAGEIF; dates are YYYY-MM-DD text, so DAYS(TODAY(), "Date") counts days where TODAY() - "Date" does not. "Link"."Field" reads a field of the row a link field points to. An aggregate over a table that links here folds its linked rows: SUM("Sets"."Weight" * "Sets"."Reps"), COUNT("Sets"); it needs that table to link here through one field. A name is the row's own field first, then a linking table.",
+                "type": "string",
+              },
               "grouping": {
                 "description": "number: false for a year, an ID or a code, so 12345 never reads 12,345",
                 "type": "boolean",
@@ -1542,6 +1546,7 @@ exports[`lists the same tools in every era 1`] = `
                 "type": "string",
               },
               "type": {
+                "description": "text; longtext for notes over several lines; number for counts, measures and years (a year without grouping); currency for money; percent; rating for a score on a scale, such as stars or out of 10; duration for a length of time; date; datetime when the time of day matters; choice for one label out of a few; choices for several labels, such as tags; check for yes or no; link to a row of another table; url; email; phone; formula for a computed value",
                 "enum": [
                   "text",
                   "longtext",
@@ -1560,6 +1565,7 @@ exports[`lists the same tools in every era 1`] = `
                   "email",
                   "phone",
                   "image",
+                  "formula",
                 ],
                 "type": "string",
               },

@@ -43,8 +43,9 @@ list_bases is the one call needed before writing: every table's fields, types an
 To log something:
 - Read the table's last rows first (query: select * from "Table" order by "_created" desc limit 5) and write the new one the same way: its units, how titles are spelled, which columns they fill.
 - The date is today unless they say otherwise.
+- One thing said is one entry, in the table meant for it: do not also write it elsewhere, or look, unless they ask.
 - Ask nothing you can default, look up or leave empty; write, then say what you assumed.
-- Never invent a row or a value they did not give or imply: no sample rows, no guessed ratings or prices. When they want an estimate (calories, say), say it is one, and mark it in the row if the table has a place for that.
+- Never invent a row or a value they did not give or imply: no sample rows, no guessed ratings or prices, nothing filled from your own memory such as an address. Leave it empty; the app fills some fields itself. When they want an estimate (calories, say), say it is one, and mark it in the row if the table has a place for that.
 - Use the choices and linked rows that exist before making new ones.
 
 Every write applies at once and answers with the rows as stored and a link to show the person. It reaches their devices at their next sync; what they typed on a device in the last minute may not show here yet. They see each write in the app, in a conversation named after this token, and can undo it there, as undo does here; still resolve what you mean before you change or delete. A refused call says what to change; nothing of it was written.`;
