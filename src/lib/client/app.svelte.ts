@@ -5,7 +5,7 @@ import type { ChartData } from '../core/chart.ts';
 import { chartData, rowsAt, spanValue } from '../core/chart.ts';
 import type { Clock } from '../core/clock.ts';
 import { Hlc, clockOffset, setClockOffset, wallTime } from '../core/clock.ts';
-import type { MemoryEngine } from '../core/engine.ts';
+import type { EngineLimits, MemoryEngine } from '../core/engine.ts';
 import { loadEngine } from '../core/engine.ts';
 import { imagesIn } from '../core/images.ts';
 import { latestClock, sameRec } from '../core/merge.ts';
@@ -111,6 +111,8 @@ function randomNode(): string {
 // A formula written by someone else runs on this page's own thread: past these it shows as an error.
 const TRIAL = { each: 500, total: 1_500, length: 200_000 };
 const LIMITS = { ms: 2_000, length: 1_000_000 };
+// One's own is tried over its rows only once the table failed, to find which formula did it.
+const UNHURRIED = { each: Infinity, total: Infinity, length: 1_000_000_000 };
 const OWN = '';
 
 function computedRows(
@@ -146,7 +148,7 @@ class TorselApp {
 	private db: LocalDb | undefined;
 	private hlc = new Hlc('local');
 	private time: Time = { device: randomNode(), offset: 0, since: '' };
-	private newEngine: (() => MemoryEngine) | undefined;
+	private newEngine: ((strange?: EngineLimits) => MemoryEngine) | undefined;
 	// One per shared table, under its base, and one for the account's own: a stranger's formula can name any table beside it.
 	private readonly engines = new Map<string, MemoryEngine>();
 	private loading: Promise<void> | undefined;
@@ -167,7 +169,7 @@ class TorselApp {
 	private leaving = false;
 	private readonly built = new Map<
 		string,
-		{ engine: MemoryEngine; revision: number; stripped?: boolean }
+		{ engine: MemoryEngine; revision: number; tried?: boolean; stripped?: boolean }
 	>();
 	private readonly problems = new Map<string, FormulaProblems>();
 	private readonly slow = new Map<string, number>();
@@ -897,11 +899,11 @@ class TorselApp {
 
 	private engineOf(ws: Workspace, tableId: string): MemoryEngine {
 		const base = ws.get(tableId)?.base;
-		const key = isSharedBase(base) ? base : OWN;
+		const shared = isSharedBase(base);
+		const key = shared ? base : OWN;
 		let engine = this.engines.get(key);
 		if (engine === undefined) {
-			engine = (this.newEngine as () => MemoryEngine)();
-			engine.bound(LIMITS);
+			engine = (this.newEngine as NonNullable<typeof this.newEngine>)(shared ? LIMITS : undefined);
 			this.engines.set(key, engine);
 		}
 		return engine;
@@ -924,9 +926,14 @@ class TorselApp {
 		return engine;
 	}
 
-	private materialized(ws: Workspace, tableId: string): FormulaProblems {
-		const trial = { ...TRIAL, slow: this.slow };
-		return materializeTable(this.engineOf(ws, tableId), ws, tableId, trial);
+	private isOwn(engine: MemoryEngine): boolean {
+		return this.engines.get(OWN) === engine;
+	}
+
+	private materialized(ws: Workspace, tableId: string, failed = false): FormulaProblems {
+		const engine = this.engineOf(ws, tableId);
+		const limits = this.isOwn(engine) ? (failed ? UNHURRIED : undefined) : TRIAL;
+		return materializeTable(engine, ws, tableId, limits && { ...limits, slow: this.slow });
 	}
 
 	private everyFormula(tableId: string, error: unknown): FormulaProblems {
@@ -943,6 +950,12 @@ class TorselApp {
 			const problems = this.everyFormula(tableId, error);
 			if (problems.size === 0) return none;
 			const built = this.built.get(tableId);
+			if (built !== undefined && !built.tried && this.isOwn(engine)) {
+				built.tried = true;
+				this.problems.set(tableId, this.materialized(this.ws, tableId, true));
+				queueMicrotask(() => this.bump(false));
+				return this.read(tableId, none, run);
+			}
 			// Once per build: a failure no formula caused would redraw, and fail, for ever.
 			if (built !== undefined && !built.stripped) {
 				built.stripped = true;
@@ -995,12 +1008,15 @@ class TorselApp {
 
 		const engine = this.engineOf(ws, tableId);
 		this.built.clear();
-		try {
-			this.materialized(ws, tableId);
-			return computedRows(engine, tableId, formulas);
-		} catch {
-			return new Map();
+		for (const failed of [false, true]) {
+			try {
+				this.materialized(ws, tableId, failed);
+				return computedRows(engine, tableId, formulas);
+			} catch {
+				continue;
+			}
 		}
+		return new Map();
 	}
 
 	public chart(tableId: string, config: ChartConfig & FilterConfig): ChartData | null {
@@ -1070,10 +1086,10 @@ class TorselApp {
 		const key = `${tableId} ${stored}`;
 		if (!this.ready || (this.slow.get(key) ?? 0) > Date.now()) return new Map();
 		const engine = this.built_(tableId);
+		const values = (): Map<string, SqlValue> => formulaValues(engine, this.ws, tableId, stored);
+		if (this.isOwn(engine)) return values();
 		try {
-			return engine.within({ ms: TRIAL.each, length: TRIAL.length }, () =>
-				formulaValues(engine, this.ws, tableId, stored)
-			);
+			return engine.within({ ms: TRIAL.each, length: TRIAL.length }, values);
 		} catch {
 			this.slow.set(key, Date.now() + SLOW_FOR);
 			return new Map();

@@ -11,6 +11,9 @@ vi.hoisted(() => {
 const FROM = 's_theirs_0123456789ab';
 const OTHER = 's_others_ba9876543210';
 const listed = `(select group_concat(name) from sqlite_schema)`;
+const cased = `REGEXMATCH('ABC', '(?i:b)')`;
+const forever =
+	'(with recursive c(n) as (select 1 union all select n+1 from c) select count(*) from c)';
 
 const formula = (expr: string, result = 'text') => ({ name: 'F', type: 'formula', result, expr });
 
@@ -28,7 +31,7 @@ beforeAll(async () => {
 		put('t_mine', 'table', 'b_mine', 'b_mine', { name: 'Accounts' });
 		put('f_iban', 'field', 'b_mine', 't_mine', { name: 'IBAN', type: 'text' });
 		put('f_near', 'field', 'b_mine', 't_mine', { name: 'Near', type: 'link', target: 't_theirs' });
-		put('f_through', 'field', 'b_mine', 't_mine', formula('{{f_near.f_list}}'));
+		put('f_through', 'field', 'b_mine', 't_mine', formula('{{f_near}}.{{f_list}}'));
 		put('f_plain', 'field', 'b_mine', 't_mine', formula("{{f_iban}} || '!'"));
 		put('r_mine', 'row', 'b_mine', 't_mine', { f_iban: 'secret', f_near: 'r_theirs' });
 		put(OTHER, 'base', OTHER, '', { name: 'other@example.com', role: 'viewer' });
@@ -40,7 +43,9 @@ beforeAll(async () => {
 		put('f_list', 'field', FROM, 't_theirs', formula(listed));
 		put('f_read', 'field', FROM, 't_theirs', formula('(select f_iban from t_mine)'));
 		put('f_link', 'field', FROM, 't_theirs', { name: 'Link', type: 'link', target: 't_mine' });
-		put('f_linked', 'field', FROM, 't_theirs', formula('{{f_link.f_iban}}'));
+		put('f_linked', 'field', FROM, 't_theirs', formula('{{f_link}}.{{f_iban}}'));
+		put('f_case', 'field', FROM, 't_theirs', formula(cased));
+		put('f_stop', 'field', FROM, 't_theirs', formula(forever));
 		put('r_theirs', 'row', FROM, 't_theirs', { _at: 1, f_link: 'r_mine' });
 	});
 	app.computed('t_mine');
@@ -62,6 +67,43 @@ describe('a formula of a table someone shares', () => {
 		const row = app.computed('t_mine').get('r_mine');
 		expect(row?.f_plain).toBe('secret!');
 		expect(row?.f_through).toBeNull();
+	});
+});
+
+describe('a formula of one’s own', () => {
+	const own = (expr: string, name = 'own'): unknown => {
+		const at = `f_${name}`;
+		app.apply(
+			[{ id: at, kind: 'field', base: 'b_mine', parent: 't_mine', set: formula(expr) }],
+			''
+		);
+		return app.computed('t_mine').get('r_mine')?.[at];
+	};
+
+	it('has no time limit', () => {
+		const slow =
+			'(with recursive c(n) as (select 1 union all select n+1 from c limit 6000000) select count(*) from c)';
+		const started = Date.now();
+		expect(own(slow)).toBe(6_000_000);
+		expect(Date.now() - started).toBeGreaterThan(500);
+		expect(app.formulaPreview('t_mine', slow).get('r_mine')).toBe(6_000_000);
+	});
+
+	it('takes the patterns a shared table refuses', () => {
+		expect(own(cased)).toBe(1);
+		expect(app.computed('t_theirs').get('r_theirs')?.f_case).toBeNull();
+		expect(app.formulaProblems('t_theirs').get('f_case')).toBe('pattern');
+	});
+
+	it('is worked out after a shared one was stopped', () => {
+		expect(app.formulaProblems('t_theirs').get('f_stop')).toBe('interrupted');
+		expect(own("REPT('a', 3) || FIND('b', 'ab')")).toBe('aaa2');
+	});
+
+	it('leaves the others their values when it fails on a row', () => {
+		expect(own("json_extract({{f_iban}}, '$.a')", 'broken')).toBeNull();
+		expect(app.computed('t_mine').get('r_mine')?.f_plain).toBe('secret!');
+		expect([...app.formulaProblems('t_mine').keys()]).toEqual(['f_broken']);
 	});
 });
 

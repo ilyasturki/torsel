@@ -143,7 +143,9 @@ const SCALARS: Record<string, Case[]> = {
 	REGEXMATCH: [
 		["REGEXMATCH('PR 120kg', '\\d+kg')", 1],
 		["REGEXMATCH('abc', '^b')", 0],
-		["REGEXMATCH('abc', '(')", null]
+		["REGEXMATCH('abc', '(')", null],
+		["REGEXMATCH('ABC', '(?i:b)')", 1],
+		["REGEXMATCH('abc', '.{0,5000}b')", 1]
 	],
 	REGEXEXTRACT: [
 		["REGEXEXTRACT('PR 120kg', '(\\d+)kg')", '120'],
@@ -152,7 +154,8 @@ const SCALARS: Record<string, Case[]> = {
 	],
 	REGEXREPLACE: [
 		["REGEXREPLACE('a1b22', '\\d+', '#')", 'a#b#'],
-		["REGEXREPLACE('2026-11-16', '(\\d+)-(\\d+)-(\\d+)', '$3/$2/$1')", '16/11/2026']
+		["REGEXREPLACE('2026-11-16', '(\\d+)-(\\d+)-(\\d+)', '$3/$2/$1')", '16/11/2026'],
+		["REGEXREPLACE('abc', '(?<one>b)|(x)', '[$0$1$2$3$9$$]')", 'a[bb$]c']
 	],
 	TODAY: [['TODAY()', today]],
 	YEAR: [

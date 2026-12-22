@@ -1,5 +1,5 @@
 import { BARE_AGGREGATE, type FormulaError } from '../core/formula.ts';
-import { INTERRUPTED } from '../core/patience.ts';
+import { INTERRUPTED, PATTERN } from '../core/patience.ts';
 import type { ArgName } from '../core/functions.ts';
 import type { FieldType } from '../core/model.ts';
 import { plural } from './locale.ts';
@@ -108,6 +108,7 @@ const en = {
 	oneExpression: 'a formula is one expression, with no ";"',
 	formulaTooLong: 'the formula is too long',
 	formulaTooSlow: 'the formula takes too long',
+	patternNotShared: "its text pattern doesn't run in a shared table",
 	emptyFormula: 'the formula is empty',
 	selfReference: (name: string) => `"${name}" depends on itself`,
 	sqliteRefused: (detail: string) => `SQLite refused the formula: ${detail}`,
@@ -273,6 +274,7 @@ const fr: typeof en = {
 	oneExpression: 'une formule est une seule expression, sans « ; »',
 	formulaTooLong: 'la formule est trop longue',
 	formulaTooSlow: 'la formule prend trop de temps',
+	patternNotShared: 'son motif de texte ne marche pas dans une table partagée',
 	emptyFormula: 'la formule est vide',
 	selfReference: (name) => `« ${name} » dépend de lui-même`,
 	sqliteRefused: (detail) => `SQLite refuse la formule : ${detail}`,
@@ -342,6 +344,8 @@ export function problemText(words: typeof en, problem: string): string {
 			return words.columnTotal;
 		case INTERRUPTED:
 			return words.formulaTooSlow;
+		case PATTERN:
+			return words.patternNotShared;
 		case 'one-expression':
 			return words.oneExpression;
 		case 'too-long':

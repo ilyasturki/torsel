@@ -1,10 +1,14 @@
 /** Stops what a stored formula runs once its time is up: SQLite only checks the clock between its own steps. */
 export const INTERRUPTED = 'interrupted';
 
+/** A pattern the native engine takes and the one that can be stopped does not. */
+export const PATTERN = 'pattern';
+
 export class Interrupted extends Error {
-	public constructor() {
-		super(INTERRUPTED);
-		this.name = 'Interrupted';
+	public constructor(message = INTERRUPTED) {
+		super(message);
+		// SQLite passes on a function's error as text, this name in front.
+		this.name = '';
 	}
 }
 

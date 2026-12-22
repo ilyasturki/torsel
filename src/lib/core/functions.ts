@@ -50,7 +50,7 @@ export type Arg = { name: ArgName; optional?: boolean; repeats?: boolean };
 export type FormulaFunction = { name: string; args: Arg[] };
 
 type Scalar = FormulaFunction & {
-	run: (args: In[]) => Out | boolean;
+	run: (args: In[], by: Reading) => Out | boolean;
 	/** Reads the clock or chance: SQLite must call it again on every row. */
 	volatile?: boolean;
 };
@@ -58,7 +58,7 @@ type Scalar = FormulaFunction & {
 type Tally = { sum: number; count: number; seen: Map<string, number> };
 
 type Aggregate = FormulaFunction & {
-	step: (tally: Tally, args: In[], sign: 1 | -1) => void;
+	step: (tally: Tally, args: In[], sign: 1 | -1, by: Reading) => void;
 	result: (tally: Tally) => Out;
 };
 
@@ -212,6 +212,20 @@ function isoWeek(date: Day): number {
 	return Math.ceil(((at.getTime() - yearStart) / 86_400_000 + 1) / 7);
 }
 
+function wildcard(pattern: string): RegExp {
+	let source = '';
+	for (let i = 0; i < pattern.length; i += 1) {
+		const char = pattern[i];
+		if (char === '~' && i + 1 < pattern.length) {
+			i += 1;
+			source += pattern[i].replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+		} else if (char === '*') source += '.*';
+		else if (char === '?') source += '.';
+		else source += char.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+	}
+	return new RegExp(`^${source}$`, 'iu');
+}
+
 const LINE_END = /[\n\r\u2028\u2029]/u;
 const inLine = (char: string): boolean => !LINE_END.test(char);
 
@@ -238,7 +252,7 @@ function spelled(pattern: string, text: string): boolean {
 	return fits(parts, chars(text), inLine);
 }
 
-export function meets(value: In, criterion: In): boolean {
+export function meets(value: In, criterion: In, { spelled: same } = native): boolean {
 	if (typeof criterion === 'number' || typeof criterion === 'bigint') {
 		return num(value) === Number(criterion);
 	}
@@ -270,56 +284,72 @@ export function meets(value: In, criterion: In): boolean {
 	}
 	const have = str(value) ?? '';
 	if (op === '=' || op === '<>') {
-		const same = spelled(operand, have);
-		return op === '=' ? same : !same;
+		return same(operand, have) === (op === '=');
 	}
 	const order = have.localeCompare(operand, undefined, { sensitivity: 'base' });
 	return op === '<' ? order < 0 : op === '<=' ? order <= 0 : op === '>' ? order > 0 : order >= 0;
 }
 
-const MAX_PATTERNS = 50;
-const patterns = new Map<string, Pattern | null>();
+/** The part of a RegExp the functions use. */
+type Matcher = {
+	test(text: string): boolean;
+	exec(text: string): ArrayLike<string | undefined> | null;
+	[Symbol.replace](text: string, put: (...found: unknown[]) => string): string;
+};
 
-function regex(pattern: In): Pattern | null {
-	const source = str(pattern);
-	if (source === null) return null;
-	let read = patterns.get(source);
-	if (read === undefined) {
-		try {
-			read = new Pattern(source);
-		} catch {
-			read = null;
-		}
+/** How a formula's patterns and criteria are read. */
+type Reading = {
+	regex: (source: string) => Matcher;
+	spelled: (pattern: string, text: string) => boolean;
+};
+
+const native: Reading = {
+	regex: (source) => new RegExp(source, 'gu'),
+	spelled: (pattern, text) => wildcard(pattern).test(text)
+};
+
+const MAX_PATTERNS = 50;
+const patterns = new Map<string, Pattern>();
+
+/** Slower, and stopped in time: for formulas somebody else wrote. */
+const guarded: Reading = {
+	regex: (source) => {
+		const known = patterns.get(source);
+		if (known !== undefined) return known;
+		const read = new Pattern(source);
 		if (patterns.size >= MAX_PATTERNS) patterns.clear();
 		patterns.set(source, read);
+		return read;
+	},
+	spelled
+};
+
+function regex(pattern: In, { regex: read }: Reading): Matcher | null {
+	const source = str(pattern);
+	if (source === null) return null;
+	try {
+		return read(source);
+	} catch (error) {
+		if (error instanceof SyntaxError) return null;
+		throw error;
 	}
-	return read;
 }
 
-function replaceCapped(text: string, pattern: Pattern, replacement: string): string | null {
-	const from = chars(text);
-	const out: string[] = [];
-	let size = 0;
-	const put = (part: string): boolean => {
-		out.push(part);
-		size += part.length;
-		return size <= MAX_TEXT;
-	};
-	let at = 0;
-	let next = 0;
-	for (;;) {
-		const found = next > from.length ? null : pattern.find(from, next);
-		if (found === null) return put(from.slice(at).join('')) ? out.join('') : null;
-		const matched = from.slice(found.start, found.end).join('');
-		const filled = replacement.replace(/\$(\d+|&|\$)/gu, (_, ref: string) => {
-			if (ref === '$') return '$';
-			if (ref === '&' || Number(ref) === 0) return matched;
-			return found.groups[Number(ref) - 1] ?? '';
-		});
-		if (!put(from.slice(at, found.start).join('')) || !put(filled)) return null;
-		at = found.end;
-		next = found.end > found.start ? found.end : found.end + 1;
-	}
+function replaceCapped(text: string, pattern: Matcher, replacement: string): string | null {
+	let size = text.length;
+	const out = pattern[Symbol.replace](text, (...found: unknown[]) => {
+		if (size > MAX_TEXT) return '';
+		// The match and its groups, then the offset it was found at.
+		const end = found.findIndex((one) => typeof one === 'number');
+		const groups = found.slice(0, end) as (string | undefined)[];
+		const matched = groups[0] as string;
+		const put = replacement.replace(/\$(\d+|&|\$)/gu, (_, ref: string) =>
+			ref === '$' ? '$' : ref === '&' ? matched : (groups[Number(ref)] ?? '')
+		);
+		size += put.length - matched.length;
+		return put;
+	});
+	return size > MAX_TEXT ? null : out;
 }
 
 function roundTo(value: In, places: In, mode: (n: number) => number): number | null {
@@ -540,32 +570,28 @@ const SCALARS: Scalar[] = [
 	{
 		name: 'REGEXMATCH',
 		args: [a('text'), a('pattern')],
-		run: ([value, pattern]) => {
+		run: ([value, pattern], by) => {
 			const text = str(value);
-			const re = regex(pattern);
-			return text === null || re === null ? null : re.find(chars(text)) !== null;
+			const re = regex(pattern, by);
+			return text === null || re === null ? null : re.test(text);
 		}
 	},
 	{
 		name: 'REGEXEXTRACT',
 		args: [a('text'), a('pattern')],
-		run: ([value, pattern]) => {
+		run: ([value, pattern], by) => {
 			const text = str(value);
-			const re = regex(pattern);
-			if (text === null || re === null) return null;
-			const from = chars(text);
-			const found = re.find(from);
-			return found === null
-				? null
-				: (found.groups[0] ?? from.slice(found.start, found.end).join(''));
+			const re = regex(pattern, by);
+			const match = text === null || re === null ? null : re.exec(text);
+			return match?.[1] ?? match?.[0] ?? null;
 		}
 	},
 	{
 		name: 'REGEXREPLACE',
 		args: [a('text'), a('pattern'), a('replacement')],
-		run: ([value, pattern, replacement]) => {
+		run: ([value, pattern, replacement], by) => {
 			const text = str(value);
-			const re = regex(pattern);
+			const re = regex(pattern, by);
 			const put = str(replacement);
 			return text === null || re === null || put === null ? null : replaceCapped(text, re, put);
 		}
@@ -700,8 +726,8 @@ function conditional(name: string, result: (tally: Tally) => Out): Aggregate & {
 	return {
 		name,
 		args: [a('range'), a('criterion'), a('sumRange', { optional: true })],
-		step: (tally, [value, criterion, other], sign) => {
-			if (!meets(value, criterion)) return;
+		step: (tally, [value, criterion, other], sign, by) => {
+			if (!meets(value, criterion, by)) return;
 			const n = num(other === undefined ? value : other);
 			if (n !== null) {
 				tally.sum += sign * n;
@@ -744,8 +770,8 @@ const AGGREGATES: Aggregate[] = [
 	{
 		name: 'COUNTIF',
 		args: [a('range'), a('criterion')],
-		step: (tally, [value, criterion], sign) => {
-			if (meets(value, criterion)) tally.count += sign;
+		step: (tally, [value, criterion], sign, by) => {
+			if (meets(value, criterion, by)) tally.count += sign;
 		},
 		result: (tally) => tally.count
 	},
@@ -916,7 +942,9 @@ function nativePointers(sqlite3: Sqlite3): number[] {
 
 type Db = InstanceType<Sqlite3['oo1']['DB']>;
 
-export function registerFunctions(sqlite3: Sqlite3, db: Db): void {
+/** `safe` registers what can be stopped in place of what is fast. */
+export function registerFunctions(sqlite3: Sqlite3, db: Db, safe: boolean): void {
+	const by = safe ? guarded : native;
 	for (const fn of SCALARS) {
 		for (const arity of arities(fn.args)) {
 			db.createFunction({
@@ -926,7 +954,7 @@ export function registerFunctions(sqlite3: Sqlite3, db: Db): void {
 				innocuous: true,
 				xFunc: (_ctx: number, ...args: In[]) => {
 					check();
-					return out(fn.run(args));
+					return out(fn.run(args, by));
 				}
 			});
 		}
@@ -936,7 +964,7 @@ export function registerFunctions(sqlite3: Sqlite3, db: Db): void {
 	const flags = (capi.SQLITE_UTF8 |
 		capi.SQLITE_DETERMINISTIC |
 		capi.SQLITE_INNOCUOUS) as typeof capi.SQLITE_UTF8;
-	for (const [index, pointer] of nativePointers(sqlite3).entries()) {
+	for (const [index, pointer] of (safe ? nativePointers(sqlite3) : []).entries()) {
 		const { name, arity } = NATIVES[index];
 		const at = db.pointer as number;
 		capi.sqlite3_create_function_v2(at, name, arity, flags, 0, pointer, 0, 0, 0);
@@ -964,9 +992,10 @@ export function registerFunctions(sqlite3: Sqlite3, db: Db): void {
 				innocuous: true,
 				xStep: (ctx: number, ...args: In[]) => {
 					check();
-					fn.step(tallyOf(ctx, true) as Tally, args, 1);
+					fn.step(tallyOf(ctx, true) as Tally, args, 1, by);
 				},
-				xInverse: (ctx: number, ...args: In[]) => fn.step(tallyOf(ctx, true) as Tally, args, -1),
+				xInverse: (ctx: number, ...args: In[]) =>
+					fn.step(tallyOf(ctx, true) as Tally, args, -1, by),
 				xValue: (ctx: number) => out(fn.result(tallyOf(ctx, false) ?? empty)),
 				xFinal: (ctx: number) => {
 					const at = capi.sqlite3_aggregate_context(ctx, 0);

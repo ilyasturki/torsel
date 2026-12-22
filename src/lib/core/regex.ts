@@ -1,5 +1,5 @@
 // The native engine can't be stopped: a stored pattern such as `(a+)+$` would hold the page for good.
-import { spend } from './patience.ts';
+import { Interrupted, PATTERN, spend } from './patience.ts';
 
 type Test = (char: string) => boolean;
 
@@ -270,33 +270,62 @@ class Writer {
 /** Where each group starts and ends, two by two, the whole match first; -1 for one that took no part. */
 type Marks = number[];
 
-export type Found = { start: number; end: number; groups: (string | undefined)[] };
+type Found = { start: number; end: number; groups: (string | undefined)[] };
 
+/** A RegExp with the flags `gu` and no `lastIndex`, as far as the functions use one. */
 export class Pattern {
 	private readonly steps: Step[];
 	private readonly slots: number;
 	private readonly groups: number;
 
-	/** Throws on what the native engine refuses, and on what unrolls too far. */
+	/** Throws a SyntaxError on what the native engine refuses, an Interrupted on what only this one does. */
 	public constructor(source: string) {
 		new RegExp(source, 'u');
 		const reader = new Reader(source);
-		const node = reader.read();
-		this.groups = reader.groups;
-		const writer = new Writer(this.groups * 2 + 2);
-		writer.write(node, 1);
-		this.steps = [...writer.steps, { op: 'done' }];
-		this.slots = writer.slots;
+		try {
+			const node = reader.read();
+			const writer = new Writer(reader.groups * 2 + 2);
+			writer.write(node, 1);
+			this.groups = reader.groups;
+			this.steps = [...writer.steps, { op: 'done' }];
+			this.slots = writer.slots;
+		} catch {
+			throw new Interrupted(PATTERN);
+		}
 	}
 
-	/** The first match at or after `from`, counted in characters. */
-	public find(text: string[], from = 0): Found | null {
+	public test(text: string): boolean {
+		return this.find(Array.from(text), 0) !== null;
+	}
+
+	public exec(text: string): (string | undefined)[] | null {
+		return this.find(Array.from(text), 0)?.groups ?? null;
+	}
+
+	public [Symbol.replace](text: string, put: (...found: unknown[]) => string): string {
+		const from = Array.from(text);
+		let out = '';
+		let at = 0;
+		for (
+			let found = this.find(from, 0);
+			found !== null;
+			found = this.find(from, found.end > found.start ? found.end : found.end + 1)
+		) {
+			out += from.slice(at, found.start).join('') + put(...found.groups, found.start);
+			at = found.end;
+		}
+		return out + from.slice(at).join('');
+	}
+
+	/** The first match at or after `from`, counted in characters; the whole match is the first group. */
+	private find(text: string[], from: number): Found | null {
 		for (let start = from; start <= text.length; start += 1) {
 			const marks: Marks = Array.from({ length: this.slots }, () => -1);
 			const end = this.run(0, text, start, marks);
 			if (end < 0) continue;
-			const groups = Array.from({ length: this.groups }, (_, index) => {
-				const [first, last] = [marks[index * 2 + 2], marks[index * 2 + 3]];
+			[marks[0], marks[1]] = [start, end];
+			const groups = Array.from({ length: this.groups + 1 }, (_, index) => {
+				const [first, last] = [marks[index * 2], marks[index * 2 + 1]];
 				return first < 0 || last < 0 ? undefined : text.slice(first, last).join('');
 			});
 			return { start, end, groups };
@@ -380,7 +409,7 @@ export class Pattern {
 			}
 
 			if (ok) {
-				if (trail.length > MAX_TRAIL) throw new RangeError();
+				if (trail.length > MAX_TRAIL) throw new Interrupted(PATTERN);
 				continue;
 			}
 			for (;;) {

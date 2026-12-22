@@ -33,7 +33,6 @@
 	"src/lib/core/functions.ts\tv(pip)",
 	"src/lib/core/memory-engine.ts\tpragma hard_heap_limit = {MAX_HEAP}",
 	"src/lib/core/memory-engine.ts\tpragma query_only = on",
-	"src/lib/core/patience.ts\tInterrupted",
 	"src/lib/core/return-path.ts\t{SIGN_IN}?to={encodeURIComponent(path)}",
 	"src/lib/core/sql.ts\t(select x.{primaryColumn(ws, target.id)} from v_{target.id} x where x.id = v.{field.id})",
 	"src/lib/core/sql.ts\t(select {rollup.fn}({args}) from {rollup.table} {inner} where {inner}.{links[0].id} = {alias(depth)}.id)",

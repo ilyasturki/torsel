@@ -12,6 +12,7 @@ import type { FormulaProblems, Trial } from './sql.ts';
 import { computedCells, formulaValues, materializeBase, materializeTable } from './sql.ts';
 import { Workspace } from './workspace.ts';
 
+const BASE = 's_hostile_0123456789ab';
 const TABLE = 't_hostile';
 const trial = (): Trial => ({ each: 200, total: 600, length: 200_000, slow: new Map() });
 
@@ -21,10 +22,10 @@ function table(formulas: Record<string, string>): Workspace {
 	const clock = new Hlc('a').tick();
 	const put = (id: string, kind: Kind, parent: string, data: Record<string, Value>): void => {
 		const clocks = Object.fromEntries(Object.keys(data).map((key) => [key, clock]));
-		ws.put({ id, kind, base: 'b_hostile', parent, data, clocks });
+		ws.put({ id, kind, base: BASE, parent, data, clocks });
 	};
-	put('b_hostile', 'base', '', { name: 'Base' });
-	put(TABLE, 'table', 'b_hostile', { name: 'Table' });
+	put(BASE, 'base', '', { name: 'Base' });
+	put(TABLE, 'table', BASE, { name: 'Table' });
 	put('f_text', 'field', TABLE, { name: 'Text', type: 'text' });
 	put('f_number', 'field', TABLE, { name: 'Number', type: 'number' });
 	const all = { f_fine: '{{f_number}} * 2', ...formulas };
@@ -71,6 +72,8 @@ const REFUSED: Record<string, [string, string | RegExp]> = {
 	],
 	'asks for a value': ['?', 'one-expression'],
 	'is written past any length': ['1' + '+1'.repeat(40_000), 'too-long'],
+	'holds a pattern that can’t be stopped': [`REGEXMATCH({{f_text}}, '(?i:ONE)')`, /^pattern$/u],
+	'holds a pattern that unrolls too far': [`REGEXEXTRACT({{f_text}}, '.{0,50000}')`, /^pattern$/u],
 	'folds the rows': ['count(*)', BARE_AGGREGATE],
 	'calls what is not there': ['nope(1)', /no such function/u],
 	'breaks on a row': [`json_extract({{f_text}}, '$.a')`, /malformed JSON/u],
@@ -83,7 +86,7 @@ const REFUSED: Record<string, [string, string | RegExp]> = {
 describe('a formula written to harm', () => {
 	let engine: MemoryEngine;
 	beforeAll(async () => {
-		engine = await openEngine();
+		engine = await openEngine({ ms: Infinity, length: 1_000_000 });
 	});
 
 	function built(ws: Workspace, limits = trial()): FormulaProblems {
@@ -157,6 +160,13 @@ describe('a formula written to harm', () => {
 		engine.exec('drop table t_after');
 	});
 
+	it('may hold a comment that ends', () => {
+		const ws = table({ f_noted: `{{f_number}} /* it's (half ; */ * 2 -- "then\n+ 1` });
+		expect(built(ws).size).toBe(0);
+		const cells = computedCells(engine, ws, TABLE).map(([, row]) => row.f_noted);
+		expect(cells).toEqual([3, 5]);
+	});
+
 	it('is worked out all the same when it only refers to itself', () => {
 		const ws = table({ f_loop: '{{f_loop}} + 1' });
 		expect(built(ws).size).toBe(0);
@@ -167,7 +177,7 @@ describe('a formula written to harm', () => {
 		const ws = table({ 'f_x real); drop table t_hostile; --': '1', 'f_x) as y, (1': '1' });
 		expect(built(ws).size).toBe(0);
 		expect(ws.fields(TABLE).map((field) => field.id)).toEqual(['f_fine', 'f_number', 'f_text']);
-		materializeBase(engine, ws, 'b_hostile', true);
+		materializeBase(engine, ws, BASE, true);
 		expect(fine(ws)).toEqual([2, 4]);
 	});
 
@@ -181,7 +191,7 @@ describe('a formula written to harm', () => {
 
 describe('what stands in for SQLite’s own functions', () => {
 	it('answers as SQLite does', async () => {
-		const engine = await openEngine();
+		const engine = await openEngine({ ms: Infinity, length: 1_000_000 });
 		const plain = new (await init()).oo1.DB(':memory:');
 		const texts = [
 			"''",

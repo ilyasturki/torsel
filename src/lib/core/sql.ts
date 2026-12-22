@@ -59,9 +59,9 @@ function alias(depth: number): string {
 	return depth === 0 ? 't' : `x${depth}`;
 }
 
-// Formulas in one another double at each turn: past these, one is refused rather than written out.
-const MAX_SQL = 50_000;
-const MAX_TABLE_SQL = 500_000;
+// Formulas in one another double at each turn: past this, one is refused rather than written out, and past ten times it all of a table's.
+const MAX_SQL = 1_000_000;
+const MAX_SHARED_SQL = 50_000;
 
 /** Stored formulas as SQL: a lookup or a rollup becomes a subquery one alias deeper, formulas referring to formulas are inlined. */
 class Compiler {
@@ -73,7 +73,14 @@ class Compiler {
 
 	private written = 0;
 
-	public constructor(private readonly ws: Workspace) {}
+	private readonly most: number;
+
+	public constructor(
+		private readonly ws: Workspace,
+		tableId: string
+	) {
+		this.most = isSharedBase(ws.get(tableId)?.base) ? MAX_SHARED_SQL : MAX_SQL;
+	}
 
 	public column(field: FieldDef, depth: number): string {
 		if (field.type !== 'formula') {
@@ -112,7 +119,7 @@ class Compiler {
 
 	private short(length: number): void {
 		this.written += length;
-		if (length > MAX_SQL || this.written > MAX_TABLE_SQL) throw new FormulaError('too-long');
+		if (length > this.most || this.written > this.most * 10) throw new FormulaError('too-long');
 	}
 
 	private expr(tableId: string, stored: string, depth: number): string {
@@ -160,7 +167,7 @@ class Compiler {
 		return text.replace(PAIR, (_, first: string, second: string | undefined) => {
 			const sql = this.token(tableId, depth, first, second, child);
 			length += sql.length;
-			if (length > MAX_SQL) throw new FormulaError('too-long');
+			if (length > this.most) throw new FormulaError('too-long');
 			return sql;
 		});
 	}
@@ -201,7 +208,7 @@ type FormulaColumns = {
 };
 
 export function formulaColumns(ws: Workspace, tableId: string): FormulaColumns {
-	const compiler = new Compiler(ws);
+	const compiler = new Compiler(ws, tableId);
 	const columns = new Map<string, string>();
 	const problems: FormulaProblems = new Map();
 	for (const field of ws.fields(tableId)) {
@@ -385,7 +392,7 @@ export function withoutFormulas(engine: Engine, ws: Workspace, tableId: string):
 }
 
 function formulaSql(engine: Engine, ws: Workspace, tableId: string, stored: string): string {
-	const compiler = new Compiler(ws);
+	const compiler = new Compiler(ws, tableId);
 	const sql = compiler.formula(tableId, stored);
 	engine.free(() => {
 		for (const id of [tableId, ...compiler.tables]) {

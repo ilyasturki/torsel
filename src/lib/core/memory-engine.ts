@@ -14,7 +14,7 @@ export type MemoryEngine = Engine & {
 	bound(limits: EngineLimits): void;
 	/** Runs what isn't a stored text's doing, free of every limit. */
 	free<T>(run: () => T): T;
-	/** Runs statements that share these limits, in place of each having the engine's. */
+	/** Runs statements that share these limits, in place of each having the engine's; `bound` first. */
 	within<T>(limits: EngineLimits, run: () => T): T;
 	close(): void;
 };
@@ -24,19 +24,18 @@ const PROGRESS_STEPS = 200;
 // SQLite gives up on a statement that needs more, rather than take the page or the server with it.
 const MAX_HEAP = 512 * 1024 * 1024;
 
-export function memoryEngine(sqlite3: Sqlite3): MemoryEngine {
+/** With `strange` limits, one for formulas somebody else wrote where nothing can kill it: slower functions that stop in time. */
+export function memoryEngine(sqlite3: Sqlite3, strange?: EngineLimits): MemoryEngine {
 	const { capi } = sqlite3;
 	const db = new sqlite3.oo1.DB(':memory:');
-	registerFunctions(sqlite3, db);
-	db.exec(`pragma hard_heap_limit = ${MAX_HEAP}`);
+	registerFunctions(sqlite3, db, strange !== undefined);
 
 	const pointer = db.pointer as number;
 	const longest = capi.sqlite3_limit(pointer, capi.SQLITE_LIMIT_LENGTH, -1);
 	let limits: EngineLimits = { ms: Infinity, length: longest };
 	let shared: number | null = null;
 	let deadline = Infinity;
-	const late = (): boolean => Date.now() > deadline;
-	capi.sqlite3_progress_handler(pointer, PROGRESS_STEPS, () => (late() ? 1 : 0), 0);
+	const late = (): boolean => deadline < Infinity && Date.now() > deadline;
 
 	function timed<T>(run: () => T): T {
 		deadline = shared ?? Date.now() + limits.ms;
@@ -46,6 +45,8 @@ export function memoryEngine(sqlite3: Sqlite3): MemoryEngine {
 			return run();
 		} catch (error) {
 			throw late() ? new Interrupted() : error;
+		} finally {
+			watch(() => false);
 		}
 	}
 
@@ -72,6 +73,14 @@ export function memoryEngine(sqlite3: Sqlite3): MemoryEngine {
 			capi.sqlite3_limit(pointer, capi.SQLITE_LIMIT_LENGTH, was);
 		}
 	}
+
+	function bound(next: EngineLimits): void {
+		limits = next;
+		db.exec(`pragma hard_heap_limit = ${MAX_HEAP}`);
+		capi.sqlite3_progress_handler(pointer, PROGRESS_STEPS, () => (late() ? 1 : 0), 0);
+		capi.sqlite3_limit(pointer, capi.SQLITE_LIMIT_LENGTH, next.length);
+	}
+	if (strange !== undefined) bound(strange);
 
 	return {
 		exec(sql: string, bind?: SqlValue[]): void {
@@ -107,10 +116,7 @@ export function memoryEngine(sqlite3: Sqlite3): MemoryEngine {
 		readOnly(): void {
 			db.exec('pragma query_only = on');
 		},
-		bound(next: EngineLimits): void {
-			limits = next;
-			capi.sqlite3_limit(pointer, capi.SQLITE_LIMIT_LENGTH, next.length);
-		},
+		bound,
 		free(run) {
 			return limited(longest, Infinity, run);
 		},

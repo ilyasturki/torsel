@@ -50,10 +50,10 @@ export type Scope = {
 	links(tableId: string): Named[];
 };
 
-// Literals and quoted names: what is left between them is read as SQL.
-const QUOTED = /'[^']*'|"[^"]*"|`[^`]*`|\[[^\]]*\]/gu;
+// Literals, quoted names and closed comments: what is left between them is read as SQL.
+const QUOTED = /'[^']*'|"[^"]*"|`[^`]*`|\[[^\]]*\]|--[^\n]*\n|\/\*[\s\S]*?\*\//gu;
 
-// A quote left open, a second statement, a comment, a bound value.
+// A quote or a comment left open, a second statement, a bound value.
 const BEYOND = /['"`[;?:@#$]|--|\/\*/u;
 
 /** Whether this SQL is one expression that ends where it began: put in parentheses, nothing of it gets out. */

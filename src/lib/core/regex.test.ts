@@ -1,14 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { Interrupted, watch } from './patience.ts';
+import { Interrupted, PATTERN, watch } from './patience.ts';
 import { Pattern } from './regex.ts';
 
 afterEach(() => watch(() => false));
 
 function ours(source: string, text: string): (string | undefined)[] | null {
-	const from = Array.from(text);
-	const found = new Pattern(source).find(from);
-	return found === null ? null : [from.slice(found.start, found.end).join(''), ...found.groups];
+	return new Pattern(source).exec(text);
 }
 
 function native(source: string, text: string): (string | undefined)[] | null {
@@ -92,6 +90,12 @@ describe('a pattern run one step at a time', () => {
 	});
 
 	it('refuses a pattern that unrolls too far', () => {
-		expect(() => new Pattern('((a{1000}){1000}){1000}')).toThrow(RangeError);
+		expect(() => new Pattern('((a{1000}){1000}){1000}')).toThrow(PATTERN);
+	});
+
+	it.each(['(?i:a)', 'a{0,5000}b{0,5000}'])('says it does not run %s', (source) => {
+		expect(native(source, 'a')).not.toBeNull();
+		expect(() => new Pattern(source)).toThrow(PATTERN);
+		expect(() => new Pattern('(')).toThrow(SyntaxError);
 	});
 });
