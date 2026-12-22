@@ -127,6 +127,18 @@ describe('the locale', () => {
 		expect(localeFormats('en-US').readNumber('abc')).toBeNull();
 	});
 
+	it('refuses a stray space in a typed number, never joining the digits', () => {
+		for (const locale of ['fr-FR', 'en-US']) {
+			const format = localeFormats(locale);
+			expect(format.readNumber('81 6'), locale).toBeNull();
+			expect(format.readValue({ type: 'number' } as never, '81 6'), locale).toBeUndefined();
+			expect(format.readValue({ type: 'currency' } as never, '81 6 €'), locale).toBeUndefined();
+			expect(format.readNumber(' - 5 '), locale).toBe(-5);
+		}
+		expect(localeFormats('fr-FR').readNumber('1 234,5')).toBe(1234.5);
+		expect(localeFormats('fr-FR').readNumber('1\u202f234,5')).toBe(1234.5);
+	});
+
 	it('orders days the way the locale writes them', () => {
 		expect(localeFormats('en-US').readDate('3/4/2025', NOW)).toBe('2025-03-04');
 		expect(localeFormats('en-GB').readDate('3/4/2025', NOW)).toBe('2025-04-03');

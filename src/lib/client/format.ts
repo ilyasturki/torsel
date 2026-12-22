@@ -19,6 +19,7 @@ import {
 	parseDate,
 	parseDuration,
 	parseNumber,
+	straySpace,
 	parseRating,
 	ratingScale,
 	splitChoices,
@@ -206,7 +207,9 @@ export function localeFormats(locale: string) {
 
 	/** The locale's own form exactly, else any form `parseNumber` tolerates. */
 	function readNumber(raw: string): number | null {
-		const text = latin(raw.replace(SPACES, '')).replaceAll(minus, '-').replaceAll('−', '-');
+		const signed = latin(raw).replaceAll(minus, '-').replaceAll('−', '-');
+		if (straySpace(signed)) return null;
+		const text = signed.replace(SPACES, '');
 		if (!spacedGroup && grouped.test(text)) {
 			return parseNumber(text.replaceAll(group, '').replace(decimal, '.'));
 		}
