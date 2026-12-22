@@ -57,9 +57,9 @@
 		const { by, since } = figure.change;
 		const places = shownAs(figure.field).decimals ?? 1;
 		// Through toFixed first: 0.85 stored as 0.8499999 still rounds to 0.9.
-		const rounded = Math.round(Number((Math.abs(by) * 10 ** places).toFixed(6))) / 10 ** places;
-		const sign = rounded === 0 ? '' : by > 0 ? '+' : '−';
-		const change = sign + formatValue(shownAs(figure.field), rounded);
+		const shown = Math.round(Number((Math.abs(by) * 10 ** places).toFixed(6))) / 10 ** places;
+		const sign = shown === 0 ? '' : by > 0 ? '+' : '−';
+		const change = sign + formatValue(shownAs(figure.field), shown);
 		return since === null ? words.over30(change) : words.since(change, formatDate(since));
 	});
 
