@@ -10,7 +10,7 @@
 	import IconButton from '#lib/ui/IconButton.svelte';
 	import Menu from '#lib/ui/Menu.svelte';
 	import MenuItem from '#lib/ui/MenuItem.svelte';
-	import { focus, input, secondary } from '#lib/ui/styles.ts';
+	import { chip, chipOff, focus, input, secondary } from '#lib/ui/styles.ts';
 
 	import ImageThumb from './ImageThumb.svelte';
 	import ImageViewer from './ImageViewer.svelte';
@@ -19,13 +19,16 @@
 		field,
 		value = $bindable(),
 		id,
-		onadd
+		onadd,
+		asChip = false
 	}: {
 		field: FieldDef;
 		value?: Value;
 		id?: string;
 		/** Takes images added once they are ready, for a caller whose row may have changed meanwhile; `shown` is false once this input has left the screen. */
 		onadd?: (added: ImageRef[], shown: boolean) => void;
+		/** One button named after the field, for a form where the picture is optional. */
+		asChip?: boolean;
 	} = $props();
 
 	// A phone offers its camera; a desktop's "Add" opens the file picker straight away.
@@ -102,10 +105,22 @@
 	const tile = `flex h-picture items-center justify-center gap-2 rounded-box px-4 font-medium transition-colors motion ${secondary} ${focus}`;
 </script>
 
+{#snippet face()}
+	{#if images.length === 0}
+		<Icon name="plus" />
+	{:else}
+		<ImageThumb base={field.base} image={images[0]} class="-ml-2 size-6" />
+	{/if}
+	{field.name}
+	{#if images.length > 1}
+		<span class="text-ink-3 tabular-nums">{words.more(images.length - 1)}</span>
+	{/if}
+{/snippet}
+
 <div
-	class="flex min-w-0 flex-wrap items-start gap-2 rounded-box {dropping
-		? 'ring-2 ring-accent ring-offset-2 ring-offset-float'
-		: ''}"
+	class="flex min-w-0 flex-wrap items-start gap-2 rounded-box {asChip && linking
+		? 'w-full'
+		: ''} {dropping ? 'ring-2 ring-accent ring-offset-2 ring-offset-float' : ''}"
 	{id}
 	role="group"
 	aria-label={field.name}
@@ -139,7 +154,7 @@
 		}
 	}}
 >
-	{#each images as image, index (image.id)}
+	{#each asChip ? [] : images as image, index (image.id)}
 		<div class="group relative">
 			<button
 				type="button"
@@ -178,7 +193,11 @@
 				if (!fetching && event.currentTarget.value.trim() === '') linking = false;
 			}}
 		/>
-	{:else if touch.current}
+	{:else if asChip && !touch.current && images.length === 0}
+		<button type="button" class="{chip} {chipOff}" onclick={() => picker?.click()}>
+			{@render face()}
+		</button>
+	{:else if asChip || touch.current}
 		<Menu
 			label={words.addImage}
 			onCloseAutoFocus={(event) => {
@@ -187,11 +206,13 @@
 			}}
 		>
 			{#snippet trigger(props)}
-				<button {...props} type="button" class={tile}>
-					<Icon name="plus" />{words.add}
+				<button {...props} type="button" class={asChip ? `${chip} ${chipOff}` : tile}>
+					{#if asChip}{@render face()}{:else}<Icon name="plus" />{words.add}{/if}
 				</button>
 			{/snippet}
-			<MenuItem icon="camera" onSelect={() => camera?.click()}>{words.takePhoto}</MenuItem>
+			{#if touch.current}
+				<MenuItem icon="camera" onSelect={() => camera?.click()}>{words.takePhoto}</MenuItem>
+			{/if}
 			<MenuItem icon="image" onSelect={() => picker?.click()}>{words.chooseImage}</MenuItem>
 			{#if fetchesLinks()}
 				<MenuItem
@@ -203,6 +224,22 @@
 				>
 					{words.fromLink}
 				</MenuItem>
+			{/if}
+			{#if asChip}
+				{#each images as image, index (image.id)}
+					<MenuItem
+						icon="image"
+						onSelect={() => {
+							at = index;
+							viewing = true;
+						}}
+					>
+						{image.name ?? words.image(index + 1, images.length)}
+					</MenuItem>
+					<MenuItem icon="x" onSelect={() => remove(index)}>
+						{words.remove(image.name ?? words.image(index + 1, images.length))}
+					</MenuItem>
+				{/each}
 			{/if}
 		</Menu>
 	{:else}

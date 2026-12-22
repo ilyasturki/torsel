@@ -1,0 +1,151 @@
+import { sameValue, blank } from './entry.ts';
+import type { FieldDef, Rec, Value } from './model.ts';
+
+const DESCRIPTIVE = new Set([
+	'text',
+	'number',
+	'choice',
+	'choices',
+	'link',
+	'url',
+	'email',
+	'phone'
+]);
+
+const usualIn = (field: FieldDef, rows: Rec[]): boolean =>
+	rows.filter((row) => !blank(row.data[field.id])).length * 2 > rows.length;
+
+/** The field that names a row: the first text one most rows fill, so a stray note is not a name. */
+export function titleOf(fields: FieldDef[], rows: Rec[]): FieldDef | undefined {
+	return fields.find(
+		(field) => field.type === 'text' && (rows.length === 0 || usualIn(field, rows))
+	);
+}
+
+export function formOrder(fields: FieldDef[], title: FieldDef | undefined): FieldDef[] {
+	return title === undefined ? fields : [title, ...fields.filter((field) => field.id !== title.id)];
+}
+
+/** What − and + move by when the field sets no step, read off what the column holds. */
+export function stepOf(field: FieldDef, rows: Rec[]): number {
+	if (field.step) return field.step;
+	if (field.type === 'currency') return 1;
+	const values = rows
+		.map((row) => row.data[field.id])
+		.filter((value) => typeof value === 'number')
+		.slice(-200);
+	if (values.length === 0) return field.decimals ? 10 ** -field.decimals : 1;
+
+	const median = values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)];
+	const share = (step: number): number =>
+		values.filter((value) => Math.abs(value / step - Math.round(value / step)) < 1e-6).length /
+		values.length;
+	if (median >= 100 && share(10) >= 0.75) return 10;
+	if (values.every(Number.isInteger)) return 1;
+	if (median >= 5 && share(2.5) >= 0.75) return 2.5;
+	return share(1) >= 0.9 ? 1 : 0.1;
+}
+
+/** A number that counts 1, 2, 3 among the rows of one day and `keys`: a set, a serving. */
+export function counterField(
+	fields: FieldDef[],
+	keys: FieldDef[],
+	rows: Rec[],
+	dayOf: (row: Rec) => string
+): FieldDef | undefined {
+	return fields.find((field) => {
+		if (field.type !== 'number') return false;
+		const groups = new Map<string, Value[]>();
+		for (const row of rows) {
+			const value = row.data[field.id];
+			if (blank(value)) continue;
+			const key = JSON.stringify([dayOf(row), ...keys.map((other) => row.data[other.id])]);
+			groups.set(key, [...(groups.get(key) ?? []), value ?? null]);
+		}
+		const several = [...groups.values()].filter((values) => values.length > 1);
+		const counted = several.filter((values) =>
+			values.toSorted((a, b) => Number(a) - Number(b)).every((value, at) => value === at + 1)
+		);
+		return several.length > 1 && counted.length >= several.length * 0.8;
+	});
+}
+
+export function nextCount(counter: FieldDef, rows: Rec[]): number {
+	return rows.reduce((most, row) => Math.max(most, Number(row.data[counter.id]) || 0), 0) + 1;
+}
+
+/** Case and accents aside, the way a person searches. */
+export function fold(text: string): string {
+	return text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase().trim();
+}
+
+/** The column's past values a word of which starts as typed, newest first, each with its latest row. */
+export function suggest(
+	newest: Rec[],
+	field: FieldDef,
+	query: string,
+	max = 4
+): { value: string; row: Rec }[] {
+	const needle = fold(query);
+	if (needle.length < 2) return [];
+	const found = new Map<string, { value: string; row: Rec }>();
+	for (const row of newest) {
+		const value = row.data[field.id];
+		if (typeof value !== 'string') continue;
+		const folded = fold(value);
+		if (found.has(folded)) continue;
+		if (folded.startsWith(needle) || folded.split(/[\s,'’-]+/u).some((w) => w.startsWith(needle))) {
+			found.set(folded, { value, row });
+			if (found.size === max) break;
+		}
+	}
+	return [...found.values()];
+}
+
+/** What the last rows of that name say about it; never a price, a rating, a date or a comment. */
+export function described(
+	fields: FieldDef[],
+	newest: Rec[],
+	title: FieldDef,
+	name: string,
+	skip: ReadonlySet<string> = new Set()
+): Record<string, Value> {
+	const wanted = fold(name);
+	const same = newest.filter((row) => fold(String(row.data[title.id] ?? '')) === wanted);
+	const out: Record<string, Value> = {};
+	for (const field of fields) {
+		if (field.id === title.id || skip.has(field.id) || !DESCRIPTIVE.has(field.type)) continue;
+		const value = same.find((row) => !blank(row.data[field.id]))?.data[field.id];
+		if (value !== undefined) out[field.id] = value;
+	}
+	return out;
+}
+
+/** The row the placeholders show: the last one with these keys and, where rows are named, this name. */
+export function lastLike(
+	newest: Rec[],
+	done: (row: Rec) => boolean,
+	keys: { field: FieldDef; value: Value }[],
+	title?: { field: FieldDef; value: Value }
+): Rec | undefined {
+	const name = title === undefined ? '' : fold(String(title.value ?? ''));
+	if (title !== undefined && name === '') return undefined;
+	return newest.find(
+		(row) =>
+			done(row) &&
+			keys.every(
+				({ field, value }) => blank(value) || sameValue(row.data[field.id], value ?? null)
+			) &&
+			(title === undefined || fold(String(row.data[title.field.id] ?? '')) === name)
+	);
+}
+
+/** The numbers most rows fill: what a set, a weighing or a meal measures. */
+export function measures(fields: FieldDef[], rows: Rec[], counter?: FieldDef): FieldDef[] {
+	return fields.filter(
+		(field) =>
+			(field.type === 'number' || field.type === 'currency' || field.type === 'duration') &&
+			field.id !== counter?.id &&
+			usualIn(field, rows)
+	);
+}

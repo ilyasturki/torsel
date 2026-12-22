@@ -67,7 +67,7 @@ test.describe('French system languages in a browser whose own locale is en-US', 
 		await expect(page.getByRole('gridcell', { name: /^10,00\s€$/u })).toBeVisible();
 
 		await page.goto(weighIns.entry);
-		await page.getByLabel('Date', { exact: true }).click();
+		await page.getByRole('button', { name: /^Date\s?:/iu }).click();
 		const month = page.locator('[data-calendar] [role="group"]');
 		await expect(month).toHaveAttribute('aria-label', FRENCH_MONTH);
 		await expect(month.locator('span[aria-hidden="true"]').first()).toHaveText('lun');

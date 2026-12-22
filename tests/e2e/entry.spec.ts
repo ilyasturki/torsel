@@ -6,7 +6,8 @@ import {
 	createTable,
 	defaultViews,
 	createView,
-	insertRows
+	insertRows,
+	updateRecord
 } from '../../src/lib/core/actions.ts';
 import { expect, seed, tablePath, test } from './harness.ts';
 
@@ -64,7 +65,7 @@ function seedSessions(request: APIRequestContext, keys: 'two' | 'one' | 'none' =
 
 const plan = (page: Page): Locator => page.getByRole('group', { name: 'Last time' });
 
-test('with one key, the rows on the left sit at the top under heads and a line naming the filter', async ({
+test('with one key, the history is narrowed only once a key is picked, and says to what', async ({
 	page,
 	context,
 	account
@@ -73,22 +74,22 @@ test('with one key, the rows on the left sit at the top under heads and a line n
 	await page.goto(await seedSessions(context.request, 'one'));
 	const history = plan(page);
 	const filter = page.getByTestId('entry-filter');
-
-	await expect(filter).toContainText('Exercise');
-	await expect(filter).toContainText('squat');
-	await press(page.getByRole('button', { name: 'bench', exact: true }));
-	await expect(filter).toContainText('bench');
-
 	const rows = history.getByRole('listitem');
+
+	await expect(rows).toHaveCount(4);
+	await expect(filter).toHaveCount(0);
+	await press(page.getByRole('button', { name: 'bench', exact: true }));
+	await expect(filter).toContainText('Exercise');
+	await expect(filter).toContainText('bench');
 	await expect(rows).toHaveCount(2);
 	for (const head of ['Date', 'Reps', 'Kg']) {
 		await expect(history.getByText(head, { exact: true })).toBeVisible();
 	}
 	await expect(rows.first()).toContainText('Oct 30');
 
-	const top = (await history.boundingBox())?.y ?? 0;
-	const first = (await rows.first().boundingBox())?.y ?? 0;
-	expect(first - top, 'the first row sits under the filter line and the heads').toBeLessThan(120);
+	await press(filter.getByRole('button', { name: 'Show all' }));
+	await expect(rows).toHaveCount(4);
+	await expect(filter).toHaveCount(0);
 });
 
 test('a log of sessions opens in the plan by itself', async ({ page, context, account }) => {
@@ -108,7 +109,7 @@ test('Entry repeats the last session, set by set, and moves to the next', async 
 	await page.goto(await seedSessions(context.request));
 	const reps = page.getByRole('textbox', { name: 'Reps' });
 	const kg = page.getByRole('textbox', { name: 'Kg' });
-	const addRow = page.getByRole('button', { name: 'Add row' });
+	const logSet = page.getByRole('button', { name: 'Log set' });
 
 	await expect(page.getByRole('button', { name: 'legs', pressed: true })).toBeVisible();
 	await expect(plan(page).getByRole('button', { pressed: true })).toContainText('5');
@@ -121,7 +122,7 @@ test('Entry repeats the last session, set by set, and moves to the next', async 
 	await expect(kg).toHaveValue('60');
 	await expect(page.getByText('Oct 30').last()).toBeVisible();
 
-	await press(addRow);
+	await press(logSet);
 	await expect(page.getByText('5 rows')).toBeVisible();
 	await expect(lines.nth(0)).toHaveAccessibleName(/^Logged/u);
 	await expect(lines.nth(1)).toHaveAttribute('aria-pressed', 'true');
@@ -130,18 +131,21 @@ test('Entry repeats the last session, set by set, and moves to the next', async 
 
 	await press(page.getByRole('button', { name: 'Kg plus' }));
 	await expect(kg).toHaveValue('67.5');
-	await press(addRow);
+	await press(logSet);
 	await expect(page.getByText('6 rows')).toBeVisible();
 	await expect(lines.nth(1)).toContainText('67.5');
 	await expect(lines.nth(2)).toHaveAttribute('aria-pressed', 'true');
 	await expect(reps).toHaveValue('10');
 
-	await press(addRow);
+	await press(logSet);
 	await expect(page.getByText('7 rows')).toBeVisible();
 	await expect(plan(page).getByRole('button', { name: 'Pick another Exercise' })).toBeVisible();
+	// Past the plan the exercise stays, and the last numbers are only hinted.
 	await expect(page.getByRole('button', { name: 'dips', pressed: true })).toBeVisible();
-	await expect(page.getByText(/^From /u)).toHaveText('From today');
-	await expect(reps).toHaveValue('10');
+	await expect(page.getByRole('button', { name: 'Today: 10 × 0' })).toBeVisible();
+	await expect(reps).toHaveValue('');
+	await expect(reps).toHaveAttribute('placeholder', '10');
+	await expect(logSet).toBeDisabled();
 
 	if (!onPhone()) {
 		await expect(lines.nth(1)).toContainText(/65.*67\.5/u);
@@ -161,20 +165,90 @@ test('a planned line can be logged out of turn, and another exercise added', asy
 	await press(lines.nth(2));
 	await expect(lines.nth(2)).toHaveAttribute('aria-pressed', 'true');
 	await expect(page.getByRole('textbox', { name: 'Reps' })).toHaveValue('10');
-	await press(page.getByRole('button', { name: 'Add row' }));
+	await press(page.getByRole('button', { name: 'Log set' }));
 	await expect(lines.nth(0)).toHaveAttribute('aria-pressed', 'true');
 
 	await press(plan(page).getByRole('button', { name: 'Pick another Exercise' }));
 	await press(page.getByRole('button', { name: 'squat', exact: true }));
 	await expect(page.getByRole('textbox', { name: 'Kg' })).toHaveValue('');
 	await page.getByRole('textbox', { name: 'Kg' }).fill('40');
-	await press(page.getByRole('button', { name: 'Add row' }));
+	await page.getByRole('textbox', { name: 'Reps' }).fill('6');
+	await press(page.getByRole('button', { name: 'Log set' }));
 	await expect(page.getByText('6 rows')).toBeVisible();
 	await expect(plan(page)).toContainText('squat');
 	await expect(plan(page).getByRole('button', { name: /^Logged/u })).toHaveCount(2);
 });
 
-test('a double click on Add row logs one row, and the desktop button is mouse-sized', async ({
+test('a set beyond the plan takes the next number, beside last time', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const path = await seed(context.request, (ws, commit) => {
+		const base = createBase(ws, 'Gym');
+		commit(base.changes);
+		const choices = (list: string[]) => list.map((name) => ({ name, color: null }));
+		const sets = createTable(
+			ws,
+			base.id,
+			'Sets',
+			[
+				{ name: 'Session', type: 'choice', choices: choices(['push']) },
+				{ name: 'Date', type: 'date' },
+				{ name: 'Exercise', type: 'choice', choices: choices(['bench']) },
+				{ name: 'Set', type: 'number' },
+				{ name: 'Reps', type: 'number' },
+				{ name: 'Kg', type: 'number' }
+			],
+			() => defaultViews(names.en)
+		);
+		commit(sets.changes);
+		const [session, date, exercise, count, reps, kg] = sets.fieldIds;
+		const row = (day: string, at: number) => ({
+			[session]: 'push',
+			[date]: day,
+			[exercise]: 'bench',
+			[count]: at,
+			[reps]: 8,
+			[kg]: 60 + at
+		});
+		commit(
+			insertRows(ws, sets.id, [
+				row('2026-10-20', 1),
+				row('2026-10-20', 2),
+				row('2026-10-27', 1),
+				row('2026-10-27', 2)
+			]).changes
+		);
+		const entry = createView(ws, sets.id, {
+			name: 'Log',
+			type: 'entry',
+			config: { match: [session, exercise] }
+		});
+		commit(entry.changes);
+		return tablePath(sets.id, entry.id);
+	});
+	await page.goto(path);
+	const logSet = page.getByRole('button', { name: 'Log set' });
+	const lines = plan(page).getByRole('button', { name: /^(Logged )?\d/u });
+
+	await press(logSet);
+	await expect(page.getByText('5 rows')).toBeVisible();
+	await press(logSet);
+	await expect(page.getByText('6 rows')).toBeVisible();
+	await expect(page.getByText('Set 3', { exact: true })).toBeVisible();
+	await expect(lines.nth(1)).toContainText('62');
+
+	await page.getByRole('textbox', { name: 'Reps' }).fill('6');
+	await page.getByRole('textbox', { name: 'Kg' }).fill('65');
+	await press(logSet);
+	await expect(page.getByText('7 rows')).toBeVisible();
+	await expect(lines).toHaveCount(3);
+	await expect(page.getByText('Set 4', { exact: true })).toBeVisible();
+});
+
+test('a double click on Add logs one row, and the desktop button is mouse-sized', async ({
 	page,
 	context,
 	account
@@ -200,13 +274,16 @@ test('a double click on Add row logs one row, and the desktop button is mouse-si
 		return tablePath(weight.id, entry.id);
 	});
 	await page.goto(path);
-	const addRow = page.getByRole('button', { name: 'Add row' });
+	const addRow = page.getByRole('button', { name: 'Add', exact: true });
+	const kg = page.getByRole('textbox', { name: 'Kg' });
 	await expect(page.getByText('1 row', { exact: true })).toBeVisible();
 
+	await kg.fill('81');
 	await addRow.click({ clickCount: 2 });
 	await expect(page.getByText('2 rows')).toBeVisible();
 	await page.waitForTimeout(600);
 	await expect(page.getByText('2 rows')).toBeVisible();
+	await kg.fill('81');
 	await addRow.click();
 	await expect(page.getByText('3 rows')).toBeVisible();
 
@@ -237,17 +314,23 @@ test('the picked key scrolls into its strip, and the page stays put', async ({
 					type: 'choice',
 					choices: sessions.map((name) => ({ name, color: null }))
 				},
+				{ name: 'Date', type: 'date' },
+				{ name: 'Exercise', type: 'text' },
 				{ name: 'Reps', type: 'number' }
 			],
 			() => defaultViews(names.en)
 		);
 		commit(sets.changes);
-		const [session, reps] = sets.fieldIds;
-		commit(insertRows(ws, sets.id, [{ [session]: 'arms day', [reps]: 8 }]).changes);
+		const [session, date, exercise, reps] = sets.fieldIds;
+		commit(
+			insertRows(ws, sets.id, [
+				{ [session]: 'arms day', [date]: '2026-10-30', [exercise]: 'curl', [reps]: 8 }
+			]).changes
+		);
 		const entry = createView(ws, sets.id, {
 			name: 'Log',
 			type: 'entry',
-			config: { match: [session] }
+			config: { match: [session, exercise] }
 		});
 		commit(entry.changes);
 		return tablePath(sets.id, entry.id);
@@ -258,7 +341,7 @@ test('the picked key scrolls into its strip, and the page stays put', async ({
 	expect(await page.evaluate(() => scrollY)).toBe(0);
 });
 
-test('on a short screen the plan keeps its height and the page scrolls to the form', async ({
+test('on a short screen the form comes first and the add button covers no field', async ({
 	page,
 	context,
 	account
@@ -266,16 +349,167 @@ test('on a short screen the plan keeps its height and the page scrolls to the fo
 	void account;
 	await page.setViewportSize({ width: onPhone() ? 390 : 520, height: 420 });
 	await page.goto(await seedSessions(context.request));
-	const lines = plan(page).getByRole('button', { name: /^(Logged )?\d/u });
-	await expect(lines.first()).toBeVisible();
-	const box = await plan(page).boundingBox();
-	expect(box?.height ?? 0).toBeGreaterThanOrEqual(150);
 	const main = page.getByRole('main');
+	const add = page.getByRole('button', { name: 'Log set' });
+	const kg = page.getByRole('textbox', { name: 'Kg' });
+	await expect(kg).toBeVisible();
 	expect(await main.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
-	const date = page.getByLabel('Date', { exact: true });
-	await expect(date).not.toBeInViewport();
-	await date.scrollIntoViewIfNeeded();
-	await expect(date).toBeInViewport({ ratio: 1 });
-	await date.click({ trial: true });
-	await expect(page.getByRole('button', { name: 'Add row' })).toBeInViewport({ ratio: 1 });
+
+	const [field, button, history] = await Promise.all(
+		[kg, add, plan(page)].map((target) => target.boundingBox())
+	);
+	expect(button?.y ?? 0).toBeGreaterThanOrEqual((field?.y ?? 0) + (field?.height ?? 0));
+	expect(history?.y ?? 0).toBeGreaterThanOrEqual((button?.y ?? 0) + (button?.height ?? 0));
+	await add.scrollIntoViewIfNeeded();
+	await expect(add).toBeInViewport({ ratio: 0.99 });
+});
+
+/** A meal log with a calorie goal, and restaurants rated out of ten. */
+function seedFood(request: APIRequestContext) {
+	return seed(request, (ws, commit) => {
+		const base = createBase(ws, 'Food');
+		commit(base.changes);
+		const meals = createTable(
+			ws,
+			base.id,
+			'Meals',
+			[
+				{ name: 'Date', type: 'date' },
+				{ name: 'Name', type: 'text' },
+				{ name: 'kcal', type: 'number' },
+				{ name: 'Address', type: 'text' },
+				{ name: 'Score', type: 'rating', max: 10 },
+				{ name: 'Price', type: 'currency' }
+			],
+			() => defaultViews(names.en)
+		);
+		commit(meals.changes);
+		const [date, name, kcal, address, score, price] = meals.fieldIds;
+		const now = new Date();
+		const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+			.map((part) => String(part).padStart(2, '0'))
+			.join('-');
+		commit(
+			insertRows(ws, meals.id, [
+				{
+					[date]: '2026-01-05',
+					[name]: 'Porridge',
+					[kcal]: 350,
+					[address]: '3 High Street',
+					[score]: 9,
+					[price]: 12
+				},
+				{ [date]: today, [name]: 'Soup', [kcal]: 200 }
+			]).changes
+		);
+		const chart = createView(ws, meals.id, {
+			name: 'Per day',
+			type: 'chart',
+			config: { kind: 'bar', x: date, bucket: 'day', agg: 'sum', y: kcal }
+		});
+		commit(chart.changes);
+		commit(updateRecord(ws, chart.id, { config: { ...ws.view(chart.id)?.config, goal: 2200 } }));
+		const entry = createView(ws, meals.id, {
+			name: 'Log',
+			type: 'entry',
+			config: { fields: [date, name, kcal, score, price] }
+		});
+		commit(entry.changes);
+		return { path: tablePath(meals.id, entry.id), table: meals.id };
+	});
+}
+
+const box = (page: Page, name: string): Locator => page.getByRole('textbox', { name });
+
+test('nothing is filled that was not typed, and a number starts from the last one', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const { path } = await seedFood(context.request);
+	await page.goto(path);
+	const name = page.getByRole('combobox', { name: 'Name' });
+	const add = page.getByRole('button', { name: 'Add', exact: true });
+	await expect(name).toHaveValue('');
+	await expect(box(page, 'kcal')).toHaveValue('');
+	await expect(box(page, 'Price')).toHaveValue('');
+	await expect(add).toBeDisabled();
+
+	await name.fill('porr');
+	await press(page.getByRole('option', { name: /Porridge/u }));
+	await expect(name).toHaveValue('Porridge');
+	await expect(page.getByTestId('entry-filled')).toContainText('3 High Street');
+	await expect(box(page, 'kcal')).toHaveValue('350');
+	await expect(box(page, 'Price')).toHaveValue('');
+	await expect(box(page, 'Price')).toHaveAttribute('placeholder', '12');
+	await expect(page.getByRole('slider', { name: 'Score' })).not.toHaveAttribute('aria-valuenow');
+
+	await press(page.getByRole('button', { name: 'Price plus' }));
+	await expect(box(page, 'Price')).toHaveValue('13');
+	await box(page, 'kcal').focus();
+	await page.keyboard.type('360');
+	await expect(box(page, 'kcal')).toHaveValue('360');
+});
+
+test('the day is totalled against its goal, and a ten is reachable and read back', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const { path } = await seedFood(context.request);
+	await page.goto(path);
+	const total = page.getByTestId('entry-total');
+	await expect(total).toContainText('200');
+	await expect(total).toContainText('2200');
+	await expect(plan(page).getByRole('listitem').filter({ hasText: 'Porridge' })).toContainText(
+		'9/10'
+	);
+
+	const score = page.getByRole('slider', { name: 'Score' });
+	const stars = await score.boundingBox();
+	expect((stars?.x ?? 0) + (stars?.width ?? 0)).toBeLessThanOrEqual(
+		page.viewportSize()?.width ?? 0
+	);
+	const last = { x: (stars?.width ?? 0) - 4, y: (stars?.height ?? 0) / 2 };
+	await (onPhone() ? score.tap({ position: last }) : score.click({ position: last }));
+	await expect(score).toHaveAttribute('aria-valuenow', '10');
+
+	await page.getByRole('combobox', { name: 'Name' }).fill('Salad');
+	await box(page, 'kcal').fill('450');
+	await press(page.getByRole('button', { name: 'Add', exact: true }));
+	await expect(total).toContainText('650');
+	await expect(plan(page).getByRole('listitem').filter({ hasText: 'Salad' })).toContainText(
+		'10/10'
+	);
+});
+
+test('a value that cannot be read blocks the row, and a draft outlives a reload', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const { path } = await seedFood(context.request);
+	await page.goto(path);
+	const name = page.getByRole('combobox', { name: 'Name' });
+	const add = page.getByRole('button', { name: 'Add', exact: true });
+
+	await name.fill('Stew');
+	await box(page, 'kcal').fill('4oo');
+	await expect(page.getByRole('alert')).toContainText('4oo');
+	await expect(add).toBeDisabled();
+
+	await page.reload();
+	await expect(name).toHaveValue('Stew');
+	await expect(box(page, 'kcal')).toHaveValue('4oo');
+	await expect(add).toBeDisabled();
+
+	await box(page, 'kcal').fill('400');
+	await expect(page.getByRole('alert')).toHaveCount(0);
+	await press(add);
+	await expect(name).toHaveValue('');
+	await page.reload();
+	await expect(name).toHaveValue('');
 });

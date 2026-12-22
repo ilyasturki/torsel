@@ -1,41 +1,88 @@
 <script lang="ts">
+	import { tick, untrack } from 'svelte';
+
 	import { app } from '#lib/client/app.svelte.ts';
-	import { formatDate, formatNumber, readNumber } from '#lib/client/format.ts';
+	import { keepDraft, readDraft } from '#lib/client/drafts.ts';
+	import {
+		editText,
+		formatDate,
+		formatNumber,
+		formatValue,
+		readValue
+	} from '#lib/client/format.ts';
 	import { loggedThrough } from '#lib/client/place.ts';
 	import { showToast } from '#lib/client/toast.svelte.ts';
-	import { defaultMatch, doneRows, entryFields, insertRows } from '#lib/core/actions.ts';
-	import { blank, entryPlan, nextLine, repeats, sameValue } from '#lib/core/entry.ts';
-	import type { PlanLine } from '#lib/core/entry.ts';
-	import type { FieldDef, Rec, Value, ViewDef } from '#lib/core/model.ts';
+	import {
+		chartSetup,
+		defaultMatch,
+		doneRows,
+		entryFields,
+		insertRows
+	} from '#lib/core/actions.ts';
+	import { blank, entryPlan, nextLine, sameValue } from '#lib/core/entry.ts';
+	import type { Plan, PlanLine } from '#lib/core/entry.ts';
+	import {
+		counterField,
+		described,
+		formOrder,
+		lastLike,
+		measures,
+		nextCount,
+		stepOf,
+		suggest,
+		titleOf
+	} from '#lib/core/form.ts';
+	import type { ChartConfig, FieldDef, Rec, Value, ViewDef } from '#lib/core/model.ts';
 	import { isDated, isNumeric } from '#lib/core/model.ts';
-	import { nowIso, todayIso } from '#lib/core/values.ts';
+	import { nowIso, ratingScale, todayIso } from '#lib/core/values.ts';
 	import { createdAt } from '#lib/core/workspace.ts';
-	import Rich from '#lib/i18n/Rich.svelte';
+	import { grid as gridWords } from '#lib/i18n/grid.ts';
 	import { table as tableWords } from '#lib/i18n/table.ts';
 	import { views as words } from '#lib/i18n/views.ts';
 	import Button from '#lib/ui/Button.svelte';
+	import { swatch } from '#lib/ui/colors.ts';
 	import Empty from '#lib/ui/Empty.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import { roomy } from '#lib/ui/media.svelte.ts';
+	import Menu from '#lib/ui/Menu.svelte';
+	import MenuItem from '#lib/ui/MenuItem.svelte';
+	import Rating from '#lib/ui/Rating.svelte';
 	import Stepper from '#lib/ui/Stepper.svelte';
-	import { focus } from '#lib/ui/styles.ts';
+	import { chip, chipOff, chipOn, focus, input } from '#lib/ui/styles.ts';
+	import Textarea from '#lib/ui/Textarea.svelte';
 
 	import CellValue from './CellValue.svelte';
-	import EntryKey from './EntryKey.svelte';
 	import DateInput from './DateInput.svelte';
+	import { durationStep } from './dates.ts';
+	import EntryKey from './EntryKey.svelte';
 	import FieldInput from './FieldInput.svelte';
+	import ImageInput from './ImageInput.svelte';
 	import RowSheet from './RowSheet.svelte';
+	import Suggest from './Suggest.svelte';
+	import type { Source, Suggestion } from './Suggest.svelte';
 
 	let { tableId, view }: { tableId: string; view: ViewDef } = $props();
 
 	const MANY = 12;
+	const PAGE = 20;
 	const FREE = 'free';
+	const BOXES = ':is(input,textarea)';
+	const STEPPED = new Set(['number', 'currency', 'percent', 'duration']);
+	// What a planned line does not hand on: it is about that day, not about the set.
+	const NOT_CARRIED = new Set(['rating', 'date', 'datetime', 'longtext', 'image']);
+
+	type Draft = {
+		edits: Record<string, Value>;
+		texts: Record<string, string>;
+		filled: Record<string, Value>;
+		opened: string[];
+		chosen: string | null;
+	};
 
 	const all = $derived.by(() => {
 		void app.version;
 		return app.ws.fields(tableId);
 	});
-
 	const fields = $derived(entryFields(all, view.config));
 
 	const logged = $derived.by(() => {
@@ -53,63 +100,90 @@
 	const items = $derived(grouping === undefined ? keys : keys.slice(1));
 	const dateField = $derived(fields.find((field) => isDated(field.type) && !keyIds.has(field.id)));
 	const others = $derived(
-		fields
-			.filter((field) => !keyIds.has(field.id) && field.id !== dateField?.id)
-			.sort((a, b) => Number(isNumeric(b.type)) - Number(isNumeric(a.type)))
+		fields.filter((field) => !keyIds.has(field.id) && field.id !== dateField?.id)
 	);
-	const steppers = $derived(others.filter((field) => field.type === 'number'));
-	const rest = $derived(others.filter((field) => field.type !== 'number'));
-	const typed = $derived(rest.filter((field) => !copied.has(field.id)));
-	const picked = $derived(rest.filter((field) => copied.has(field.id)));
-	const columns = $derived(others.filter((field) => isNumeric(field.type)));
-
-	let values = $state<Record<string, Value>>({});
-	let edits = $state<Record<string, Value>>({});
-	let texts = $state<Record<string, string>>({});
-	let chosen = $state<string | null>(null);
-	let started = false;
-	let rowOpen = $state(false);
-	let rowId = $state<string | null>(null);
 
 	const today = todayIso();
 
 	function dayOf(row: Rec): string {
 		const value = dateField === undefined ? undefined : row.data[dateField.id];
-		return typeof value === 'string' ? value.slice(0, 10) : todayIso(new Date(createdAt(row)));
+		return typeof value === 'string' && value !== ''
+			? value.slice(0, 10)
+			: todayIso(new Date(createdAt(row)));
 	}
 
 	const ordered = $derived(
 		[...logged].sort((a, b) => dayOf(b).localeCompare(dayOf(a)) || createdAt(b) - createdAt(a))
 	);
 
-	const done = $derived(doneRows(others, ordered));
-	const copied = $derived(
-		new Set(others.filter((field) => repeats(field, logged)).map((f) => f.id))
-	);
-
-	$effect(() => {
-		if (started || !app.ready) return;
-		started = true;
-		for (const field of keys) {
-			const keyed = (row: Rec): boolean => !blank(row.data[field.id]);
-			const latest =
-				ordered.find((row) => keyed(row) && done(row)) ?? ordered.find((row) => keyed(row));
-			values[field.id] = latest?.data[field.id] ?? null;
-		}
+	const counter = $derived(counterField(others, items, logged, dayOf));
+	const title = $derived(titleOf(others, logged));
+	const measured = $derived(measures(others, logged, counter));
+	const done = $derived.by(() => {
+		if (measured.length === 0) return doneRows(others, ordered);
+		return (row: Rec): boolean => measured.every((field) => !blank(row.data[field.id]));
 	});
 
-	const plan = $derived(
-		grouping === undefined || blank(values[grouping.id])
+	let edits = $state<Record<string, Value>>({});
+	let texts = $state<Record<string, string>>({});
+	let filled = $state<Record<string, Value>>({});
+	let opened = $state<string[]>([]);
+	let chosen = $state<string | null>(null);
+	// The keys of the row just added, for the next one: held while the screen lasts, never in a draft.
+	let sticky = $state<Record<string, Value>>({});
+	let left = $state<Record<string, boolean>>({});
+	let showAll = $state(false);
+	let limit = $state(PAGE);
+	let flashed = $state<string | null>(null);
+	let rowOpen = $state(false);
+	let rowId = $state<string | null>(null);
+	let restored = $state(false);
+	let form = $state<HTMLElement>();
+
+	$effect(() => {
+		if (restored || !app.ready) return;
+		untrack(() => {
+			const draft = readDraft<Draft>(view.id);
+			if (draft !== null) {
+				({ edits, texts, filled, opened, chosen } = draft);
+			}
+			restored = true;
+		});
+	});
+
+	$effect(() => {
+		if (!restored) return;
+		const typed =
+			Object.keys(edits).length > 0 ||
+			Object.keys(texts).length > 0 ||
+			Object.keys(filled).length > 0;
+		keepDraft(view.id, typed ? { edits, texts, filled, opened, chosen } : null);
+	});
+
+	// The session a plan repeats: the one key chosen for you, since the plan carries it over.
+	const latestGroup = $derived.by(() => {
+		if (grouping === undefined) return null;
+		const keyed = (row: Rec): boolean => !blank(row.data[grouping.id]);
+		const latest =
+			ordered.find((row) => keyed(row) && done(row)) ?? ordered.find((row) => keyed(row));
+		const value = latest?.data[grouping.id] ?? null;
+		return value !== null && planOf(value) !== null ? value : null;
+	});
+
+	const groupValue = $derived(
+		grouping === undefined
 			? null
-			: entryPlan(logged, {
-					group: grouping,
-					value: values[grouping.id],
-					items,
-					dayOf,
-					today,
-					done
-				})
+			: grouping.id in edits
+				? (edits[grouping.id] ?? null)
+				: (sticky[grouping.id] ?? latestGroup)
 	);
+
+	function planOf(value: Value): Plan | null {
+		if (grouping === undefined || blank(value)) return null;
+		return entryPlan(logged, { group: grouping, value, items, dayOf, today, done });
+	}
+
+	const plan = $derived(planOf(groupValue));
 
 	const line = $derived.by((): PlanLine | undefined => {
 		if (plan === null || chosen === FREE) return undefined;
@@ -120,32 +194,277 @@
 	});
 
 	function keyValue(field: FieldDef): Value {
-		if (line?.planned != null && field.id !== grouping?.id) {
-			return line.planned.data[field.id] ?? null;
-		}
-		return values[field.id] ?? null;
+		if (field.id === grouping?.id) return groupValue;
+		if (field.id in edits) return edits[field.id] ?? null;
+		if (line?.planned != null) return line.planned.data[field.id] ?? null;
+		return sticky[field.id] ?? null;
 	}
 
-	const last = $derived(
-		ordered.find(
-			(row) => done(row) && keys.every((field) => sameValue(row.data[field.id], values[field.id]))
-		)
+	const picked = $derived(
+		keys.flatMap((field) => {
+			const value = keyValue(field);
+			return blank(value) ? [] : [{ field, value }];
+		})
 	);
 
-	const template = $derived(line?.planned ?? last);
+	function carried(field: FieldDef): Value {
+		return NOT_CARRIED.has(field.type) ? null : (line?.planned?.data[field.id] ?? null);
+	}
 
 	function shown(field: FieldDef): Value {
 		if (field.id in edits) return edits[field.id] ?? null;
-		return copied.has(field.id) ? (template?.data[field.id] ?? null) : null;
+		if (field.id in filled) return filled[field.id] ?? null;
+		return carried(field);
+	}
+
+	const reference = $derived.by((): Rec | undefined => {
+		if (line?.planned != null) return line.planned;
+		if (grouping !== undefined && items.some((field) => blank(keyValue(field)))) return undefined;
+		return lastLike(
+			ordered,
+			done,
+			items.map((field) => ({ field, value: keyValue(field) })),
+			title === undefined ? undefined : { field: title, value: shown(title) }
+		);
+	});
+
+	const count = $derived.by((): number | null => {
+		if (counter === undefined) return null;
+		const planned = line?.planned?.data[counter.id];
+		if (typeof planned === 'number') return planned;
+		const same = logged.filter(
+			(row) =>
+				dayOf(row) === today &&
+				items.every((field) => sameValue(row.data[field.id], keyValue(field)))
+		);
+		return nextCount(counter, same);
+	});
+
+	// A log of sets: the keys are what is being done, and the numbers are what it measures.
+	const sets = $derived(plan !== null || counter !== undefined);
+
+	const choicesCarried = $derived(
+		others.filter(
+			(field) => (field.type === 'choice' || field.type === 'check') && !blank(carried(field))
+		)
+	);
+	const inputs = $derived(
+		formOrder(others, title).filter(
+			(field) =>
+				field.id !== counter?.id &&
+				field.type !== 'image' &&
+				field.type !== 'longtext' &&
+				field.type !== 'check' &&
+				!choicesCarried.includes(field)
+		)
+	);
+	const notes = $derived(others.filter((field) => field.type === 'longtext'));
+	const pictures = $derived(others.filter((field) => field.type === 'image'));
+	const checks = $derived(others.filter((field) => field.type === 'check'));
+
+	/** Numbers that follow each other share a row, two by two. */
+	const rows = $derived.by(() => {
+		const out: FieldDef[][] = [];
+		for (const field of inputs) {
+			const last = out.at(-1);
+			if (
+				last !== undefined &&
+				last.length === 1 &&
+				STEPPED.has(field.type) &&
+				STEPPED.has(last[0].type) &&
+				(sets || last[0].type === field.type)
+			) {
+				last.push(field);
+			} else {
+				out.push([field]);
+			}
+		}
+		return out;
+	});
+
+	// A number's unit is said beside its box, so the box holds the number alone.
+	function boxed(field: FieldDef, value: Value): string {
+		if (typeof value !== 'number' || field.type === 'duration') return editText(field, value);
+		return formatNumber(value, {
+			edit: true,
+			decimals: field.decimals ?? null,
+			grouping: field.grouping !== false
+		});
+	}
+
+	function textOf(field: FieldDef): string {
+		if (field.id in texts) return texts[field.id];
+		const value = shown(field);
+		if (value === null) return '';
+		return STEPPED.has(field.type) ? boxed(field, value) : editText(field, value);
+	}
+
+	const unreadable = (field: FieldDef): boolean =>
+		field.id in texts && readValue(field, texts[field.id]) === undefined;
+
+	const invalid = $derived(others.filter(unreadable));
+
+	function type(field: FieldDef, text: string): void {
+		texts[field.id] = text;
+		edits[field.id] = readValue(field, text) ?? null;
+		left[field.id] = false;
+		if (field.id === title?.id) filled = {};
 	}
 
 	function set(field: FieldDef, value: Value): void {
 		edits[field.id] = value;
+		delete texts[field.id];
 	}
 
-	function pick(field: FieldDef, value: Value): void {
-		values[field.id] = value;
-		if (field.id === grouping?.id) chosen = null;
+	function placeholderOf(field: FieldDef): Value {
+		return STEPPED.has(field.type) ? (reference?.data[field.id] ?? null) : null;
+	}
+
+	function step(field: FieldDef, direction: 1 | -1): void {
+		const current = shown(field) ?? placeholderOf(field);
+		if (field.type === 'duration') {
+			set(field, durationStep(current, direction));
+			return;
+		}
+		const base = typeof current === 'number' ? current : 0;
+		const next = base + direction * stepOf(field, logged);
+		set(field, Math.max(field.min ?? 0, Math.round(next * 1000) / 1000));
+	}
+
+	function sourcesOf(field: FieldDef): Source[] {
+		const found = suggest(ordered, field, textOf(field));
+		if (found.length === 0) return [];
+		return [
+			{
+				name: words.alreadyLogged,
+				options: found.map(({ value }) => ({
+					key: value,
+					label: value,
+					detail: field.id === title?.id ? detailOf(field, value) : undefined
+				}))
+			}
+		];
+	}
+
+	const fixed = $derived(new Set([counter?.id ?? '', dateField?.id ?? '']));
+
+	function detailOf(field: FieldDef, name: string): string {
+		const about = described(all, ordered, field, name, fixed);
+		const parts: string[] = [];
+		const worded = all.find((other) => other.id in about && !isNumeric(other.type));
+		const number = all.find((other) => other.id in about && other.type === 'number');
+		if (worded !== undefined) {
+			parts.push(formatValue(worded, about[worded.id]));
+		} else if (number !== undefined) {
+			const value = formatValue(number, about[number.id]);
+			parts.push(number.unit ? value : `${value} ${number.name}`);
+		}
+		const rated = others.find((other) => other.type === 'rating');
+		if (rated !== undefined) {
+			const row = ordered.find((other) => other.data[field.id] === name);
+			const value = row?.data[rated.id];
+			if (!blank(value)) parts.push(words.ratedBefore(formatValue(rated, value)));
+		}
+		return parts.join(', ');
+	}
+
+	async function suggested(field: FieldDef, option: Suggestion): Promise<void> {
+		set(field, option.key);
+		if (field.id !== title?.id) return;
+		filled = described(all, ordered, field, option.key, fixed);
+		await tick();
+		const boxes = [...(form?.querySelectorAll<HTMLElement>(BOXES) ?? [])];
+		const here = boxes.findIndex((box) => box.id === `entry-${field.id}`);
+		boxes[here + 1]?.focus();
+	}
+
+	// What a suggestion filled that the form has no field for: said under the name, stored with the row.
+	const unseen = $derived(
+		all.filter((field) => field.id in filled && !fields.some((other) => other.id === field.id))
+	);
+
+	const stamp = (field: FieldDef): string => (field.type === 'datetime' ? nowIso() : todayIso());
+
+	const ready = $derived.by(() => {
+		if (invalid.length > 0) return false;
+		if (sets) {
+			return (
+				keys.every((field) => !blank(keyValue(field))) &&
+				measured.every((field) => !fields.includes(field) || !blank(shown(field)))
+			);
+		}
+		if (title !== undefined) return !blank(shown(title));
+		return others.some((field) => !blank(shown(field)));
+	});
+
+	// A table filled by a source takes no rows from here: its history stays to open.
+	const adds = $derived.by(() => {
+		void app.version;
+		return app.canAddRows(tableId);
+	});
+
+	let lastAdded = { at: 0, row: '' };
+	let fading: ReturnType<typeof setTimeout> | undefined;
+
+	function commit(): void {
+		if (!ready) return;
+		const row: Record<string, Value> = {};
+		const put = (id: string, value: Value): void => {
+			if (!blank(value)) row[id] = value;
+		};
+		for (const field of keys) put(field.id, keyValue(field));
+		for (const [id, value] of Object.entries(filled)) put(id, value);
+		for (const field of others) put(field.id, shown(field));
+		if (counter !== undefined) put(counter.id, count);
+
+		// A double tap would log the same set twice; quick taps through a plan log a new set each.
+		const same = JSON.stringify(Object.entries(row).filter(([id]) => id !== counter?.id));
+		if (same === lastAdded.row && Date.now() - lastAdded.at < 500) return;
+		lastAdded = { at: Date.now(), row: same };
+
+		if (dateField !== undefined) put(dateField.id, edits[dateField.id] ?? stamp(dateField));
+		const { changes, ids } = insertRows(app.ws, tableId, [row]);
+		const group = app.apply(changes, tableWords.rowAdded);
+		loggedThrough(tableId, view.id);
+
+		sticky = sets ? Object.fromEntries(keys.map((field) => [field.id, row[field.id] ?? null])) : {};
+		const date = dateField === undefined ? undefined : edits[dateField.id];
+		// A day picked by hand stays for the next set of that session.
+		edits = sets && dateField !== undefined && date !== undefined ? { [dateField.id]: date } : {};
+		texts = {};
+		filled = {};
+		left = {};
+		opened = [];
+		if (chosen !== FREE) chosen = null;
+
+		flashed = ids[0] ?? null;
+		clearTimeout(fading);
+		fading = setTimeout(() => (flashed = null), 2000);
+		if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
+		showToast(tableWords.rowAdded, group?.id ?? null);
+	}
+
+	function onkeydown(event: KeyboardEvent): void {
+		const box = event.target;
+		if (event.key !== 'Enter' || event.defaultPrevented || event.isComposing) return;
+		// EntryKey's new choice has a form of its own to submit.
+		if (!(box instanceof HTMLInputElement) || box.closest('form') !== null) return;
+		event.preventDefault();
+		if (box.enterKeyHint === 'next') {
+			const boxes = [...(form?.querySelectorAll<HTMLElement>(BOXES) ?? [])];
+			boxes[boxes.indexOf(box) + 1]?.focus();
+		} else {
+			commit();
+		}
+	}
+
+	function pickKey(field: FieldDef, value: Value): void {
+		edits[field.id] = value;
+		showAll = false;
+		if (field.id !== grouping?.id) return;
+		chosen = null;
+		sticky = {};
+		for (const item of items) delete edits[item.id];
 	}
 
 	function choose(next: PlanLine): void {
@@ -153,27 +472,21 @@
 			open(next.logged);
 		} else if (next.planned !== null) {
 			chosen = next.planned.id;
-			edits = {};
+			const date = dateField === undefined ? undefined : edits[dateField.id];
+			edits = grouping !== undefined && grouping.id in edits ? { [grouping.id]: groupValue } : {};
+			if (dateField !== undefined && date !== undefined) edits[dateField.id] = date;
 			texts = {};
 		}
+	}
+
+	function another(): void {
+		sticky = Object.fromEntries(items.map((field) => [field.id, keyValue(field)]));
+		chosen = FREE;
 	}
 
 	function open(row: Rec): void {
 		rowId = row.id;
 		rowOpen = true;
-	}
-
-	function stamp(field: FieldDef): string {
-		return field.type === 'datetime' ? nowIso() : todayIso();
-	}
-
-	function step(field: FieldDef, direction: number): void {
-		const size = field.step ?? 1;
-		const current = shown(field);
-		const base = typeof current === 'number' ? current : 0;
-		const next = Math.max(0, Math.round((base + direction * size) * 1000) / 1000);
-		set(field, next);
-		texts[field.id] = formatNumber(next, { edit: true });
 	}
 
 	function recentOf(field: FieldDef): string[] {
@@ -186,171 +499,508 @@
 		return [...seen];
 	}
 
-	const ready = $derived(keys.every((field) => !blank(keyValue(field))));
-
-	// A table filled by a source takes no rows from here: its history stays to open.
-	const adds = $derived.by(() => {
-		void app.version;
-		return app.canAddRows(tableId);
-	});
-
-	let lastAdded = { at: 0, row: '' };
-
-	function commit(): void {
-		const row: Record<string, Value> = {};
-		for (const field of keys) row[field.id] = keyValue(field);
-		if (dateField !== undefined) row[dateField.id] = values[dateField.id] ?? stamp(dateField);
-		for (const field of others) row[field.id] = shown(field);
-
-		// A double tap would log the same set twice; quick taps through a plan log a new set each.
-		const same = JSON.stringify(Object.entries(row).filter(([id]) => id !== dateField?.id));
-		if (same === lastAdded.row && Date.now() - lastAdded.at < 500) return;
-		lastAdded = { at: Date.now(), row: same };
-
-		const { changes } = insertRows(app.ws, tableId, [row]);
-		const group = app.apply(changes, tableWords.rowAdded);
-		loggedThrough(tableId, view.id);
-		for (const field of items) values[field.id] = row[field.id];
-		if (chosen !== FREE) chosen = null;
-		edits = {};
-		texts = {};
-		showToast(tableWords.rowAdded, group?.id ?? null);
+	function listedDay(day: string): string {
+		return day === today ? words.todayShort : formatDate(day);
 	}
 
-	const when = (row: Rec): string | null => (dayOf(row) === today ? null : formatDate(dayOf(row)));
+	function dayName(day: string): string {
+		return day === today ? words.today : formatDate(day);
+	}
+
+	const total = $derived.by(() => {
+		void app.version;
+		const charts = app.ws
+			.views(tableId)
+			.filter((other) => other.type === 'chart')
+			.map((other) => {
+				const setup = chartSetup(all, other.config, logged);
+				// `goal` is the chart's own setting; read by name so a chart without one still totals.
+				const goal = (setup as ChartConfig & { goal?: number }).goal;
+				return { setup: { ...setup, filters: other.config.filters }, goal };
+			})
+			.filter(({ setup }) => {
+				const x = all.find((field) => field.id === setup.x);
+				return setup.bucket === 'day' && setup.agg === 'sum' && x !== undefined && isDated(x.type);
+			});
+		const chart = charts.find((other) => other.goal !== undefined) ?? charts[0];
+		const y = all.find((field) => field.id === chart?.setup.y);
+		if (chart === undefined || y === undefined) return null;
+		const points = app.chart(tableId, chart.setup)?.points ?? [];
+		const sum = points
+			.filter((point) => point.x === today)
+			.reduce((add, point) => add + point.y, 0);
+		return { y, sum: Math.round(sum * 1000) / 1000, goal: chart.goal };
+	});
+
+	function amount(field: FieldDef, value: number): string {
+		return field.type === 'number' && !field.unit ? formatNumber(value) : formatValue(field, value);
+	}
+
+	const filters = $derived(
+		plan === null && !showAll ? picked.filter(({ field }) => items.includes(field)) : []
+	);
 
 	const history = $derived(
-		ordered
-			.filter((row) =>
-				keys.every(
-					(field) => blank(values[field.id]) || sameValue(row.data[field.id], values[field.id])
-				)
-			)
-			.slice(0, 20)
-			.map((row, at, list) => {
-				const day = dayOf(row);
-				const shownDay =
-					at > 0 && dayOf(list[at - 1]) === day
-						? ''
-						: day === today
-							? words.today
-							: formatDate(day);
-				return { row, day: shownDay };
-			})
+		ordered.filter((row) =>
+			filters.every(({ field, value }) => sameValue(row.data[field.id], value))
+		)
 	);
-
-	const filters = $derived(keys.filter((field) => !blank(values[field.id])));
 
 	const lead = $derived(
-		keys.find((field) => blank(values[field.id])) ??
-			rest.find((field) => field.type === 'text' || field.type === 'longtext')
+		title ?? keys[0] ?? others.find((field) => field.type === 'text' || field.type === 'choice')
 	);
 
+	const columns = $derived.by(() => {
+		const usable = (field: FieldDef): boolean =>
+			field.id !== lead?.id &&
+			field.id !== dateField?.id &&
+			!['image', 'longtext', 'formula', 'url'].includes(field.type);
+		if (roomy.current) return all.filter(usable).slice(0, 6);
+		const numbers = others.filter(
+			(field) => usable(field) && (isNumeric(field.type) || field.type === 'rating')
+		);
+		const rating = numbers.find((field) => field.type === 'rating');
+		const amounts = numbers.filter((field) => field.type !== 'rating');
+		return (rating === undefined ? amounts.slice(0, 2) : [rating, ...amounts.slice(0, 1)]).sort(
+			(a, b) => others.indexOf(a) - others.indexOf(b)
+		);
+	});
+
+	const wordy = (field: FieldDef): boolean => !isNumeric(field.type) && field.type !== 'rating';
+
+	const listed = $derived(
+		[
+			'4.5rem',
+			...(lead === undefined ? [] : ['1.5fr']),
+			...columns.map((field) => (wordy(field) || lead === undefined ? '1fr' : '4.5rem'))
+		].join(' ')
+	);
+
+	// The desktop plan sets last time and today side by side, one column each per number.
+	const wide = $derived(
+		others.filter((field) => isNumeric(field.type)).filter((field) => fields.includes(field))
+	);
 	const lines = $derived(plan?.groups.flatMap((group) => group.lines) ?? []);
-	const span = $derived(roomy.current ? columns.length * 2 : columns.length);
+
+	function summary(row: Rec | null): string {
+		if (row === null) return '';
+		return measured
+			.filter((field) => !blank(row.data[field.id]))
+			.map((field) => formatValue(field, row.data[field.id]))
+			.join(' × ');
+	}
 
 	function revealLine(node: HTMLElement, on: boolean): { update(on: boolean): void } {
 		const show = (now: boolean): void => {
-			if (now) node.scrollIntoView({ block: 'nearest' });
+			// Only where the plan scrolls on its own: on a phone this would pull the page off the form.
+			if (now && roomy.current) node.scrollIntoView({ block: 'nearest' });
 		};
 		show(on);
 		return { update: show };
 	}
 
-	const gridOf = (count: number): string =>
-		`grid-template-columns: var(--spacing-control) repeat(${count}, minmax(0, ${roomy.current ? '7rem' : '1fr'}))`;
+	const planned = $derived(
+		(roomy.current
+			? ['var(--spacing-control)', ...wide.map(() => '1fr'), ...wide.map(() => '1fr')]
+			: ['4.5rem', '1fr', '1fr']
+		).join(' ')
+	);
 </script>
 
-{#snippet other(field: FieldDef)}
-	<div class="flex items-center gap-3">
-		<label for="entry-{field.id}" class="w-24 shrink-0 truncate text-ink-2">{field.name}</label>
-		<div class="min-w-0 flex-1">
+{#snippet label(field: FieldDef, aside: string = '')}
+	<span class="flex min-w-0 items-baseline justify-between gap-2 text-sm">
+		<label for="entry-{field.id}" class="truncate text-ink-3">{field.name}</label>
+		{#if aside !== ''}<span class="shrink-0 font-semibold text-ink">{aside}</span>{/if}
+	</span>
+{/snippet}
+
+{#snippet problem(field: FieldDef)}
+	{#if unreadable(field) && (left[field.id] || STEPPED.has(field.type))}
+		<p class="flex items-center gap-2 text-sm text-ink-2" role="alert">
+			<Icon name="warn" class="size-4 shrink-0 text-warn" />
+			{field.type === 'email' || field.type === 'phone' || field.type === 'url'
+				? gridWords.invalid[field.type](texts[field.id])
+				: field.type === 'duration'
+					? gridWords.invalid.duration(texts[field.id])
+					: gridWords.invalid.number(texts[field.id])}
+		</p>
+	{/if}
+{/snippet}
+
+{#snippet control(field: FieldDef)}
+	{@const value = shown(field)}
+	<div class="flex min-w-0 flex-col gap-1">
+		{#if STEPPED.has(field.type)}
+			{@const hint = placeholderOf(field)}
+			<span class="flex min-w-0 items-baseline justify-between gap-2 text-sm">
+				<label for="entry-{field.id}" class="truncate text-ink-3">{field.name}</label>
+				{#if !sets && value === null && hint !== null && reference !== undefined && measured.length === 1}
+					<button
+						type="button"
+						class="shrink-0 rounded-box text-ink-3 transition-colors motion hover:underline {focus}"
+						onclick={() => reference && open(reference)}
+					>
+						{words.lastValue(formatValue(field, hint), dayName(dayOf(reference)))}
+					</button>
+				{/if}
+			</span>
+			<Stepper
+				id="entry-{field.id}"
+				label={field.name}
+				size="field"
+				text={textOf(field)}
+				placeholder={hint === null ? undefined : boxed(field, hint)}
+				unit={field.type === 'currency' || field.type === 'percent' || field.unit
+					? formatValue(field, 0).replace(/[\d\s., ]/gu, '')
+					: undefined}
+				inputmode={field.type === 'duration' ? 'text' : 'decimal'}
+				invalid={unreadable(field)}
+				oninput={(text) => type(field, text)}
+				onstep={(direction) => step(field, direction)}
+			/>
+		{:else if field.type === 'rating'}
+			{@const scale = ratingScale(field)}
+			{@render label(field, typeof value === 'number' ? formatValue(field, value) : '')}
+			<Rating
+				{...scale}
+				id="entry-{field.id}"
+				label={field.name}
+				value={typeof value === 'number' ? value : null}
+				onchange={(next) => set(field, next)}
+			/>
+		{:else if field.type === 'text'}
+			{@render label(field)}
+			<Suggest
+				id="entry-{field.id}"
+				label={field.name}
+				text={textOf(field)}
+				sources={sourcesOf(field)}
+				enterkeyhint="next"
+				oninput={(text) => type(field, text)}
+				onpick={(option) => void suggested(field, option)}
+			/>
+			{#if field.id === title?.id && unseen.length > 0}
+				<div class="flex flex-col text-sm text-ink-2" data-testid="entry-filled">
+					{#each unseen as other (other.id)}
+						<span class="truncate"><CellValue field={other} value={filled[other.id]} /></span>
+					{/each}
+				</div>
+			{/if}
+		{:else if field.type === 'choice'}
+			<EntryKey {field} {value} recent={recentOf(field)} onpick={(next) => set(field, next)} />
+		{:else if field.type === 'url' || field.type === 'email' || field.type === 'phone'}
+			{@render label(field)}
+			<input
+				id="entry-{field.id}"
+				class={input}
+				type={field.type === 'phone' ? 'tel' : field.type}
+				autocomplete="off"
+				enterkeyhint="done"
+				aria-invalid={unreadable(field) || undefined}
+				value={textOf(field)}
+				oninput={(event) => type(field, event.currentTarget.value)}
+				onblur={() => (left[field.id] = true)}
+			/>
+		{:else}
+			{@render label(field)}
 			<FieldInput
 				id="entry-{field.id}"
 				{field}
 				bind:value={() => shown(field), (next) => set(field, next ?? null)}
 			/>
-		</div>
+		{/if}
+		{@render problem(field)}
 	</div>
 {/snippet}
 
-{#snippet cells(row: Rec | null)}
-	{#each columns as field (field.id)}
+<!-- A choice reads as a title here, not as a tag. -->
+{#snippet named(field: FieldDef, value: Value | undefined)}
+	{#if field.type === 'choice'}
+		<span class="truncate">{value}</span>
+	{:else}
+		<CellValue {field} {value} />
+	{/if}
+{/snippet}
+
+{#snippet numbers(row: Rec | null)}
+	{#each wide as field (field.id)}
 		<span class="truncate px-2 text-right">
 			{#if row !== null}<CellValue {field} value={row.data[field.id]} />{/if}
 		</span>
 	{/each}
 {/snippet}
 
+{#snippet cell(field: FieldDef, row: Rec)}
+	{#if field.type === 'rating'}
+		{blank(row.data[field.id]) ? '' : formatValue(field, row.data[field.id])}
+	{:else}
+		<CellValue {field} value={row.data[field.id]} />
+	{/if}
+{/snippet}
+
 {#if fields.length === 0}
 	<Empty text={words.noEntryFields} />
 {:else}
 	<div
-		class="flex min-h-full flex-col lg:grid lg:h-full lg:min-h-0 lg:grid-rows-[auto_minmax(0,1fr)] {adds
-			? 'lg:grid-cols-[minmax(0,1fr)_var(--spacing-entry)]'
+		class="flex min-h-full flex-col lg:grid lg:h-full lg:min-h-0 {adds
+			? 'lg:grid-cols-[var(--spacing-entry)_minmax(0,1fr)]'
 			: 'lg:grid-cols-1'}"
 	>
-		{#if grouping !== undefined}
-			<section
-				class="shrink-0 border-b border-rule px-4 pt-3 pb-3 lg:col-start-2 lg:row-start-1 lg:border-l lg:pt-4"
-			>
-				<EntryKey
-					field={grouping}
-					value={values[grouping.id] ?? null}
-					recent={recentOf(grouping)}
-					onpick={(next) => pick(grouping, next)}
-				/>
-			</section>
+		{#if adds}
+			<div class="flex shrink-0 flex-col lg:min-h-0 lg:overflow-y-auto lg:border-r lg:border-rule">
+				{#if total !== null}
+					<div class="border-b border-rule px-4 py-2.5" data-testid="entry-total">
+						<p class="flex items-baseline justify-between gap-2 text-ink-2">
+							<span>{words.today}</span>
+							<span class="truncate">
+								<b class="text-xl font-semibold text-ink">{amount(total.y, total.sum)}</b>
+								{#if total.goal !== undefined}/ {amount(total.y, total.goal)}{/if}
+								{#if total.y.type === 'number' && !total.y.unit}{total.y.name}{/if}
+							</span>
+						</p>
+						{#if total.goal !== undefined && total.goal > 0}
+							<div class="mt-1.5 h-1 bg-field" aria-hidden="true">
+								<div
+									class="h-full bg-accent"
+									style="width: {Math.min(100, (total.sum / total.goal) * 100)}%"
+								></div>
+							</div>
+						{/if}
+					</div>
+				{/if}
+
+				<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+				<div
+					bind:this={form}
+					class="flex flex-col gap-3 px-4 pt-3.5 pb-4"
+					role="group"
+					aria-label={words.newRow}
+					{onkeydown}
+				>
+					{#if grouping !== undefined}
+						<EntryKey
+							field={grouping}
+							value={groupValue}
+							recent={recentOf(grouping)}
+							onpick={(next) => pickKey(grouping, next)}
+						/>
+					{/if}
+
+					{#if line?.planned != null}
+						<div class="flex items-baseline justify-between gap-2">
+							<h3 class="flex min-w-0 gap-2 truncate text-lg font-semibold">
+								{#each items as field (field.id)}
+									{@render named(field, line.planned.data[field.id])}
+								{/each}
+							</h3>
+							{#if counter !== undefined}
+								<span class="shrink-0 text-ink-3">{counter.name} {count}</span>
+							{/if}
+						</div>
+					{:else}
+						{#each items as field (field.id)}
+							<EntryKey
+								{field}
+								value={keyValue(field)}
+								recent={recentOf(field)}
+								onpick={(next) => pickKey(field, next)}
+							/>
+						{/each}
+						{#if counter !== undefined && picked.length === keys.length}
+							<p class="text-ink-3">{counter.name} {count}</p>
+						{/if}
+					{/if}
+
+					{#if (sets || (measured.length > 1 && keys.length > 0 && picked.length === keys.length)) && reference !== undefined && summary(reference) !== ''}
+						<p class="text-sm text-ink-2">
+							<button
+								type="button"
+								class="rounded-box text-left transition-colors motion hover:underline {focus}"
+								onclick={() => reference && open(reference)}
+							>
+								{words.ofDay(dayName(dayOf(reference)))}
+								<b class="font-semibold text-ink">{summary(reference)}</b>
+							</button>
+						</p>
+					{/if}
+
+					{#each rows as pair (pair[0].id)}
+						{#if pair.length === 2}
+							<div class="grid grid-cols-2 gap-2">
+								{@render control(pair[0])}
+								{@render control(pair[1])}
+							</div>
+						{:else}
+							{@render control(pair[0])}
+						{/if}
+					{/each}
+
+					{#if pictures.length + notes.length + checks.length + choicesCarried.length > 0 || dateField !== undefined}
+						<div class="flex flex-wrap items-start gap-1.5">
+							{#each pictures as field (field.id)}
+								<ImageInput
+									{field}
+									asChip
+									bind:value={() => shown(field), (next) => set(field, next ?? null)}
+								/>
+							{/each}
+							{#each notes as field (field.id)}
+								{@const on = opened.includes(field.id) || !blank(shown(field))}
+								<button
+									type="button"
+									class="{chip} {on ? chipOn : chipOff}"
+									aria-expanded={on}
+									onclick={() => {
+										if (blank(shown(field))) {
+											opened = on ? opened.filter((id) => id !== field.id) : [...opened, field.id];
+										}
+									}}
+								>
+									{field.name}
+								</button>
+							{/each}
+							{#each checks as field (field.id)}
+								{@const on = shown(field) === true}
+								<button
+									type="button"
+									class="{chip} {on ? chipOn : chipOff}"
+									aria-pressed={on}
+									onclick={() => set(field, !on)}
+								>
+									{field.name}
+								</button>
+							{/each}
+							{#each choicesCarried.filter((field) => field.type === 'choice') as field (field.id)}
+								{@const value = shown(field)}
+								<Menu label={field.name}>
+									{#snippet trigger(props)}
+										<button {...props} type="button" class="{chip} {chipOff}">
+											{#if !blank(value)}
+												<span
+													class="size-mark rounded-box"
+													style={swatch(
+														field.choices.find((choice) => choice.name === value)?.color ?? null
+													)}
+												></span>
+											{/if}
+											{blank(value) ? field.name : value}
+										</button>
+									{/snippet}
+									{#each field.choices as choice (choice.name)}
+										<MenuItem onSelect={() => set(field, choice.name)}>{choice.name}</MenuItem>
+									{/each}
+								</Menu>
+							{/each}
+							{#if dateField !== undefined}
+								{@const day = dateField}
+								<DateInput
+									id="entry-{day.id}"
+									field={day}
+									label={day.name}
+									asChip
+									bind:value={
+										() => edits[day.id] ?? stamp(day),
+										(next) => {
+											if (next === null) delete edits[day.id];
+											else edits[day.id] = next;
+										}
+									}
+								/>
+							{/if}
+						</div>
+					{/if}
+
+					{#each notes as field (field.id)}
+						{#if opened.includes(field.id) || !blank(shown(field))}
+							<!-- svelte-ignore a11y_autofocus -->
+							<Textarea
+								aria-label={field.name}
+								placeholder={field.name}
+								autofocus={blank(shown(field))}
+								value={textOf(field)}
+								oninput={(event) => type(field, event.currentTarget.value)}
+							/>
+						{/if}
+					{/each}
+
+					<Button
+						variant="primary"
+						size="cta"
+						class="shrink-0 sm:h-control sm:self-end sm:px-3 sm:text-base sm:font-medium"
+						disabled={!ready}
+						onclick={commit}
+					>
+						{plan === null ? words.add : words.logSet}
+					</Button>
+				</div>
+			</div>
 		{/if}
 
-		{#if plan !== null}
-			<div
-				class="min-h-plan flex-1 basis-0 overflow-auto lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:min-h-0"
-				role="group"
-				aria-label={words.lastTime}
-			>
-				<div class="grid text-ink-2" style={gridOf(span)}>
+		<div
+			class="flex min-w-0 flex-col border-t border-rule lg:min-h-0 lg:overflow-auto lg:border-t-0"
+			role="group"
+			aria-label={words.lastTime}
+		>
+			{#if plan !== null}
+				<div class="grid shrink-0 text-ink-2" style:grid-template-columns={planned}>
 					<div class="sticky top-0 z-10 col-span-full grid grid-cols-subgrid bg-raised">
 						{#if roomy.current}
 							<span></span>
 							<span
 								class="flex h-row items-center border-b border-rule px-2 text-sm font-medium text-ink-3"
-								style="grid-column: span {columns.length}"
+								style="grid-column: span {wide.length}"
 							>
 								{formatDate(plan.day)}
 							</span>
 							<span
 								class="flex h-row items-center border-b border-l border-rule px-2 text-sm font-medium text-ink"
-								style="grid-column: span {columns.length}"
+								style="grid-column: span {wide.length}"
+							>
+								{words.today}
+							</span>
+							<span class="border-b border-rule"></span>
+							{#each [...wide, ...wide] as field, at (`${field.id}-${at}`)}
+								<span
+									class="flex h-row items-center justify-end truncate border-b border-rule px-2 text-sm font-medium text-ink-3 {at ===
+									wide.length
+										? 'border-l'
+										: ''}"
+								>
+									{field.name}
+								</span>
+							{/each}
+						{:else}
+							<span
+								class="flex h-row items-center truncate border-b border-rule bg-band px-4 text-sm font-medium text-ink-3"
+							>
+								{counter?.name ?? ''}
+							</span>
+							<span
+								class="flex h-row items-center justify-end border-b border-rule bg-band px-2 text-sm font-medium text-ink-3"
+							>
+								{formatDate(plan.day)}
+							</span>
+							<span
+								class="flex h-row items-center justify-end border-b border-l border-rule bg-band px-4 text-sm font-medium text-ink"
 							>
 								{words.today}
 							</span>
 						{/if}
-						<span class="border-b border-rule"></span>
-						{#each roomy.current ? [...columns, ...columns] : columns as field, at (`${field.id}-${at}`)}
-							<span
-								class="flex h-row items-center justify-end truncate border-b border-rule px-2 text-sm font-medium text-ink-3 {roomy.current &&
-								at === columns.length
-									? 'border-l'
-									: ''}"
-							>
-								{field.name}
-							</span>
-						{/each}
 					</div>
 					{#each plan.groups as group (group.key)}
 						<div
 							class="col-span-full flex min-h-row items-center gap-2 border-b border-rule bg-band px-4 font-medium text-ink"
 						>
 							{#each items as field (field.id)}
-								<CellValue {field} value={group.row.data[field.id]} />
+								{@render named(field, group.row.data[field.id])}
 							{/each}
 						</div>
 						{#each group.lines as item, at (item.planned?.id ?? item.logged?.id ?? at)}
 							{@const on = item === line}
 							<button
 								type="button"
-								class="col-span-full grid min-h-row grid-cols-subgrid items-center border-b border-rule text-left transition-colors motion {focus} {on
+								class="col-span-full grid min-h-row grid-cols-subgrid items-center border-b border-rule text-left transition-colors motion {focus} {on ||
+								(item.logged !== null && item.logged.id === flashed)
 									? 'bg-selected text-ink mark-selected'
 									: item.logged !== null
 										? 'text-ink hover:bg-tint'
@@ -359,218 +1009,120 @@
 								use:revealLine={on}
 								onclick={() => choose(item)}
 							>
-								<span class="flex justify-center text-ink-2">
-									{#if item.logged !== null}<Icon name="check" label={words.logged} />{/if}
-								</span>
 								{#if roomy.current}
-									{@render cells(item.planned)}
-									<span class="contents">{@render cells(item.logged)}</span>
+									<span class="flex justify-center text-ink-2">
+										{#if item.logged !== null}<Icon name="check" label={words.logged} />{/if}
+									</span>
+									{@render numbers(item.planned)}
+									<span class="contents">{@render numbers(item.logged)}</span>
 								{:else}
-									{@render cells(item.logged ?? item.planned)}
+									<span class="px-4 text-ink-2 tabular-nums">
+										{#if item.logged !== null}<span class="sr-only">{words.logged}</span>{/if}
+										{counter === undefined
+											? at + 1
+											: ((item.logged ?? item.planned)?.data[counter.id] ?? at + 1)}
+									</span>
+									<span class="truncate px-2 text-right tabular-nums">
+										{summary(item.planned)}
+									</span>
+									<span
+										class="truncate border-l border-rule px-4 text-right text-ink tabular-nums"
+										data-testid="entry-today"
+									>
+										{summary(item.logged)}
+									</span>
 								{/if}
 							</button>
 						{/each}
 					{/each}
-					<button
-						type="button"
-						class="col-span-full flex min-h-row items-center gap-2 px-4 text-left transition-colors motion hover:bg-tint {focus} {chosen ===
-						FREE
-							? 'bg-selected text-ink mark-selected'
-							: ''}"
-						aria-pressed={chosen === FREE}
-						onclick={() => {
-							chosen = FREE;
-						}}
-					>
-						<Icon name="plus" />{words.pickAnother(items.map((field) => field.name).join(', '))}
-					</button>
+					{#if adds}
+						<button
+							type="button"
+							class="col-span-full flex min-h-row items-center gap-2 px-4 text-left transition-colors motion hover:bg-tint {focus} {chosen ===
+							FREE
+								? 'bg-selected text-ink mark-selected'
+								: ''}"
+							aria-pressed={chosen === FREE}
+							onclick={another}
+						>
+							<Icon name="plus" />{words.pickAnother(items.map((field) => field.name).join(', '))}
+						</button>
+					{/if}
 				</div>
-			</div>
-		{:else}
-			<div
-				class="min-h-plan flex-1 basis-0 overflow-auto lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:min-h-0"
-				role="group"
-				aria-label={words.lastTime}
-			>
+			{:else}
 				{#if filters.length > 0}
 					<p
-						class="flex min-h-row items-center gap-2 border-b border-rule px-4"
+						class="flex min-h-row shrink-0 items-center gap-2 border-b border-rule px-4"
 						data-testid="entry-filter"
 					>
-						{#each filters as field (field.id)}
+						{#each filters as { field, value } (field.id)}
 							<span class="text-sm text-ink-3">{field.name}</span>
-							<CellValue {field} value={values[field.id]} />
+							<CellValue {field} {value} />
 						{/each}
+						<button
+							type="button"
+							class="ml-auto shrink-0 rounded-box text-sm text-ink-2 underline decoration-edge underline-offset-2 transition-colors motion hover:text-ink {focus}"
+							onclick={() => (showAll = true)}
+						>
+							{gridWords.showAll}
+						</button>
 					</p>
 				{/if}
 				{#if history.length > 0}
 					<div
-						class="sticky top-0 z-10 flex h-row items-center gap-3 border-b border-rule bg-band px-4 text-sm font-medium text-ink-3"
+						class="sticky top-0 z-10 grid h-8 shrink-0 items-center gap-2 border-b border-rule bg-band px-4 text-sm font-medium text-ink-3"
+						style:grid-template-columns={listed}
 					>
-						<span class="w-16 shrink-0 truncate">{dateField?.name ?? ''}</span>
-						<span class="min-w-0 flex-1 truncate">{lead?.name ?? ''}</span>
+						<span class="truncate">{dateField?.name ?? ''}</span>
+						{#if lead !== undefined}<span class="truncate">{lead.name}</span>{/if}
 						{#each columns as field (field.id)}
-							<span class="w-14 shrink-0 truncate text-right">{field.name}</span>
+							<span class="truncate {wordy(field) ? '' : 'text-right'}">{field.name}</span>
 						{/each}
 					</div>
 				{/if}
-				<ul class="flex flex-col">
-					{#each history as { row, day } (row.id)}
+				<ul class="flex shrink-0 flex-col">
+					{#each history.slice(0, limit) as row, at (row.id)}
 						<li>
 							<button
 								type="button"
-								class="flex min-h-row w-full items-center gap-3 border-b border-rule px-4 text-left transition-colors motion hover:bg-tint {focus}"
+								class="grid min-h-row w-full items-center gap-2 border-b border-rule px-4 text-left transition-colors motion {focus} {row.id ===
+								flashed
+									? 'bg-selected'
+									: 'hover:bg-tint'}"
+								style:grid-template-columns={listed}
 								onclick={() => open(row)}
 							>
-								<span class="w-16 shrink-0 truncate text-ink-2">{day}</span>
-								<span class="min-w-0 flex-1 truncate">
-									{#if lead !== undefined}<CellValue field={lead} value={row.data[lead.id]} />{/if}
+								<span class="truncate text-ink-2">
+									{at > 0 && dayOf(history[at - 1]) === dayOf(row) ? '' : listedDay(dayOf(row))}
 								</span>
+								{#if lead !== undefined}
+									<span class="truncate">{@render cell(lead, row)}</span>
+								{/if}
 								{#each columns as field (field.id)}
-									<span class="w-14 shrink-0 truncate text-right tabular-nums">
-										<CellValue {field} value={row.data[field.id]} />
+									<span class="truncate tabular-nums {wordy(field) ? '' : 'text-right'}">
+										{@render cell(field, row)}
 									</span>
 								{/each}
 							</button>
 						</li>
 					{/each}
 				</ul>
-			</div>
-		{/if}
-
-		{#if adds}
-			<section
-				class="flex shrink-0 flex-col gap-3 border-t border-rule p-4 lg:col-start-2 lg:border-t-0 lg:border-l {grouping ===
-				undefined
-					? 'lg:row-span-2 lg:row-start-1'
-					: 'lg:row-start-2'}"
-			>
-				{#if line?.planned != null && plan !== null}
-					<p class="flex min-h-control items-center gap-2">
-						{#each items as field (field.id)}
-							<CellValue {field} value={line.planned.data[field.id]} />
-						{/each}
-						<button
-							type="button"
-							class="ml-auto shrink-0 rounded-box text-sm text-ink-3 transition-colors motion hover:text-ink {focus}"
-							onclick={() => line?.planned && open(line.planned)}
-						>
-							{formatDate(plan.day)}
-						</button>
-					</p>
-				{:else}
-					{#each items as field (field.id)}
-						<EntryKey
-							{field}
-							value={values[field.id] ?? null}
-							recent={recentOf(field)}
-							onpick={(next) => pick(field, next)}
-						/>
-					{/each}
-					{#if template !== undefined && others.length > 0}
-						<p class="text-sm text-ink-3">
-							<Rich text={words.from(when(template))}>
-								{#snippet row(label: string)}
-									<button
-										type="button"
-										class="rounded-box text-ink-2 underline decoration-edge underline-offset-2 transition-colors motion hover:text-ink hover:decoration-ink {focus}"
-										onclick={() => template && open(template)}
-									>
-										{label}
-									</button>
-								{/snippet}
-							</Rich>
-						</p>
-					{/if}
+				{#if history.length > limit}
+					<button
+						type="button"
+						class="flex min-h-row shrink-0 items-center justify-center text-ink-2 transition-colors motion hover:bg-tint {focus}"
+						onclick={() => (limit += PAGE)}
+					>
+						{words.showMore} ({formatNumber(history.length - limit)})
+					</button>
 				{/if}
-
-				{#each typed as field (field.id)}
-					{@render other(field)}
-				{/each}
-
-				{#if steppers.length > 0}
-					{#if roomy.current}
-						{#each steppers as field (field.id)}
-							{@const value = shown(field)}
-							<div class="flex items-center gap-3">
-								<span class="min-w-0 flex-1 truncate text-ink-2">{field.name}</span>
-								<Stepper
-									label={field.name}
-									size="xs"
-									text={texts[field.id] ??
-										(typeof value === 'number' ? formatNumber(value, { edit: true }) : '')}
-									oninput={(text) => {
-										texts[field.id] = text;
-										set(field, readNumber(text));
-									}}
-									onstep={(direction) => step(field, direction)}
-								/>
-							</div>
-						{/each}
-					{:else}
-						<div class="grid grid-cols-2 gap-1.5">
-							{#each steppers as field, at (field.id)}
-								{@const value = shown(field)}
-								<div
-									class={steppers.length === 1 || (at === steppers.length - 1 && at % 2 === 0)
-										? 'col-span-2'
-										: ''}
-								>
-									<Stepper
-										label={field.name}
-										size={steppers.length === 1 ? 'lg' : 'sm'}
-										text={texts[field.id] ??
-											(typeof value === 'number' ? formatNumber(value, { edit: true }) : '')}
-										oninput={(text) => {
-											texts[field.id] = text;
-											set(field, readNumber(text));
-										}}
-										onstep={(direction) => step(field, direction)}
-									/>
-								</div>
-							{/each}
-						</div>
-					{/if}
-				{/if}
-
-				{#each picked as field (field.id)}
-					{@render other(field)}
-				{/each}
-
-				{#if dateField !== undefined}
-					{@const day = dateField}
-					<div class="flex items-center gap-3">
-						<label for="entry-{day.id}" class="w-24 shrink-0 truncate text-ink-2">{day.name}</label>
-						<div class="min-w-0 flex-1">
-							<DateInput
-								id="entry-{day.id}"
-								field={day}
-								label={day.name}
-								bind:value={
-									() => values[day.id] ?? stamp(day), (next) => (values[day.id] = next ?? null)
-								}
-							/>
-						</div>
-					</div>
-				{/if}
-
-				<div class="flex-1 max-lg:hidden"></div>
-				<Button
-					variant="primary"
-					size="cta"
-					class="sticky bottom-4 z-10 shrink-0 sm:h-control sm:self-end sm:px-3 sm:text-base sm:font-medium"
-					disabled={!ready}
-					onclick={commit}
-				>
-					{words.addRow}
-				</Button>
-			</section>
-		{/if}
+			{/if}
+		</div>
 	</div>
 	<RowSheet
 		bind:open={rowOpen}
 		{tableId}
 		{rowId}
-		order={plan === null ? history.map(({ row }) => row.id) : undefined}
+		order={plan === null ? history.slice(0, limit).map((row) => row.id) : undefined}
 	/>
 {/if}

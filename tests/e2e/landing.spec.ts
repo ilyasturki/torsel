@@ -126,8 +126,8 @@ test.describe('with its worker', () => {
 		await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
 
 		await context.setOffline(true);
-		await page.getByRole('textbox', { name: 'Name' }).fill('Added offline');
-		await page.getByRole('button', { name: 'Add row' }).click();
+		await page.getByRole('combobox', { name: 'Name' }).fill('Added offline');
+		await page.getByRole('button', { name: 'Add', exact: true }).click();
 		await expect(page.getByRole('status')).toContainText('Row added');
 
 		await page.reload();
@@ -366,7 +366,8 @@ test('the sample stays in the page and out of the app', async ({ page }) => {
 	await page.goto('/');
 	const demo = page.getByTestId('demo');
 	await demo.getByRole('group', { name: 'Views' }).getByRole('button', { name: 'Entry' }).click();
-	await demo.getByRole('button', { name: 'Add row' }).click();
+	await demo.getByRole('group', { name: 'New row' }).getByRole('combobox').fill('TEST coffee');
+	await demo.getByRole('button', { name: 'Add', exact: true }).click();
 	await expect(demo.getByTestId('row-count')).toHaveText('7 rows');
 
 	await page.getByRole('main').getByRole('link', { name: 'Start now' }).first().click();

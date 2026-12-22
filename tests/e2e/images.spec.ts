@@ -401,10 +401,11 @@ async function chooseImage(
 	page: Page,
 	scope: Locator,
 	name: string,
-	buffer: Buffer
+	buffer: Buffer,
+	button = 'Add'
 ): Promise<void> {
 	const chooser = page.waitForEvent('filechooser');
-	await scope.getByRole('button', { name: 'Add', exact: true }).click();
+	await scope.getByRole('button', { name: button, exact: true }).click();
 	if (test.info().project.name === 'phone') {
 		await expect(page.getByRole('menuitem', { name: 'Take a photo' })).toBeVisible();
 		await page.getByRole('menuitem', { name: 'Choose an image' }).click();
@@ -436,12 +437,16 @@ test('Entry logs a row with its image, and the next row starts without it', asyn
 	});
 	await page.goto(made.path);
 
-	await page.getByLabel('Title').fill('Heat');
-	await chooseImage(page, page.getByRole('group', { name: 'Poster' }), 'heat.jpg', POSTER);
-	await expect(page.getByRole('button', { name: 'heat.jpg', exact: true })).toBeVisible();
-	await page.getByRole('button', { name: 'Add row' }).click();
+	await page.getByRole('combobox', { name: 'Title' }).fill('Heat');
+	const poster = page.getByRole('group', { name: 'Poster' });
+	await chooseImage(page, poster, 'heat.jpg', POSTER, 'Poster');
+	await expect(poster.locator('img')).toBeVisible();
+	await poster.getByRole('button', { name: 'Poster' }).click();
+	await expect(page.getByRole('menuitem', { name: 'heat.jpg', exact: true })).toBeVisible();
+	await page.keyboard.press('Escape');
+	await page.getByRole('button', { name: 'Add', exact: true }).click();
 
-	await expect(page.getByRole('button', { name: 'heat.jpg', exact: true })).toBeHidden();
+	await expect(poster.locator('img')).toHaveCount(0);
 	await expect
 		.poll(async () => {
 			const response = await context.request.post('/api/sync', {

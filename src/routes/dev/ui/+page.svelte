@@ -940,6 +940,19 @@
 					</div>
 				</Specimen>
 			{/each}
+			<Specimen label="size=field, unit and hint">
+				<div class="w-64">
+					<Stepper
+						label="Price"
+						size="field"
+						unit="€"
+						placeholder="12"
+						text={kg}
+						oninput={(next) => (kg = next)}
+						onstep={(direction) => (kg = String((Number(kg) || 12) + direction))}
+					/>
+				</div>
+			</Specimen>
 		</Section>
 
 		<Section name="PasswordInput" from="ui/PasswordInput.svelte">

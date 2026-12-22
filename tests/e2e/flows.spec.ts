@@ -410,8 +410,10 @@ test.describe('opening where you left off', () => {
 		test.skip(!onPhone(), 'the audit counts this job on a phone');
 		void account;
 		const { table, entry, grid } = await seedGym(context.request);
+		const add = page.getByRole('button', { name: 'Add', exact: true });
 		await page.goto(tablePath(table, entry));
-		await page.getByRole('button', { name: 'Add row' }).click();
+		await page.getByRole('button', { name: 'Kg plus' }).click();
+		await add.click();
 		await expect(page.getByText('3 rows')).toBeVisible();
 
 		await page.goto(tablePath(table, grid));
@@ -420,16 +422,16 @@ test.describe('opening where you left off', () => {
 		await page.goto('/app');
 		const taps = await countTaps(page);
 		await page.locator('main').getByRole('link', { name: /Lifts/u }).click();
-		await expect(page.getByRole('button', { name: 'Add row' })).toBeVisible();
+		await expect(add).toBeVisible();
 		await expect(page).toHaveURL(new RegExp(`${tablePath('Lifts', 'Entry')}$`, 'u'));
 
 		await page.getByRole('button', { name: 'Bench', exact: true }).click();
 		await page.getByRole('button', { name: 'Kg plus' }).click();
-		await page.getByRole('button', { name: 'Add row' }).click();
+		await add.click();
 
 		await expect(page.getByText('4 rows')).toBeVisible();
 		expect(await taps()).toBeLessThanOrEqual(4);
-		await expect(page.getByRole('textbox', { name: 'Kg' })).toHaveValue('82.5');
+		await expect(page.getByRole('listitem').first()).toContainText('82.5');
 	});
 });
 
@@ -495,7 +497,7 @@ test.describe('adding and correcting rows', () => {
 		const { table, entry } = await seedGym(context.request);
 		await page.goto(tablePath(table, entry));
 
-		const latest = page.getByRole('listitem').getByRole('button').last();
+		const latest = page.getByRole('listitem').getByRole('button').first();
 		await latest.click();
 		const sheet = page.getByRole('dialog');
 		await expect(sheet.getByLabel('Kg')).toHaveValue('100');
@@ -505,7 +507,7 @@ test.describe('adding and correcting rows', () => {
 		await expect(latest).toContainText('105');
 	});
 
-	test('Entry names the row it copies, and its log keeps the earlier day', async ({
+	test('Entry hints the last numbers, and its log keeps the earlier day', async ({
 		page,
 		context,
 		account
@@ -513,20 +515,22 @@ test.describe('adding and correcting rows', () => {
 		void account;
 		const { table, entry } = await seedGym(context.request);
 		await page.goto(tablePath(table, entry));
-		const source = page.getByText(/^From /u);
-		await expect(source).toHaveText('From Oct 22');
+		const kg = page.getByRole('textbox', { name: 'Kg' });
 
+		await page.getByRole('button', { name: 'Squat', exact: true }).click();
+		await expect(kg).toHaveValue('');
+		await expect(kg).toHaveAttribute('placeholder', '100');
 		await page.getByRole('button', { name: 'Kg plus' }).click();
-		await page.getByRole('button', { name: 'Add row' }).click();
+		await expect(kg).toHaveValue('102.5');
+		await page.getByRole('button', { name: 'Add', exact: true }).click();
 		await expect(page.getByText('3 rows')).toBeVisible();
 
-		await expect(source).toHaveText('From today');
 		const log = page.getByRole('listitem');
-		await expect(log).toHaveCount(2);
+		await expect(log).toHaveCount(3);
 		await expect(log.first()).toContainText('Today');
 		await expect(log.first()).toContainText('102.5');
-		await expect(log.last()).toContainText('Oct 22');
-		await expect(log.last()).toContainText('100');
+		await expect(log.nth(1)).toContainText('Oct 22');
+		await expect(log.nth(1)).toContainText('100');
 	});
 });
 
@@ -961,13 +965,14 @@ test.describe('importing', () => {
 			'true'
 		);
 		await expect(plan.getByRole('button', { pressed: true })).toContainText('60');
-		await expect(page.getByRole('button', { name: 'Add row' })).toBeInViewport();
+		const logSet = page.getByRole('button', { name: 'Log set' });
+		await expect(logSet).toBeInViewport();
 		await expect(page.getByRole('button', { name: 'weight_kg plus' })).toBeInViewport();
 		await expect(page.getByRole('button', { name: 'reps plus' })).toBeInViewport();
 		await expect(page.getByText('load_mode')).toHaveCount(0);
 		await expect(page.getByRole('textbox', { name: 'grip' })).toHaveCount(0);
 		await expect(lines.filter({ hasText: /^Logged/u })).toHaveCount(0);
-		await page.getByRole('button', { name: 'Add row' }).click();
+		await logSet.click();
 		await expect(page.getByText(`${rows.count + 1} rows`, { exact: true })).toBeVisible();
 		await expect(plan.getByRole('button', { name: /^Logged/u })).toHaveCount(1);
 	});
@@ -999,11 +1004,12 @@ test.describe('the audit’s core jobs, at or below their old count, two dearer 
 		expect(await taps()).toBe(1);
 
 		await page.goto(tablePath(table, entry));
-		await expect(page.getByRole('button', { name: 'Add row' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Add', exact: true })).toBeVisible();
 		taps = await countTaps(page);
-		await page.getByRole('button', { name: 'Add row' }).click();
+		await page.getByRole('button', { name: 'Kg plus' }).click();
+		await page.getByRole('button', { name: 'Add', exact: true }).click();
 		await expect(page.getByText('4 rows')).toBeVisible();
-		expect(await taps()).toBe(1);
+		expect(await taps()).toBe(2);
 	});
 
 	test('edit a cell: was 2 for text and 3 for a choice', async ({ page, context, account }) => {
@@ -1099,7 +1105,7 @@ test.describe('the audit’s core jobs, at or below their old count, two dearer 
 		const taps = await countTaps(page);
 
 		await switchView(page, 'Entry');
-		await expect(page.getByRole('button', { name: 'Add row' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Add', exact: true })).toBeVisible();
 		expect(await taps()).toBe(onPhone() ? 2 : 1);
 	});
 

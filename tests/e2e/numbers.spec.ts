@@ -168,7 +168,7 @@ for (const { locale, budget, edited, seen, words, entry } of LOCALES) {
 				});
 		});
 
-		test('entry opens on what the grid shows and stores what was typed', async ({
+		test('entry hints what the grid shows and stores what was typed', async ({
 			page,
 			context,
 			account
@@ -179,15 +179,16 @@ for (const { locale, budget, edited, seen, words, entry } of LOCALES) {
 
 			const year = page.getByRole('textbox', { name: 'Year' });
 			const money = page.getByRole('textbox', { name: 'Budget' });
-			await expect(year).toHaveValue('2024');
-			await expect(money).toHaveValue(budget);
-			const when = page.getByLabel('Seen', { exact: true });
-			if (onPhone()) await expect(when).toContainText(/\d/u);
-			else await expect(when).toHaveValue(/\d/u);
+			await expect(year).toHaveValue('');
+			await page.getByRole('combobox', { name: 'Title' }).fill('Dune');
+			await expect(year).toHaveAttribute('placeholder', '2024');
+			await expect(money).toHaveAttribute('placeholder', budget);
+			await expect(page.getByRole('button', { name: /^Seen\s?:/u })).toBeVisible();
 
-			await retypeLast(year, '3');
-			await retypeLast(money, '1');
-			await page.getByRole('button', { name: entry.addRow }).click();
+			await page.getByRole('combobox', { name: 'Title' }).fill('TEST film');
+			await year.fill('2023');
+			await money.fill(`${budget.slice(0, -1)}1`);
+			await page.getByRole('button', { name: entry.add, exact: true }).click();
 
 			await expect
 				.poll(async () =>

@@ -1,13 +1,16 @@
 <script lang="ts">
+	import { Popover } from 'bits-ui';
 	import { untrack } from 'svelte';
 
-	import { editText, readValue } from '#lib/client/format.ts';
+	import { editText, formatDate, formatValue, readValue } from '#lib/client/format.ts';
 	import type { FieldFormat, Value } from '#lib/core/model.ts';
+	import { todayIso } from '#lib/core/values.ts';
+	import { ui as words } from '#lib/i18n/ui.ts';
 	import CalendarPopover from '#lib/ui/CalendarPopover.svelte';
 	import Drawer from '#lib/ui/Drawer.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import { wide } from '#lib/ui/media.svelte.ts';
-	import { fieldFill, fieldFocusWithin, focus } from '#lib/ui/styles.ts';
+	import { chip, chipOff, fieldFill, fieldFocusWithin, focus } from '#lib/ui/styles.ts';
 
 	import DatePanel from './DatePanel.svelte';
 	import { dayPicked } from './dates.ts';
@@ -17,8 +20,22 @@
 		field,
 		label,
 		value = $bindable(),
-		id
-	}: { field: FieldFormat; label: string; value?: Value; id?: string } = $props();
+		id,
+		asChip = false
+	}: {
+		field: FieldFormat;
+		label: string;
+		value?: Value;
+		id?: string;
+		/** A button that says the day, for a date that is seldom changed. */
+		asChip?: boolean;
+	} = $props();
+
+	const said = $derived.by(() => {
+		if (typeof value !== 'string' || value === '') return label;
+		if (field.type === 'datetime') return formatValue(field, value);
+		return value.slice(0, 10) === todayIso() ? words.today : formatDate(value);
+	});
 
 	const shown = (current: Value | undefined): string =>
 		typeof current === 'string' ? editText(field, current) : '';
@@ -71,7 +88,38 @@
 	}
 </script>
 
-{#if wide.current}
+{#if asChip && wide.current}
+	<Popover.Root bind:open>
+		<Popover.Trigger {id} class="{chip} {chipOff}" aria-label="{label}: {said}">
+			{said}
+		</Popover.Trigger>
+		<Popover.Portal>
+			<Popover.Content
+				side="bottom"
+				align="start"
+				sideOffset={4}
+				collisionPadding={8}
+				aria-label={label}
+				class="z-50 w-72 rounded-panel bg-float p-2 shadow-float outline-none"
+			>
+				<DatePanel {field} {label} {value} onchoose={choose} />
+			</Popover.Content>
+		</Popover.Portal>
+	</Popover.Root>
+{:else if asChip}
+	<button
+		{id}
+		type="button"
+		class="{chip} {chipOff}"
+		aria-label="{label}: {said}"
+		onclick={() => (open = true)}
+	>
+		{said}
+	</button>
+	<Drawer bind:open title={label}>
+		<DatePanel {field} {label} {value} onchoose={choose} />
+	</Drawer>
+{:else if wide.current}
 	<span
 		bind:this={wrap}
 		class="flex h-control w-full min-w-0 items-center rounded-box text-ink transition-colors motion {fieldFill} {fieldFocusWithin}"

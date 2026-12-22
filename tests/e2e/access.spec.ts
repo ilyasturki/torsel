@@ -200,7 +200,7 @@ test('Entry on a synced table logs nothing, and its rows open read-only', async 
 
 	const row = page.getByRole('button', { name: /Alien/u });
 	await expect(row).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Add row' })).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Add', exact: true })).toHaveCount(0);
 	await expect(page.getByRole('textbox')).toHaveCount(0);
 
 	await row.click();

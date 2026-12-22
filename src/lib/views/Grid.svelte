@@ -2050,7 +2050,7 @@
 			{:else if row === null && field.type !== 'formula'}
 				<span class="truncate text-ink-3">{field.name}</span>
 			{:else}
-				<CellValue {field} {value} wrap={tall} />
+				<CellValue {field} {value} wrap={tall} stars />
 			{/if}
 		</div>
 		{#if isEditing && editing !== null}
@@ -2098,7 +2098,9 @@
 					<input
 						{@attach (node: HTMLInputElement) => {
 							node.focus();
-							node.setSelectionRange(node.value.length, node.value.length);
+							// A number is replaced more than edited; one opened by typing keeps what was typed.
+							if (numeric && !editing?.typed) node.select();
+							else node.setSelectionRange(node.value.length, node.value.length);
 						}}
 						class="h-full min-w-0 flex-1 bg-transparent px-3 outline-none {numeric
 							? 'text-right'

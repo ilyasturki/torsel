@@ -71,9 +71,9 @@ test('the last field scrolls clear of the button under it', async ({ page, conte
 	const { table, entry } = await seedSpending(context.request);
 
 	await page.goto(tablePath(table, entry));
-	const addRow = page.getByRole('button', { name: 'Add row' });
-	const day = page.getByLabel('Day', { exact: true });
-	expect(await clearOf(day, addRow), 'Entry: Day above Add row').toBe(true);
+	const add = page.getByRole('button', { name: 'Add', exact: true });
+	const day = page.getByRole('button', { name: /^Day:/u });
+	expect(await clearOf(day, add), 'Entry: Day above Add').toBe(true);
 
 	await page.goto(tablePath(table));
 	await newView(page, 'Chart');

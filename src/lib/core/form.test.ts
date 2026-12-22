@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+	counterField,
+	described,
+	lastLike,
+	measures,
+	nextCount,
+	stepOf,
+	suggest,
+	titleOf
+} from './form.ts';
+import type { FieldDef, Rec, Value } from './model.ts';
+
+const field = (id: string, type: string, extra: Partial<FieldDef> = {}): FieldDef =>
+	({ id, name: id, type, choices: [], ...extra }) as FieldDef;
+
+const row = (data: Record<string, Value>, id = JSON.stringify(data)): Rec => ({
+	id,
+	kind: 'row',
+	base: 'b_x',
+	parent: 't_x',
+	data,
+	clocks: {}
+});
+
+const holding = (...values: number[]): Rec[] => values.map((n) => row({ n }));
+
+describe('step of a number with none set', () => {
+	const number = field('n', 'number');
+
+	it('is a tenth on a weight written in decimals', () => {
+		expect(stepOf(number, holding(72.4, 72.1, 71.9, 72))).toBe(0.1);
+	});
+
+	it('is 2.5 on a bar loaded by plates', () => {
+		expect(stepOf(number, holding(40, 42.5, 45, 40, 47.5))).toBe(2.5);
+	});
+
+	it('is one on a count and ten on calories', () => {
+		expect(stepOf(number, holding(5, 6, 8, 12, 10))).toBe(1);
+		expect(stepOf(number, holding(350, 520, 610, 180))).toBe(10);
+	});
+
+	it('follows the field when the table holds nothing yet', () => {
+		expect(stepOf(number, [])).toBe(1);
+		expect(stepOf(field('n', 'number', { decimals: 1 }), [])).toBe(0.1);
+		expect(stepOf(field('n', 'number', { step: 0.25 }), holding(1))).toBe(0.25);
+	});
+});
+
+describe('a number that counts the rows of a day', () => {
+	const exercise = field('exercise', 'choice');
+	const set = field('set', 'number');
+	const reps = field('reps', 'number');
+	const day = (of: Rec): string => String(of.data.day);
+	const logged = [
+		['1', 'squat', 1, 5],
+		['1', 'squat', 2, 5],
+		['1', 'squat', 3, 4],
+		['1', 'press', 1, 8],
+		['1', 'press', 2, 8],
+		['2', 'squat', 1, 5],
+		['2', 'squat', 2, 6]
+	].map(([d, e, s, r]) => row({ day: d, exercise: e, set: s, reps: r }));
+
+	it('is found, and reps are not taken for it', () => {
+		expect(counterField([reps, set], [exercise], logged, day)).toBe(set);
+	});
+
+	it('gives the number after the highest', () => {
+		expect(nextCount(set, logged.slice(0, 3))).toBe(4);
+		expect(nextCount(set, [])).toBe(1);
+	});
+
+	it('is not guessed from a day with one row each', () => {
+		expect(counterField([set], [exercise], [logged[0], logged[3]], day)).toBeUndefined();
+	});
+});
+
+describe('a name typed again', () => {
+	const name = field('name', 'text');
+	const address = field('address', 'text');
+	const price = field('price', 'currency');
+	const rating = field('rating', 'rating');
+	const fields = [name, address, price, rating];
+	const newest = [
+		row({ name: 'Café Léon', address: '', price: 30, rating: 7 }),
+		row({ name: 'Cafe Leon', address: '3 rue Haute', price: 22, rating: 9 }),
+		row({ name: 'Chez Léa', address: '9 quai Bas' })
+	];
+
+	it('suggests past values by the start of a word, accents aside, once each', () => {
+		expect(suggest(newest, name, 'leo').map((found) => found.value)).toEqual(['Café Léon']);
+		expect(suggest(newest, name, 'ch').map((found) => found.value)).toEqual(['Chez Léa']);
+		expect(suggest(newest, name, 'c')).toEqual([]);
+	});
+
+	it('fills what describes it, never the price or the rating', () => {
+		expect(described(fields, newest, name, 'CAFE LEON')).toEqual({ address: '3 rue Haute' });
+	});
+
+	it('shows the last row of that name, and none before a name is typed', () => {
+		const all = (): boolean => true;
+		expect(lastLike(newest, all, [], { field: name, value: 'chez lea' })).toBe(newest[2]);
+		expect(lastLike(newest, all, [], { field: name, value: null })).toBeUndefined();
+	});
+});
+
+describe('what a table measures and how it names a row', () => {
+	const note = field('note', 'text');
+	const name = field('name', 'text');
+	const kg = field('kg', 'number');
+	const rpe = field('rpe', 'number');
+	const rows = [
+		row({ name: 'a', kg: 1, rpe: 8 }),
+		row({ name: 'b', kg: 2 }),
+		row({ name: 'c', kg: 3 })
+	];
+
+	it('leaves out what few rows fill', () => {
+		expect(measures([kg, rpe], rows)).toEqual([kg]);
+		expect(titleOf([note, name], rows)).toBe(name);
+		expect(titleOf([note, name], [])).toBe(note);
+	});
+});

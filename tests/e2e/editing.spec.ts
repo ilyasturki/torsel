@@ -320,11 +320,11 @@ test.describe('the today and now keys', () => {
 	});
 });
 
-type Words = { open: string; close: string; addRow: string };
+type Words = { open: string; close: string; add: string };
 
 const wordsOf = (locale: string): Words => {
 	const lang = locale === 'fr-FR' ? 'fr' : 'en';
-	return { open: grid[lang].openRow, close: common[lang].close, addRow: views[lang].addRow };
+	return { open: grid[lang].openRow, close: common[lang].close, add: views[lang].add };
 };
 
 const calendar = (page: Page): Locator => page.locator('[data-calendar]');
@@ -351,6 +351,14 @@ async function openDate(page: Page, scope: Locator, label: string): Promise<Loca
 	}
 	await expect(calendar(page)).toBeVisible();
 	return calendar(page);
+}
+
+/** The date chip of Entry's form opens the same editor on every screen. */
+async function openEntryDate(page: Page): Promise<Locator> {
+	await page.getByRole('button', { name: /^Date\s?:/u }).click();
+	const editor = page.getByRole('dialog', { name: 'Date' });
+	await expect(editor).toBeVisible();
+	return editor;
 }
 
 function seedWeighIns(
@@ -451,10 +459,11 @@ test.describe('the calendar', () => {
 		const { path, table, day } = await seedWeighIns(context.request);
 		await page.goto(path);
 
-		const picker = await openDate(page, page.locator('main'), 'Date');
+		await page.getByRole('textbox', { name: 'Kg' }).fill('80');
+		const picker = await openEntryDate(page);
 		await picker.getByRole('button', { name: 'Yesterday' }).click();
 		await expect(picker).toHaveCount(0);
-		await page.getByRole('button', { name: 'Add row' }).click();
+		await page.getByRole('button', { name: 'Add', exact: true }).click();
 		await expect.poll(async () => (await stored(page, table))?.[day]).toBe(await isoDay(page, -1));
 	});
 });
@@ -544,19 +553,12 @@ for (const { locale, word, shift } of [
 			const { path, table, day } = await seedWeighIns(context.request);
 			await page.goto(path);
 
-			if (onPhone()) {
-				const drawer = await openDate(page, page.locator('main'), 'Date');
-				await drawer.getByRole('textbox').fill(word);
-				await drawer.getByRole('textbox').press('Enter');
-				await expect(drawer).toHaveCount(0);
-			} else {
-				const date = page.getByLabel('Date', { exact: true });
-				await date.clear();
-				await expect(date).toHaveValue('');
-				await date.pressSequentially(word);
-				await expect(date).toHaveValue(word);
-			}
-			await page.getByRole('button', { name: words.addRow }).click();
+			await page.getByRole('textbox', { name: 'Kg' }).fill('80');
+			const picker = await openEntryDate(page);
+			await picker.getByRole('textbox').fill(word);
+			await picker.getByRole('textbox').press('Enter');
+			await expect(picker).toHaveCount(0);
+			await page.getByRole('button', { name: words.add, exact: true }).click();
 			await expect
 				.poll(async () => (await stored(page, table))?.[day])
 				.toBe(await isoDay(page, shift));

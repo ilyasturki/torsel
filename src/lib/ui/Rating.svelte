@@ -101,7 +101,9 @@
 		aria-valuemax={max}
 		aria-valuenow={value ?? undefined}
 		aria-valuetext={text}
-		class="inline-flex w-fit cursor-pointer items-center gap-1 rounded-box py-1 {focus}"
+		class="flex h-control w-full cursor-pointer items-center rounded-box {max > 5
+			? 'max-w-90'
+			: 'max-w-45'} {focus}"
 		{onkeydown}
 		onpointermove={(event) => {
 			if (event.pointerType === 'mouse') hover = under(event);
@@ -112,6 +114,8 @@
 			if (next !== null) set(next === value ? null : next);
 		}}
 	>
-		{#each stars as index (index)}{@render star(index)}{/each}
+		{#each stars as index (index)}
+			<span class="flex min-w-0 flex-1 justify-center">{@render star(index)}</span>
+		{/each}
 	</div>
 {/if}

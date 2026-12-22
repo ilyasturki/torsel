@@ -15,6 +15,7 @@ import { formulaProblem, formulaTables, formulaValues, materializeTable } from '
 import { Workspace } from '../core/workspace.ts';
 import { filteredRows } from '../views/grid.ts';
 import { formulaHits } from '../views/rules.ts';
+import { dropDrafts } from './drafts.ts';
 import type { Decision, LocalDb } from './local.ts';
 import {
 	decisionKey,
@@ -511,6 +512,7 @@ class TorselApp {
 	public async reset(drop: string[] = []): Promise<void> {
 		await this.load();
 		await erase(this.db as LocalDb, drop);
+		dropDrafts();
 		this.restart();
 	}
 
@@ -520,6 +522,7 @@ class TorselApp {
 		if (this.saveFailed || !(await handOver(this.db as LocalDb, owner))) {
 			return false;
 		}
+		dropDrafts();
 		this.restart();
 		return true;
 	}

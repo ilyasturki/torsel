@@ -121,7 +121,7 @@ test('the header list changes the table and the view strip changes the view', as
 	await expect(page.getByRole('heading', { name: 'Lifts' })).toBeVisible();
 
 	await switchView(page, 'Entry');
-	await expect(page.getByRole('button', { name: 'Add row' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Add', exact: true })).toBeVisible();
 	await switchView(page, 'Volume');
 	await expect(page).toHaveURL(new RegExp(`${tablePath('Lifts', 'Volume')}$`, 'u'));
 	await expect(page.getByRole('img', { name: /per Date/u })).toBeVisible();
@@ -488,7 +488,8 @@ test('undo takes back the last change, and the keyboard changes the view', async
 	await expect(
 		page.getByRole('banner').getByRole('button', { name: /^(Undo|Redo)$/u })
 	).toHaveCount(0);
-	await page.getByRole('button', { name: 'Add row' }).click();
+	await page.getByRole('button', { name: 'Kg plus' }).click();
+	await page.getByRole('button', { name: 'Add', exact: true }).click();
 	await expect(page.getByText('2 rows')).toBeVisible();
 	await page.getByRole('status').getByRole('button', { name: 'Undo' }).click();
 	await expect(page.getByText('1 row', { exact: true })).toBeVisible();
@@ -513,7 +514,8 @@ test('every shortcut shows on the control it stands for', async ({ page, context
 	await expect(tip).toHaveText('More');
 
 	await page.keyboard.press('Alt+2');
-	await page.getByRole('button', { name: 'Add row' }).click();
+	await page.getByRole('button', { name: 'Kg plus' }).click();
+	await page.getByRole('button', { name: 'Add', exact: true }).click();
 	await expect(page.getByText('2 rows')).toBeVisible();
 	await page.keyboard.press('Control+z');
 	await page.getByRole('status').getByRole('button', { name: 'Redo' }).hover();
@@ -571,21 +573,22 @@ test('entry steps a value and adds the row', async ({ page, context, account }) 
 	await expect(page.getByRole('textbox', { name: 'Reps' })).toHaveValue('9');
 	// The toast lasts 6s, which a loaded machine can spend before the assertions below run.
 	await page.clock.pauseAt(Date.now() + 1000);
-	await page.getByRole('button', { name: 'Add row' }).click();
+	const add = page.getByRole('button', { name: 'Add', exact: true });
+	await add.click();
 
 	await expect(page.getByText('2 rows')).toBeVisible();
 	await expect(page.getByRole('status')).toContainText('Row added');
-	const free = await page.getByRole('button', { name: 'Add row' }).evaluate((button) => {
+	const free = await add.evaluate((button) => {
 		const { left, top, width, height } = button.getBoundingClientRect();
 		return button.contains(document.elementFromPoint(left + width / 2, top + height / 2));
 	});
-	expect(free, 'the toast leaves Add row free for the next set').toBe(true);
+	expect(free, 'the toast leaves Add free for the next row').toBe(true);
 
 	await page.getByRole('status').getByRole('button', { name: 'Undo' }).click();
 	await expect(page.getByText('1 row', { exact: true })).toBeVisible();
 });
 
-test('entry fills in from the last row done, past rows planned and left blank', async ({
+test('entry hints the last row done for the picked key, past rows planned and left blank', async ({
 	page,
 	context,
 	account
@@ -638,25 +641,26 @@ test('entry fills in from the last row done, past rows planned and left blank', 
 	});
 	await page.goto(path);
 
-	const source = page.getByText(/^From /u);
-	const chips = page.getByRole('button', { pressed: true }).locator('..').getByRole('button');
-	await expect(chips.first(), 'what was done comes before what was only planned').toHaveText(
-		'Squat'
-	);
-	await expect(page.getByRole('button', { name: 'Squat', pressed: true })).toBeVisible();
-	await expect(source).toHaveText('From Oct 22');
-	await expect(page.getByRole('textbox', { name: 'Kg' })).toHaveValue('102.5');
-	await expect(page.getByRole('textbox', { name: 'Reps' })).toHaveValue('5');
+	const form = page.getByRole('group', { name: 'New row' });
+	const squat = form.getByRole('button', { name: 'Squat', exact: true });
+	const kg = page.getByRole('textbox', { name: 'Kg' });
+	const reps = page.getByRole('textbox', { name: 'Reps' });
+	await expect(
+		squat.locator('..').getByRole('button').first(),
+		'what was done comes before what was only planned'
+	).toHaveText('Squat');
+	await squat.click();
+	await expect(kg).toHaveValue('');
+	await expect(kg).toHaveAttribute('placeholder', '102.5');
+	await expect(reps).toHaveAttribute('placeholder', '5');
+	await expect(page.getByRole('button', { name: 'Oct 22: 102.5 × 5' })).toBeVisible();
 
-	await page.getByRole('textbox', { name: 'Reps' }).fill('6');
+	await reps.fill('6');
 	await page.getByRole('button', { name: 'Bench', exact: true }).click();
-	await expect(source).toHaveText('From Oct 21');
-	await expect(page.getByRole('textbox', { name: 'Kg' })).toHaveValue('70');
-	await expect(page.getByRole('textbox', { name: 'Reps' }), 'what was typed stays').toHaveValue(
-		'6'
-	);
+	await expect(kg).toHaveAttribute('placeholder', '70');
+	await expect(reps, 'what was typed stays').toHaveValue('6');
 
-	await source.getByRole('button').click();
+	await page.getByRole('button', { name: 'Oct 21: 70 × 8' }).click();
 	await expect(page.getByRole('dialog').getByLabel('Kg')).toHaveValue('70');
 });
 

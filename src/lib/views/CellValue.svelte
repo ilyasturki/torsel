@@ -16,12 +16,15 @@
 	let {
 		field,
 		value,
-		wrap = false
+		wrap = false,
+		stars = false
 	}: {
 		field: FieldDef;
 		value: Value | undefined;
 		/** Room for three lines: text wraps, and tags flow onto further lines. */
 		wrap?: boolean;
+		/** A scale past five takes too much room to be drawn: only where a click picks a star. */
+		stars?: boolean;
 	} = $props();
 
 	const line = $derived(wrap ? 'line-clamp-3 break-words' : 'truncate');
@@ -66,7 +69,7 @@
 	{/if}
 {:else if field.type === 'link'}
 	<span class={line}>{title}</span>
-{:else if field.type === 'rating' && typeof value === 'number'}
+{:else if field.type === 'rating' && typeof value === 'number' && (stars || ratingScale(field).max <= 5)}
 	<Rating {...ratingScale(field)} {value} size="sm" />
 {:else if isContact(field.type) && typeof value === 'string'}
 	<a

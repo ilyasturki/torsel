@@ -74,6 +74,8 @@
 			else if (chip.right > frame.right) strip.scrollLeft += chip.right - frame.right;
 		};
 		show(on);
+		// The web font widens the chips after the first layout.
+		void document.fonts.ready.then(() => show(node.ariaPressed === 'true'));
 		return { update: show };
 	}
 </script>
