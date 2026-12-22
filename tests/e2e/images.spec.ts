@@ -5,7 +5,13 @@ import { join } from 'node:path';
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
 
 import names from '../../src/lib/i18n/names.ts';
-import { createBase, createTable, createView, insertRows } from '../../src/lib/core/actions.ts';
+import {
+	createBase,
+	createTable,
+	createView,
+	defaultViews,
+	insertRows
+} from '../../src/lib/core/actions.ts';
 import type { ImageRef } from '../../src/lib/core/images.ts';
 import { Hlc } from '../../src/lib/core/clock.ts';
 import type { Change, Rec } from '../../src/lib/core/model.ts';
@@ -925,4 +931,49 @@ test('a photo the server refused can be discarded, and leaves with its deleted r
 	await expect(posterCell(page, 'Alien')).toBeVisible();
 	await expect(discard).toHaveCount(0);
 	await expect(told).toHaveCount(0);
+});
+
+test('the toast keeps off the name of a photo field', async ({ page, context, account }) => {
+	void account;
+	const grid = await seed(context.request, (ws, commit) => {
+		const base = createBase(ws, 'Food');
+		commit(base.changes);
+		const table = createTable(
+			ws,
+			base.id,
+			'Meals',
+			[
+				{ name: 'Name', type: 'text' },
+				{ name: 'Dish', type: 'image' },
+				{ name: 'Menu', type: 'image' }
+			],
+			() => defaultViews(names.en)
+		);
+		commit(table.changes);
+		commit(insertRows(ws, table.id, [{ [table.fieldIds[0]]: 'Bao' }]).changes);
+		return tablePath(table.id);
+	});
+	await page.goto(grid);
+	await page.getByRole('button', { name: 'Open row' }).click();
+	const sheet = page.getByRole('dialog');
+	await sheet
+		.getByRole('group', { name: 'Dish' })
+		.locator('input[type="file"]:not([capture])')
+		.setInputFiles({ name: 'dish.jpg', mimeType: 'image/jpeg', buffer: POSTER });
+	await expect(sheet.getByRole('img', { name: 'dish.jpg' })).toBeVisible();
+	const toast = page.getByRole('status').getByRole('button', { name: 'Undo' }).locator('..');
+	await expect(toast).toBeVisible();
+	await expect
+		.poll(async () => {
+			const bar = (await toast.boundingBox())!;
+			const covered: string[] = [];
+			for (const label of await sheet.locator('label[for]').all()) {
+				const box = (await label.boundingBox())!;
+				if (bar.y < box.y + box.height && bar.y + bar.height > box.y) {
+					covered.push((await label.textContent())!.trim());
+				}
+			}
+			return covered;
+		})
+		.toEqual([]);
 });
