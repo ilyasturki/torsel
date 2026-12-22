@@ -97,7 +97,7 @@
 					>
 						<span class="truncate">{option.label}</span>
 						{#if option.detail}
-							<span class="truncate text-sm text-ink-3">{option.detail}</span>
+							<span class="line-clamp-2 text-sm break-words text-ink-3">{option.detail}</span>
 						{/if}
 					</div>
 				{/each}
