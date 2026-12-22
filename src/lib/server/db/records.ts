@@ -18,7 +18,13 @@ import type {
 	SyncResponse
 } from '../../core/protocol.ts';
 import { MAX_GUEST_RECORD, MAX_RECORD, outgrown } from '../../core/protocol.ts';
-import { BY_GUEST, DELETED_BY, deletedBy, isSharedBase } from '../../core/shared.ts';
+import {
+	BY_GUEST,
+	DELETED_BY,
+	deletedBy,
+	isSharedBase,
+	openedToGuests
+} from '../../core/shared.ts';
 import { fitsCell, outgrows } from '../../core/shown.ts';
 import { MAX_CELL } from '../../core/values.ts';
 import { Workspace } from '../../core/workspace.ts';
@@ -312,6 +318,19 @@ function mergeShared(guest: Guest, pushed: Rec): Omit<Merged, 'rec'> & { rec: Re
 		refused,
 		created: existing === undefined && !isDeleted(rec)
 	};
+}
+
+/** Marks the table as one a guest could write in, for good: its owner's devices then calculate it with a stranger's limits. */
+export function openToGuests(tx: Executor, ownerId: string, tableId: string): void {
+	const writer = writerOf(tx, { user: ownerId, path: 'device' }, ownerId);
+	const table = writer.get(tableId);
+	if (table === undefined || openedToGuests(table)) return;
+	const clock = clockOf(ownerId).tick(latestClock(table));
+	store(writer, {
+		...table,
+		data: { ...table.data, [BY_GUEST]: true },
+		clocks: { ...table.clocks, [BY_GUEST]: clock }
+	});
 }
 
 /** The one way a record reaches an account: the writer's own, or the owner's for a table shared with them. */

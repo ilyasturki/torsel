@@ -87,7 +87,7 @@ describe('a formula of one’s own', () => {
 		expect(own(slow)).toBe(6_000_000);
 		expect(Date.now() - started).toBeGreaterThan(500);
 		expect(app.formulaPreview('t_mine', slow).get('r_mine')).toBe(6_000_000);
-	});
+	}, 30_000);
 
 	it('takes the patterns a shared table refuses', () => {
 		expect(own(cased)).toBe(1);
@@ -104,6 +104,56 @@ describe('a formula of one’s own', () => {
 		expect(own("json_extract({{f_iban}}, '$.a')", 'broken')).toBeNull();
 		expect(app.computed('t_mine').get('r_mine')?.f_plain).toBe('secret!');
 		expect([...app.formulaProblems('t_mine').keys()]).toEqual(['f_broken']);
+	});
+});
+
+describe('one’s own table a guest could write in', () => {
+	const planted = `${'a'.repeat(60)}!`;
+	const fragile = '^([a-z0-9]+\\.?)+@';
+	const quick = <T>(run: () => T): T => {
+		const started = Date.now();
+		const value = run();
+		expect(Date.now() - started).toBeLessThan(4_000);
+		return value;
+	};
+	const put = (id: string, kind: Kind, parent: string, set: Record<string, Value>): void => {
+		app.apply([{ id, kind, base: 'b_mine', parent, set }], '');
+	};
+
+	beforeAll(() => {
+		put('t_open', 'table', 'b_mine', { name: 'Open', _guest: true });
+		put('f_mail', 'field', 't_open', { name: 'Mail', type: 'text' });
+		put('f_pattern', 'field', 't_open', { name: 'Pattern', type: 'text' });
+		put('f_long', 'field', 't_open', formula('length({{f_mail}})', 'number'));
+		put('f_ismail', 'field', 't_open', formula(`REGEXMATCH({{f_mail}}, '${fragile}')`));
+		put('f_found', 'field', 't_open', formula('REGEXMATCH({{f_mail}}, {{f_pattern}})'));
+		put('r_open', 'row', 't_open', { f_mail: planted, f_pattern: fragile });
+		put('t_reads', 'table', 'b_mine', { name: 'Reads' });
+		put('f_to', 'field', 't_reads', { name: 'To', type: 'link', target: 't_open' });
+		put('r_reads', 'row', 't_reads', { f_to: 'r_open' });
+	});
+
+	it('answers whatever was planted in it, and says which columns take too long', () => {
+		const row = quick(() => app.computed('t_open').get('r_open'));
+		expect(row).toMatchObject({ f_long: 61, f_ismail: null, f_found: null });
+		expect(Object.fromEntries(app.formulaProblems('t_open'))).toEqual({
+			f_ismail: 'interrupted',
+			f_found: 'interrupted'
+		});
+	});
+
+	it('is as safe read from another table, by a formula there or one being typed', () => {
+		const through = `REGEXMATCH({{f_to}}.{{f_mail}}, '${fragile}')`;
+		expect(quick(() => app.formulaPreview('t_reads', through)).size).toBe(0);
+		expect(quick(() => app.checkFormula('t_reads', through))).toBe('interrupted');
+		put('f_through2', 'field', 't_reads', formula(through));
+		expect(quick(() => app.computed('t_reads').get('r_reads'))).toMatchObject({ f_through2: null });
+		expect(app.formulaProblems('t_reads').get('f_through2')).toBe('interrupted');
+	});
+
+	it('leaves the account’s other tables their functions', () => {
+		expect(app.formulaPreview('t_mine', cased).get('r_mine')).toBe(1);
+		expect(app.formulaPreview('t_open', cased).get('r_open') ?? null).toBeNull();
 	});
 });
 

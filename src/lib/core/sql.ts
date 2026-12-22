@@ -309,6 +309,17 @@ export function formulaTables(ws: Workspace, tableId: string): Set<string> {
 	return formulaColumns(ws, tableId).tables;
 }
 
+/** The tables one formula not yet on the table reads. */
+export function tablesRead(ws: Workspace, tableId: string, stored: string): Set<string> {
+	const compiler = new Compiler(ws, tableId);
+	try {
+		compiler.formula(tableId, stored);
+	} catch {
+		// Refused before it runs: it reads nothing.
+	}
+	return compiler.tables;
+}
+
 // How long a formula that ran past its time is left out before it is tried again.
 export const SLOW_FOR = 60_000;
 

@@ -6,7 +6,7 @@ import { tableDef } from '../../core/workspace.ts';
 import { normalizeEmail } from '../auth/accounts.ts';
 import type { Database } from '../db/client.ts';
 import { WRITER } from '../db/client.ts';
-import { loadWorkspace } from '../db/records.ts';
+import { loadWorkspace, openToGuests } from '../db/records.ts';
 import type { User } from '../db/schema.ts';
 import { shares, users } from '../db/schema.ts';
 import type { Executor } from '../db/seq.ts';
@@ -111,6 +111,7 @@ export function share(
 			.values({ ownerId: owner.id, tableId: table, email, ...values })
 			.onConflictDoUpdate({ target: [shares.ownerId, shares.tableId, shares.email], set: values })
 			.run();
+		if (answer.guestId !== null && role === 'editor') openToGuests(tx, owner.id, table);
 		return { status: 'added' };
 	}, WRITER);
 	if (shared.status === 'added') removed.delete(keyOf(owner.id, table, email));
@@ -126,14 +127,18 @@ export function giveRole(
 	role: Role
 ): boolean {
 	const email = normalizeEmail(given);
-	return (
-		db
+	return db.transaction((tx) => {
+		const held = tx
 			.update(shares)
 			.set({ role })
 			.where(rowOf(ownerId, table, email))
-			.returning({ email: shares.email })
-			.get() !== undefined
-	);
+			.returning({ guestId: shares.guestId })
+			.get();
+		if (role === 'editor' && held !== undefined && held.guestId !== null) {
+			openToGuests(tx, ownerId, table);
+		}
+		return held !== undefined;
+	}, WRITER);
 }
 
 export function unshare(db: Database, ownerId: string, table: string, given: string): void {

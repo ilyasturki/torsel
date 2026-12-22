@@ -29,8 +29,11 @@ export function plainName(name: string): string {
 /** Who deleted a row that isn't theirs, under the clock of that deletion. */
 export const DELETED_BY = '_by';
 
-/** Set on a row of the owner's table that a guest added or wrote in. */
+/** Set on a row of the owner's table that a guest added or wrote in, and on the table once a guest could: it stays, as what they wrote does. */
 export const BY_GUEST = '_guest';
+
+export const openedToGuests = (table: Rec | undefined): boolean =>
+	table?.kind === 'table' && table.data[BY_GUEST] === true;
 
 const TABLE = /^t_([0-9a-z]{1,32})$/u;
 const SHARED = /^s_([0-9a-z]{1,32})_[0-9a-f]{12}$/u;

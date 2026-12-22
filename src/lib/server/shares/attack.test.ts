@@ -20,7 +20,8 @@ import { Hlc } from '../../core/clock.ts';
 import { newRows } from '../../core/autofill.ts';
 import type { FieldDef, FillSpec, Rec, Value } from '../../core/model.ts';
 import { CREATED } from '../../core/model.ts';
-import { BY_GUEST, deletedBy } from '../../core/shared.ts';
+import { duplicateTable } from '../../core/duplicate.ts';
+import { BY_GUEST, deletedBy, openedToGuests } from '../../core/shared.ts';
 import { issueToken } from '../auth/accounts.ts';
 import { resetRateLimits } from '../auth/rate-limit.ts';
 import type { Database } from '../db/client.ts';
@@ -510,6 +511,47 @@ describe('the owner’s allowance', () => {
 		expect(fresh).not.toContain('By key');
 		await guest.sync();
 		expect(JSON.stringify([...guest.ws.records.values()])).not.toContain(BY_GUEST);
+	});
+});
+
+describe('the mark of a table a guest could write in', () => {
+	const marked = async (): Promise<boolean> => {
+		await owner.sync();
+		return openedToGuests(owner.ws.get(table));
+	};
+	const give = (role: string): Promise<Answer> =>
+		call(owner.token, 'PATCH', `/api/shares/${table}`, { email: guest.email, role });
+
+	it('reaches the owner once an editor says yes, and outlives them', async () => {
+		await propose('editor');
+		expect(await marked()).toBe(false);
+		await guest.answer(sharedBase);
+		expect(await marked()).toBe(true);
+
+		await give('viewer');
+		await call(owner.token, 'DELETE', `/api/shares/${table}`, { email: guest.email });
+		expect(await marked()).toBe(true);
+		const copy = duplicateTable(owner.ws, table, 'Copy');
+		owner.act(copy.changes);
+		await owner.sync();
+		expect(openedToGuests(storedRec(owner, copy.id))).toBe(true);
+	});
+
+	it('is not put for a viewer until they may edit', async () => {
+		await invite('viewer');
+		expect(await marked()).toBe(false);
+		await give('editor');
+		expect(await marked()).toBe(true);
+		await guest.sync();
+		expect(JSON.stringify([...guest.ws.records.values()])).not.toContain(BY_GUEST);
+	});
+
+	it('comes with a removal undone as an editor', async () => {
+		await invite('viewer');
+		await call(owner.token, 'DELETE', `/api/shares/${table}`, { email: guest.email });
+		const undo = { email: guest.email, role: 'editor', notify: false };
+		await call(owner.token, 'PUT', `/api/shares/${table}`, undo);
+		expect(await marked()).toBe(true);
 	});
 });
 

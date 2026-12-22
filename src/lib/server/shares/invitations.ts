@@ -5,6 +5,7 @@ import { plainName, sharedTableId } from '../../core/shared.ts';
 import { tableDef } from '../../core/workspace.ts';
 import type { Database } from '../db/client.ts';
 import { WRITER } from '../db/client.ts';
+import { openToGuests } from '../db/records.ts';
 import type { User } from '../db/schema.ts';
 import { shares, users } from '../db/schema.ts';
 import type { Executor } from '../db/seq.ts';
@@ -173,6 +174,7 @@ export function answer(
 				and(eq(shares.ownerId, ownerId), eq(shares.tableId, table), eq(shares.email, share.email))
 			)
 			.run();
+		if (given === 'accept' && share.role === 'editor') openToGuests(tx, ownerId, table);
 		return { status: 'done' };
 	}, WRITER);
 }

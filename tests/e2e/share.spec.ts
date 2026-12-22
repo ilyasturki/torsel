@@ -7,6 +7,7 @@ import {
 	addField,
 	createBase,
 	createTable,
+	createView,
 	defaultViews,
 	insertRows
 } from '../../src/lib/core/actions.ts';
@@ -747,6 +748,158 @@ test('a stranger’s formulas run out of time, and the guest’s app goes on', a
 	await dialog(reader, 'Leave “Sets”?').getByRole('button', { name: 'Leave table' }).click();
 	await expect(reader).toHaveURL(/\/app$/u);
 	await expect(reader.getByRole('list', { name: `Shared by ${account.email}` })).toHaveCount(0);
+	await guest.context.close();
+});
+
+test('a text an editor made slow stops its column, never its owner’s app', async ({
+	page,
+	context,
+	browser,
+	account,
+	pageErrors
+}) => {
+	test.slow();
+	const fragile = '^([a-z0-9]+\\.?)+@';
+	const planted = `${'a'.repeat(120)}!`;
+	const today = new Date().toISOString().slice(0, 10);
+	const { sets, mails } = await seed(context.request, (ws, commit) => {
+		const base = createBase(ws, 'Gym');
+		commit(base.changes);
+		const table = createTable(
+			ws,
+			base.id,
+			'Sets',
+			[
+				{ name: 'Note', type: 'text' },
+				{ name: 'Search', type: 'text' },
+				{ name: 'Day', type: 'date' }
+			],
+			() => defaultViews(names.en)
+		);
+		commit(table.changes);
+		const [note, search, day] = table.fieldIds;
+		const fragileOn = `REGEXMATCH({{${note}}}, '${fragile}')`;
+		const add = (name: string, expr: string, result: 'number' | null = 'number'): string => {
+			const field = addField(ws, table.id, { name, type: 'formula', expr, result });
+			commit(field.changes);
+			return field.id;
+		};
+		add('Length', `length({{${note}}})`);
+		const mail = add('Is mail', fragileOn);
+		add('Found', `REGEXMATCH({{${note}}}, {{${search}}})`);
+		add('Cased', `IF(REGEXMATCH({{${day}}}, '(?i:2)'), 'unprotected', '')`, null);
+		const config = { x: day, y: mail, agg: 'sum' as const, bucket: 'day' as const };
+		const chart = createView(ws, table.id, { name: 'Mails', type: 'chart', config });
+		commit(chart.changes);
+		commit(
+			insertRows(ws, table.id, [{ [note]: 'jo@e2e.test', [search]: 'jo', [day]: today }]).changes
+		);
+
+		const other = createTable(ws, base.id, 'Weights', [{ name: 'Kg', type: 'number' }], () =>
+			defaultViews(names.en)
+		);
+		commit(other.changes);
+		const [kg] = other.fieldIds;
+		commit(
+			addField(ws, other.id, {
+				name: 'Double',
+				type: 'formula',
+				expr: `{{${kg}}} * 2`,
+				result: 'number'
+			}).changes
+		);
+		commit(insertRows(ws, other.id, [{ [kg]: 70 }]).changes);
+		return { sets: table.id, mails: chart.id };
+	});
+	await page.goto(tablePath(sets));
+	await expect(cell(page, 'unprotected')).toBeVisible();
+	const guest = await join(browser, pageErrors);
+	await invite(page, guest.account.email, 'Can edit rows');
+	await accept(guest.page);
+	await guest.page.goto(tablePath(sets));
+	await editCell(guest.page, 'jo@e2e.test', planted);
+	const sent = synced(guest.page);
+	await editCell(guest.page, 'jo', fragile);
+	await sent;
+
+	const watched = async (owner: Page): Promise<void> => {
+		await owner.addInitScript(() => {
+			const seen = window as unknown as { gap: number; flashed: boolean };
+			let last = performance.now();
+			seen.gap = 0;
+			seen.flashed = false;
+			setInterval(() => {
+				seen.gap = Math.max(seen.gap, performance.now() - last);
+				last = performance.now();
+			}, 20);
+			new MutationObserver(() => {
+				seen.flashed ||= document.body?.innerText.includes('unprotected') ?? false;
+			}).observe(document, { childList: true, subtree: true, characterData: true });
+		});
+	};
+	const holds = async (owner: Page, when: string): Promise<void> => {
+		const { gap, flashed } = await owner.evaluate(() => {
+			const seen = window as unknown as { gap: number; flashed: boolean };
+			return { gap: seen.gap, flashed: seen.flashed };
+		});
+		expect(gap, `${when}: the longest the page held still`).toBeLessThan(6_000);
+		expect(flashed, `${when}: a value of the other engine showed`).toBe(false);
+	};
+	const answers = async (owner: Page, when: string): Promise<void> => {
+		await owner.goto(tablePath(sets));
+		await expect(cell(owner, planted), when).toBeVisible();
+		await expect(cell(owner, String(planted.length)), when).toBeVisible();
+		const problems = owner.getByRole('alert');
+		for (const name of ['Is mail', 'Found']) {
+			await expect(problems, when).toContainText(
+				`${name} can't be calculated: the formula takes too long`
+			);
+		}
+		await holds(owner, when);
+
+		await owner.goto('/app');
+		await expect(owner.getByRole('link', { name: 'Sets' }), when).toBeVisible();
+		await holds(owner, `${when}, home`);
+		await owner.getByRole('link', { name: 'Weights' }).click();
+		await expect(cell(owner, '140'), when).toBeVisible();
+		await expect(owner.getByRole('alert'), when).toHaveCount(0);
+
+		await owner.goto(tablePath(sets, mails));
+		await expect(
+			owner.getByRole('banner').getByRole('button', { name: 'More' }),
+			when
+		).toBeVisible();
+		await holds(owner, `${when}, chart`);
+	};
+
+	await watched(page);
+	await sync(page);
+	await answers(page, 'after a reload');
+
+	await page.route('**/api/**', (route) => route.abort('internetdisconnected'));
+	await answers(page, 'offline');
+	await page.unroute('**/api/**');
+
+	const removed = await context.request.delete(`/api/shares/${sets}`, {
+		data: { email: guest.account.email }
+	});
+	expect(removed.ok(), 'removing the editor').toBe(true);
+	await answers(page, 'the editor removed');
+
+	const { baseURL, viewport, hasTouch, isMobile } = test.info().project.use;
+	const again = await browser.newContext({
+		baseURL,
+		viewport,
+		hasTouch,
+		isMobile,
+		locale: 'en-US'
+	});
+	await signIn(again, account);
+	const fresh = await again.newPage();
+	watchErrors(fresh, pageErrors);
+	await watched(fresh);
+	await answers(fresh, 'a fresh sign-in');
+	await again.close();
 	await guest.context.close();
 });
 

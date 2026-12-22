@@ -15,13 +15,21 @@ import type { Published } from '../core/published.ts';
 import { openPublished as publishedChanges } from '../core/published.ts';
 import { lacking, nodeOf, redated, settled, takeShared } from '../core/replica.ts';
 import type { Invitation, Role } from '../core/shared.ts';
-import { isSharedBase, ownClock, plainName, roleOf, sharedTableId } from '../core/shared.ts';
+import {
+	isSharedBase,
+	openedToGuests,
+	ownClock,
+	plainName,
+	roleOf,
+	sharedTableId
+} from '../core/shared.ts';
 import type { FormulaProblems, SqlRow, SqlValue } from '../core/sql.ts';
 import {
 	SLOW_FOR,
 	errorText,
 	formulaProblem,
 	formulaTables,
+	tablesRead,
 	formulaValues,
 	materializeTable,
 	withoutFormulas
@@ -108,12 +116,13 @@ function randomNode(): string {
 	return [...bytes].map((byte) => (byte % 36).toString(36)).join('');
 }
 
-// A formula written by someone else runs on this page's own thread: past these it shows as an error.
+// A formula or a text written by someone else runs on this page's own thread: past these it shows as an error.
 const TRIAL = { each: 500, total: 1_500, length: 200_000 };
 const LIMITS = { ms: 2_000, length: 1_000_000 };
 // One's own is tried over its rows only once the table failed, to find which formula did it.
 const UNHURRIED = { each: Infinity, total: Infinity, length: 1_000_000_000 };
 const OWN = '';
+const GUESTS = 'guests';
 
 function computedRows(
 	engine: MemoryEngine,
@@ -149,7 +158,7 @@ class TorselApp {
 	private hlc = new Hlc('local');
 	private time: Time = { device: randomNode(), offset: 0, since: '' };
 	private newEngine: ((strange?: EngineLimits) => MemoryEngine) | undefined;
-	// One per shared table, under its base, and one for the account's own: a stranger's formula can name any table beside it.
+	// One per shared table, under its base: a stranger's formula can name any table beside it. The account's own have one, and another for those a guest could write in.
 	private readonly engines = new Map<string, MemoryEngine>();
 	private loading: Promise<void> | undefined;
 	private channel: BroadcastChannel | undefined;
@@ -897,28 +906,30 @@ class TorselApp {
 		window.location.reload();
 	}
 
-	private engineOf(ws: Workspace, tableId: string): MemoryEngine {
+	/** The engine for formulas on this table that read `tables` besides. */
+	private engineOf(ws: Workspace, tableId: string, tables: Iterable<string>): MemoryEngine {
 		const base = ws.get(tableId)?.base;
-		const shared = isSharedBase(base);
-		const key = shared ? base : OWN;
+		const guests = [tableId, ...tables].some((id) => openedToGuests(ws.get(id)));
+		const key = isSharedBase(base) ? base : guests ? GUESTS : OWN;
 		let engine = this.engines.get(key);
 		if (engine === undefined) {
-			engine = (this.newEngine as NonNullable<typeof this.newEngine>)(shared ? LIMITS : undefined);
+			engine = (this.newEngine as NonNullable<typeof this.newEngine>)(
+				key === OWN ? undefined : LIMITS
+			);
 			this.engines.set(key, engine);
 		}
 		return engine;
 	}
 
 	private built_(tableId: string): MemoryEngine {
-		const engine = this.engineOf(this.ws, tableId);
-		const revision = Math.max(
-			...[tableId, ...formulaTables(this.ws, tableId)].map((id) => this.ws.revision(id))
-		);
+		const tables = formulaTables(this.ws, tableId);
+		const engine = this.engineOf(this.ws, tableId, tables);
+		const revision = Math.max(...[tableId, ...tables].map((id) => this.ws.revision(id)));
 		const built = this.built.get(tableId);
 		if (built?.engine !== engine || built.revision !== revision) {
 			this.built.set(tableId, { engine, revision });
 			try {
-				this.problems.set(tableId, this.materialized(this.ws, tableId));
+				this.problems.set(tableId, this.materialized(engine, this.ws, tableId));
 			} catch (error) {
 				this.problems.set(tableId, this.everyFormula(tableId, error));
 			}
@@ -926,12 +937,24 @@ class TorselApp {
 		return engine;
 	}
 
+	/** The engine a formula not yet on the table runs in: it may read a table none of the others does. */
+	private engineFor(tableId: string, stored: string): MemoryEngine {
+		const engine = this.built_(tableId);
+		return this.isOwn(engine)
+			? this.engineOf(this.ws, tableId, tablesRead(this.ws, tableId, stored))
+			: engine;
+	}
+
 	private isOwn(engine: MemoryEngine): boolean {
 		return this.engines.get(OWN) === engine;
 	}
 
-	private materialized(ws: Workspace, tableId: string, failed = false): FormulaProblems {
-		const engine = this.engineOf(ws, tableId);
+	private materialized(
+		engine: MemoryEngine,
+		ws: Workspace,
+		tableId: string,
+		failed = false
+	): FormulaProblems {
 		const limits = this.isOwn(engine) ? (failed ? UNHURRIED : undefined) : TRIAL;
 		return materializeTable(engine, ws, tableId, limits && { ...limits, slow: this.slow });
 	}
@@ -953,7 +976,7 @@ class TorselApp {
 			if (built !== undefined && !built.tried && this.isOwn(engine)) {
 				built.tried = true;
 				try {
-					this.problems.set(tableId, this.materialized(this.ws, tableId, true));
+					this.problems.set(tableId, this.materialized(engine, this.ws, tableId, true));
 					queueMicrotask(() => this.bump(false));
 					return this.read(tableId, none, run);
 				} catch {
@@ -1010,11 +1033,11 @@ class TorselApp {
 			return new Map();
 		}
 
-		const engine = this.engineOf(ws, tableId);
+		const engine = this.engineOf(ws, tableId, formulaTables(ws, tableId));
 		this.built.clear();
 		for (const failed of [false, true]) {
 			try {
-				this.materialized(ws, tableId, failed);
+				this.materialized(engine, ws, tableId, failed);
 				return computedRows(engine, tableId, formulas);
 			} catch {
 				continue;
@@ -1083,13 +1106,15 @@ class TorselApp {
 	}
 
 	public checkFormula(tableId: string, stored: string): string | null {
-		return this.ready ? formulaProblem(this.built_(tableId), this.ws, tableId, stored) : null;
+		return this.ready
+			? formulaProblem(this.engineFor(tableId, stored), this.ws, tableId, stored)
+			: null;
 	}
 
 	public formulaPreview(tableId: string, stored: string): Map<string, SqlValue> {
 		const key = `${tableId} ${stored}`;
 		if (!this.ready || (this.slow.get(key) ?? 0) > Date.now()) return new Map();
-		const engine = this.built_(tableId);
+		const engine = this.engineFor(tableId, stored);
 		const values = (): Map<string, SqlValue> => formulaValues(engine, this.ws, tableId, stored);
 		if (this.isOwn(engine)) return values();
 		try {
