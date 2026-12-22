@@ -69,7 +69,7 @@
 			</span>
 		{/if}
 		<input
-			class="w-full min-w-0 bg-transparent text-center text-[length:inherit] leading-none tighter text-ink outline-none placeholder:font-normal placeholder:text-ink-3 max-sm:text-[length:max(16px,1em)] pointer-coarse:text-[length:max(16px,1em)] {size ===
+			class="w-full min-w-0 self-stretch bg-transparent text-center text-[length:inherit] leading-none tighter text-ink outline-none placeholder:font-normal placeholder:text-ink-3 max-sm:text-[length:max(16px,1em)] pointer-coarse:text-[length:max(16px,1em)] {size ===
 			'xs'
 				? ''
 				: caption && !bare
