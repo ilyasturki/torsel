@@ -135,7 +135,7 @@ bun run dev
 
 The checks: `bun run format`, `bun run lint`, `bun run check`, `bun run test`.
 
-On every push to `main` and pull request, CI runs those checks and the app build, the browser suite in 8 parallel shards, and builds the Nix package. `release` is the newest commit of `main` that passed all of it, the one to deploy.
+On every push to `main` and pull request, CI runs those checks and the app build, the browser suite in 8 parallel shards, and the Nix package with the service booted in a NixOS VM. `release` is the newest commit of `main` that passed all of it, the one to deploy.
 
 `bun.lock` stays at `lockfileVersion` 1, the format the bun in nixpkgs reads. After a dependency change, `bun run nix:deps-hash` refreshes the hash the Nix build checks.
 

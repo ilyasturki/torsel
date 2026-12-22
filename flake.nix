@@ -20,6 +20,8 @@
       };
 
       checks.x86_64-linux = {
+        sandbox = pkgs.testers.runNixOSTest (import ./nix/sandbox-test.nix { inherit self; });
+
         # Nothing else evaluates the module: a typo in it would first show on the host.
         module =
           let
