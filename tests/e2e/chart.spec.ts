@@ -230,6 +230,8 @@ test('a chart adds meals up by day, leaves room for missing days and counts down
 	// It is saved, and the period switch is not.
 	await page.getByRole('group', { name: 'Period' }).getByRole('button', { name: '1M' }).click();
 	await expect(chart.locator('rect')).toHaveCount(3);
+	// The goal editor's Back guard leaves history after it closes, and would abort a reload.
+	await expect.poll(() => page.evaluate(() => history.state?.['torsel.layer'])).toBeUndefined();
 	await page.reload();
 	await expect(chart.locator('rect')).toHaveCount(4);
 	await expect(page.getByTestId('chart-gap')).toHaveText('2200 left');
@@ -266,6 +268,7 @@ test('a tapped point shows its value and opens the rows behind it', async ({
 test('a chart number opens selected, so typing replaces it', async ({ page, context, account }) => {
 	void account;
 	await page.goto(await seedMeals(context.request));
+	await chartSettings(page);
 	await page
 		.getByRole('group', { name: 'Chart kind' })
 		.getByRole('button', { name: 'Line' })
