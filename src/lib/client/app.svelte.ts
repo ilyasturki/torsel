@@ -12,6 +12,9 @@ import type { Published } from '../core/published.ts';
 import { openPublished as publishedChanges } from '../core/published.ts';
 import type { FormulaProblems, SqlRow, SqlValue } from '../core/sql.ts';
 import { formulaProblem, formulaTables, formulaValues, materializeTable } from '../core/sql.ts';
+import { DELETED } from '../core/model.ts';
+import { untouched } from '../core/untouched.ts';
+import type { Step } from '../core/untouched.ts';
 import { Workspace } from '../core/workspace.ts';
 import { filteredRows } from '../views/grid.ts';
 import { formulaHits } from '../views/rules.ts';
@@ -34,13 +37,16 @@ export type Group = {
 	id: number;
 	label: string;
 	by: 'user' | 'ai';
-	inverse: Change[];
+	inverse: Step[];
 	// The assistant's action this step applied: its thread hears each undo and redo, open or not.
 	action?: string;
 	thread?: string;
 };
 
 type Stacks = { undo: Group[]; redo: Group[] };
+
+/** How much of a step was put back, the rest having changed since. */
+export type Stepped = Group & { done: 'all' | 'some' | 'none' };
 
 /** Tells the other tabs a transaction committed; each re-reads the store, so the store's commit order settles a race. */
 type Written = { ids: string[]; decided: Decision[] } | 'restart';
@@ -224,21 +230,30 @@ class TorselApp {
 	}
 
 	/** Stamps in order what the access check lets through; what takes it back, in the order to stamp it. */
-	private stamp(changes: Change[]): Change[] {
-		const inverse: Change[] = [];
+	private stamp(changes: Step[]): { inverse: Step[]; left: boolean } {
+		const inverse: Step[] = [];
+		let left = false;
 
 		for (const change of changes) {
 			const kept = allowed(this.lookup, this.actor, change);
 			if (kept === null) {
 				continue;
 			}
-			const stamped = this.ws.stamp(kept, this.hlc.tick());
-			inverse.unshift(stamped.inverse);
+			const set = untouched(this.ws.records.get(kept.id), { ...kept, wrote: change.wrote });
+			const count = Object.keys(set).length;
+			if (count < Object.keys(kept.set).length) {
+				left = true;
+				if (count === 0) continue;
+			}
+			const stamped = this.ws.stamp({ ...kept, set }, this.hlc.tick());
+			// A record brought back is taken away again only if nothing of it has changed since.
+			const wrote = set[DELETED] === null ? stamped.rec.data : set;
+			inverse.unshift({ ...stamped.inverse, wrote: { ...wrote } });
 			this.unsaved.add(stamped.rec.id);
 			this.dirty.add(stamped.rec.id);
 		}
 
-		return inverse;
+		return { inverse, left };
 	}
 
 	/** Starts its transaction in the caller's task and never rejects: what fails goes back to wait for the next write. */
@@ -369,7 +384,7 @@ class TorselApp {
 		by: Group['by'] = 'user',
 		action?: { thread: string; id: string }
 	): Group | null {
-		const inverse = this.stamp(changes);
+		const { inverse } = this.stamp(changes);
 		if (inverse.length === 0) {
 			return null;
 		}
@@ -390,44 +405,44 @@ class TorselApp {
 	}
 
 	/** The step, undefined when there is none, null when the write gate took back all of it: the step goes. */
-	public undo(id?: number): Group | null | undefined {
+	public undo(id?: number): Stepped | null | undefined {
 		const group =
 			id === undefined ? this.history.at(-1) : this.history.find((item) => item.id === id);
 		if (group === undefined) {
 			return undefined;
 		}
 
-		const inverse = this.stamp(group.inverse);
+		const { inverse, left } = this.stamp(group.inverse);
 		this.history = this.history.filter((item) => item.id !== group.id);
 		if (inverse.length === 0 && group.inverse.length > 0) {
 			this.moved();
-			return null;
+			return left ? { ...group, done: 'none' } : null;
 		}
 		this.undone = [...this.undone, { ...group, inverse }];
 		this.moved(decisionOf(group, 'undone'));
 		this.onUndo?.(group);
 
-		return group;
+		return { ...group, done: left ? 'some' : 'all' };
 	}
 
-	public redo(id?: number): Group | null | undefined {
+	public redo(id?: number): Stepped | null | undefined {
 		const group =
 			id === undefined ? this.undone.at(-1) : this.undone.find((item) => item.id === id);
 		if (group === undefined) {
 			return undefined;
 		}
 
-		const inverse = this.stamp(group.inverse);
+		const { inverse, left } = this.stamp(group.inverse);
 		this.undone = this.undone.filter((item) => item.id !== group.id);
 		if (inverse.length === 0 && group.inverse.length > 0) {
 			this.moved();
-			return null;
+			return left ? { ...group, done: 'none' } : null;
 		}
 		this.history = [...this.history, { ...group, inverse }];
 		this.moved(decisionOf(group, 'applied'));
 		this.onRedo?.(group);
 
-		return group;
+		return { ...group, done: left ? 'some' : 'all' };
 	}
 
 	/** A decision that changes no record: with one, `apply`, `undo` and `redo` write it in the change's transaction. */

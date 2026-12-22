@@ -8,8 +8,14 @@ import {
 	createView,
 	insertRows
 } from '../../src/lib/core/actions.ts';
+import { Hlc } from '../../src/lib/core/clock.ts';
+import type { Rec } from '../../src/lib/core/model.ts';
 import {
+	askAddsDeadlift,
+	askPanel,
+	cell,
 	columnMenu,
+	editCell,
 	expect,
 	expectListed,
 	expectView,
@@ -18,6 +24,7 @@ import {
 	newView,
 	openAsk,
 	redo,
+	RETRY_RESET,
 	script,
 	seed,
 	switchView,
@@ -291,7 +298,7 @@ test('what the assistant applied undoes after a reload, and the model hears', as
 
 	await ask.click();
 	await page.getByPlaceholder('Ask about your tables').fill(`${key} log a deadlift`);
-	await page.getByRole('button', { name: 'Send' }).click();
+	await page.getByRole('button', { name: 'Send', exact: true }).click();
 	await expect(thread.getByText('Logged.')).toBeVisible();
 	await close.click();
 	await expect(page.getByText('2 rows')).toBeVisible();
@@ -306,7 +313,7 @@ test('what the assistant applied undoes after a reload, and the model hears', as
 	await expect(thread.locator('[data-status="undone"]')).toBeVisible();
 
 	await page.getByPlaceholder('Ask about your tables').fill(`${key} what is left`);
-	await page.getByRole('button', { name: 'Send' }).click();
+	await page.getByRole('button', { name: 'Send', exact: true }).click();
 	await expect(thread.getByText('Understood.')).toBeVisible();
 	const seen = await context.request.get(`${process.env.TORSEL_TEST_FAKE}/__seen?key=${key}`);
 	expect(JSON.stringify((await seen.json()).requests.at(-1).messages)).toContain(
@@ -335,4 +342,82 @@ test('the history survives a reload', async ({ page }) => {
 	await expect(page.getByRole('gridcell', { name: 'Squat' })).toBeVisible();
 	await redo(page);
 	await expect(page.getByRole('gridcell', { name: 'Bench' })).toBeVisible();
+});
+
+/** Another device writes `to` over the cell holding `from`. */
+async function writtenElsewhere(request: APIRequestContext, from: string | number, to: string) {
+	let found: { rec: Rec; key: string } | undefined;
+	await expect
+		.poll(async () => {
+			const response = await request.post('/api/sync', {
+				...RETRY_RESET,
+				data: { watermark: 0, push: [] }
+			});
+			for (const rec of ((await response.json()) as { records: Rec[] }).records) {
+				const key = Object.keys(rec.data).find((name) => rec.data[name] === from);
+				if (rec.kind === 'row' && key !== undefined) found = { rec, key };
+			}
+			return found !== undefined;
+		})
+		.toBe(true);
+	const { rec, key } = found as { rec: Rec; key: string };
+	const push = [{ ...rec, data: { [key]: to }, clocks: { [key]: new Hlc('other').tick() } }];
+	await request.post('/api/sync', { ...RETRY_RESET, data: { watermark: 0, push } });
+}
+
+test('undo leaves alone a cell another device has changed since', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	await editCell(page, 'Squat', 'Bench');
+	await writtenElsewhere(context.request, 'Bench', 'Deadlift');
+	await page.reload();
+	await expect(cell(page, 'Deadlift')).toBeVisible();
+
+	await undo(page);
+	await expect(page.getByText('Changed since, so left as is')).toBeVisible();
+	await expect(cell(page, 'Deadlift')).toBeVisible();
+});
+
+test('undo puts back the cells still carrying what the step wrote, and says so', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	await page.getByRole('button', { name: 'Open row' }).click();
+	await page.getByRole('dialog').getByLabel('Exercise').fill('Bench');
+	await page.getByRole('dialog').getByLabel('Kg').fill('120');
+	await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+	await expect(cell(page, '120')).toBeVisible();
+	await writtenElsewhere(context.request, 'Bench', 'Deadlift');
+	await page.reload();
+	await expect(cell(page, 'Deadlift')).toBeVisible();
+
+	// Kg was typed last, so it was written in the step Ctrl+Z reaches first.
+	await undo(page);
+	await expect(cell(page, '100')).toBeVisible();
+	await undo(page);
+	await expect(page.getByText('Changed since, so left as is')).toBeVisible();
+	await expect(cell(page, 'Deadlift')).toBeVisible();
+});
+
+test('undoing a change card leaves a row written to since, and says so', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	await askAddsDeadlift(page, context.request);
+	await expect(page.getByTestId('thread').getByText('Logged.')).toBeVisible();
+	await writtenElsewhere(context.request, 'Deadlift', 'Romanian deadlift');
+	await page.reload();
+	await openAsk(page);
+
+	await askPanel(page).getByTestId('change').getByRole('button', { name: 'Undo' }).click();
+	await expect(page.getByText('Changed since, so left as is')).toBeVisible();
+	await askPanel(page).getByRole('button', { name: 'Close' }).click();
+	await expect(cell(page, 'Romanian deadlift')).toBeVisible();
 });

@@ -47,14 +47,19 @@ export function undoChange(id?: number): void {
 	const group = app.undo(id);
 	if (group === undefined) show(words.nothingToUndo, null);
 	else if (group === null) show(words.syncedRefused, null);
-	else show(words.undid(group.label), { kind: 'redo' });
+	else if (group.done === 'none') show(words.leftAlone, null);
+	else show((group.done === 'some' ? words.undidSome : words.undid)(group.label), { kind: 'redo' });
 }
 
 export function redoChange(): void {
 	const group = app.redo();
 	if (group === undefined) show(words.nothingToRedo, null);
 	else if (group === null) show(words.syncedRefused, null);
-	else show(words.redid(group.label), { kind: 'undo', group: group.id });
+	else if (group.done === 'none') show(words.leftAlone, null);
+	else {
+		const said = group.done === 'some' ? words.redidSome : words.redid;
+		show(said(group.label), { kind: 'undo', group: group.id });
+	}
 }
 
 /** A toast from before a sheet opened would cover its footer; one the sheet's own change raised stays. */

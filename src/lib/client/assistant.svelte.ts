@@ -2,8 +2,10 @@ import { SvelteSet } from 'svelte/reactivity';
 
 import { goto } from '$app/navigation';
 
-import type { Change } from '../core/model.ts';
+import type { Change, Value } from '../core/model.ts';
 import { DELETED } from '../core/model.ts';
+import { untouched } from '../core/untouched.ts';
+import type { Step } from '../core/untouched.ts';
 import type {
 	Attachment,
 	Effect,
@@ -255,13 +257,27 @@ function undoOne(action: ThreadAction): void {
 	if (action.status !== 'applied') return;
 	const group = app.history.find((item) => item.action === action.id);
 	if (group !== undefined) {
-		app.undo(group.id);
+		const step = app.undo(group.id);
+		if (step?.done === 'none') showToast(shellWords.leftAlone);
+		if (step?.done === 'some') showToast(shellWords.undidSome(inLocale(action.summary)));
 		return;
 	}
-	if (app.apply(plain(action.before), words.undoSummary(inLocale(action.summary))) === null) {
-		showToast(shellWords.syncedRefused);
+	const wrote = new Map<string, Record<string, Value>>();
+	for (const { id, set } of plain(action.changes)) wrote.set(id, { ...wrote.get(id), ...set });
+	const before: Step[] = plain(action.before).map((change) => ({
+		...change,
+		wrote: wrote.get(change.id)
+	}));
+	const left = before.some(
+		(change) =>
+			Object.keys(untouched(app.ws.records.get(change.id), change)).length <
+			Object.keys(change.set).length
+	);
+	if (app.apply(before, words.undoSummary(inLocale(action.summary))) === null) {
+		showToast(left ? shellWords.leftAlone : shellWords.syncedRefused);
 		return;
 	}
+	if (left) showToast(shellWords.undidSome(inLocale(action.summary)));
 	decide(action, 'undone');
 }
 
