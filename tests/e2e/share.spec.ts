@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join as pathOf } from 'node:path';
+
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 
 import { createBase, createTable, defaultViews, insertRows } from '../../src/lib/core/actions.ts';
@@ -100,7 +103,9 @@ test('two accounts edit one table, and it leaves the guest once taken back', asy
 }) => {
 	const path = await seedSets(context);
 	const guest = await join(browser, pageErrors);
+	const first = synced(page);
 	await page.goto(path);
+	await first;
 	const alone = page.waitForRequest('**/api/sync');
 	await sync(page);
 	expect(Object.keys((await alone).postDataJSON()).sort()).toEqual([
@@ -185,6 +190,70 @@ test('a guest’s deleted row comes back from the owner’s Settings, with who d
 	await guest.context.close();
 });
 
+test('a guest’s photo shows in the owner’s table', async ({
+	page,
+	context,
+	browser,
+	account,
+	pageErrors
+}) => {
+	void account;
+	const path = await seed(context.request, (ws, commit) => {
+		const base = createBase(ws, 'Gym');
+		commit(base.changes);
+		const table = createTable(
+			ws,
+			base.id,
+			'Sets',
+			[
+				{ name: 'Exercise', type: 'text' },
+				{ name: 'Photo', type: 'image' }
+			],
+			() => defaultViews(names.en)
+		);
+		commit(table.changes);
+		commit(insertRows(ws, table.id, [{ [table.fieldIds[0]]: 'Squat' }]).changes);
+		return tablePath(table.id);
+	});
+	const guest = await join(browser, pageErrors);
+	await page.goto(path);
+	await invite(page, guest.account.email, 'Can edit rows');
+
+	const photo = (at: Page) =>
+		at.getByRole('row').filter({ hasText: 'Squat' }).locator('td[aria-colindex="3"]');
+	await guest.page.goto(path);
+	await photo(guest.page).click();
+	await guest.page.keyboard.press('Enter');
+	const sheet = guest.page.getByRole('dialog', { name: 'Photo' });
+	await sheet.locator('input[type="file"]:not([capture])').setInputFiles({
+		name: 'squat.jpg',
+		mimeType: 'image/jpeg',
+		buffer: readFileSync(pathOf(import.meta.dirname, 'images/still.jpg'))
+	});
+	await expect(sheet.getByRole('button', { name: 'squat.jpg', exact: true })).toBeVisible();
+	await guest.page.keyboard.press('Escape');
+	await sync(guest.page);
+
+	const loaded = (at: Page) =>
+		expect
+			.poll(() =>
+				photo(at)
+					.getByRole('img')
+					.evaluate((image: HTMLImageElement) => image.naturalWidth)
+			)
+			.toBeGreaterThan(0);
+	await sync(page);
+	await loaded(page);
+	await guest.context.close();
+
+	const again = await browser.newContext({ baseURL: test.info().project.use.baseURL });
+	await signIn(again, guest.account);
+	const fresh = await again.newPage();
+	await fresh.goto(path);
+	await loaded(fresh);
+	await again.close();
+});
+
 test('a viewer reads and sorts, with nothing that would be refused', async ({
 	page,
 	context,
@@ -223,6 +292,15 @@ test('a viewer reads and sorts, with nothing that would be refused', async ({
 	for (const name of ['Rename table', 'Share', 'Delete table']) {
 		await expect(menuItem(guest.page, name)).toHaveCount(0);
 	}
+	await guest.page.keyboard.press('Escape');
+	await guest.page.evaluate(() => {
+		const data = new DataTransfer();
+		data.items.add(new File(['Exercise,Kg\nDeadlift,140'], 'sets.csv', { type: 'text/csv' }));
+		window.dispatchEvent(new DragEvent('drop', { dataTransfer: data, cancelable: true }));
+	});
+	await expect(
+		guest.page.getByRole('dialog', { name: 'Import' }).getByRole('combobox', { name: 'Into' })
+	).toContainText('A new table');
 	await guest.context.close();
 });
 
@@ -267,8 +345,10 @@ test('a guest leaves a table, and what they wrote stays', async ({
 	page,
 	context,
 	browser,
+	account,
 	pageErrors
 }) => {
+	void account;
 	const path = await seedSets(context);
 	const guest = await join(browser, pageErrors);
 	await page.goto(path);
