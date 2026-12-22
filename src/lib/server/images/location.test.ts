@@ -1,3 +1,4 @@
+import { crc32 } from 'node:zlib';
 import { expect, it } from 'vitest';
 
 import { withoutLocation } from './location.ts';
@@ -45,9 +46,40 @@ it('blanks where a photo was taken and keeps how it is turned', () => {
 	expect(out.subarray(-5)).toEqual(given.subarray(-5));
 });
 
+const PNG = Buffer.from('\x89PNG\r\n\x1a\n', 'latin1');
+
+function chunk(type: string, data: Buffer): Buffer {
+	const out = Buffer.alloc(12 + data.length);
+	out.writeUInt32BE(data.length, 0);
+	out.write(type, 4, 'latin1');
+	data.copy(out, 8);
+	out.writeUInt32BE(crc32(out.subarray(4, 8 + data.length)), 8 + data.length);
+	return out;
+}
+
+it('blanks the position a PNG or a WebP holds', () => {
+	const tiff = exif().subarray(6);
+	const latitude = Buffer.alloc(24, 7);
+	const xmp = Buffer.from('XML:com.adobe.xmp\0\0\0\0\0GPSLatitude', 'latin1');
+
+	const png = Buffer.concat([PNG, chunk('eXIf', tiff), chunk('iTXt', xmp)]);
+	const blanked = withoutLocation(png);
+	expect(blanked).toHaveLength(png.length);
+	expect(blanked.includes(latitude)).toBe(false);
+	expect(blanked.includes('GPSLatitude')).toBe(false);
+	expect(blanked.readUInt32BE(8 + 8 + tiff.length)).toBe(
+		crc32(blanked.subarray(12, 16 + tiff.length))
+	);
+
+	const size = Buffer.alloc(4);
+	size.writeUInt32LE(tiff.length);
+	const webp = Buffer.concat([Buffer.from('RIFF\0\0\0\0WEBPEXIF', 'latin1'), size, tiff]);
+	expect(withoutLocation(webp).includes(latitude)).toBe(false);
+});
+
 it('leaves other images as they are, and empties a segment it cannot read', () => {
-	const png = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
-	expect(withoutLocation(png)).toEqual(png);
+	const gif = Buffer.from('GIF89a', 'latin1');
+	expect(withoutLocation(gif)).toEqual(gif);
 
 	const broken = exif();
 	broken.writeUInt32LE(5000, 10);
