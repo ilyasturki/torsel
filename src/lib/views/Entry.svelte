@@ -63,6 +63,7 @@
 	import EntryKey from './EntryKey.svelte';
 	import FieldInput from './FieldInput.svelte';
 	import ImageInput from './ImageInput.svelte';
+	import Offers from './Offers.svelte';
 	import RowSheet from './RowSheet.svelte';
 	import Suggest from './Suggest.svelte';
 	import type { Source, Suggestion } from './Suggest.svelte';
@@ -78,6 +79,7 @@
 	const NOT_CARRIED = new Set(['rating', 'date', 'datetime', 'longtext', 'image']);
 
 	type Draft = {
+		offers?: Record<string, string[]>;
 		edits: Record<string, Value>;
 		texts: Record<string, string>;
 		filled: Record<string, Value>;
@@ -132,6 +134,7 @@
 	let edits = $state<Record<string, Value>>({});
 	let texts = $state<Record<string, string>>({});
 	let filled = $state<Record<string, Value>>({});
+	let offers = $state<Record<string, string[]>>({});
 	let opened = $state<string[]>([]);
 	let chosen = $state<string | null>(null);
 	// The keys of the row just added, for the next one: held while the screen lasts, never in a draft.
@@ -156,7 +159,7 @@
 		untrack(() => {
 			const draft = readDraft<Draft>(`entry.${view.id}`);
 			if (draft !== null) {
-				({ edits, texts, filled, opened, chosen } = draft);
+				({ edits, texts, filled, opened, chosen, offers = {} } = draft);
 				over = draft.over ?? {};
 				const typed = new Set([...Object.keys(edits), ...Object.keys(texts)]);
 				kept = others.filter((field) => typed.has(field.id)).map((field) => field.id);
@@ -171,7 +174,8 @@
 			Object.keys(edits).length > 0 ||
 			Object.keys(texts).length > 0 ||
 			Object.keys(filled).length > 0;
-		if (typed) writeDraft(`entry.${view.id}`, { edits, texts, filled, opened, chosen, over });
+		if (typed)
+			writeDraft(`entry.${view.id}`, { edits, texts, filled, offers, opened, chosen, over });
 		else dropDraft(`entry.${view.id}`);
 	});
 
@@ -396,7 +400,7 @@
 		texts[field.id] = text;
 		edits[field.id] = readValue(field, text) ?? null;
 		left[field.id] = false;
-		if (field.id === title?.id) filled = {};
+		if (field.id === title?.id) filled = offers = {};
 	}
 
 	function set(field: FieldDef, value: Value): void {
@@ -471,6 +475,7 @@
 		}
 		set(field, option.key);
 		if (field.id !== title?.id) return;
+		offers = {};
 		filled = described(all, ordered, field, option.key, fixed);
 		void focusAfter(field);
 	}
@@ -480,7 +485,7 @@
 
 	async function pickedOutside(field: FieldDef, found: Found): Promise<void> {
 		set(field, found.title);
-		if (field.id === title?.id) filled = {};
+		if (field.id === title?.id) filled = offers = {};
 		const asked = { field, found };
 		picking = asked;
 		void focusAfter(field);
@@ -488,15 +493,30 @@
 		if (picking !== asked) return;
 		picking = null;
 		if (item === null || shown(field) !== found.title) return;
-		const values = pickedValues(app.ws, field, item);
-		set(field, values[field.id]);
-		for (const [id, value] of Object.entries(values)) {
+		const picked = pickedValues(app.ws, field, item);
+		offers = picked.offers;
+		set(field, picked.values[field.id]);
+		for (const [id, value] of Object.entries(picked.values)) {
 			if (id === field.id) continue;
 			delete edits[id];
 			delete texts[id];
 			filled[id] = value;
 		}
 	}
+
+	const valueOf = (id: string): Value => {
+		const field = fields.find((other) => other.id === id);
+		return field === undefined ? (filled[id] ?? null) : shown(field);
+	};
+	function take(id: string, value: Value): void {
+		const field = fields.find((other) => other.id === id);
+		if (field === undefined) filled[id] = value;
+		else set(field, value);
+	}
+	// Offers whose field has no box on screen are made under the name, with the field said.
+	const loose = $derived(
+		Object.keys(offers).filter((id) => !inputs.some((field) => field.id === id))
+	);
 
 	// What a suggestion filled that the form has no field for: said under the name, stored with the row.
 	const unseen = $derived(
@@ -598,6 +618,7 @@
 		edits = sets && dateField !== undefined && date !== undefined ? { [dateField.id]: date } : {};
 		texts = {};
 		filled = {};
+		offers = {};
 		left = {};
 		opened = [];
 		kept = [];
@@ -889,6 +910,17 @@
 					{/each}
 				</div>
 			{/if}
+			{#if field.id === title?.id}
+				{#each loose as id (id)}
+					<Offers
+						{id}
+						label
+						names={offers[id]}
+						value={valueOf(id)}
+						onpick={(next) => take(id, next)}
+					/>
+				{/each}
+			{/if}
 		{:else if field.type === 'choice'}
 			<EntryKey {field} {value} used={usedOf(field)} onpick={(next) => set(field, next)} />
 		{:else if field.type === 'url' || field.type === 'email' || field.type === 'phone'}
@@ -910,6 +942,14 @@
 				{field}
 				used={field.type === 'choices' ? usedOf(field) : undefined}
 				bind:value={() => shown(field), (next) => set(field, next ?? null)}
+			/>
+		{/if}
+		{#if offers[field.id] !== undefined && inputs.includes(field)}
+			<Offers
+				id={field.id}
+				names={offers[field.id]}
+				value={shown(field)}
+				onpick={(next) => set(field, next)}
 			/>
 		{/if}
 		{@render problem(field)}

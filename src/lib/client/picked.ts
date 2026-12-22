@@ -9,11 +9,18 @@ import type { Workspace } from '../core/workspace.ts';
 import { nextChoice } from '../ui/colors.ts';
 import called from './lookup-fields.json' with { type: 'json' };
 
+export type Picked = {
+	values: Record<string, Value>;
+	/** Field id → names it has no choice for: offered to the person, never added by the pick. */
+	offers: Record<string, string[]>;
+};
+
 /** What a picked suggestion writes: the name into its field, each mapped value it knows into its own. */
-export function pickedValues(ws: Workspace, field: FieldDef, item: Item): Record<string, Value> {
+export function pickedValues(ws: Workspace, field: FieldDef, item: Item): Picked {
 	const values: Record<string, Value> = { [field.id]: item.title };
+	const offers: Record<string, string[]> = {};
 	const spec = field.lookup;
-	if (spec === null) return values;
+	if (spec === null) return { values, offers };
 
 	for (const [output, id] of Object.entries(spec.map)) {
 		const raw = item.values[output]?.trim();
@@ -22,16 +29,26 @@ export function pickedValues(ws: Workspace, field: FieldDef, item: Item): Record
 			continue;
 		}
 		if (!outputFits(spec.provider, output, target.type)) continue;
-		const names = raw
-			.split(';')
-			.map((name) => name.trim())
-			.filter((name) => name !== '');
-		const text = target.type === 'choice' ? (names[0] ?? '') : raw;
-		const choices = hasChoices(target.type) ? withNames(target, text.split(';')) : target.choices;
-		const value = fillValue({ ...target, choices }, text);
-		if (value !== undefined) values[target.id] = value;
+		if (!hasChoices(target.type)) {
+			const value = fillValue(target, raw);
+			if (value !== undefined) values[target.id] = value;
+			continue;
+		}
+		const known: string[] = [];
+		const fresh: string[] = [];
+		for (const name of raw.split(';').map((part) => part.trim())) {
+			if (name === '') continue;
+			const choice = target.choices.find(
+				(one) => one.name.toLowerCase() === name.toLowerCase()
+			)?.name;
+			const list = choice === undefined ? fresh : known;
+			const spelled = choice ?? name;
+			if (!list.some((one) => one.toLowerCase() === spelled.toLowerCase())) list.push(spelled);
+		}
+		if (fresh.length > 0) offers[target.id] = fresh;
+		if (known.length > 0) values[target.id] = target.type === 'choice' ? known[0] : known;
 	}
-	return values;
+	return { values, offers };
 }
 
 function withNames(field: FieldDef, names: string[]): FieldDef['choices'] {

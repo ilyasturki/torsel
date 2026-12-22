@@ -29,6 +29,7 @@
 
 	import CellValue from './CellValue.svelte';
 	import FieldInput from './FieldInput.svelte';
+	import Offers from './Offers.svelte';
 	import { invalidText } from './invalid.ts';
 	import TypedOffer from './TypedOffer.svelte';
 
@@ -59,6 +60,7 @@
 	let restored: Record<string, string> = {};
 	// Bumped to redraw a field whose input still holds what was set aside.
 	let redrawn = $state<Record<string, number>>({});
+	let offers = $state<Record<string, string[]>>({});
 	// A new row's pick whose values are still on their way.
 	let picking: { field: FieldDef; found: Found } | null = null;
 
@@ -164,6 +166,7 @@
 	function load(id: string | null): void {
 		current = id;
 		picking = null;
+		offers = {};
 		const row = id === null ? undefined : app.ws.live(id);
 		const start: Record<string, Value> = {};
 		for (const field of app.ws.fields(tableId)) {
@@ -283,7 +286,8 @@
 			const last = app.history.at(-1);
 			keep(field);
 			const group = app.history.at(-1) === last ? null : (app.history.at(-1) ?? null);
-			await fillRow(group, words.rowChanged, row, field, found);
+			const wrote = await fillRow(group, words.rowChanged, row, field, found);
+			if (current === row && wrote !== null) offers = wrote.offers;
 			return;
 		}
 		const asked = { field, found };
@@ -292,13 +296,19 @@
 		if (picking !== asked) return;
 		picking = null;
 		if (item === null || !open || values[field.id] !== found.title) return;
-		Object.assign(values, pickedValues(app.ws, field, item));
+		const picked = pickedValues(app.ws, field, item);
+		offers = picked.offers;
+		Object.assign(values, picked.values);
 	}
 
 	function keep(field: FieldDef): void {
 		if (current === null || stored === undefined || unreadable(field)) return;
 		if (changed(field)) {
-			applyWithUndo(updateRow(app.ws, current, { [field.id]: values[field.id] }), words.rowChanged);
+			const write = { [field.id]: values[field.id] };
+			applyWithUndo(
+				[...choiceChanges(app.ws, write), ...updateRow(app.ws, current, write)],
+				words.rowChanged
+			);
 		}
 		original[field.id] = values[field.id];
 	}
@@ -312,7 +322,10 @@
 			original[field.id] = values[field.id];
 		}
 		if (Object.keys(writes).length > 0) {
-			applyWithUndo(updateRow(app.ws, current, writes), words.rowChanged);
+			applyWithUndo(
+				[...choiceChanges(app.ws, writes), ...updateRow(app.ws, current, writes)],
+				words.rowChanged
+			);
 		}
 	}
 
@@ -487,6 +500,16 @@
 							onimages={(added, shown) => addImagesTo(row, field, added, shown)}
 							onfound={(found) => void pick(field, found)}
 						/>
+						{#if offers[field.id] !== undefined}
+							<div class="pt-1">
+								<Offers
+									id={field.id}
+									names={offers[field.id]}
+									value={values[field.id]}
+									onpick={(next) => set(field, next)}
+								/>
+							</div>
+						{/if}
 					</div>
 				{/if}
 				{#if typed !== null && row !== null}

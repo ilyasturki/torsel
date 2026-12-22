@@ -54,12 +54,27 @@ describe('picking a suggestion', () => {
 			map: { year: t.year, director: t.director, genres: t.genre, minutes: t.length }
 		};
 		const field = { ...t.ws.field(t.title)!, lookup };
-		const values = pickedValues(t.ws, field, {
+		const picked = pickedValues(t.ws, field, {
 			title: 'Le Voyage',
 			values: { year: '2001', genres: 'Animation; drame', minutes: '125', director: '' }
 		});
 
-		expect(values).toEqual({ [t.title]: 'Le Voyage', [t.year]: 2001, [t.genre]: 'Animation' });
+		expect(picked.values).toEqual({ [t.title]: 'Le Voyage', [t.year]: 2001, [t.genre]: 'Drame' });
+		expect(picked.offers).toEqual({ [t.genre]: ['Animation'] });
+	});
+
+	it('brings no choice of its own: an unknown one is only offered', () => {
+		const t = table();
+		const lookup: LookupSpec = { provider: 'films', near: null, map: { genres: t.genre } };
+		const field = { ...t.ws.field(t.title)!, lookup };
+		const picked = pickedValues(t.ws, field, {
+			title: 'Totoro',
+			values: { genres: 'Surnaturel; surnaturel' }
+		});
+
+		expect(picked.values).toEqual({ [t.title]: 'Totoro' });
+		expect(picked.offers).toEqual({ [t.genre]: ['Surnaturel'] });
+		expect(choiceChanges(t.ws, picked.values)).toEqual([]);
 	});
 
 	it('adds the choices the values name and the field lacks', () => {

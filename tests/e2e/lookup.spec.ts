@@ -54,7 +54,12 @@ async function fakeProvider(page: Page): Promise<void> {
 
 type Seeded = { path: string; entry: string };
 
-function seedPlaces(request: APIRequestContext, set = true, nameLast = false): Promise<Seeded> {
+function seedPlaces(
+	request: APIRequestContext,
+	set = true,
+	nameLast = false,
+	cuisines: string[] = []
+): Promise<Seeded> {
 	return seed(request, (ws, commit) => {
 		const base = createBase(ws, 'Outings');
 		commit(base.changes);
@@ -66,7 +71,11 @@ function seedPlaces(request: APIRequestContext, set = true, nameLast = false): P
 				{ name: 'Name', type: 'text' },
 				{ name: 'Address', type: 'text' },
 				{ name: 'City', type: 'text' },
-				{ name: 'Cuisine', type: 'choice', choices: [] }
+				{
+					name: 'Cuisine',
+					type: 'choice',
+					choices: cuisines.map((name) => ({ name, color: null }))
+				}
 			],
 			() => defaultViews(names.en)
 		);
@@ -136,6 +145,9 @@ test('the entry form offers outside names under past ones; one pick fills, one u
 			.getByRole('textbox', { name: 'Address' })
 			.or(page.getByRole('combobox', { name: 'Address' }))
 	).toHaveValue('4 rue Neuve');
+	// A cuisine the field lacks is offered, not taken.
+	await expect(page.getByTestId('entry-filled')).toHaveCount(0);
+	await press(page.getByRole('button', { name: 'Italian' }));
 	await expect(page.getByTestId('entry-filled')).toContainText('Italian');
 	await press(addButton(page));
 	await press(toastButton(page, 'Undo'));
@@ -148,7 +160,7 @@ test('a grid cell and the new row take a pick as one change', async ({
 	account
 }) => {
 	void account;
-	const { path } = await seedPlaces(context.request);
+	const { path } = await seedPlaces(context.request, true, false, ['italian']);
 	await fakeProvider(page);
 	await page.goto(path);
 
@@ -166,7 +178,8 @@ test('a grid cell and the new row take a pick as one change', async ({
 	await again.press('Enter');
 	await expect(gridText(page, '4 rue Neuve')).toBeVisible();
 	await expect(gridText(page, 'Lille')).toBeVisible();
-	await expect(gridText(page, 'Italian')).toBeVisible();
+	// An existing choice is filled, spelled as the field has it.
+	await expect(gridText(page, 'italian')).toBeVisible();
 
 	if (onPhone()) await toastButton(page, 'Undo').tap();
 	else await undo(page);

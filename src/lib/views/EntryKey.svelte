@@ -32,7 +32,7 @@
 	let adding = $state(false);
 	let fresh = $state('');
 
-	const choices = $derived.by(() => {
+	const listed = $derived.by(() => {
 		if (field.choices.length <= FEW) return field.choices;
 		if (all) {
 			const needle = search.trim().toLowerCase();
@@ -40,6 +40,15 @@
 		}
 		return leading(field.choices, used, typeof value === 'string' ? [value] : []);
 	});
+	// A picked name not yet a choice shows as one, selected, until its row makes it one.
+	const choices = $derived(
+		field.type === 'choice' &&
+			typeof value === 'string' &&
+			value !== '' &&
+			!field.choices.some((choice) => choice.name === value)
+			? [...listed, { name: value, color: null }]
+			: listed
+	);
 
 	function unfold(on: boolean): void {
 		all = on;

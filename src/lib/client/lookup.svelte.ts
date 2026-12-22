@@ -2,7 +2,7 @@ import { updateRow } from '../core/actions.ts';
 import { suggest } from '../core/form.ts';
 import { tableLanguage } from '../core/lookup.ts';
 import type { Found, Item } from '../core/lookup.ts';
-import type { FieldDef, Value } from '../core/model.ts';
+import type { FieldDef } from '../core/model.ts';
 import { createdAt } from '../core/workspace.ts';
 import { lookup as words } from '../i18n/lookup.ts';
 import { views as viewWords } from '../i18n/views.ts';
@@ -11,6 +11,7 @@ import { request } from './api.ts';
 import { app } from './app.svelte.ts';
 import type { Group } from './app.svelte.ts';
 import { choiceChanges, pickedValues } from './picked.ts';
+import type { Picked } from './picked.ts';
 
 const WAIT_MS = 300;
 const SHORTEST = 3;
@@ -97,7 +98,8 @@ export async function fetchPicked(field: FieldDef, found: Found): Promise<Item |
 
 /**
  * Once the picked thing's values arrive, adds them to the step that wrote its name, so one undo
- * takes back all of it. A cell retyped or changed meanwhile is left as it is. Returns what it wrote.
+ * takes back all of it. A cell retyped or changed meanwhile is left as it is. Returns what the pick
+ * holds, its offers included, once written.
  */
 export async function fillRow(
 	group: Group | null,
@@ -105,18 +107,19 @@ export async function fillRow(
 	rowId: string,
 	field: FieldDef,
 	found: Found
-): Promise<Record<string, Value> | null> {
+): Promise<Picked | null> {
 	const before = { ...app.ws.live(rowId)?.data };
 	const item = await fetchPicked(field, found);
 	const row = app.ws.live(rowId);
 	if (item === null || row === undefined || row.data[field.id] !== found.title) return null;
+	const picked = pickedValues(app.ws, field, item);
 	const values = Object.fromEntries(
-		Object.entries(pickedValues(app.ws, field, item)).filter(
+		Object.entries(picked.values).filter(
 			([id]) => JSON.stringify(row.data[id]) === JSON.stringify(before[id])
 		)
 	);
 	const changes = [...choiceChanges(app.ws, values), ...updateRow(app.ws, rowId, values)];
 	// The name was already there, so picking it made no step to add to.
-	if (group === null) return app.apply(changes, label) === null ? null : values;
-	return app.amend(group.id, changes) ? values : null;
+	if (group === null) return app.apply(changes, label) === null ? null : picked;
+	return app.amend(group.id, changes) ? picked : null;
 }
