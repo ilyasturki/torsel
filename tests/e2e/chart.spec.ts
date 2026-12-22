@@ -253,6 +253,36 @@ test('a tapped point shows its value and opens the rows behind it', async ({
 	);
 });
 
+test('a chart number opens selected, so typing replaces it', async ({ page, context, account }) => {
+	void account;
+	await page.goto(await seedMeals(context.request));
+	await page
+		.getByRole('group', { name: 'Chart kind' })
+		.getByRole('button', { name: 'Line' })
+		.click();
+
+	for (const [name, unset, first, second, set] of [
+		['Rolling average', 'No average', '7', '14', (days: string) => `${days}-day average`],
+		['Goal', 'Add goal', '2200', '1800', (kcal: string) => `Goal ${kcal}`]
+	] as const) {
+		const box = page.getByRole('textbox', { name });
+		await page.getByRole('button', { name: `${name}: ${unset}` }).click();
+		await box.fill(first);
+		await page.keyboard.press('Enter');
+		await page.getByRole('button', { name: `${name}: ${set(first)}` }).click();
+		await expect
+			.poll(() =>
+				box.evaluate((input: HTMLInputElement) =>
+					input.value.slice(input.selectionStart ?? 0, input.selectionEnd ?? 0)
+				)
+			)
+			.toBe(first);
+		await page.keyboard.type(second);
+		await page.keyboard.press('Enter');
+		await expect(page.getByRole('button', { name: `${name}: ${set(second)}` })).toBeVisible();
+	}
+});
+
 test('the view settings of a chart leave its setup to the chart', async ({
 	page,
 	context,
