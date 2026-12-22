@@ -1,13 +1,18 @@
 <script lang="ts">
+	import { onMount, tick } from 'svelte';
+
 	import { app } from '#lib/client/app.svelte.ts';
-	import { formatValue } from '#lib/client/format.ts';
+	import { dropDraft, readDraft, writeDraft } from '#lib/client/drafts.ts';
+	import { formatValue, readValue } from '#lib/client/format.ts';
+	import { beforeLeaving } from '#lib/client/leaving.ts';
 	import { applyWithUndo, showToast } from '#lib/client/toast.svelte.ts';
 	import { deleteRecords, insertRows, updateRow } from '#lib/core/actions.ts';
 	import { namesIn, toDisplay } from '#lib/core/formula.ts';
 	import type { ImageRef } from '#lib/core/images.ts';
 	import { imagesOf, imagesValue } from '#lib/core/images.ts';
 	import type { FieldDef, Value } from '#lib/core/model.ts';
-	import { freshValue } from '#lib/core/values.ts';
+	import { isContact } from '#lib/core/model.ts';
+	import { coerce, freshValue } from '#lib/core/values.ts';
 	import { common } from '#lib/i18n/common.ts';
 	import { shell as shellWords } from '#lib/i18n/shell.ts';
 	import { table as words } from '#lib/i18n/table.ts';
@@ -21,6 +26,7 @@
 
 	import CellValue from './CellValue.svelte';
 	import FieldInput from './FieldInput.svelte';
+	import { invalidText } from './invalid.ts';
 
 	let {
 		open = $bindable(false),
@@ -41,6 +47,8 @@
 	let values = $state<Record<string, Value>>({});
 	let original = $state<Record<string, Value>>({});
 	let menu = $state(false);
+	/** What is typed in each field, which its value does not hold while it does not read. */
+	let texts = $state<Record<string, string>>({});
 
 	const fields = $derived.by(() => {
 		void app.version;
@@ -76,9 +84,52 @@
 	const same = (a: Value | undefined, b: Value | undefined): boolean =>
 		JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
+	function unreadable(field: FieldDef): boolean {
+		const text = texts[field.id]?.trim() ?? '';
+		if (text === '' || field.type === 'text' || field.type === 'longtext') return false;
+		return isContact(field.type)
+			? coerce(field, text) === null
+			: readValue(field, text) === undefined;
+	}
+
 	const dirty = $derived(
-		current === null && fields.some((field) => !same(values[field.id], original[field.id]))
+		current === null &&
+			fields.some((field) => unreadable(field) || !same(values[field.id], original[field.id]))
 	);
+
+	type RowDraft = { values: Record<string, Value>; texts: Record<string, string> };
+
+	const draftKey = (row: string | null): string => `row.${tableId}.${row ?? ''}`;
+
+	/** What the row does not hold yet, for a page that dies with the sheet open. */
+	function remember(): void {
+		if (!open) return;
+		const draft: RowDraft = { values: {}, texts: {} };
+		for (const field of fields) {
+			const held = current === null ? original[field.id] : (stored?.data[field.id] ?? null);
+			if (unreadable(field)) draft.texts[field.id] = texts[field.id];
+			else if (!same(values[field.id], held)) draft.values[field.id] = values[field.id];
+		}
+		if (Object.keys(draft.values).length + Object.keys(draft.texts).length > 0) {
+			writeDraft(draftKey(current), draft);
+		} else {
+			dropDraft(draftKey(current));
+		}
+	}
+
+	$effect(remember);
+
+	/** An input takes text its value cannot hold only as typed. */
+	async function retype(): Promise<void> {
+		await tick();
+		for (const [id, text] of Object.entries(texts)) {
+			const input = document.getElementById(`row-${id}`);
+			if (input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement) {
+				input.value = text;
+				input.dispatchEvent(new Event('input', { bubbles: true }));
+			}
+		}
+	}
 
 	function load(id: string | null): void {
 		current = id;
@@ -87,19 +138,44 @@
 		for (const field of app.ws.fields(tableId)) {
 			start[field.id] = id === null ? freshValue(field) : (row?.data[field.id] ?? null);
 		}
-		values = { ...start };
+		const draft = readDraft<RowDraft>(draftKey(id));
+		values = { ...start, ...draft?.values };
 		original = start;
+		texts = { ...draft?.texts };
+		if (draft !== null) void retype();
 	}
+
+	function reject(field: FieldDef): void {
+		showToast(invalidText(field, texts[field.id]));
+		// A date's input puts the last date back once left.
+		if (field.type === 'date' || field.type === 'datetime') delete texts[field.id];
+	}
+
+	/** The sheet leaves this row: what reads is kept, what does not is told. */
+	function close(): void {
+		keepAll();
+		const field = fields.find(unreadable);
+		if (field !== undefined && current !== null) reject(field);
+		dropDraft(draftKey(current));
+	}
+
+	onMount(() =>
+		beforeLeaving(() => {
+			if (!open) return;
+			keepAll();
+			remember();
+		})
+	);
 
 	let shown = false;
 	$effect.pre(() => {
 		if (open && !shown) load(rowId);
-		if (!open && shown) keepAll();
+		if (!open && shown) close();
 		shown = open;
 	});
 
 	function keep(field: FieldDef): void {
-		if (current === null || stored === undefined) return;
+		if (current === null || stored === undefined || unreadable(field)) return;
 		if (same(values[field.id], stored.data[field.id])) return;
 		applyWithUndo(updateRow(app.ws, current, { [field.id]: values[field.id] }), words.rowChanged);
 	}
@@ -108,7 +184,9 @@
 		if (current === null || stored === undefined) return;
 		const changed: Record<string, Value> = {};
 		for (const field of fields) {
-			if (!same(values[field.id], stored.data[field.id])) changed[field.id] = values[field.id];
+			if (!unreadable(field) && !same(values[field.id], stored.data[field.id])) {
+				changed[field.id] = values[field.id];
+			}
 		}
 		if (Object.keys(changed).length > 0) {
 			applyWithUndo(updateRow(app.ws, current, changed), words.rowChanged);
@@ -142,17 +220,26 @@
 		const wrapper = event.currentTarget as HTMLElement;
 		if (to instanceof Node && wrapper.contains(to)) return;
 		keep(field);
+		// Still the active element: the window lost focus, the field did not.
+		if (current !== null && unreadable(field) && !wrapper.contains(document.activeElement)) {
+			reject(field);
+		}
 	}
 
 	function step(by: number): void {
 		const next = walk[at + by];
 		if (next === undefined) return;
-		keepAll();
+		close();
 		load(next);
 	}
 
 	function submit(): void {
 		if (current === null) {
+			const bad = fields.find(unreadable);
+			if (bad !== undefined) {
+				reject(bad);
+				return;
+			}
 			const { changes } = insertRows(app.ws, tableId, [values]);
 			const group = app.apply(changes, words.rowAdded);
 			showToast(words.rowAdded, group?.id ?? null);
@@ -164,6 +251,7 @@
 		if (current === null) return;
 		const group = app.apply(deleteRecords(app.ws, [current]), words.rowDeleted);
 		showToast(words.rowDeleted, group?.id ?? null);
+		dropDraft(draftKey(current));
 		current = null;
 		open = false;
 	}
@@ -226,6 +314,14 @@
 			<div
 				class="grid items-center gap-1 sm:grid-cols-props sm:gap-2"
 				onfocusout={(event) => leave(field, event)}
+				oninput={(event) => {
+					if (
+						event.target instanceof HTMLInputElement ||
+						event.target instanceof HTMLTextAreaElement
+					) {
+						texts[field.id] = event.target.value;
+					}
+				}}
 			>
 				<label
 					for="row-{field.id}"

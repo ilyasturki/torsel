@@ -2,7 +2,7 @@
 	import { tick, untrack } from 'svelte';
 
 	import { app } from '#lib/client/app.svelte.ts';
-	import { keepDraft, readDraft } from '#lib/client/drafts.ts';
+	import { dropDraft, readDraft, writeDraft } from '#lib/client/drafts.ts';
 	import {
 		editText,
 		formatDate,
@@ -143,7 +143,7 @@
 	$effect(() => {
 		if (restored || !app.ready) return;
 		untrack(() => {
-			const draft = readDraft<Draft>(view.id);
+			const draft = readDraft<Draft>(`entry.${view.id}`);
 			if (draft !== null) {
 				({ edits, texts, filled, opened, chosen } = draft);
 			}
@@ -157,7 +157,8 @@
 			Object.keys(edits).length > 0 ||
 			Object.keys(texts).length > 0 ||
 			Object.keys(filled).length > 0;
-		keepDraft(view.id, typed ? { edits, texts, filled, opened, chosen } : null);
+		if (typed) writeDraft(`entry.${view.id}`, { edits, texts, filled, opened, chosen });
+		else dropDraft(`entry.${view.id}`);
 	});
 
 	// The session a plan repeats: the one key chosen for you, since the plan carries it over.

@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { Popover } from 'bits-ui';
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 
+	import { beforeLeaving } from '#lib/client/leaving.ts';
 	import { common } from '#lib/i18n/common.ts';
 	import { grid as words } from '#lib/i18n/grid.ts';
 
@@ -19,7 +20,8 @@
 		creatable,
 		onpick,
 		onkeep,
-		oncancel
+		oncancel,
+		onquery
 	}: {
 		label: string;
 		options: PickerOption[];
@@ -31,6 +33,7 @@
 		onpick: (value: string | string[] | null, down: number, right: number) => void;
 		onkeep: (down: number, right: number) => void;
 		oncancel: () => void;
+		onquery: (query: string) => void;
 	} = $props();
 
 	// Filtering narrows a long list: no list a person reads needs more than this at once.
@@ -91,6 +94,13 @@
 
 	let active = $state(0);
 
+	// Picks toggled in place are kept when the picker closes, and the page going closes it.
+	onMount(() =>
+		beforeLeaving(() => {
+			if (multiple) done(0, 0);
+		})
+	);
+
 	$effect(() => {
 		void needle;
 		active = untrack(() =>
@@ -137,6 +147,7 @@
 <input
 	bind:this={input}
 	bind:value={query}
+	oninput={(event) => onquery(event.currentTarget.value)}
 	{@attach (node: HTMLInputElement) => {
 		node.focus();
 		node.setSelectionRange(node.value.length, node.value.length);

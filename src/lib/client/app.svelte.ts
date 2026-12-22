@@ -535,6 +535,7 @@ class TorselApp {
 	private leave(): void {
 		this.leaving = true;
 		this.ws.records.clear();
+		dropDrafts();
 		window.location.reload();
 	}
 

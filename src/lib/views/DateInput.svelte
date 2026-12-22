@@ -145,8 +145,10 @@
 				if (next !== undefined && next !== null) put(next);
 			}}
 			onclick={() => (open = true)}
-			onblur={() => {
+			onblur={(event) => {
 				open = false;
+				// The window lost focus, not the field: what is typed stays to be finished.
+				if (document.activeElement === event.currentTarget) return;
 				if (text.trim() === '') put(null);
 				text = shown(value);
 			}}

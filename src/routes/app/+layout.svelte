@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 
 	import { dev } from '$app/env';
 	import { afterNavigate, goto } from '$app/navigation';
@@ -8,8 +8,10 @@
 	import { app } from '#lib/client/app.svelte.ts';
 	import { assistant, checkAvailability, resumeThread } from '#lib/client/assistant.svelte.ts';
 	import { watchNewRows } from '#lib/client/autofill.svelte.ts';
+	import { draftKeys, dropDraft } from '#lib/client/drafts.ts';
 	import { tableBySlug, viewBySlug } from '#lib/client/directory.svelte.ts';
 	import { gridJump } from '#lib/client/grid.svelte.ts';
+	import { watchLeaving } from '#lib/client/leaving.ts';
 	import { AUTHORIZE, HOME, LOGIN, SETTINGS, tableUrl } from '#lib/client/nav.ts';
 	import { visitTable } from '#lib/client/place.ts';
 	import { me } from '#lib/client/session.svelte.ts';
@@ -59,6 +61,8 @@
 
 	onMount(watchNewRows);
 
+	onMount(() => watchLeaving());
+
 	onMount(() => {
 		if (!dev && !import.meta.env.APP_BUILD && 'serviceWorker' in navigator) {
 			// Scope `/app`, no trailing slash: it covers `/app` itself and leaves `/` uncontrolled.
@@ -107,6 +111,29 @@
 		void app.version;
 		return table === undefined ? [] : app.ws.views(table.id);
 	});
+
+	// A row typed into and not saved when the page went comes back in its sheet.
+	const shownTable = $derived(table?.id);
+	let resumed = $state<string | null>(null);
+	let resuming = $state(false);
+
+	$effect(() => {
+		const id = shownTable;
+		if (id !== undefined) untrack(() => resume(id));
+	});
+
+	function resume(id: string): void {
+		const prefix = `row.${id}.`;
+		for (const key of draftKeys(prefix)) {
+			const row = key.slice(prefix.length);
+			if (row === '') shell.newRow = true;
+			else if (app.ws.live(row) === undefined) dropDraft(key);
+			else {
+				resumed = row;
+				resuming = true;
+			}
+		}
+	}
 
 	const adds = $derived.by(() => {
 		void app.version;
@@ -457,6 +484,7 @@
 			<ViewSheet bind:open={viewSettings} tableId={table.id} viewId={settingsView} />
 		{/if}
 		<RowSheet bind:open={shell.newRow} tableId={table.id} />
+		<RowSheet bind:open={resuming} tableId={table.id} rowId={resumed} />
 	{:else}
 		<LogSheet bind:open={choosing} tables={loggable} />
 		{#if shell.addingTo !== null}

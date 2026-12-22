@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { mergeProps } from 'bits-ui';
-	import { flushSync, onDestroy, onMount, untrack } from 'svelte';
+	import { flushSync, onDestroy, onMount, tick, untrack } from 'svelte';
 
 	import { app } from '#lib/client/app.svelte.ts';
 	import { fillColumn } from '#lib/client/autofill.svelte.ts';
 	import { fresh } from '#lib/client/assistant.svelte.ts';
+	import { dropDraft, readDraft, writeDraft } from '#lib/client/drafts.ts';
+	import { beforeLeaving } from '#lib/client/leaving.ts';
 	import {
 		affixes,
 		bareText,
@@ -104,6 +106,7 @@
 		toHtml,
 		toTsv
 	} from './grid.ts';
+	import { invalidText } from './invalid.ts';
 	import type { GridLine, RowGroup } from './grid.ts';
 	import type { ColumnAction } from './GridColumnMenu.svelte';
 	import GridColumnMenu from './GridColumnMenu.svelte';
@@ -153,6 +156,7 @@
 	let editing = $state.raw<Editing | null>(null);
 	let draft = $state('');
 	let seed = $state('');
+	let query = $state('');
 	// On touch a date or a duration is edited in a drawer, not in the cell.
 	let drawer = $state<'date' | 'duration' | null>(null);
 	let drawerValue = $state<Value>(null);
@@ -710,6 +714,73 @@
 		}
 	}
 
+	const PICKED = new Set(['choice', 'choices', 'link']);
+
+	const picking = (target: Editing): boolean => PICKED.has(app.ws.field(target.field)?.type ?? '');
+
+	function readable(field: FieldDef, text: string): boolean {
+		if (field.type === 'currency' && otherCurrency(text, currencyOf(field))) return false;
+		return cellReader(app.ws)(field, text) !== undefined;
+	}
+
+	function onfieldblur(event: FocusEvent): void {
+		const field = editing === null ? undefined : app.ws.field(editing.field);
+		// The window lost focus, not the cell: text that is not a value yet keeps its editor.
+		if (document.activeElement === event.currentTarget && field && !readable(field, draft)) return;
+		commitDraft({ leaving: true });
+	}
+
+	function commitForLeaving(): void {
+		const target = editing;
+		if (target === null) return;
+		if (drawer === 'duration') {
+			keepDuration(target);
+		} else {
+			if (drawer !== null || picking(target)) return;
+			const field = app.ws.field(target.field);
+			// What is not a value stays a draft.
+			if (field !== undefined && draft !== target.initial && !readable(field, draft)) return;
+			commitDraft({ leaving: true });
+		}
+		// Now, not in the effect: a row this just added must not be typed back in at the next load.
+		if (editing === null) dropDraft(draftKey);
+	}
+
+	type CellDraft = { row: string; field: string; text: string };
+
+	const draftKey = $derived(`grid.${tableId}`);
+	let heldDraft: string | null = null;
+
+	$effect(() => {
+		const target = editing;
+		const text = target === null ? '' : picking(target) ? query : draft;
+		if (target !== null && text !== (picking(target) ? '' : target.initial)) {
+			heldDraft = draftKey;
+			writeDraft(draftKey, { row: target.row, field: target.field, text } satisfies CellDraft);
+		} else if (heldDraft !== null) {
+			dropDraft(heldDraft);
+			heldDraft = null;
+		}
+	});
+
+	/** The cell that was being typed into when the page went comes back in its editor. */
+	function restoreDraft(): void {
+		const stored = readDraft<CellDraft>(draftKey);
+		if (stored === null) return;
+		const r = stored.row === BLANK ? (adds ? rows.length : undefined) : rowIndex.get(stored.row);
+		const c = fieldIndex.get(stored.field);
+		if (r === undefined || c === undefined) return;
+		select(r, c);
+		flushSync();
+		beginEdit(stored.text);
+		if (editing !== null) editing = { ...editing, typed: false };
+	}
+
+	onMount(() => {
+		void tick().then(restoreDraft);
+		return beforeLeaving(commitForLeaving);
+	});
+
 	function commitDraft({
 		down = 0,
 		across = 0,
@@ -749,30 +820,6 @@
 	function cancelEdit(): void {
 		editing = null;
 		table?.focus({ preventScroll: true });
-	}
-
-	function invalidText(field: FieldDef, draft: string): string {
-		const { invalid } = words;
-		switch (field.type) {
-			case 'rating': {
-				const { min, max } = ratingScale(field);
-				return invalid.rating(draft, min, max);
-			}
-			case 'link':
-				return invalid.link(draft, field.name);
-			case 'number':
-			case 'currency':
-			case 'percent':
-			case 'duration':
-			case 'date':
-			case 'datetime':
-			case 'url':
-			case 'email':
-			case 'phone':
-				return invalid[field.type](draft);
-			default:
-				return invalid.other(draft);
-		}
 	}
 
 	function initialDraft(field: FieldDef, row: Rec | undefined): string {
@@ -834,6 +881,7 @@
 			drawer = drawn;
 			drawerValue = row === undefined ? freshValue(field) : (row.data[field.id] ?? null);
 			seed = typed ?? '';
+			query = seed;
 			draft = typed ?? initial;
 			editing = {
 				row: key,
@@ -2062,6 +2110,7 @@
 					value={typeof value === 'string' ? value : null}
 					values={field.type === 'choices' ? (Array.isArray(value) ? value.map(String) : []) : null}
 					{seed}
+					onquery={(typed) => (query = typed)}
 					creatable={hasChoices(field.type)}
 					onpick={(picked, down, across) => {
 						if (editing === target) settle(target, picked, down, across, false);
@@ -2083,7 +2132,7 @@
 					autocomplete="off"
 					bind:value={draft}
 					onkeydown={ondraftkeydown}
-					onblur={() => commitDraft({ leaving: true })}></textarea>
+					onblur={onfieldblur}></textarea>
 			{:else if drawer !== null}
 				<div class="absolute inset-0 z-1 ring-2 ring-accent ring-inset" aria-hidden="true"></div>
 			{:else}
@@ -2112,7 +2161,7 @@
 						autocomplete="off"
 						bind:value={draft}
 						onkeydown={ondraftkeydown}
-						onblur={() => commitDraft({ leaving: true })}
+						onblur={onfieldblur}
 					/>
 					{#if marks?.suffix}
 						<span class="shrink-0 pr-3 text-ink-3" aria-hidden="true">{marks.suffix}</span>
