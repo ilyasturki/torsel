@@ -1,6 +1,8 @@
 import type { Hlc } from './clock.ts';
 import type { ColorRule, Condition, Op, Total } from './conditions.ts';
 import { namesIn, toDisplay } from './formula.ts';
+import type { LookupProvider } from './lookup.ts';
+import { lookupOf } from './lookup.ts';
 import { latestClock } from './merge.ts';
 import type { Change, Choice, FieldDef, Kind, Rec, SortKey, Value, ViewConfig } from './model.ts';
 import { CREATED, DELETED, sortsOf } from './model.ts';
@@ -33,7 +35,8 @@ export type Shown =
 				{ when: Phrase; color: string } | { choices: string } | { scale: string; color: string }
 			)[];
 	  }
-	| { totals: { field: string; total: Total }[] };
+	| { totals: { field: string; total: Total }[] }
+	| { lookup: LookupProvider; fields: string[] };
 
 /** A condition with its field named and its values as text; a formula's field is empty and its value the formula. */
 export type Phrase = { field: string; op: Op; value: string[] };
@@ -196,6 +199,14 @@ function structureLines(
 			const shown = (value: Value | undefined): string =>
 				typeof value === 'string' ? toDisplay(value, names) : '';
 			lines.push({ label: key, before: shown(prior), after: shown(after) });
+		} else if (key === 'lookup') {
+			const suggests = (value: Value | undefined): Shown => {
+				const spec = lookupOf(value);
+				if (spec === null) return { none: true };
+				const fields = Object.values(spec.map).map((id) => ws.field(id)?.name ?? id);
+				return { lookup: spec.provider, fields };
+			};
+			lines.push({ label: key, before: suggests(prior), after: suggests(after) });
 		} else if (key === 'target') {
 			const table = (value: Value | undefined): string =>
 				typeof value === 'string' ? nameOf(ws.get(value)?.data, value) : '';

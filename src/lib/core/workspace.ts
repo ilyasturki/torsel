@@ -1,5 +1,6 @@
 import { fillOf } from './autofill.ts';
 import type { Clock } from './clock.ts';
+import { lookupOf } from './lookup.ts';
 import { merge, sameRec } from './merge.ts';
 import type {
 	BaseDef,
@@ -118,7 +119,8 @@ export function fieldDef(rec: Rec): FieldDef {
 		dateStyle: oneOf(DATE_STYLES, rec.data.dateStyle),
 		result: oneOf(RESULT_TYPES, rec.data.result),
 		auto: rec.data.auto === true,
-		fill: fillOf(rec.data.fill)
+		fill: fillOf(rec.data.fill),
+		lookup: fieldType(rec.data.type) === 'text' ? lookupOf(rec.data.lookup) : null
 	};
 }
 

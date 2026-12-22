@@ -1,0 +1,631 @@
+{
+	"entities": {
+		"Q151599": {
+			"labels": {
+				"fr": {
+					"language": "fr",
+					"value": "Metropolis"
+				},
+				"en": {
+					"language": "en",
+					"value": "Metropolis"
+				}
+			},
+			"claims": {
+				"P57": [
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"entity-type": "item",
+									"numeric-id": 19504,
+									"id": "Q19504"
+								}
+							}
+						}
+					}
+				],
+				"P577": [
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"time": "+1927-01-10T00:00:00Z",
+									"timezone": 0,
+									"before": 0,
+									"after": 0,
+									"precision": 11,
+									"calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+								}
+							}
+						}
+					},
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"time": "+1927-02-06T00:00:00Z",
+									"timezone": 0,
+									"before": 0,
+									"after": 0,
+									"precision": 11,
+									"calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+								}
+							}
+						}
+					},
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"time": "+1927-02-17T00:00:00Z",
+									"timezone": 0,
+									"before": 0,
+									"after": 0,
+									"precision": 11,
+									"calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+								}
+							}
+						}
+					},
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"time": "+1927-02-28T00:00:00Z",
+									"timezone": 0,
+									"before": 0,
+									"after": 0,
+									"precision": 11,
+									"calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+								}
+							}
+						}
+					},
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"time": "+1927-03-05T00:00:00Z",
+									"timezone": 0,
+									"before": 0,
+									"after": 0,
+									"precision": 11,
+									"calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+								}
+							}
+						}
+					},
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"time": "+1927-03-06T00:00:00Z",
+									"timezone": 0,
+									"before": 0,
+									"after": 0,
+									"precision": 11,
+									"calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+								}
+							}
+						}
+					},
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"time": "+1927-03-12T00:00:00Z",
+									"timezone": 0,
+									"before": 0,
+									"after": 0,
+									"precision": 11,
+									"calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+								}
+							}
+						}
+					},
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"time": "+1927-03-13T00:00:00Z",
+									"timezone": 0,
+									"before": 0,
+									"after": 0,
+									"precision": 11,
+									"calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+								}
+							}
+						}
+					},
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"time": "+1927-03-21T00:00:00Z",
+									"timezone": 0,
+									"before": 0,
+									"after": 0,
+									"precision": 11,
+									"calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+								}
+							}
+						}
+					},
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"time": "+1927-04-04T00:00:00Z",
+									"timezone": 0,
+									"before": 0,
+									"after": 0,
+									"precision": 11,
+									"calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+								}
+							}
+						}
+					},
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"time": "+1927-04-13T00:00:00Z",
+									"timezone": 0,
+									"before": 0,
+									"after": 0,
+									"precision": 11,
+									"calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+								}
+							}
+						}
+					},
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"time": "+1927-05-06T00:00:00Z",
+									"timezone": 0,
+									"before": 0,
+									"after": 0,
+									"precision": 11,
+									"calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+								}
+							}
+						}
+					},
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"time": "+1927-05-09T00:00:00Z",
+									"timezone": 0,
+									"before": 0,
+									"after": 0,
+									"precision": 11,
+									"calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+								}
+							}
+						}
+					},
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"time": "+1927-08-05T00:00:00Z",
+									"timezone": 0,
+									"before": 0,
+									"after": 0,
+									"precision": 11,
+									"calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+								}
+							}
+						}
+					},
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"time": "+1927-09-02T00:00:00Z",
+									"timezone": 0,
+									"before": 0,
+									"after": 0,
+									"precision": 11,
+									"calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+								}
+							}
+						}
+					},
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"time": "+1927-09-26T00:00:00Z",
+									"timezone": 0,
+									"before": 0,
+									"after": 0,
+									"precision": 11,
+									"calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+								}
+							}
+						}
+					},
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"time": "+1927-10-11T00:00:00Z",
+									"timezone": 0,
+									"before": 0,
+									"after": 0,
+									"precision": 11,
+									"calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+								}
+							}
+						}
+					},
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"time": "+1927-10-28T00:00:00Z",
+									"timezone": 0,
+									"before": 0,
+									"after": 0,
+									"precision": 11,
+									"calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+								}
+							}
+						}
+					},
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"time": "+1927-11-04T00:00:00Z",
+									"timezone": 0,
+									"before": 0,
+									"after": 0,
+									"precision": 11,
+									"calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+								}
+							}
+						}
+					},
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"time": "+1927-11-25T00:00:00Z",
+									"timezone": 0,
+									"before": 0,
+									"after": 0,
+									"precision": 11,
+									"calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+								}
+							}
+						}
+					},
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"time": "+1928-01-23T00:00:00Z",
+									"timezone": 0,
+									"before": 0,
+									"after": 0,
+									"precision": 11,
+									"calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+								}
+							}
+						}
+					},
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"time": "+1928-04-07T00:00:00Z",
+									"timezone": 0,
+									"before": 0,
+									"after": 0,
+									"precision": 11,
+									"calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+								}
+							}
+						}
+					},
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"time": "+1928-04-07T00:00:00Z",
+									"timezone": 0,
+									"before": 0,
+									"after": 0,
+									"precision": 11,
+									"calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+								}
+							}
+						}
+					},
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"time": "+1928-04-14T00:00:00Z",
+									"timezone": 0,
+									"before": 0,
+									"after": 0,
+									"precision": 11,
+									"calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+								}
+							}
+						}
+					},
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"time": "+1928-05-06T00:00:00Z",
+									"timezone": 0,
+									"before": 0,
+									"after": 0,
+									"precision": 11,
+									"calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+								}
+							}
+						}
+					},
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"time": "+1928-10-04T00:00:00Z",
+									"timezone": 0,
+									"before": 0,
+									"after": 0,
+									"precision": 11,
+									"calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+								}
+							}
+						}
+					},
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"time": "+1929-04-03T00:00:00Z",
+									"timezone": 0,
+									"before": 0,
+									"after": 0,
+									"precision": 11,
+									"calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+								}
+							}
+						}
+					},
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"time": "+1929-05-00T00:00:00Z",
+									"timezone": 0,
+									"before": 0,
+									"after": 0,
+									"precision": 10,
+									"calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+								}
+							}
+						}
+					},
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"time": "+1929-08-13T00:00:00Z",
+									"timezone": 0,
+									"before": 0,
+									"after": 0,
+									"precision": 11,
+									"calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+								}
+							}
+						}
+					},
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"time": "+1930-11-18T00:00:00Z",
+									"timezone": 0,
+									"before": 0,
+									"after": 0,
+									"precision": 11,
+									"calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+								}
+							}
+						}
+					}
+				],
+				"P136": [
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"entity-type": "item",
+									"numeric-id": 226730,
+									"id": "Q226730"
+								}
+							}
+						}
+					},
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"entity-type": "item",
+									"numeric-id": 130232,
+									"id": "Q130232"
+								}
+							}
+						}
+					},
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"entity-type": "item",
+									"numeric-id": 471839,
+									"id": "Q471839"
+								}
+							}
+						}
+					},
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"entity-type": "item",
+									"numeric-id": 20443008,
+									"id": "Q20443008"
+								}
+							}
+						}
+					},
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"entity-type": "item",
+									"numeric-id": 108084492,
+									"id": "Q108084492"
+								}
+							}
+						}
+					}
+				],
+				"P2047": [
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"amount": "+153",
+									"unit": "http://www.wikidata.org/entity/Q7727"
+								}
+							}
+						}
+					}
+				]
+			}
+		},
+		"Q3562657": {
+			"labels": {
+				"fr": {
+					"language": "fr",
+					"value": "Vol de bijoux à l'Hôtel Métropole"
+				},
+				"en": {
+					"language": "en",
+					"value": "Jewel Robbery at the Grand Metropolitan"
+				}
+			},
+			"claims": {
+				"P57": [
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"entity-type": "item",
+									"numeric-id": 6387710,
+									"id": "Q6387710"
+								}
+							}
+						}
+					}
+				],
+				"P577": [
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"time": "+1993-00-00T00:00:00Z",
+									"timezone": 0,
+									"before": 0,
+									"after": 0,
+									"precision": 9,
+									"calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+								}
+							}
+						}
+					}
+				],
+				"P136": [
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"entity-type": "item",
+									"numeric-id": 25533274,
+									"id": "Q25533274"
+								}
+							}
+						}
+					}
+				],
+				"P2047": [
+					{
+						"rank": "normal",
+						"mainsnak": {
+							"datavalue": {
+								"value": {
+									"amount": "+51",
+									"unit": "http://www.wikidata.org/entity/Q7727"
+								}
+							}
+						}
+					}
+				]
+			}
+		}
+	}
+}

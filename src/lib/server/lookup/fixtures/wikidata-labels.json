@@ -1,0 +1,96 @@
+{
+	"entities": {
+		"Q19504": {
+			"labels": {
+				"en": {
+					"language": "en",
+					"value": "Fritz Lang"
+				},
+				"fr": {
+					"language": "fr",
+					"value": "Fritz Lang"
+				},
+				"mul": {
+					"language": "mul",
+					"value": "Fritz Lang"
+				}
+			}
+		},
+		"Q226730": {
+			"labels": {
+				"fr": {
+					"language": "fr",
+					"value": "film muet"
+				},
+				"en": {
+					"language": "en",
+					"value": "silent film"
+				}
+			}
+		},
+		"Q130232": {
+			"labels": {
+				"fr": {
+					"language": "fr",
+					"value": "drame"
+				},
+				"en": {
+					"language": "en",
+					"value": "drama film"
+				}
+			}
+		},
+		"Q471839": {
+			"labels": {
+				"en": {
+					"language": "en",
+					"value": "science fiction film"
+				},
+				"fr": {
+					"language": "fr",
+					"value": "cinéma de science-fiction"
+				}
+			}
+		},
+		"Q20443008": {
+			"labels": {
+				"en": {
+					"language": "en",
+					"value": "dystopian film"
+				},
+				"fr": {
+					"language": "fr",
+					"value": "film dystopique"
+				}
+			}
+		},
+		"Q6387710": {
+			"labels": {
+				"en": {
+					"language": "en",
+					"value": "Ken Grieve"
+				},
+				"fr": {
+					"language": "fr",
+					"value": "Ken Grieve"
+				},
+				"mul": {
+					"language": "mul",
+					"value": "Ken Grieve"
+				}
+			}
+		},
+		"Q25533274": {
+			"labels": {
+				"en": {
+					"language": "en",
+					"value": "detective film"
+				},
+				"fr": {
+					"language": "fr",
+					"value": "film de détective"
+				}
+			}
+		}
+	}
+}

@@ -1,0 +1,43 @@
+// Test support: the providers' recorded answers, standing in for the network.
+import type { guardedFetch } from '../net/guard.ts';
+import nominatim from './fixtures/nominatim.json' with { type: 'json' };
+import offProduct from './fixtures/off-product.json' with { type: 'json' };
+import offSearch from './fixtures/off-search.json' with { type: 'json' };
+import openlibrary from './fixtures/openlibrary.json' with { type: 'json' };
+import photon from './fixtures/photon.json' with { type: 'json' };
+import claims from './fixtures/wikidata-claims.json' with { type: 'json' };
+import labels from './fixtures/wikidata-labels.json' with { type: 'json' };
+import names from './fixtures/wikidata-names.json' with { type: 'json' };
+import found from './fixtures/wikidata-search.json' with { type: 'json' };
+
+function answerTo(url: URL): unknown {
+	const params = url.searchParams;
+	switch (url.host) {
+		case 'photon.komoot.io':
+			return photon;
+		case 'nominatim.openstreetmap.org':
+			return nominatim;
+		case 'search.openfoodfacts.org':
+			return offSearch;
+		case 'world.openfoodfacts.org':
+			return offProduct;
+		case 'openlibrary.org':
+			return openlibrary;
+		default:
+			if (params.get('action') === 'query') return found;
+			if (params.get('props') === 'labels|claims') return claims;
+			return params.get('props') === 'labels' ? labels : names;
+	}
+}
+
+export function answers(body: unknown, status = 200): typeof guardedFetch {
+	return async (url) => ({
+		url: String(url),
+		status,
+		headers: {},
+		body: Buffer.from(JSON.stringify(body))
+	});
+}
+
+export const recorded: typeof guardedFetch = (url, options) =>
+	answers(answerTo(url as URL))(url, options);

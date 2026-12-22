@@ -38,6 +38,7 @@ function field(id: string, type: FieldType, extra: Partial<FieldDef> = {}): Fiel
 		result: null,
 		auto: false,
 		fill: null,
+		lookup: null,
 		...extra
 	};
 }

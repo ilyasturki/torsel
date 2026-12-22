@@ -1,3 +1,4 @@
 /drizzle/
 /android/
 *.md
+/src/lib/server/lookup/ciqual.json

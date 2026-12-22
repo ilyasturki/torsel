@@ -1,0 +1,52 @@
+{
+	"entities": {
+		"Q151599": {
+			"type": "item",
+			"id": "Q151599",
+			"labels": {
+				"fr": {
+					"language": "fr",
+					"value": "Metropolis"
+				},
+				"en": {
+					"language": "en",
+					"value": "Metropolis"
+				}
+			},
+			"descriptions": {
+				"en": {
+					"language": "en",
+					"value": "1927 German science fiction film directed by Fritz Lang"
+				},
+				"fr": {
+					"language": "fr",
+					"value": "film allemand de 1927"
+				}
+			}
+		},
+		"Q3562657": {
+			"type": "item",
+			"id": "Q3562657",
+			"labels": {
+				"fr": {
+					"language": "fr",
+					"value": "Vol de bijoux à l'Hôtel Métropole"
+				},
+				"en": {
+					"language": "en",
+					"value": "Jewel Robbery at the Grand Metropolitan"
+				}
+			},
+			"descriptions": {
+				"en": {
+					"language": "en",
+					"value": "1993 television film directed by Ken Grieve"
+				},
+				"fr": {
+					"language": "fr",
+					"value": "film sorti en 1993 et réalisé par Ken Grieve"
+				}
+			}
+		}
+	}
+}

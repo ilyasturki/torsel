@@ -1,4 +1,12 @@
 import { canFill, promptToStored } from '../../core/autofill.ts';
+import type { LookupProvider, LookupSpec } from '../../core/lookup.ts';
+import {
+	LOOKUP_OUTPUTS,
+	LOOKUP_PROVIDERS,
+	NEAR,
+	outputFits,
+	outputType
+} from '../../core/lookup.ts';
 import { z } from 'zod';
 
 import { assistant as words } from '../../i18n/assistant.ts';
@@ -87,6 +95,7 @@ import type { Effect } from '../../core/thread.ts';
 import type { Workspace } from '../../core/workspace.ts';
 import { DATA_COLORS, isDataColor, nextChoice } from '../../ui/colors.ts';
 import type { ImageHost } from '../images/host.ts';
+import { MAX_QUERY, details, overLookupLimit, suggest } from '../lookup/index.ts';
 import type { IngestProblem } from '../images/ingest.ts';
 import { IngestFailed, ingestAll } from '../images/ingest.ts';
 import type { SqlResult, SqlTask } from '../sql/jobs.ts';
@@ -157,7 +166,8 @@ const TITLES = {
 	open: 'Open a table or page',
 	export: 'Download a backup',
 	export_table: 'Download a table as CSV',
-	move: 'Move a field or view'
+	move: 'Move a field or view',
+	lookup: 'Look up a name'
 };
 
 const LISTED = 30;
@@ -452,6 +462,91 @@ const FIELD = z.strictObject({
 });
 
 type FieldInput = z.infer<typeof FIELD>;
+
+const OUTPUTS = LOOKUP_PROVIDERS.map(
+	(provider) => `${provider}: ${Object.keys(LOOKUP_OUTPUTS[provider]).join(', ')}`
+).join('; ');
+
+const LOOKUP_SET = z
+	.strictObject({
+		provider: z.enum(LOOKUP_PROVIDERS),
+		near: z
+			.string()
+			.optional()
+			.describe('places only: "latitude,longitude" to suggest around, such as 48.877,2.341'),
+		fields: z
+			.record(z.string(), z.string())
+			.optional()
+			.describe('which field each output fills, {output: field name or id}')
+	})
+	.nullable()
+	.describe(
+		`for a text field holding a name: suggest real things as it is typed, the pick filling other fields. Outputs by provider, food values per 100 g: ${OUTPUTS}. null turns it off`
+	);
+
+type LookupInput = {
+	provider: LookupProvider;
+	near?: string;
+	fields?: Record<string, string>;
+} | null;
+
+function nearOf(near: string | undefined): string | null {
+	if (near === undefined) return null;
+	const point = near.replace(/\s+/gu, '');
+	if (!NEAR.test(point))
+		throw new ToolError(`near is "latitude,longitude", such as 48.877,2.341, not "${near}"`);
+	return point;
+}
+
+const LOOKED_UP = 5;
+
+/** Values as a row takes them: numbers as numbers, several choices as a list. */
+function typed(
+	provider: LookupProvider,
+	values: Record<string, string>
+): Record<string, string | number | string[]> {
+	return Object.fromEntries(
+		Object.entries(values).map(([output, text]) => {
+			const type = outputType(provider, output);
+			if (type === 'number') return [output, Number(text)];
+			if (type === 'choices') return [output, text.split(';').map((name) => name.trim())];
+			return [output, text];
+		})
+	);
+}
+
+/** `self` is the field that suggests, absent while it is being added. */
+function lookupSpec(
+	ws: Workspace,
+	tableId: string,
+	type: FieldDef['type'],
+	input: LookupInput,
+	self?: string
+): LookupSpec | null {
+	if (input === null) return null;
+	if (type !== 'text') throw new ToolError(`only a text field can suggest, not a ${type} field`);
+	const { provider } = input;
+	if (input.near !== undefined && provider !== 'places')
+		throw new ToolError('only places take near');
+	const map: Record<string, string> = {};
+	for (const [output, ref] of Object.entries(input.fields ?? {})) {
+		if (outputType(provider, output) === undefined) {
+			throw new ToolError(
+				`${provider} has no "${output}"; it has ${Object.keys(LOOKUP_OUTPUTS[provider]).join(', ')}`
+			);
+		}
+		const target = findField(ws, tableId, ref);
+		if (target.id === self)
+			throw new ToolError(`"${target.name}" already takes the name itself; leave it out of fields`);
+		if (!outputFits(provider, output, target.type)) {
+			throw new ToolError(
+				`"${target.name}" is a ${target.type} field: ${output} needs a ${outputType(provider, output)} field`
+			);
+		}
+		map[output] = target.id;
+	}
+	return { provider, near: nearOf(input.near), map };
+}
 
 function fillSet(
 	ws: Workspace,
@@ -1077,6 +1172,14 @@ const FIELD_OUT = z.strictObject({
 	target: z.string().optional(),
 	formula: z.string().optional(),
 	description: z.string().optional(),
+	lookup: z
+		.strictObject({
+			provider: z.enum(LOOKUP_PROVIDERS),
+			near: z.string().optional(),
+			fields: z.record(z.string(), z.string())
+		})
+		.optional()
+		.describe('it suggests from the provider as it is typed, filling these fields'),
 	from: z.string().optional().describe('the path its source fills it from: read-only')
 });
 
@@ -1097,6 +1200,15 @@ function describeField(ws: Workspace, field: FieldDef): z.infer<typeof FIELD_OUT
 	if (field.type === 'formula' && field.expr !== null)
 		out.formula = toDisplay(field.expr, namesIn(ws, field.base));
 	if (field.description !== null) out.description = field.description;
+	if (field.lookup !== null) {
+		const { provider, near, map } = field.lookup;
+		const fields: Record<string, string> = {};
+		for (const [output, id] of Object.entries(map)) {
+			const target = ws.field(id);
+			if (target !== undefined) fields[output] = target.name;
+		}
+		out.lookup = { provider, ...(near === null ? {} : { near }), fields };
+	}
 	const from = ws.get(field.id)?.data[PATH];
 	if (typeof from === 'string' && from !== '') out.from = from;
 
@@ -1487,18 +1599,28 @@ export const TOOLS: Tool[] = [
 				.int()
 				.min(1)
 				.optional()
-				.describe('where it goes among the fields, 1 for first')
+				.describe('where it goes among the fields, 1 for first'),
+			lookup: LOOKUP_SET.optional()
 		}),
 		output: ID,
 		kind: 'write',
 		destructive: false,
 		idempotent: false,
-		run: async (ctx, input: FieldInput & { base: string; table: string; position?: number }) => {
+		run: async (
+			ctx,
+			input: FieldInput & {
+				base: string;
+				table: string;
+				position?: number;
+				lookup?: LookupInput;
+			}
+		) => {
 			const base = findBase(ctx.ws, input.base);
 			const table = findTable(ctx.ws, base.id, input.table);
 			const name = freeName(ctx.ws.fields(table.id), input.name, 'field', table.name);
-			const { position, ...field } = input;
+			const { position, lookup, ...field } = input;
 			const spec = fieldSpec(ctx.ws, base.id, { ...field, name }, table.id);
+			if (lookup !== undefined) spec.lookup = lookupSpec(ctx.ws, table.id, spec.type, lookup);
 			if (spec.expr != null) {
 				await validateFormula(ctx.ws, table.id, spec.expr);
 			}
@@ -1551,7 +1673,8 @@ export const TOOLS: Tool[] = [
 				.optional()
 				.describe(
 					'have a model fill this field per row from a prompt; the person fills its empty cells from the column menu. null turns it off'
-				)
+				),
+			lookup: LOOKUP_SET.optional()
 		}),
 		output: z.strictObject({ updated: z.string(), lost: z.number() }),
 		run: async (
@@ -1567,6 +1690,7 @@ export const TOOLS: Tool[] = [
 				formula?: string;
 				description?: string;
 				fill?: { prompt: string; web?: boolean; new_rows?: boolean } | null;
+				lookup?: LookupInput;
 			}
 		) => {
 			const base = findBase(ctx.ws, input.base);
@@ -1578,6 +1702,8 @@ export const TOOLS: Tool[] = [
 				set.name = freeName(ctx.ws.fields(table.id), input.name, 'field', table.name, field.id);
 			if (input.description !== undefined) set.description = input.description;
 			if (input.fill !== undefined) set.fill = fillSet(ctx.ws, field, type, input.fill);
+			if (input.lookup !== undefined)
+				set.lookup = lookupSpec(ctx.ws, table.id, type, input.lookup, field.id);
 			let expr: string | null = null;
 			if (input.formula !== undefined) {
 				if (type !== 'formula') throw new ToolError(`"${field.name}" is not a computed field`);
@@ -2078,6 +2204,56 @@ export const TOOLS: Tool[] = [
 				});
 			}
 			return { moved: moved.id, position: to + 1 };
+		}
+	},
+	{
+		name: 'lookup',
+		title: TITLES.lookup,
+		description: `Real things matching a name, from open data: places (OpenStreetMap), foods (the French Ciqual table and packaged products, per 100 g), books (Open Library), films (Wikidata). Each comes with what it holds (${OUTPUTS}). Use it to add one by name: write the values of the right one, in the fields the table's lookup names. An empty list means nothing was found or the provider did not answer.`,
+		input: z.strictObject({
+			provider: z.enum(LOOKUP_PROVIDERS),
+			query: z.string().min(2).max(MAX_QUERY).describe('the name, or a barcode for a food'),
+			near: z
+				.string()
+				.optional()
+				.describe(
+					'places only: "latitude,longitude" to prefer results around, such as a field\'s own near'
+				)
+		}),
+		output: z.strictObject({
+			items: z.array(
+				z.strictObject({
+					name: z.string(),
+					about: z.string(),
+					values: z.record(z.string(), z.union([z.string(), z.number(), z.array(z.string())]))
+				})
+			),
+			attribution: z.array(z.string())
+		}),
+		kind: 'read',
+		destructive: false,
+		idempotent: true,
+		openWorld: true,
+		run: async (ctx, input: { provider: LookupProvider; query: string; near?: string }) => {
+			const { provider } = input;
+			if (overLookupLimit(ctx.actor.user))
+				throw new ToolError('too many lookups in the last minute; wait and call again');
+			const { items, attribution } = await suggest(provider, input.query, {
+				near: nearOf(input.near)
+			});
+			const first = items.slice(0, LOOKED_UP);
+			const held = await details(
+				provider,
+				first.map((found) => found.id)
+			);
+			return {
+				items: first.map((found) => ({
+					name: held.get(found.id)?.title ?? found.title,
+					about: found.subtitle,
+					values: typed(provider, held.get(found.id)?.values ?? {})
+				})),
+				attribution
+			};
 		}
 	},
 	...sourceTools((message) => {

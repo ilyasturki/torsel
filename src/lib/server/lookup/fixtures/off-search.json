@@ -1,0 +1,55 @@
+{
+	"hits": [
+		{
+			"code": "5400119538442",
+			"brands": ["xx:DELHAIZE"],
+			"serving_quantity": 100.0,
+			"nutriments": {
+				"energy-kcal_100g": 62.0,
+				"energy-kj_100g": 277.5,
+				"fat_100g": 0.5,
+				"saturated-fat_100g": 0.1,
+				"carbohydrates_100g": 4.0,
+				"sugars_100g": 4.0,
+				"proteins_100g": 11.0,
+				"fiber_100g": 0.5,
+				"salt_100g": 0.2,
+				"sodium_100g": 0.08
+			},
+			"product_name": "SKYR",
+			"product_name_en": "SKYR",
+			"product_name_fr": "Skyr",
+			"_score": 12.321396
+		},
+		{
+			"code": "0062639356859",
+			"brands": ["xx:western-family"],
+			"nutriments": {
+				"energy-kcal_100g": 62.857142857143,
+				"energy-kj_100g": 281.714285714286,
+				"fat_100g": 0.0,
+				"saturated-fat_100g": 0.0,
+				"carbohydrates_100g": 4.5714285714286,
+				"sugars_100g": 2.2857142857143,
+				"proteins_100g": 12.0,
+				"fiber_100g": 0.0
+			},
+			"product_name": "SKYR",
+			"product_name_fr": "SKYR",
+			"product_name_en": "nature SKYR",
+			"_score": 12.307263
+		}
+	],
+	"aggregations": null,
+	"facets": {},
+	"charts": {},
+	"page": 1,
+	"page_size": 8,
+	"page_count": 228,
+	"debug": null,
+	"took": 6,
+	"timed_out": false,
+	"count": 1820,
+	"is_count_exact": true,
+	"warnings": null
+}

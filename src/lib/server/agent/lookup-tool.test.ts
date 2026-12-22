@@ -1,0 +1,146 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { Hlc } from '../../core/clock.ts';
+import { Workspace } from '../../core/workspace.ts';
+import { resetLookups } from '../lookup/index.ts';
+import { recorded } from '../lookup/recorded.ts';
+import { guardedFetch } from '../net/guard.ts';
+import type { ToolContext } from './toolkit.ts';
+import { runTool, toolNamed } from './toolkit.ts';
+
+vi.mock('$app/env', () => ({ building: false }));
+vi.mock('../net/guard.ts', async (actual) => ({
+	...(await actual<typeof import('../net/guard.ts')>()),
+	guardedFetch: vi.fn()
+}));
+
+beforeEach(() => {
+	resetLookups();
+	vi.mocked(guardedFetch).mockReset().mockImplementation(recorded);
+});
+
+async function restaurants() {
+	const ws = new Workspace();
+	const hlc = new Hlc('ai');
+	const ctx: ToolContext = {
+		ws,
+		actor: { user: 'u_test', path: 'assistant' },
+		commit(action) {
+			for (const change of action.changes) ws.stamp(change, hlc.tick());
+		}
+	};
+	const call = async (name: string, input: object): Promise<unknown> => {
+		const tool = toolNamed(name);
+		if (tool === undefined) throw new Error(name);
+		const outcome = await runTool(ctx, tool, input);
+		return outcome.ok ? outcome.result : { error: outcome.error };
+	};
+	const at = { base: 'City', table: 'Restaurants' };
+	await call('create_base', { name: 'City' });
+	await call('create_table', {
+		base: 'City',
+		name: 'Restaurants',
+		fields: [
+			{ name: 'Nom', type: 'text' },
+			{ name: 'Adresse', type: 'text' },
+			{ name: 'Cuisine', type: 'choice', choices: ['French'] },
+			{ name: 'Note', type: 'rating' }
+		]
+	});
+	const lookups = () =>
+		ws
+			.fields(ws.tables(ws.bases()[0].id)[0].id)
+			.map((field) => [field.name, field.lookup] as const);
+	return { ws, call, at, lookups };
+}
+
+const SETTING = {
+	provider: 'places',
+	near: '48.853, 2.338',
+	fields: { address: 'Adresse', cuisine: 'Cuisine' }
+};
+
+describe('the lookup setting', () => {
+	it('is set on a text field and read back with its fields named', async () => {
+		const { ws, call, at, lookups } = await restaurants();
+		await call('update_field', { ...at, field: 'Nom', lookup: SETTING });
+
+		const table = ws.tables(ws.bases()[0].id)[0];
+		const id = (name: string) => ws.fields(table.id).find((field) => field.name === name)?.id;
+		expect(Object.fromEntries(lookups()).Nom).toEqual({
+			provider: 'places',
+			near: '48.853,2.338',
+			map: { address: id('Adresse'), cuisine: id('Cuisine') }
+		});
+
+		await call('rename', { base: 'City', table: 'Restaurants', name: 'Tables' });
+		const described = await call('describe_base', { base: 'City' });
+		expect(JSON.stringify(described)).toContain(
+			'"lookup":{"provider":"places","near":"48.853,2.338","fields":{"address":"Adresse","cuisine":"Cuisine"}}'
+		);
+	});
+
+	it('comes with a new field and goes with null', async () => {
+		const { call, at, lookups } = await restaurants();
+		await call('add_field', { ...at, name: 'Livre', type: 'text', lookup: { provider: 'books' } });
+		expect(Object.fromEntries(lookups()).Livre).toEqual({ provider: 'books', near: null, map: {} });
+
+		await call('update_field', { ...at, field: 'Livre', lookup: null });
+		expect(Object.fromEntries(lookups()).Livre).toBeNull();
+	});
+
+	it('survives a duplicated table, pointing at the copied fields', async () => {
+		const { ws, call, at } = await restaurants();
+		await call('update_field', { ...at, field: 'Nom', lookup: SETTING });
+		await call('duplicate', { ...at });
+
+		const copy = ws.tables(ws.bases()[0].id)[1];
+		const [name, address] = ws.fields(copy.id);
+		expect(name.lookup?.map.address).toBe(address.id);
+	});
+
+	it.each([
+		['Note', SETTING, 'only a text field can suggest'],
+		['Nom', { provider: 'places', fields: { kcal: 'Note' } }, 'places has no "kcal"'],
+		['Nom', { provider: 'places', fields: { address: 'Nom' } }, 'already takes the name'],
+		['Nom', { provider: 'places', fields: { address: 'Note' } }, 'address needs a text field'],
+		['Nom', { provider: 'places', near: 'Paris' }, 'near is "latitude,longitude"'],
+		['Nom', { provider: 'films', near: '48,2' }, 'only places take near']
+	])('refuses it on %s: %o', async (field, lookup, message) => {
+		const { call, at } = await restaurants();
+
+		const answer = await call('update_field', { ...at, field, lookup });
+		expect((answer as { error: string }).error).toContain(message);
+	});
+});
+
+describe('the lookup tool', () => {
+	it('finds a place by name with what to write', async () => {
+		const { call } = await restaurants();
+
+		const answer = await call('lookup', { provider: 'places', query: 'Le Procop' });
+		expect(answer).toMatchObject({ attribution: ['© OpenStreetMap contributors'] });
+		expect((answer as { items: object[] }).items[0]).toEqual({
+			name: 'Le Procope',
+			about: "Rue de l'Ancienne Comédie, Paris, France",
+			values: {
+				address: "Rue de l'Ancienne Comédie",
+				city: 'Paris',
+				cuisine: 'French',
+				website: 'https://www.procope.com'
+			}
+		});
+	});
+
+	it('gives numbers as numbers and genres as a list', async () => {
+		const { call } = await restaurants();
+
+		const answer = await call('lookup', { provider: 'films', query: 'metropoli' });
+		expect((answer as { items: { values: object }[] }).items[0].values).toEqual({
+			year: 1927,
+			director: 'Fritz Lang',
+			genres: ['Silent', 'Drama', 'Science fiction', 'Dystopian'],
+			minutes: 153
+		});
+	});
+});

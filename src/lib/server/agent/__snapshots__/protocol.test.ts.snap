@@ -182,6 +182,38 @@ exports[`lists the same tools in every era 1`] = `
                     "id": {
                       "type": "string",
                     },
+                    "lookup": {
+                      "additionalProperties": false,
+                      "description": "it suggests from the provider as it is typed, filling these fields",
+                      "properties": {
+                        "fields": {
+                          "additionalProperties": {
+                            "type": "string",
+                          },
+                          "propertyNames": {
+                            "type": "string",
+                          },
+                          "type": "object",
+                        },
+                        "near": {
+                          "type": "string",
+                        },
+                        "provider": {
+                          "enum": [
+                            "places",
+                            "foods",
+                            "books",
+                            "films",
+                          ],
+                          "type": "string",
+                        },
+                      },
+                      "required": [
+                        "provider",
+                        "fields",
+                      ],
+                      "type": "object",
+                    },
                     "max": {
                       "type": "number",
                     },
@@ -1325,6 +1357,46 @@ exports[`lists the same tools in every era 1`] = `
           "description": "number: false for a year, an ID or a code, so 12345 never reads 12,345",
           "type": "boolean",
         },
+        "lookup": {
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "fields": {
+                  "additionalProperties": {
+                    "type": "string",
+                  },
+                  "description": "which field each output fills, {output: field name or id}",
+                  "propertyNames": {
+                    "type": "string",
+                  },
+                  "type": "object",
+                },
+                "near": {
+                  "description": "places only: "latitude,longitude" to suggest around, such as 48.877,2.341",
+                  "type": "string",
+                },
+                "provider": {
+                  "enum": [
+                    "places",
+                    "foods",
+                    "books",
+                    "films",
+                  ],
+                  "type": "string",
+                },
+              },
+              "required": [
+                "provider",
+              ],
+              "type": "object",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "for a text field holding a name: suggest real things as it is typed, the pick filling other fields. Outputs by provider, food values per 100 g: places: address, city, cuisine, website; foods: kcal, protein, serving, brand, barcode; books: author, year, pages, isbn; films: year, director, genres, minutes. null turns it off",
+        },
         "max": {
           "description": "rating: the highest score, 5 when left out",
           "maximum": 10,
@@ -1547,6 +1619,46 @@ exports[`lists the same tools in every era 1`] = `
         "grouping": {
           "description": "number: false for a year, an ID or a code, so 12345 never reads 12,345",
           "type": "boolean",
+        },
+        "lookup": {
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "fields": {
+                  "additionalProperties": {
+                    "type": "string",
+                  },
+                  "description": "which field each output fills, {output: field name or id}",
+                  "propertyNames": {
+                    "type": "string",
+                  },
+                  "type": "object",
+                },
+                "near": {
+                  "description": "places only: "latitude,longitude" to suggest around, such as 48.877,2.341",
+                  "type": "string",
+                },
+                "provider": {
+                  "enum": [
+                    "places",
+                    "foods",
+                    "books",
+                    "films",
+                  ],
+                  "type": "string",
+                },
+              },
+              "required": [
+                "provider",
+              ],
+              "type": "object",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "for a text field holding a name: suggest real things as it is typed, the pick filling other fields. Outputs by provider, food values per 100 g: places: address, city, cuisine, website; foods: kcal, protein, serving, brand, barcode; books: author, year, pages, isbn; films: year, director, genres, minutes. null turns it off",
         },
         "max": {
           "description": "rating: the highest score, 5 when left out",
@@ -2887,6 +2999,106 @@ exports[`lists the same tools in every era 1`] = `
       "type": "object",
     },
     "title": "Move a field or view",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true,
+    },
+    "description": "Real things matching a name, from open data: places (OpenStreetMap), foods (the French Ciqual table and packaged products, per 100 g), books (Open Library), films (Wikidata). Each comes with what it holds (places: address, city, cuisine, website; foods: kcal, protein, serving, brand, barcode; books: author, year, pages, isbn; films: year, director, genres, minutes). Use it to add one by name: write the values of the right one, in the fields the table's lookup names. An empty list means nothing was found or the provider did not answer.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "near": {
+          "description": "places only: "latitude,longitude" to prefer results around, such as a field's own near",
+          "type": "string",
+        },
+        "provider": {
+          "enum": [
+            "places",
+            "foods",
+            "books",
+            "films",
+          ],
+          "type": "string",
+        },
+        "query": {
+          "description": "the name, or a barcode for a food",
+          "maxLength": 200,
+          "minLength": 2,
+          "type": "string",
+        },
+      },
+      "required": [
+        "provider",
+        "query",
+      ],
+      "type": "object",
+    },
+    "name": "lookup",
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "attribution": {
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
+        "items": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "about": {
+                "type": "string",
+              },
+              "name": {
+                "type": "string",
+              },
+              "values": {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                    },
+                    {
+                      "type": "number",
+                    },
+                    {
+                      "items": {
+                        "type": "string",
+                      },
+                      "type": "array",
+                    },
+                  ],
+                },
+                "propertyNames": {
+                  "type": "string",
+                },
+                "type": "object",
+              },
+            },
+            "required": [
+              "name",
+              "about",
+              "values",
+            ],
+            "type": "object",
+          },
+          "type": "array",
+        },
+      },
+      "required": [
+        "items",
+        "attribution",
+      ],
+      "type": "object",
+    },
+    "title": "Look up a name",
   },
   {
     "annotations": {

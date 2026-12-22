@@ -1,0 +1,72 @@
+[
+	{
+		"place_id": 97744210,
+		"licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+		"osm_type": "node",
+		"osm_id": 2386622236,
+		"lat": "48.8530584",
+		"lon": "2.3387505",
+		"category": "amenity",
+		"type": "restaurant",
+		"place_rank": 30,
+		"importance": 0.46085869727928086,
+		"addresstype": "amenity",
+		"name": "Le Procope",
+		"display_name": "Le Procope, Rue de l'Ancienne Comédie, Quartier de la Monnaie, 6th Arrondissement, Paris, Ile-de-France, Metropolitan France, 75006, France",
+		"address": {
+			"amenity": "Le Procope",
+			"road": "Rue de l'Ancienne Comédie",
+			"city_block": "Quartier de la Monnaie",
+			"suburb": "6th Arrondissement",
+			"city_district": "Paris",
+			"city": "Paris",
+			"ISO3166-2-lvl6": "FR-75C",
+			"state": "Ile-de-France",
+			"ISO3166-2-lvl4": "FR-IDF",
+			"region": "Metropolitan France",
+			"postcode": "75006",
+			"country": "France",
+			"country_code": "fr"
+		},
+		"extratags": {
+			"cuisine": "french",
+			"website": "https://www.procope.com"
+		},
+		"boundingbox": ["48.8530084", "48.8531084", "2.3387005", "2.3388005"]
+	},
+	{
+		"place_id": 289759523,
+		"licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+		"osm_type": "node",
+		"osm_id": 3794050823,
+		"lat": "45.7454166",
+		"lon": "-0.6324113",
+		"category": "amenity",
+		"type": "restaurant",
+		"place_rank": 30,
+		"importance": 6.547417410539433e-5,
+		"addresstype": "amenity",
+		"name": "Le Procopio",
+		"display_name": "Le Procopio, Rue de la Comédie, Capitole, Saint-Pierre, Saintes, Charente-Maritime, Nouvelle-Aquitaine, Metropolitan France, 17100, France",
+		"address": {
+			"amenity": "Le Procopio",
+			"road": "Rue de la Comédie",
+			"neighbourhood": "Capitole",
+			"quarter": "Saint-Pierre",
+			"town": "Saintes",
+			"municipality": "Saintes",
+			"county": "Charente-Maritime",
+			"ISO3166-2-lvl6": "FR-17",
+			"state": "Nouvelle-Aquitaine",
+			"ISO3166-2-lvl4": "FR-NAQ",
+			"region": "Metropolitan France",
+			"postcode": "17100",
+			"country": "France",
+			"country_code": "fr"
+		},
+		"extratags": {
+			"cuisine": "pizza"
+		},
+		"boundingbox": ["45.7453666", "45.7454666", "-0.6324613", "-0.6323613"]
+	}
+]

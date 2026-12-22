@@ -1,0 +1,46 @@
+{
+	"numFound": 1288,
+	"start": 0,
+	"numFoundExact": true,
+	"num_found": 1288,
+	"documentation_url": "https://openlibrary.org/dev/docs/api/search",
+	"q": "notre-dame de paris",
+	"offset": null,
+	"docs": [
+		{
+			"author_name": ["Victor Hugo"],
+			"first_publish_year": 1831,
+			"key": "/works/OL15202030W",
+			"number_of_pages_median": 442,
+			"title": "Notre Dame de Paris",
+			"editions": {
+				"numFound": 267,
+				"start": 0,
+				"numFoundExact": true,
+				"docs": [
+					{
+						"title": "Notre Dame de Paris",
+						"language": ["eng"]
+					}
+				]
+			}
+		},
+		{
+			"author_name": ["Victor Hugo"],
+			"first_publish_year": 1832,
+			"key": "/works/OL15202026W",
+			"number_of_pages_median": 603,
+			"title": "Notre-Dame de Paris. 1482",
+			"editions": {
+				"numFound": 36,
+				"start": 0,
+				"numFoundExact": true,
+				"docs": [
+					{
+						"title": "Notre-Dame de Paris, 1482"
+					}
+				]
+			}
+		}
+	]
+}

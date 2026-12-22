@@ -8,6 +8,7 @@
 	import type { ThreadAction } from '#lib/core/thread.ts';
 	import { changes as words } from '#lib/i18n/changes.ts';
 	import { common } from '#lib/i18n/common.ts';
+	import { lookup as lookupWords } from '#lib/i18n/lookup.ts';
 	import { rules as ruleWords } from '#lib/i18n/rules.ts';
 	import { isDataColor } from '#lib/ui/colors.ts';
 
@@ -90,6 +91,10 @@
 		if ('sort' in value)
 			return value.sort.map((key) => words.sorted(key.field, key.ascending)).join(', ');
 		if ('conditions' in value) return value.conditions.map(phraseText).join(', ');
+		if ('lookup' in value) {
+			const provider = lookupWords.providers[value.lookup];
+			return value.fields.length === 0 ? provider : `${provider} → ${value.fields.join(', ')}`;
+		}
 		if ('totals' in value)
 			return value.totals
 				.map((item) => ruleWords.total(ruleWords.totals[item.total], item.field))

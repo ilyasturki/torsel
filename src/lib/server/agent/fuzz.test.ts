@@ -1,9 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import type { Gym } from './tools.fixture.test.ts';
 import { gym } from './tools.fixture.test.ts';
 import { TOOLS } from './toolkit.ts';
+
+// The network stands in with recorded answers.
+vi.mock('../net/guard.ts', async (actual) => ({
+	...(await actual<typeof import('../net/guard.ts')>()),
+	guardedFetch: (await import('../lookup/recorded.ts')).recorded
+}));
 
 type Schema = {
 	type?: string | string[];

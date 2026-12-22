@@ -1,4 +1,5 @@
 import { newId } from './ids.ts';
+import type { LookupSpec } from './lookup.ts';
 import type {
 	Change,
 	ChartConfig,
@@ -23,6 +24,7 @@ export type FieldSpec = {
 	expr?: string | null;
 	description?: string | null;
 	auto?: boolean;
+	lookup?: LookupSpec | null;
 } & Partial<Pick<FieldDef, FormatKey>>;
 
 export type ViewSpec = { name: string; type: ViewType; config?: ViewConfig };
@@ -60,6 +62,9 @@ function fieldSet(spec: FieldSpec, order: number): Record<string, Value> {
 	}
 	if (spec.description !== undefined) {
 		set.description = spec.description;
+	}
+	if (spec.type === 'text' && spec.lookup != null) {
+		set.lookup = spec.lookup;
 	}
 	if (spec.auto === true) {
 		set.auto = true;

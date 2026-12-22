@@ -1,6 +1,7 @@
 import type { Clock } from './clock.ts';
 import { isClock } from './clock.ts';
 import type { ColorRule, Condition, Total } from './conditions.ts';
+import type { LookupSpec } from './lookup.ts';
 
 export const KINDS = ['base', 'table', 'field', 'view', 'row'] as const;
 
@@ -123,6 +124,8 @@ export type FieldDef = {
 	auto: boolean;
 	// The model fills it per row from a prompt over the row's other fields.
 	fill: FillSpec | null;
+	// Text fields only.
+	lookup: LookupSpec | null;
 };
 
 /** A field the model fills per row: `prompt` names other fields as {{field id}}. */

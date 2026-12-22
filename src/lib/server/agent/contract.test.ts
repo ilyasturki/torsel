@@ -1,9 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { updateRecord } from '../../core/actions.ts';
 import type { Gym } from './tools.fixture.test.ts';
 import { gym } from './tools.fixture.test.ts';
 import { TOOLS } from './toolkit.ts';
+
+// The network stands in with recorded answers.
+vi.mock('../net/guard.ts', async (actual) => ({
+	...(await actual<typeof import('../net/guard.ts')>()),
+	guardedFetch: (await import('../lookup/recorded.ts')).recorded
+}));
 
 const SHEETS = {
 	f_csv: {
@@ -63,6 +69,15 @@ const CONTRACTS: Record<string, Contract> = {
 			});
 		},
 		refused: [[() => ({ base: 'Nope' }), /^no base "Nope"; the bases are "Gym"$/u]]
+	},
+	lookup: {
+		valid: () => ({ provider: 'books', query: 'notre-dame de paris' }),
+		refused: [
+			[
+				() => ({ provider: 'places', query: 'Le Procop', near: 'Paris' }),
+				/^near is "latitude,longitude"/u
+			]
+		]
 	},
 	query: {
 		valid: () => ({ base: 'Gym', sql: 'select "Exercise", "Weight" from "Sets"' }),

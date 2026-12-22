@@ -1,0 +1,71 @@
+import type { FieldType, Value } from './model.ts';
+
+/** A text field's `lookup`: typing a name suggests things from outside, and the pick fills other fields. */
+
+export const LOOKUP_PROVIDERS = ['places', 'foods', 'books', 'films'] as const;
+
+export type LookupProvider = (typeof LOOKUP_PROVIDERS)[number];
+
+/** What each provider can fill, with the type of field that fits it. Food values are per 100 g. */
+export const LOOKUP_OUTPUTS = {
+	places: { address: 'text', city: 'text', cuisine: 'choice', website: 'url' },
+	foods: { kcal: 'number', protein: 'number', serving: 'number', brand: 'text', barcode: 'text' },
+	books: { author: 'text', year: 'number', pages: 'number', isbn: 'text' },
+	films: { year: 'number', director: 'text', genres: 'choices', minutes: 'number' }
+} as const satisfies Record<LookupProvider, Record<string, FieldType>>;
+
+const ACCEPTS: Partial<Record<FieldType, readonly FieldType[]>> = {
+	text: ['text', 'longtext'],
+	number: ['number', 'text'],
+	choice: ['choice', 'choices', 'text'],
+	choices: ['choices', 'choice', 'text'],
+	url: ['url', 'text']
+};
+
+export function outputType(provider: LookupProvider, output: string): FieldType | undefined {
+	return (LOOKUP_OUTPUTS[provider] as Record<string, FieldType>)[output];
+}
+
+export function outputFits(provider: LookupProvider, output: string, type: FieldType): boolean {
+	const wanted = outputType(provider, output);
+	return wanted !== undefined && (ACCEPTS[wanted]?.includes(type) ?? false);
+}
+
+export type LookupSpec = {
+	provider: LookupProvider;
+	// Places only: "lat,lon" the suggestions are preferred around.
+	near: string | null;
+	/** Output → id of the field it fills; an output with no target is left out. */
+	map: Record<string, string>;
+};
+
+export const NEAR = /^-?\d{1,2}(\.\d{1,8})?,-?\d{1,3}(\.\d{1,8})?$/u;
+
+export function isLookupProvider(value: unknown): value is LookupProvider {
+	return (LOOKUP_PROVIDERS as readonly unknown[]).includes(value);
+}
+
+export function lookupOf(value: Value | undefined): LookupSpec | null {
+	if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+	const { provider, near, map } = value;
+	if (!isLookupProvider(provider)) return null;
+	const targets: Record<string, string> = {};
+	if (typeof map === 'object' && map !== null && !Array.isArray(map)) {
+		for (const [output, field] of Object.entries(map)) {
+			if (outputType(provider, output) !== undefined && typeof field === 'string') {
+				targets[output] = field;
+			}
+		}
+	}
+	return {
+		provider,
+		near: typeof near === 'string' && NEAR.test(near) ? near : null,
+		map: targets
+	};
+}
+
+/** One suggestion. `near` is a place's own "lat,lon". */
+export type Found = { id: string; title: string; subtitle: string; near?: string };
+
+/** What a picked suggestion fills: its name, and each output it knows, as text. */
+export type Item = { title: string; values: Record<string, string> };

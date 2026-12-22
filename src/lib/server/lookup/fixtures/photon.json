@@ -1,0 +1,51 @@
+{
+	"type": "FeatureCollection",
+	"features": [
+		{
+			"type": "Feature",
+			"properties": {
+				"osm_type": "N",
+				"osm_id": 2386622236,
+				"osm_key": "amenity",
+				"osm_value": "restaurant",
+				"type": "house",
+				"name": "Le Procope",
+				"street": "Rue de l'Ancienne Comédie",
+				"locality": "Quartier de la Monnaie",
+				"district": "Paris",
+				"city": "Paris",
+				"state": "Île-de-France",
+				"country": "France",
+				"postcode": "75006",
+				"countrycode": "FR"
+			},
+			"geometry": {
+				"type": "Point",
+				"coordinates": [2.3387505, 48.8530584]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"osm_type": "N",
+				"osm_id": 3794050823,
+				"osm_key": "amenity",
+				"osm_value": "restaurant",
+				"type": "house",
+				"name": "Le Procopio",
+				"street": "Rue de la Comédie",
+				"locality": "Capitole",
+				"city": "Saintes",
+				"county": "Charente-Maritime",
+				"state": "Nouvelle-Aquitaine",
+				"country": "France",
+				"postcode": "17100",
+				"countrycode": "FR"
+			},
+			"geometry": {
+				"type": "Point",
+				"coordinates": [-0.6324113, 45.7454166]
+			}
+		}
+	]
+}
