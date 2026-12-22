@@ -102,7 +102,8 @@
 		if ('conditions' in value) return value.conditions.map(phraseText).join(', ');
 		if ('lookup' in value) {
 			const name = lookupWords.providers[value.lookup];
-			const source = value.near === null ? name : `${name} (${value.near})`;
+			const source =
+				value.near === null ? name : `${name} (${value.near || lookupWords.somewhere})`;
 			return value.fields.length === 0 ? source : `${source} → ${value.fields.join(', ')}`;
 		}
 		if ('totals' in value)

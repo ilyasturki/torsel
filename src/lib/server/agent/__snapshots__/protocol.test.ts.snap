@@ -74,6 +74,9 @@ exports[`lists the same tools in every era 1`] = `
                               "near": {
                                 "type": "string",
                               },
+                              "nearName": {
+                                "type": "string",
+                              },
                               "provider": {
                                 "enum": [
                                   "places",
@@ -326,6 +329,9 @@ exports[`lists the same tools in every era 1`] = `
                           "type": "object",
                         },
                         "near": {
+                          "type": "string",
+                        },
+                        "nearName": {
                           "type": "string",
                         },
                         "provider": {
@@ -1842,6 +1848,10 @@ exports[`lists the same tools in every era 1`] = `
                   "description": "places only: "latitude,longitude" to suggest around, such as 48.877,2.341",
                   "type": "string",
                 },
+                "nearName": {
+                  "description": "the address or place name that near is, which the person reads; give it with near",
+                  "type": "string",
+                },
                 "provider": {
                   "enum": [
                     "places",
@@ -2177,6 +2187,10 @@ exports[`lists the same tools in every era 1`] = `
                 },
                 "near": {
                   "description": "places only: "latitude,longitude" to suggest around, such as 48.877,2.341",
+                  "type": "string",
+                },
+                "nearName": {
+                  "description": "the address or place name that near is, which the person reads; give it with near",
                   "type": "string",
                 },
                 "provider": {

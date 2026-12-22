@@ -38,7 +38,7 @@ export type LookupSpec = {
 	provider: LookupProvider;
 	// Places only: "lat,lon" the suggestions are preferred around.
 	near: string | null;
-	/** What `near` was picked as; absent when it was given as coordinates. */
+	/** The place `near` is, as a person reads it: screens show this, never the coordinates. */
 	nearName?: string;
 	/** Output → id of the field it fills; an output with no target is left out. */
 	map: Record<string, string>;

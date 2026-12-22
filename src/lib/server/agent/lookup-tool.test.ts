@@ -58,6 +58,7 @@ async function restaurants() {
 const SETTING = {
 	provider: 'places',
 	near: '48.853, 2.338',
+	nearName: '1 rue du Four',
 	fields: { address: 'Adresse', cuisine: 'Cuisine' }
 };
 
@@ -71,13 +72,14 @@ describe('the lookup setting', () => {
 		expect(Object.fromEntries(lookups()).Nom).toEqual({
 			provider: 'places',
 			near: '48.853,2.338',
+			nearName: '1 rue du Four',
 			map: { address: id('Adresse'), cuisine: id('Cuisine') }
 		});
 
 		await call('rename', { base: 'City', table: 'Restaurants', name: 'Tables' });
 		const described = await call('describe_base', { base: 'City' });
 		expect(JSON.stringify(described)).toContain(
-			'"lookup":{"provider":"places","near":"48.853,2.338","fields":{"address":"Adresse","cuisine":"Cuisine"}}'
+			'"lookup":{"provider":"places","near":"48.853,2.338","nearName":"1 rue du Four","fields":{"address":"Adresse","cuisine":"Cuisine"}}'
 		);
 	});
 
@@ -108,9 +110,10 @@ describe('the lookup setting', () => {
 		await call('delete', { base: 'City', id: address.id });
 		expect(ws.field(address.id)).toBeUndefined();
 
-		const spec = (near: string) => ({
+		const spec = (near: string, nearName?: string) => ({
 			provider: 'places',
 			near,
+			...(nearName === undefined ? {} : { nearName }),
 			map: { address: address.id, cuisine: cuisine.id }
 		});
 		const change = { id: name.id, kind: 'field' as const, base: table.base, parent: table.id };
@@ -120,11 +123,11 @@ describe('the lookup setting', () => {
 			status: 'applied',
 			summary: '',
 			changes: [{ ...change, set: { lookup: spec('45.764,4.835') } }],
-			before: [{ ...change, set: { lookup: spec('48.853,2.338') } }]
+			before: [{ ...change, set: { lookup: spec('48.853,2.338', '1 rue du Four') } }]
 		});
 		const card = JSON.stringify(diff);
-		expect(card).toContain('"near":"48.853,2.338","fields":["Adresse","Cuisine"]');
-		expect(card).toContain('"near":"45.764,4.835","fields":["Adresse","Cuisine"]');
+		expect(card).toContain('"near":"1 rue du Four","fields":["Adresse","Cuisine"]');
+		expect(card).toContain('"near":"","fields":["Adresse","Cuisine"]');
 	});
 
 	it.each([

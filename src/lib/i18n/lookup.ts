@@ -5,6 +5,7 @@ const en = {
 	suggestions: 'Suggestions',
 	none: 'None',
 	near: 'Near',
+	somewhere: 'near a set point',
 	notFilled: 'Not filled',
 	newField: 'New field',
 	/** Also the name a new field takes. */
@@ -87,6 +88,7 @@ const fr: typeof en = {
 	suggestions: 'Suggestions',
 	none: 'Aucune',
 	near: 'Près de',
+	somewhere: 'autour d’un point fixé',
 	notFilled: 'Ne pas remplir',
 	newField: 'Nouveau champ',
 	outputs: {

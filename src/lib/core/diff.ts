@@ -48,6 +48,7 @@ export type Shown =
 			)[];
 	  }
 	| { totals: { field: string; total: Total }[] }
+	// `near` is the place's name, empty where only its coordinates are known.
 	| { lookup: LookupProvider; near: string | null; fields: string[] }
 	// A setting's own word (a type, a bucket, an aggregate): the card words it.
 	| { word: string }
@@ -227,7 +228,8 @@ function structureLines(
 				const spec = lookupOf(value);
 				if (spec === null) return { none: true };
 				const fields = Object.values(spec.map).map(fieldName);
-				return { lookup: spec.provider, near: spec.near, fields };
+				const near = spec.near === null ? null : (spec.nearName ?? '');
+				return { lookup: spec.provider, near, fields };
 			};
 			lines.push({ label: key, before: suggests(prior), after: suggests(after) });
 		} else if (key === 'target') {

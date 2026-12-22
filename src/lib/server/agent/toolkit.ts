@@ -639,6 +639,12 @@ const LOOKUP_SET = z
 			.string()
 			.optional()
 			.describe('places only: "latitude,longitude" to suggest around, such as 48.877,2.341'),
+		nearName: z
+			.string()
+			.optional()
+			.describe(
+				'the address or place name that near is, which the person reads; give it with near'
+			),
 		fields: z
 			.record(z.string(), z.string())
 			.optional()
@@ -652,6 +658,7 @@ const LOOKUP_SET = z
 type LookupInput = {
 	provider: LookupProvider;
 	near?: string;
+	nearName?: string;
 	fields?: Record<string, string>;
 } | null;
 
@@ -685,7 +692,8 @@ function lookupSpec(
 	tableId: string,
 	type: FieldDef['type'],
 	input: LookupInput,
-	self?: string
+	self?: string,
+	prior?: LookupSpec | null
 ): LookupSpec | null {
 	if (input === null) return null;
 	if (type !== 'text') throw new ToolError(`only a text field can suggest, not a ${type} field`);
@@ -709,7 +717,9 @@ function lookupSpec(
 		}
 		map[output] = target.id;
 	}
-	return { provider, near: nearOf(input.near), map };
+	const near = nearOf(input.near);
+	const nearName = input.nearName?.trim() || (prior?.near === near ? prior?.nearName : undefined);
+	return { provider, near, ...(near === null || !nearName ? {} : { nearName }), map };
 }
 
 function fillSet(
@@ -1369,6 +1379,7 @@ const FIELD_OUT = z.strictObject({
 		.strictObject({
 			provider: z.enum(LOOKUP_PROVIDERS),
 			near: z.string().optional(),
+			nearName: z.string().optional(),
 			fields: z.record(z.string(), z.string())
 		})
 		.optional()
@@ -1393,13 +1404,18 @@ function describeField(ws: Workspace, field: FieldDef): z.infer<typeof FIELD_OUT
 		out.formula = toDisplay(field.expr, namesIn(ws, field.base));
 	if (field.description !== null) out.description = field.description;
 	if (field.lookup !== null) {
-		const { provider, near, map } = field.lookup;
+		const { provider, near, nearName, map } = field.lookup;
 		const fields: Record<string, string> = {};
 		for (const [output, id] of Object.entries(map)) {
 			const target = ws.field(id);
 			if (target !== undefined) fields[output] = target.name;
 		}
-		out.lookup = { provider, ...(near === null ? {} : { near }), fields };
+		out.lookup = {
+			provider,
+			...(near === null ? {} : { near }),
+			...(nearName === undefined ? {} : { nearName }),
+			fields
+		};
 	}
 	const from = ws.get(field.id)?.data[PATH];
 	if (typeof from === 'string' && from !== '') out.from = from;
@@ -1975,7 +1991,7 @@ const ALL: Tool[] = [
 			if (input.description !== undefined) set.description = input.description;
 			if (input.fill !== undefined) set.fill = fillSet(ctx.ws, field, type, input.fill);
 			if (input.lookup !== undefined)
-				set.lookup = lookupSpec(ctx.ws, table.id, type, input.lookup, field.id);
+				set.lookup = lookupSpec(ctx.ws, table.id, type, input.lookup, field.id, field.lookup);
 			let expr: string | null = null;
 			if (input.formula !== undefined) {
 				if (type !== 'formula') throw new ToolError(`"${field.name}" is not a computed field`);
