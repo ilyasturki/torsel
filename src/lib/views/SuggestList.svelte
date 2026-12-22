@@ -33,6 +33,20 @@
 	let chosen = $state<string | null>(null);
 	const at = $derived(flat.findIndex((option) => option.key === chosen));
 
+	let panel = $state<HTMLElement | null>(null);
+	let box = $state<HTMLElement>();
+	let side = $state<'top' | 'bottom'>('bottom');
+	// The popover caps itself to the room on its side, so an answer that arrives later never
+	// overflows it and it would not turn over: the side is picked from the uncapped height.
+	$effect(() => {
+		void flat;
+		if (!panel || !box) return;
+		const height = panel.offsetHeight - box.clientHeight + box.scrollHeight;
+		const { top, bottom } = anchor.getBoundingClientRect();
+		const below = (window.visualViewport?.height ?? window.innerHeight) - bottom;
+		side = height > below && top > below ? 'top' : 'bottom';
+	});
+
 	$effect(() => {
 		active = at < 0 ? undefined : `${id}-${at}`;
 		return () => (active = undefined);
@@ -68,7 +82,8 @@
 	{anchor}
 	onback={onclose}
 	role="presentation"
-	side="bottom"
+	bind:ref={panel}
+	{side}
 	align="start"
 	trapFocus={false}
 	onOpenAutoFocus={(event) => event.preventDefault()}
@@ -78,7 +93,7 @@
 	class="z-50 flex max-h-(--bits-popover-content-available-height) w-(--bits-popover-anchor-width) min-w-64 flex-col p-1"
 	onpointerdown={(event) => event.preventDefault()}
 >
-	<div {id} role="listbox" aria-label={label} class="min-h-0 overflow-y-auto">
+	<div bind:this={box} {id} role="listbox" aria-label={label} class="min-h-0 overflow-y-auto">
 		{#each sources as source (source.name)}
 			<div role="group" aria-label={source.name}>
 				<p class="px-2 py-1 text-sm font-medium text-ink-3" aria-hidden="true">

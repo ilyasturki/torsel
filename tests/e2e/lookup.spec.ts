@@ -272,6 +272,38 @@ test('the list opens above a box with no room under it', async ({ page, context,
 		.toBe(true);
 });
 
+test('a late answer too tall for the room below turns the list above', async ({
+	page,
+	context,
+	account
+}) => {
+	test.skip(!onPhone(), 'a keyboard takes the room on a phone');
+	void account;
+	const { entry } = await seedPlaces(context.request, true, true);
+	await fakeProvider(page);
+	let answer = (): void => {};
+	const held = new Promise<void>((release) => (answer = release));
+	await page.route('**/api/lookup**', async (route) => {
+		await held;
+		await route.fallback();
+	});
+	await page.goto(entry);
+	const name = page.getByRole('combobox', { name: 'Name' });
+	await name.pressSequentially('Chez');
+	await expect(page.getByRole('option', { name: 'Chez Ancien' })).toBeVisible();
+	const top = async (part: Locator): Promise<number> => (await part.boundingBox())?.y ?? 0;
+	const panel = await list(page).locator('..').boundingBox();
+	// Just room for the past names under the box.
+	await page.setViewportSize({
+		width: 390,
+		height: Math.ceil((panel?.y ?? 0) + (panel?.height ?? 0) + 12)
+	});
+	await expect.poll(async () => (await top(list(page))) - (await top(name))).toBeGreaterThan(0);
+	answer();
+	await expect(outside(page)).toBeInViewport({ ratio: 1 });
+	await expect.poll(async () => (await top(list(page))) - (await top(name))).toBeLessThan(0);
+});
+
 test('a field’s settings turn suggestions on, guess the targets and keep a place to search near', async ({
 	page,
 	context,
