@@ -71,7 +71,13 @@ export function sourceHost(db: Database, userId: string): SourceHost {
 				if (patch.url !== undefined) within('refresh', userId);
 				const same = (key: 'every' | 'missing'): boolean =>
 					patch[key] === undefined || patch[key] === source[key];
-				if (patch.url === undefined && same('every') && same('missing')) {
+				// Setting its schedule again is what wakes a paused source.
+				const wakes =
+					patch.every !== undefined &&
+					patch.every !== 'manual' &&
+					source.nextAt === null &&
+					source.problem !== null;
+				if (patch.url === undefined && !wakes && same('every') && same('missing')) {
 					throw new SourceFailure('unchanged');
 				}
 				await patchSource(db, userId, table, patch);

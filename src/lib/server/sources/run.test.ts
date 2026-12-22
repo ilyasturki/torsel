@@ -562,4 +562,13 @@ describe('the assistant’s source host', () => {
 		await host.update(made.table, { every: 'manual' });
 		expect(readSource(db, userId, made.table)?.every).toBe('manual');
 	});
+
+	it('wakes a paused source set to the schedule it has', async () => {
+		const made = await createSource(db, userId, spec('/movies.csv'));
+		updateSource(db, userId, made.table, { problem: 'status', nextAt: null });
+
+		await sourceHost(db, userId).update(made.table, { every: 'hour' });
+
+		expect(readSource(db, userId, made.table)?.nextAt).not.toBeNull();
+	});
 });

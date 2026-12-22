@@ -1482,6 +1482,56 @@ describe('what a week of use turned up', () => {
 		expect(actions).toHaveLength(before);
 	});
 
+	it('lets a later update of the same row put a value back', async () => {
+		const { call, target, row } = await meals();
+
+		const updates = [
+			{ id: row, values: { Dish: 'b' } },
+			{ id: row, values: { Dish: 'a' } }
+		];
+		await call('update_rows', { ...target, updates });
+
+		const read = await call('query', { base: 'Food', sql: 'select "Dish" from "Meals"' });
+		expect(read).toMatchObject({ rows: [['a']] });
+	});
+
+	it('gives a field back a choice its rows still hold', async () => {
+		const { call, actions, target, row } = await meals();
+		await call('update_field', { ...target, field: 'Meal', choices: ['Francaise'] });
+		const before = actions.length;
+
+		const updates = [{ id: row, values: { Meal: 'Dîner' } }];
+		expect(await call('update_rows', { ...target, updates })).toMatchObject({
+			updated: 0,
+			new_choices: { Meal: ['Dîner'] }
+		});
+
+		expect(actions).toHaveLength(before + 1);
+		expect(JSON.stringify(await call('describe_base', { base: 'Food' }))).toContain('Dîner');
+	});
+
+	it('renames nothing in a field retyped away from choices', async () => {
+		const { call, target } = await meals();
+		await call('update_field', { ...target, field: 'Meal', type: 'text' });
+
+		const choices = ['diner'];
+		expect(
+			await call('update_field', { ...target, field: 'Meal', type: 'choice', choices })
+		).not.toHaveProperty('error');
+	});
+
+	it('refuses to rename the choices a link fills', async () => {
+		const { call, ctx, target } = await meals();
+		const table = ctx.ws.tables(ctx.ws.bases()[0].id)[0].id;
+		const meal = ctx.ws.fields(table).find((field) => field.name === 'Meal')!.id;
+		ctx.ws.stamp(updateRecord(ctx.ws, meal, { [PATH]: 'meal' })[0], new Hlc('ai').tick());
+
+		const choices = ['DÎNER', 'Petit-déjeuner', 'Francaise'];
+		expect(await call('update_field', { ...target, field: 'Meal', choices })).toEqual({
+			error: expect.stringContaining('filled by its link')
+		});
+	});
+
 	it('lands a choice written without its hyphen or with other spacing on the existing one', async () => {
 		const { call, target } = await meals();
 

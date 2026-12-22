@@ -332,8 +332,11 @@ function findView(ws: Workspace, table: TableDef, ref: string): ViewDef {
 
 /** What a change would alter: a tool must not answer "updated" when nothing does. */
 function altering(ws: Workspace, changes: Change[]): Change[] {
+	// A later change to the same record is measured against the earlier ones: it may put a value back.
+	const written = new Map<string, Record<string, unknown>>();
 	return changes.flatMap((change) => {
-		const data: Record<string, unknown> = ws.get(change.id)?.data ?? {};
+		const data: Record<string, unknown> = written.get(change.id) ?? ws.get(change.id)?.data ?? {};
+		written.set(change.id, { ...data, ...change.set });
 		const set = Object.fromEntries(
 			Object.entries(change.set).filter(
 				([key, value]) =>
@@ -350,7 +353,6 @@ function unchanged(what: string): ToolError {
 
 type Alike = { name: string; existing: string };
 
-/** The names a new one could be taken for. */
 function alike(taken: readonly { name: string }[], name: string): Alike[] {
 	return lookalikes(
 		taken.map((other) => other.name),
@@ -1740,7 +1742,8 @@ const ALL: Tool[] = [
 			);
 			const updated = new Set(changes.filter((change) => change.kind === 'row').map(({ id }) => id))
 				.size;
-			if (changes.length > 0) {
+			// A row may already hold a choice its field had lost: the field still takes it back.
+			if (fieldChanges.length + changes.length > 0) {
 				ctx.commit({
 					summary: words.changeRows(updated, table.name),
 					changes: [...fieldChanges, ...changes]
@@ -1973,10 +1976,16 @@ const ALL: Tool[] = [
 			}
 
 			const renamed = new Map<string, string>();
+			// A field retyped away from choices keeps its old list: nothing in it is there to rename.
+			const previous = hasChoices(field.type) ? field.choices : [];
 			const choices =
-				input.choices === undefined ? undefined : choicesOf(input.choices, field.choices, renamed);
+				input.choices === undefined ? undefined : choicesOf(input.choices, previous, renamed);
 			if (renamed.size > 0 && type !== field.type)
 				throw new ToolError('rename choices and change the type in two calls');
+			if (renamed.size > 0 && hasPath(ctx.ws.get(field.id)))
+				throw new ToolError(
+					`"${field.name}" is filled by its link, which would write the old spelling back: give its choices as spelled (${previous.map((choice) => choice.name).join(', ')})`
+				);
 
 			const format = formatOf(type, input, field);
 			const reformat = FORMAT_OF[type].some((key) => input[key] !== undefined);
@@ -2577,7 +2586,7 @@ const ALL: Tool[] = [
 		name: 'undo',
 		title: TITLES.undo,
 		description:
-			'Takes back the last write made with this connection: rows added, changed or deleted, a table, field or view. Call it again for the one before: a request that took several writes needs one call each, and earlier lists the writes made just before. What was changed since, in the app or elsewhere, stays and is listed in kept.',
+			'Takes back the last write made with this connection: rows added, changed or deleted, a table, field or view. Call it again for the one before: a request that took several writes needs one call each, and earlier lists the writes made shortly before. What was changed since, in the app or elsewhere, stays and is listed in kept.',
 		input: z.strictObject({}),
 		output: UNDONE,
 		kind: 'write',

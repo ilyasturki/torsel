@@ -23,7 +23,7 @@ export const UNDONE = z.strictObject({
 		.array(z.string())
 		.optional()
 		.describe(
-			'writes made just before that one, last first, likely the same request: to take all of it back, call undo once for each'
+			'writes made shortly before that one, last first: each one that belongs to the same request takes one more undo'
 		),
 	kept: z
 		.array(z.string())
