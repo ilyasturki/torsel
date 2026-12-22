@@ -59,11 +59,13 @@
 
 	async function say(answer: 'accept' | 'refuse'): Promise<void> {
 		if (busy || found === null) return;
+		// The session can change under the answer, which empties `found`.
+		const { table } = found;
 		busy = true;
 		problem = (await answerInvitation(id, answer))?.text ?? null;
 		busy = false;
 		if (problem !== null) return;
-		if (answer === 'accept') await open(found.table);
+		if (answer === 'accept') await open(table);
 		else await goto(HOME, { replaceState: true });
 	}
 </script>
