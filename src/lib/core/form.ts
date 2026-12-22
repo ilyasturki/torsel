@@ -1,6 +1,9 @@
 import { doneRows } from './actions.ts';
 import { sameValue, blank } from './entry.ts';
+import { isDated } from './model.ts';
 import type { FieldDef, Rec, Value } from './model.ts';
+import { freshValue, todayIso } from './values.ts';
+import { createdAt } from './workspace.ts';
 
 const DESCRIPTIVE = new Set([
 	'text',
@@ -15,6 +18,49 @@ const DESCRIPTIVE = new Set([
 
 const usualIn = (field: FieldDef, rows: Rec[]): boolean =>
 	rows.filter((row) => !blank(row.data[field.id])).length * 2 > rows.length;
+
+// Names, accents folded, of a date that is about another day than the one the row is added.
+const ANOTHER_DAY =
+	/\b(fin|end|due|deadline|limite|echeance|expir\w*|retour|return|naissance|birth\w*|anniversaire)\b/u;
+
+const TEN_YEARS = 10 * 365 * 86_400_000;
+
+function anotherDay(field: FieldDef, rows: Rec[]): boolean {
+	if (ANOTHER_DAY.test(fold(field.name))) return true;
+	let held = 0;
+	let off = 0;
+	for (const row of rows) {
+		const value = row.data[field.id];
+		if (typeof value !== 'string' || value === '') continue;
+		const day = value.slice(0, 10);
+		const added = createdAt(row);
+		held += 1;
+		if (day > todayIso(new Date(added)) || day < todayIso(new Date(added - TEN_YEARS))) off += 1;
+	}
+	return off * 2 > held;
+}
+
+/** The date that says which day a row is: the first chart axis (`axes`) that can, else the first date field that can. */
+export function dayField(
+	fields: FieldDef[],
+	rows: Rec[],
+	axes: (string | null | undefined)[]
+): FieldDef | undefined {
+	const dates = fields.filter((field) => isDated(field.type) && !anotherDay(field, rows));
+	return dates.find((field) => axes.includes(field.id)) ?? dates[0];
+}
+
+/** What dates a row added `now` when the form shows no `day`: nothing where a source fills it or the row already holds one. */
+export function hiddenDay(
+	day: FieldDef | undefined,
+	row: Record<string, Value>,
+	shown: FieldDef[],
+	locked: ReadonlySet<string>,
+	now: Date = new Date()
+): Record<string, Value> {
+	if (day === undefined || day.id in row || locked.has(day.id)) return {};
+	return shown.some((field) => field.id === day.id) ? {} : { [day.id]: freshValue(day, now) };
+}
 
 /** The field that names a row: the first text one most rows fill, so a stray note is not a name. */
 export function titleOf(fields: FieldDef[], rows: Rec[]): FieldDef | undefined {

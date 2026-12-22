@@ -21,9 +21,11 @@
 	import type { Plan, PlanLine } from '#lib/core/entry.ts';
 	import {
 		counterField,
+		dayField,
 		described,
 		doneBy,
 		formOrder,
+		hiddenDay,
 		lastLike,
 		measures,
 		mostUsed,
@@ -75,6 +77,7 @@
 	const FREE = 'free';
 	const BOXES = ':is(input,textarea)';
 	const STEPPED = new Set(['number', 'currency', 'percent', 'duration']);
+	const PICKS = new Set(['choice', 'choices', 'link']);
 	// What a planned line does not hand on: it is about that day, not about the set.
 	const NOT_CARRIED = new Set(['rating', 'date', 'datetime', 'longtext', 'image']);
 
@@ -87,7 +90,11 @@
 		chosen: string | null;
 		/** What a plan showed in each field before it was typed over. */
 		over?: Record<string, Value>;
+		picks?: Picks;
 	};
+
+	/** The choices picked by hand while logging a day's sets; null is one cleared. */
+	type Picks = { day: string; values: Record<string, Value> };
 
 	const all = $derived.by(() => {
 		void app.version;
@@ -108,7 +115,20 @@
 	const keyIds = $derived(new Set(keys.map((field) => field.id)));
 	const grouping = $derived(keys.length > 1 ? keys[0] : undefined);
 	const items = $derived(grouping === undefined ? keys : keys.slice(1));
-	const dateField = $derived(fields.find((field) => isDated(field.type) && !keyIds.has(field.id)));
+	// The row's day, whether or not the form shows it.
+	const dayOfRows = $derived.by(() => {
+		void app.version;
+		const axes = app.ws
+			.views(tableId)
+			.filter((other) => other.type === 'chart')
+			.map((other) => other.config.x);
+		return dayField(all, logged, axes);
+	});
+	const dateField = $derived(
+		fields.find((field) => field.id === dayOfRows?.id && !keyIds.has(field.id)) ??
+			fields.find((field) => isDated(field.type) && !keyIds.has(field.id))
+	);
+	const readDay = $derived(dayOfRows ?? dateField);
 	const others = $derived(
 		fields.filter((field) => !keyIds.has(field.id) && field.id !== dateField?.id)
 	);
@@ -116,7 +136,7 @@
 	const today = $derived(currentDay());
 
 	function dayOf(row: Rec): string {
-		const value = dateField === undefined ? undefined : row.data[dateField.id];
+		const value = readDay === undefined ? undefined : row.data[readDay.id];
 		return typeof value === 'string' && value !== ''
 			? value.slice(0, 10)
 			: todayIso(new Date(createdAt(row)));
@@ -151,6 +171,7 @@
 	let asked = $state(false);
 	let form = $state<HTMLElement>();
 	let over: Record<string, Value> = {};
+	let picks = $state<Picks>({ day: '', values: {} });
 	// The fields a page that died left typed, until they are typed in again.
 	let kept = $state<string[]>([]);
 
@@ -161,6 +182,7 @@
 			if (draft !== null) {
 				({ edits, texts, filled, opened, chosen, offers = {} } = draft);
 				over = draft.over ?? {};
+				picks = draft.picks ?? picks;
 				const typed = new Set([...Object.keys(edits), ...Object.keys(texts)]);
 				kept = others.filter((field) => typed.has(field.id)).map((field) => field.id);
 			}
@@ -173,9 +195,19 @@
 		const typed =
 			Object.keys(edits).length > 0 ||
 			Object.keys(texts).length > 0 ||
-			Object.keys(filled).length > 0;
+			Object.keys(filled).length > 0 ||
+			(picks.day >= today && Object.keys(picks.values).length > 0);
 		if (typed)
-			writeDraft(`entry.${view.id}`, { edits, texts, filled, offers, opened, chosen, over });
+			writeDraft(`entry.${view.id}`, {
+				edits,
+				texts,
+				filled,
+				offers,
+				opened,
+				chosen,
+				over,
+				picks
+			});
 		else dropDraft(`entry.${view.id}`);
 	});
 
@@ -275,8 +307,19 @@
 		})
 	);
 
-	function carried(field: FieldDef): Value {
+	const formDay = $derived.by((): string => {
+		const picked = dateField === undefined ? undefined : edits[dateField.id];
+		return typeof picked === 'string' ? picked.slice(0, 10) : today;
+	});
+	const held = $derived(sets && picks.day === formDay ? picks.values : {});
+
+	function planValue(field: FieldDef): Value {
 		return NOT_CARRIED.has(field.type) ? null : (line?.planned?.data[field.id] ?? null);
+	}
+
+	/** What a field shows before it is touched. */
+	function carried(field: FieldDef): Value {
+		return field.id in held ? (held[field.id] ?? null) : planValue(field);
 	}
 
 	function shown(field: FieldDef): Value {
@@ -326,6 +369,7 @@
 	const unfoldedOnly = (field: FieldDef): boolean =>
 		unfolded ||
 		!folded.has(field.id) ||
+		field.id in held ||
 		field.id in edits ||
 		field.id in texts ||
 		offerOf(view.id, field.id) !== null;
@@ -333,7 +377,7 @@
 
 	const choicesCarried = $derived(
 		offered.filter(
-			(field) => (field.type === 'choice' || field.type === 'check') && !blank(carried(field))
+			(field) => (field.type === 'choice' || field.type === 'check') && !blank(planValue(field))
 		)
 	);
 	// The row's name leads the form even when "last time" is read on it.
@@ -445,7 +489,7 @@
 		];
 	}
 
-	const fixed = $derived(new Set([counter?.id ?? '', dateField?.id ?? '']));
+	const fixed = $derived(new Set([counter?.id ?? '', readDay?.id ?? '']));
 
 	function detailOf(field: FieldDef, name: string): string {
 		const about = described(all, ordered, field, name, fixed);
@@ -609,7 +653,22 @@
 		lastAdded = { at: Date.now(), row: same };
 
 		if (dateField !== undefined) {
-			put(dateField.id, edits[dateField.id] ?? stamp(dateField, todayIso()));
+			put(
+				dateField.id,
+				edits[dateField.id] ?? filled[dateField.id] ?? stamp(dateField, todayIso())
+			);
+		}
+		Object.assign(row, hiddenDay(dayOfRows, row, fields, app.lockedFields(tableId)));
+
+		const taken = others.filter((field) => PICKS.has(field.type) && field.id in edits);
+		if (taken.length > 0) {
+			picks = {
+				day: formDay,
+				values: {
+					...(picks.day === formDay ? picks.values : {}),
+					...Object.fromEntries(taken.map((field) => [field.id, edits[field.id] ?? null]))
+				}
+			};
 		}
 		const { changes, ids } = insertRows(app.ws, tableId, [row]);
 		const group = app.apply([...choiceChanges(app.ws, row), ...changes], tableWords.rowAdded);
@@ -659,6 +718,7 @@
 		if (field.id !== grouping?.id) return;
 		chosen = null;
 		sticky = {};
+		picks = { day: '', values: {} };
 		kept = [];
 		for (const item of items) delete edits[item.id];
 	}
@@ -751,7 +811,7 @@
 	const columns = $derived.by(() => {
 		const usable = (field: FieldDef): boolean =>
 			field.id !== lead?.id &&
-			field.id !== dateField?.id &&
+			field.id !== readDay?.id &&
 			!['image', 'longtext', 'formula', 'url'].includes(field.type);
 		if (roomy.current) return all.filter(usable).slice(0, 6);
 		const numbers = others.filter(
@@ -1144,6 +1204,9 @@
 									{#each field.choices as choice (choice.name)}
 										<MenuItem onSelect={() => set(field, choice.name)}>{choice.name}</MenuItem>
 									{/each}
+									{#if !blank(value)}
+										<MenuItem icon="x" onSelect={() => set(field, null)}>{common.clear}</MenuItem>
+									{/if}
 								</Menu>
 							{/each}
 							{#if folded.size > 0}
@@ -1164,7 +1227,7 @@
 									label={day.name}
 									asChip
 									bind:value={
-										() => edits[day.id] ?? stamp(day),
+										() => edits[day.id] ?? filled[day.id] ?? stamp(day),
 										(next) => {
 											if (next === null) delete edits[day.id];
 											else edits[day.id] = next;
@@ -1354,7 +1417,7 @@
 					onpick={open}
 				>
 					{#snippet head(at)}
-						{@const field = at === 0 ? dateField : dated[at]}
+						{@const field = at === 0 ? readDay : dated[at]}
 						<span
 							class="block {roomy.current ? '' : 'truncate'} {numbered(at) ? 'text-right' : ''}"
 						>

@@ -9,7 +9,7 @@ import {
 	insertRows,
 	updateRecord
 } from '../../src/lib/core/actions.ts';
-import type { ViewConfig } from '../../src/lib/core/model.ts';
+import type { Rec, ViewConfig } from '../../src/lib/core/model.ts';
 import { expect, seed, tablePath, test, viewSettings } from './harness.ts';
 
 const onPhone = (): boolean => test.info().project.name === 'phone';
@@ -677,9 +677,15 @@ test('a set log folds what nobody changes, and keeps the exercise after leaving'
 	await press(chip('More'));
 	await expect(chip('wide')).toBeVisible();
 	await expect(chip('Done')).toBeVisible();
+	await press(chip('wide'));
+	await press(page.getByRole('menuitem', { name: 'Clear' }));
 	await press(chip('More'));
 
-	for (const total of [13, 14, 15, 16]) {
+	await press(logSet);
+	await expect(page.getByText('13 rows')).toBeVisible();
+	// Cleared once, it stays cleared for the next set, in sight though folded.
+	await expect(chip('Grip')).toBeVisible();
+	for (const total of [14, 15, 16]) {
 		await press(logSet);
 		await expect(page.getByText(`${String(total)} rows`)).toBeVisible();
 	}
@@ -829,4 +835,164 @@ test('the row’s name stays first when "last time" is read on it', async ({
 	);
 	const form = page.getByRole('group', { name: 'New row' });
 	await expect(form.locator('input').first()).toHaveAccessibleName('Name');
+});
+
+/** A log of sets whose entry view leaves the date out and reads "last time" on the exercise alone. */
+function seedWorkouts(request: APIRequestContext) {
+	return seed(request, (ws, commit) => {
+		const base = createBase(ws, 'Sport');
+		commit(base.changes);
+		const choices = (list: string[]) => list.map((name) => ({ name, color: null }));
+		const table = createTable(
+			ws,
+			base.id,
+			'Musculation',
+			[
+				{ name: 'Date', type: 'date' },
+				{ name: 'Séance', type: 'choice', choices: choices(['Full body', 'Push']) },
+				{ name: 'Exercice', type: 'choice', choices: choices(['Hack Squat', 'Lat Pulldown']) },
+				{ name: 'Série', type: 'number', step: 1 },
+				{ name: 'Poids', type: 'number', unit: 'kg', step: 2.5 },
+				{ name: 'Reps', type: 'number', step: 1 },
+				{ name: 'Début de séance', type: 'formula', expr: '1' }
+			],
+			() => defaultViews(names.en)
+		);
+		commit(table.changes);
+		const [date, session, exercise, set, kg, reps, start] = table.fieldIds;
+		commit(
+			updateRecord(ws, start, {
+				expr: `CASE WHEN ROW_NUMBER() OVER (PARTITION BY {{${date}}}) = 1 THEN 1 ELSE 0 END`
+			})
+		);
+		const before = new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10);
+		commit(
+			insertRows(
+				ws,
+				table.id,
+				['Hack Squat', 'Lat Pulldown'].flatMap((name) =>
+					[1, 2, 3].map((at) => ({
+						[date]: before,
+						[session]: 'Push',
+						[exercise]: name,
+						[set]: at,
+						[kg]: 40,
+						[reps]: 10
+					}))
+				)
+			).changes
+		);
+		const entry = createView(ws, table.id, {
+			name: 'Saisie',
+			type: 'entry',
+			config: { fields: [exercise, set, kg, reps, session], match: [exercise] }
+		});
+		commit(entry.changes);
+		const chart = createView(ws, table.id, {
+			name: 'Régularité',
+			type: 'chart',
+			config: { kind: 'bar', x: date, bucket: 'week', agg: 'sum', y: start, goal: 4 }
+		});
+		commit(chart.changes);
+		return {
+			path: tablePath(table.id, entry.id),
+			chart: tablePath(table.id, chart.id),
+			grid: tablePath(table.id, table.viewIds[0]),
+			table: table.id,
+			ids: { date, session, set, reps }
+		};
+	});
+}
+
+test.describe('a set logged without its date in the form', () => {
+	test.use({ locale: 'fr-FR' });
+
+	test('is dated, keeps the picked workout and counts in its week', async ({
+		page,
+		context,
+		account
+	}) => {
+		void account;
+		const seeded = await seedWorkouts(context.request);
+		await page.goto(seeded.path);
+		const add = page.getByRole('button', { name: /^(Ajouter|Valider la série)$/u });
+		const session = page.getByRole('button', { name: 'Full body', exact: true });
+		const reps = page.getByRole('textbox', { name: 'Reps' });
+		const stored = async (): Promise<unknown[][]> => {
+			const response = await context.request.post('/api/sync', {
+				data: { watermark: 0, push: [] }
+			});
+			const { records } = (await response.json()) as { records: Rec[] };
+			const { date, session: workout, set } = seeded.ids;
+			return records
+				.filter((rec) => rec.kind === 'row' && rec.parent === seeded.table)
+				.filter((rec) => [9, 8, 7].includes(rec.data[seeded.ids.reps] as number))
+				.map((rec) => [rec.data[seeded.ids.reps], rec.data[date], rec.data[workout], rec.data[set]])
+				.sort((a, b) => Number(b[0]) - Number(a[0]));
+		};
+
+		await press(page.getByRole('button', { name: 'Hack Squat', exact: true }));
+		await press(session);
+		for (const count of [9, 8, 7]) {
+			await page.getByRole('textbox', { name: 'Poids' }).fill('50');
+			await reps.fill(String(count));
+			await press(add);
+			await expect(reps).toHaveValue('');
+			await expect.soft(session).toHaveAttribute('aria-pressed', 'true');
+			if (count === 9) {
+				// Kept through a reload, as the exercise is.
+				await page.reload();
+				await expect.soft(session).toHaveAttribute('aria-pressed', 'true');
+			}
+		}
+
+		const today = new Date().toISOString().slice(0, 10);
+		await expect
+			.configure({ soft: true })
+			.poll(stored)
+			.toEqual([
+				[9, today, 'Full body', 1],
+				[8, today, 'Full body', 2],
+				[7, today, 'Full body', 3]
+			]);
+
+		await page.goto(seeded.grid);
+		await expect(page.getByRole('grid')).toBeVisible();
+
+		await page.goto(seeded.chart);
+		const chart = page.getByRole('img', { name: /^Somme de début de séance/iu });
+		await expect(chart).toBeVisible();
+		await chart.focus();
+		await page.keyboard.press('ArrowLeft');
+		await expect.soft(page.getByTestId('chart-readout')).toContainText(/(^|\D)1(\D|$)/u);
+	});
+
+	test('one tap clears the picked workout, and it stays cleared', async ({
+		page,
+		context,
+		account
+	}) => {
+		void account;
+		const seeded = await seedWorkouts(context.request);
+		await page.goto(seeded.path);
+		const add = page.getByRole('button', { name: /^(Ajouter|Valider la série)$/u });
+		const chip = (name: string): Locator => page.getByRole('button', { name, exact: true });
+		const log = async (count: number): Promise<void> => {
+			await page.getByRole('textbox', { name: 'Poids' }).fill('50');
+			await page.getByRole('textbox', { name: 'Reps' }).fill(String(count));
+			await press(add);
+			await expect(page.getByRole('textbox', { name: 'Reps' })).toHaveValue('');
+		};
+
+		await press(chip('Hack Squat'));
+		await press(chip('Full body'));
+		await log(9);
+		await press(chip('Push'));
+		await log(8);
+		await expect(chip('Push')).toHaveAttribute('aria-pressed', 'true');
+		await press(chip('Push'));
+		await log(7);
+		await expect(chip('Push')).toHaveAttribute('aria-pressed', 'false');
+		await expect(chip('Full body')).toHaveAttribute('aria-pressed', 'false');
+	});
 });

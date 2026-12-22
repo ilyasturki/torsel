@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
 	counterField,
+	dayField,
+	hiddenDay,
 	described,
 	doneBy,
 	lastLike,
@@ -169,5 +171,58 @@ describe('the fields nobody changes from set to set', () => {
 
 	it('folds nothing on too few sessions to tell', () => {
 		expect([...steady([kg, grip, day], rows.slice(0, 4), [], dayOf)]).toEqual([]);
+	});
+});
+
+describe('the date that says which day a row is', () => {
+	const date = (id: string, name: string, type = 'date'): FieldDef => field(id, type, { name });
+	const added = Date.UTC(2026, 11, 22, 12);
+	const at = (data: Record<string, Value>): Rec => row({ ...data, _at: added });
+	const read = (fields: FieldDef[], rows: Rec[] = [], axes: string[] = []): string | undefined =>
+		dayField(fields, rows, axes)?.id;
+
+	it('is the one a chart plots, else the first one', () => {
+		const fields = [date('seen', 'Vu le'), date('logged', 'Date')];
+		expect(read(fields)).toBe('seen');
+		expect(read(fields, [], ['logged'])).toBe('logged');
+	});
+
+	it('is never an end, a due date or a birthday, whatever its place', () => {
+		for (const name of ['Fin', 'Échéance', 'Date limite', 'End date', 'Due', 'Birthday']) {
+			expect(read([date('a', name), date('b', 'Jour')], [], ['a']), name).toBe('b');
+			expect(read([date('a', name)]), name).toBeUndefined();
+		}
+		expect(read([date('a', 'Début'), date('b', 'Fin')])).toBe('a');
+	});
+
+	it('is not one whose values lie ahead of the day rows are added, or far behind it', () => {
+		const fields = [date('a', 'Pour le'), date('b', 'Date')];
+		expect(read(fields, [at({ a: '2027-01-05' }), at({ a: '2027-02-01' })])).toBe('b');
+		expect(read(fields, [at({ a: '1990-04-02' }), at({ a: '1985-11-30' })])).toBe('b');
+		// An imported history is behind, and one planned row does not count.
+		expect(read(fields, [at({ a: '2024-03-01' }), at({ a: '2027-01-05' }), at({ a: '' })])).toBe(
+			'a'
+		);
+		expect(read(fields, [at({ a: '2026-12-22' }), at({})])).toBe('a');
+	});
+
+	it('is a datetime as well, and never a computed one', () => {
+		const computed = field('f', 'formula', { name: 'Date', result: 'date' });
+		expect(read([computed, date('t', 'Heure', 'datetime')], [], ['f'])).toBe('t');
+		expect(read([computed])).toBeUndefined();
+	});
+
+	it('is filled where the form hides it, unless a source or a suggestion does', () => {
+		const day = date('d', 'Date');
+		const now = new Date(2026, 11, 22, 0, 5);
+		const none = new Set<string>();
+		expect(hiddenDay(day, {}, [], none, now)).toEqual({ d: '2026-12-22' });
+		expect(hiddenDay(date('d', 'Date', 'datetime'), {}, [], none, now)).toEqual({
+			d: '2026-12-22T00:05'
+		});
+		expect(hiddenDay(day, { d: '2026-12-01' }, [], none, now)).toEqual({});
+		expect(hiddenDay(day, {}, [day], none, now)).toEqual({});
+		expect(hiddenDay(day, {}, [], new Set(['d']), now)).toEqual({});
+		expect(hiddenDay(undefined, {}, [], none, now)).toEqual({});
 	});
 });
