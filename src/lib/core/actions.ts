@@ -249,7 +249,6 @@ function chartAxis(fields: FieldDef[], config: ViewConfig): string | null {
 		config.x ??
 		fields.find((field) => isDated(field.type))?.id ??
 		fields.find((field) => field.type === 'choice')?.id ??
-		fields.find((field) => field.type !== 'image')?.id ??
 		null
 	);
 }
@@ -271,12 +270,20 @@ function chartGuess(fields: FieldDef[], rows: Rec[], x: string | null): ChartCon
 	const bucket = span < BUCKETS ? 'day' : span < BUCKETS * 7 ? 'week' : 'month';
 	const money = fields.find((field) => field.type === 'currency');
 	const numbers = fields.filter((field) => isNumeric(field.type));
-	const daily = new Set(days).size === days.length;
 
-	if (money !== undefined) return { kind: 'bar', agg: 'sum', y: money.id, bucket };
-	if (numbers.length === 1 && daily) {
-		return { kind: 'line', agg: 'avg', y: numbers[0].id, bucket: 'day' };
+	if (numbers.length === 1) {
+		const [only] = numbers;
+		const summed = ['number', 'currency', 'duration'].includes(only.type);
+		const perDay = new Map<string, number>();
+		for (const day of days) perDay.set(day, (perDay.get(day) ?? 0) + 1);
+		// Most days, not any day: a second weigh-in must not add two weights up.
+		const several = [...perDay.values()].filter((count) => count > 1).length * 2 > perDay.size;
+		if (summed && (several || only.type === 'currency')) {
+			return { kind: 'bar', agg: 'sum', y: only.id, bucket: 'day' };
+		}
+		return { kind: 'line', agg: 'avg', y: only.id, bucket: 'day' };
 	}
+	if (money !== undefined) return { kind: 'bar', agg: 'sum', y: money.id, bucket };
 	return { kind: 'bar', agg: 'count', bucket };
 }
 

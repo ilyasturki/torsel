@@ -124,7 +124,8 @@ function sentConfig(
 		agg: setup.agg,
 		y: setup.agg === 'count' ? null : ids.known(setup.y),
 		color: ids.known(setup.color),
-		rolling: setup.rolling ?? null
+		rolling: setup.rolling ?? null,
+		goal: setup.goal
 	};
 }
 

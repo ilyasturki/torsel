@@ -562,6 +562,9 @@ exports[`lists the same tools in every era 1`] = `
                           },
                           "type": "array",
                         },
+                        "goal": {
+                          "type": "number",
+                        },
                         "group": {
                           "anyOf": [
                             {
@@ -2072,6 +2075,13 @@ exports[`lists the same tools in every era 1`] = `
               ],
               "description": "grid, list and chart: the rows shown meet every condition, such as [{"field": "Exercise", "op": "any-of", "value": ["bench press"]}] for a chart of one exercise; null or [] shows every row",
             },
+            "goal": {
+              "description": "chart: a target per x group (per day when dates are grouped by day), drawn as a line; null removes it",
+              "type": [
+                "number",
+                "null",
+              ],
+            },
             "group": {
               "anyOf": [
                 {
@@ -2742,6 +2752,13 @@ exports[`lists the same tools in every era 1`] = `
                 },
               ],
               "description": "grid, list and chart: the rows shown meet every condition, such as [{"field": "Exercise", "op": "any-of", "value": ["bench press"]}] for a chart of one exercise; null or [] shows every row",
+            },
+            "goal": {
+              "description": "chart: a target per x group (per day when dates are grouped by day), drawn as a line; null removes it",
+              "type": [
+                "number",
+                "null",
+              ],
             },
             "group": {
               "anyOf": [

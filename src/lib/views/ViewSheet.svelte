@@ -7,21 +7,13 @@
 	import { tableUrl } from '#lib/client/nav.ts';
 	import { applyWithUndo, showToast } from '#lib/client/toast.svelte.ts';
 	import {
-		chartSetup,
 		defaultMatch,
 		deleteRecords,
 		entryFields,
 		listLayout,
 		updateRecord
 	} from '#lib/core/actions.ts';
-	import type {
-		ChartConfig,
-		FieldDef,
-		SortKey,
-		Value,
-		ViewConfig,
-		ViewType
-	} from '#lib/core/model.ts';
+	import type { FieldDef, SortKey, Value, ViewConfig, ViewType } from '#lib/core/model.ts';
 	import { isDated, isNumeric, sortsOf } from '#lib/core/model.ts';
 	import { common } from '#lib/i18n/common.ts';
 	import { viewName } from '#lib/i18n/names.ts';
@@ -130,25 +122,6 @@
 	);
 	const fieldOptions = (list: FieldDef[]): Option[] =>
 		list.map((field) => ({ value: field.id, label: field.name, icon: fieldIcon(field.type) }));
-
-	const chart = $derived.by(() => {
-		void app.version;
-		return chartSetup(fields, config, app.ws.rows(tableId));
-	});
-	const xField = $derived(fields.find((field) => field.id === chart.x));
-
-	function setChart<K extends keyof ChartConfig>(key: K, value: ChartConfig[K]): void {
-		edit((next) => {
-			next[key] = value as ViewConfig[K];
-		});
-	}
-
-	function setAgg(agg: ChartConfig['agg']): void {
-		edit((next) => {
-			next.agg = agg;
-			if (agg !== 'count' && !chart.y) next.y = numeric[0]?.id ?? null;
-		});
-	}
 
 	const sortKeys = $derived(sortsOf(config));
 
@@ -386,85 +359,6 @@
 					</label>
 				{/each}
 			</fieldset>
-		{:else}
-			<div class="grid grid-cols-2 gap-1">
-				{#each [{ id: 'bar', label: words.bars }, { id: 'line', label: words.line }] as option (option.id)}
-					<button
-						type="button"
-						class="h-control rounded-box font-medium transition-colors motion {chart.kind ===
-						option.id
-							? 'bg-fill text-on-fill'
-							: 'bg-tint hover:bg-tint-2'}"
-						onclick={() => setChart('kind', option.id as 'bar' | 'line')}
-					>
-						{option.label}
-					</button>
-				{/each}
-			</div>
-			<Field label={words.xAxis}>
-				<Select
-					options={fieldOptions(shown)}
-					value={chart.x ?? ''}
-					onchange={(x) => setChart('x', x || null)}
-				/>
-			</Field>
-			{#if isDated(xField?.type ?? 'text')}
-				<Field label={words.groupDatesBy}>
-					<Select
-						options={[
-							{ value: 'day', label: words.day },
-							{ value: 'week', label: words.week },
-							{ value: 'month', label: words.month }
-						]}
-						value={chart.bucket ?? 'day'}
-						onchange={(bucket) => setChart('bucket', bucket)}
-					/>
-				</Field>
-			{/if}
-			<div class="grid grid-cols-2 gap-3">
-				<Field label={words.calculation}>
-					<Select
-						options={[
-							{ value: 'count', label: words.aggregates.count },
-							{ value: 'sum', label: words.aggregates.sum },
-							{ value: 'avg', label: words.aggregates.avg },
-							{ value: 'max', label: words.aggregates.max },
-							{ value: 'min', label: words.aggregates.min }
-						]}
-						value={chart.agg ?? 'count'}
-						onchange={setAgg}
-					/>
-				</Field>
-				<Field label={words.of}>
-					<Select
-						options={fieldOptions(numeric)}
-						value={chart.y ?? ''}
-						disabled={chart.agg === 'count'}
-						onchange={(y) => setChart('y', y || null)}
-					/>
-				</Field>
-			</div>
-			<Field label={words.colourBy}>
-				<Select
-					options={[{ value: '', label: words.oneSeries }, ...fieldOptions(choices)]}
-					value={chart.color ?? ''}
-					onchange={(color) => setChart('color', color || null)}
-				/>
-			</Field>
-			{#if chart.kind === 'line' && isDated(xField?.type ?? 'text')}
-				<Field label={words.rollingDays}>
-					<input
-						class={input}
-						inputmode="numeric"
-						placeholder="7"
-						value={chart.rolling ?? ''}
-						onchange={(event) => {
-							const days = Number(event.currentTarget.value);
-							setChart('rolling', Number.isInteger(days) && days > 1 ? days : null);
-						}}
-					/>
-				</Field>
-			{/if}
 		{/if}
 	</div>
 

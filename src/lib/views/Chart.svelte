@@ -2,25 +2,46 @@
 	import { untrack } from 'svelte';
 
 	import { app } from '#lib/client/app.svelte.ts';
-	import { formatDate, formatMonth, formatNumber, formatValue } from '#lib/client/format.ts';
+	import {
+		editText,
+		formatDate,
+		formatMonth,
+		formatNumber,
+		formatValue,
+		readNumber,
+		readValue
+	} from '#lib/client/format.ts';
 	import { shell } from '#lib/client/shell.svelte.ts';
 	import { applyWithUndo } from '#lib/client/toast.svelte.ts';
 	import { chartSetup, updateRecord } from '#lib/core/actions.ts';
 	import type { Aggregate } from '#lib/core/chart.ts';
-	import { axisTicks, headline, totalled } from '#lib/core/chart.ts';
+	import {
+		axisTicks,
+		bucketAt,
+		bucketIndex,
+		change,
+		figure,
+		PERIODS,
+		periodPoints,
+		totalled
+	} from '#lib/core/chart.ts';
 	import type { ChartConfig, Value, ViewDef } from '#lib/core/model.ts';
 	import { isDated, isNumeric } from '#lib/core/model.ts';
+	import { todayIso } from '#lib/core/values.ts';
 	import Rich from '#lib/i18n/Rich.svelte';
 	import { viewName } from '#lib/i18n/names.ts';
 	import { views as words } from '#lib/i18n/views.ts';
 	import Button from '#lib/ui/Button.svelte';
+	import Dialog from '#lib/ui/Dialog.svelte';
 	import { strongColor } from '#lib/ui/colors.ts';
 	import Empty from '#lib/ui/Empty.svelte';
 	import { wide } from '#lib/ui/media.svelte.ts';
 	import Segmented from '#lib/ui/Segmented.svelte';
-	import { focus } from '#lib/ui/styles.ts';
+	import { focus, menuItem } from '#lib/ui/styles.ts';
 
+	import ChartNumber from './ChartNumber.svelte';
 	import ChartToken from './ChartToken.svelte';
+	import RowSheet from './RowSheet.svelte';
 
 	let {
 		tableId,
@@ -36,8 +57,16 @@
 
 	let width = $state(720);
 	let active = $state<number | null>(null);
+	// A tapped point stays, with the button to its rows.
+	let pinned = $state(false);
+	let months = $state<number | null>(null);
+	let listOpen = $state(false);
+	let listed = $state<{ x: string; ids: string[] }>({ x: '', ids: [] });
+	let rowOpen = $state(false);
+	let rowId = $state<string | null>(null);
 	const W = $derived(Math.max(280, Math.round(width)));
 	const H = $derived(W < 520 ? 220 : 280);
+	const DOTS = 40;
 	const PAD = { top: 12, right: 12, bottom: 28, left: 48 };
 
 	const fields = $derived.by(() => {
@@ -88,17 +117,47 @@
 		setChart({ agg: agg as Aggregate, y });
 	}
 
-	const data = $derived.by(() => {
+	$effect(() => {
+		void view.id;
+		untrack(() => {
+			months = null;
+			unpin();
+		});
+	});
+
+	const xField = $derived(config.x ? app.ws.field(config.x) : undefined);
+	const byDate = $derived(isDated(xField?.type ?? 'text'));
+
+	const all = $derived.by(() => {
 		void app.version;
 		return app.chart(tableId, config);
 	});
+
+	/** Spanning more than a month, so a shorter period shows less. */
+	const long = $derived.by(() => {
+		if (!byDate || still) return false;
+		const xs = (all?.points ?? []).map((point) => point.x).sort();
+		if (xs.length === 0) return false;
+		const day = (x: string): number => bucketIndex(x.length === 7 ? `${x}-01` : x, 'day');
+		return day(xs.at(-1) ?? xs[0]) - day(xs[0]) > 31;
+	});
+
+	const data = $derived(
+		all === null || !long || months === null
+			? all
+			: { ...all, points: periodPoints(all.points, months, config.bucket, todayIso()) }
+	);
 
 	const adds = $derived.by(() => {
 		void app.version;
 		return app.canAddRows(tableId);
 	});
 
-	const xField = $derived(config.x ? app.ws.field(config.x) : undefined);
+	const empty = $derived.by(() => {
+		void app.version;
+		return app.ws.rows(tableId).length === 0;
+	});
+
 	const colorField = $derived(config.color ? app.ws.field(config.color) : undefined);
 	const yField = $derived(config.agg !== 'count' && config.y ? app.ws.field(config.y) : undefined);
 
@@ -133,6 +192,7 @@
 	const scale = $derived.by(() => {
 		const values =
 			config.kind === 'bar' ? [...stacked.values()] : (data?.points ?? []).map((point) => point.y);
+		if (config.goal !== undefined) values.push(config.goal);
 		const high = Math.max(0, ...values);
 		const low = config.kind === 'line' ? Math.min(...values) : 0;
 		return axisTicks(Number.isFinite(low) ? low : 0, high, H < 260 ? 3 : 4);
@@ -140,13 +200,23 @@
 	const yMin = $derived(scale[0]);
 	const yMax = $derived(scale.at(-1) ?? 1);
 
-	const inner = $derived(W - PAD.left - PAD.right);
-	const band = $derived(inner / Math.max(1, xs.length));
+	// Dates stand where their time falls, so a day with nothing leaves its room.
+	const units = $derived(
+		xs.map((x, index) => (byDate ? bucketIndex(x, config.bucket ?? 'day') : index))
+	);
+	const first = $derived(Math.min(...units));
+	const slots = $derived(xs.length === 0 ? 1 : Math.max(...units) - first + 1);
 
-	function xPos(index: number): number {
-		if (config.kind === 'bar') return PAD.left + band * (index + 0.5);
-		return xs.length <= 1 ? PAD.left + inner / 2 : PAD.left + (inner * index) / (xs.length - 1);
+	const inner = $derived(W - PAD.left - PAD.right);
+	const band = $derived(inner / slots);
+	const barWidth = $derived(Math.max(1, band * 0.7));
+
+	function unitPos(unit: number): number {
+		if (config.kind === 'bar') return PAD.left + band * (unit - first + 0.5);
+		return slots <= 1 ? PAD.left + inner / 2 : PAD.left + (inner * (unit - first)) / (slots - 1);
 	}
+
+	const xPos = (index: number): number => unitPos(units[index] ?? 0);
 
 	function yPos(value: number): number {
 		const tall = H - PAD.top - PAD.bottom;
@@ -166,7 +236,7 @@
 			const top = yPos(base + point.y);
 			out.push({
 				index,
-				x: PAD.left + index * band + band * 0.15,
+				x: xPos(index) - barWidth / 2,
 				y: top,
 				h: yPos(base) - top,
 				color: colorOf(point.series)
@@ -175,14 +245,28 @@
 		return out;
 	});
 
+	/** A stretch with a period missing is drawn faint, so it reads as a gap; few points also get a dot. */
 	const lines = $derived(
-		series.map((item) => ({
-			...item,
-			points: (data?.points ?? [])
+		series.map((item) => {
+			const points = (data?.points ?? [])
 				.filter((point) => point.series === item.name)
-				.map((point) => `${xPos(xs.indexOf(point.x))},${yPos(point.y)}`)
-				.join(' ')
-		}))
+				.map((point) => {
+					const index = xs.indexOf(point.x);
+					return { unit: units[index], x: xPos(index), y: yPos(point.y) };
+				});
+			const alone = (at: number): boolean =>
+				(at === 0 || points[at].unit - points[at - 1].unit > 1) &&
+				(at === points.length - 1 || points[at + 1].unit - points[at].unit > 1);
+			return {
+				...item,
+				steps: points.slice(1).map((to, at) => ({
+					from: points[at],
+					to,
+					gap: to.unit - points[at].unit > 1
+				})),
+				dots: points.length <= DOTS ? points : points.filter((_, at) => alone(at))
+			};
+		})
 	);
 
 	function label(x: string): string {
@@ -192,8 +276,6 @@
 		if (xField?.type === 'check') return x === '1' ? words.yes : words.no;
 		return x === '' ? words.noValue : x;
 	}
-
-	const byDate = $derived(isDated(xField?.type ?? 'text'));
 
 	const per = $derived(
 		!fixed
@@ -210,14 +292,53 @@
 	);
 	const valueName = $derived(data === null ? '' : words.chartValue[data.agg](data.yName));
 
+	/** Each tick is where it stands and what it says. */
 	const xTicks = $derived.by(() => {
+		if (xs.length === 0) return [];
 		const room = Math.max(2, Math.floor(inner / (byDate ? 96 : 72)));
-		if (xs.length <= room) return xs.map((_, index) => index);
-		const step = (xs.length - 1) / (room - 1);
-		return [...new Set(Array.from({ length: room }, (_, at) => Math.round(at * step)))];
+		const count = Math.min(room, slots);
+		const step = count === 1 ? 0 : (slots - 1) / (count - 1);
+		const at = [...new Set(Array.from({ length: count }, (_, n) => Math.round(n * step)))];
+		return at.map((offset) => ({
+			x: unitPos(first + offset),
+			text: label(byDate ? bucketAt(first + offset, config.bucket) : xs[offset]),
+			anchor:
+				config.kind === 'bar' || slots === 1
+					? ('middle' as const)
+					: offset === 0
+						? ('start' as const)
+						: offset === slots - 1
+							? ('end' as const)
+							: ('middle' as const)
+		}));
 	});
 
-	const latest = $derived(data === null ? null : headline(data, config, byDate));
+	const latest = $derived(data === null ? null : figure(data, config, byDate, todayIso()));
+
+	const gap = $derived(
+		config.goal === undefined || latest === null ? null : config.goal - latest.y
+	);
+
+	const delta = $derived.by(() => {
+		void app.version;
+		if (data === null || all === null || latest === null || !byDate || latest.x === '') return null;
+		const found = change(all, config, latest, todayIso(), (from, to) =>
+			app.chartSpan(tableId, config, from, to)
+		);
+		if (found === null) return null;
+		const size = Number(Math.abs(found.delta).toPrecision(10));
+		const sign = found.delta > 0 ? '+' : found.delta < 0 ? '−' : '±';
+		const yesterday =
+			found.day !== null && bucketIndex(todayIso(), 'day') - bucketIndex(found.day, 'day') === 1;
+		return words.versus(
+			`${sign}${amount(size)}`,
+			found.day === null ? null : label(found.day),
+			found.bucket,
+			found.current,
+			found.partial,
+			yesterday
+		);
+	});
 
 	const readout = $derived.by(() => {
 		if (active === null || xs[active] === undefined) return null;
@@ -231,16 +352,57 @@
 		return { x, rows, sum: config.kind === 'bar' && rows.length > 1 ? stacked.get(x) : undefined };
 	});
 
-	function pointAt(event: PointerEvent): void {
-		const svg = event.currentTarget as SVGElement;
-		const box = svg.getBoundingClientRect();
+	function nearest(event: PointerEvent): number | null {
+		const box = (event.currentTarget as SVGElement).getBoundingClientRect();
 		const x = ((event.clientX - box.left) / box.width) * W;
-		if (xs.length === 0) return;
-		const raw =
-			config.kind === 'bar'
-				? Math.floor((x - PAD.left) / band)
-				: Math.round(((x - PAD.left) / Math.max(1, inner)) * (xs.length - 1));
-		active = Math.min(xs.length - 1, Math.max(0, raw));
+		let best: number | null = null;
+		for (let index = 0; index < xs.length; index++) {
+			if (best === null || Math.abs(xPos(index) - x) < Math.abs(xPos(best) - x)) best = index;
+		}
+		return best;
+	}
+
+	function unpin(): void {
+		active = null;
+		pinned = false;
+	}
+
+	function pointAt(event: PointerEvent): void {
+		if (!pinned) active = nearest(event);
+	}
+
+	function tap(event: PointerEvent): void {
+		const index = nearest(event);
+		const same = pinned && index === active;
+		active = index;
+		pinned = !same && !fixed && index !== null;
+	}
+
+	function showRows(): void {
+		if (active === null || xs[active] === undefined) return;
+		const x = xs[active];
+		listed = { x, ids: app.chartRows(tableId, config, x) };
+		unpin();
+		listOpen = true;
+	}
+
+	function openRow(id: string): void {
+		listOpen = false;
+		rowId = id;
+		rowOpen = true;
+	}
+
+	function rowName(id: string): string {
+		return app.ws.rowTitle(id) || words.untitled;
+	}
+
+	function rowAmount(id: string): string {
+		if (yField === undefined) return '';
+		const value =
+			yField.type === 'formula'
+				? app.computed(tableId).get(id)?.[yField.id]
+				: app.ws.live(id)?.data[yField.id];
+		return typeof value === 'number' ? amount(value) : '';
 	}
 
 	function onkeydown(event: KeyboardEvent): void {
@@ -250,109 +412,196 @@
 			const by = event.key === 'ArrowRight' ? 1 : -1;
 			const from = active ?? (by === 1 ? -1 : xs.length);
 			active = Math.min(xs.length - 1, Math.max(0, from + by));
+		} else if ((event.key === 'Enter' || event.key === ' ') && active !== null && !fixed) {
+			event.preventDefault();
+			if (pinned) showRows();
+			else pinned = true;
 		} else if (event.key === 'Escape') {
-			active = null;
+			unpin();
 		}
 	}
 
+	function onfocusout(event: FocusEvent): void {
+		const box = event.currentTarget as HTMLElement;
+		if (!box.contains(event.relatedTarget as Node | null)) unpin();
+	}
+
 	const tipLeft = $derived(
-		active === null ? 0 : Math.min(Math.max(xPos(active) / W, 0.08), 0.92) * 100
+		active === null ? 0 : Math.min(Math.max(xPos(active) / W, 0.12), 0.88) * 100
 	);
+
+	const goalText = $derived(
+		config.goal === undefined ? words.addGoal : words.goalOf(amount(config.goal))
+	);
+	const goalEdit = $derived(
+		config.goal === undefined
+			? ''
+			: yField === undefined
+				? formatNumber(config.goal, { edit: true, grouping: false })
+				: editText(yField, config.goal)
+	);
+	function readGoal(raw: string): number | null {
+		const value = yField === undefined ? readNumber(raw) : readValue(yField, raw);
+		return typeof value === 'number' ? value : null;
+	}
 </script>
 
 <div class="flex min-h-full flex-col gap-1 p-6 max-sm:p-4">
-	{#if data === null}
-		<Empty text={words.chartUnset} />
+	{#if fixed}
+		{#if data !== null}<span class="font-medium text-ink-3">{valueName}</span>{/if}
 	{:else}
-		{#if fixed}
-			<span class="font-medium text-ink-3">{valueName}</span>
-		{:else}
-			<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-				<p class="flex flex-wrap items-center gap-1 text-ink-3" data-testid="chart-line">
-					<Rich text={words.chartLine(config.agg !== 'count', byDate, yField?.name ?? '')}>
-						{#snippet agg(_: string)}
-							<ChartToken
-								bind:open={firstOpen}
-								label={words.calculation}
-								text={words.aggregates[config.agg ?? 'count']}
-								options={aggregates.map((value) => ({ value, label: words.aggregates[value] }))}
-								value={config.agg ?? 'count'}
-								onpick={setAgg}
-							/>
-						{/snippet}
-						{#snippet y(_: string)}
-							<ChartToken
-								label={words.of}
-								text={yField?.name ?? ''}
-								options={fieldOptions(numeric)}
-								value={config.y ?? ''}
-								onpick={(field) => setChart({ y: field })}
-							/>
-						{/snippet}
-						{#snippet x(_: string)}
-							<ChartToken
-								label={words.xAxis}
-								text={xField?.name ?? ''}
-								options={fieldOptions(fields.filter((field) => field.type !== 'image'))}
-								value={config.x ?? ''}
-								onpick={(field) => setChart({ x: field })}
-							/>
-						{/snippet}
-						{#snippet bucketToken(_: string)}
-							<ChartToken
-								label={words.groupDatesBy}
-								text={bucket?.label.toLocaleLowerCase() ?? ''}
-								options={buckets}
-								value={config.bucket ?? 'day'}
-								onpick={(value) => setChart({ bucket: value as ChartConfig['bucket'] })}
-							/>
-						{/snippet}
-					</Rich>
-				</p>
-				<div class="flex items-center gap-2">
-					<Segmented
-						label={words.chartKind}
-						items={[
-							{
-								id: 'bar',
-								label: words.bars,
-								active: config.kind === 'bar',
-								onclick: () => setChart({ kind: 'bar' })
-							},
-							{
-								id: 'line',
-								label: words.line,
-								active: config.kind === 'line',
-								onclick: () => setChart({ kind: 'line' })
-							}
-						]}
+		<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+			<p class="flex flex-wrap items-center gap-1 text-ink-3" data-testid="chart-line">
+				<Rich text={words.chartLine(config.agg !== 'count', byDate, yField?.name ?? '')}>
+					{#snippet agg(_: string)}
+						<ChartToken
+							bind:open={firstOpen}
+							label={words.calculation}
+							text={words.aggregates[config.agg ?? 'count']}
+							options={aggregates.map((value) => ({ value, label: words.aggregates[value] }))}
+							value={config.agg ?? 'count'}
+							onpick={setAgg}
+						/>
+					{/snippet}
+					{#snippet y(_: string)}
+						<ChartToken
+							label={words.of}
+							text={yField?.name ?? words.pickField}
+							options={fieldOptions(numeric)}
+							value={config.y ?? ''}
+							onpick={(field) => setChart({ y: field })}
+						/>
+					{/snippet}
+					{#snippet x(_: string)}
+						<ChartToken
+							label={words.xAxis}
+							text={xField?.name ?? words.pickField}
+							options={fieldOptions(
+								fields.filter(
+									(field) => isDated(field.type) || field.type === 'choice' || field.id === config.x
+								)
+							)}
+							value={config.x ?? ''}
+							onpick={(field) => setChart({ x: field })}
+						/>
+					{/snippet}
+					{#snippet bucketToken(_: string)}
+						<ChartToken
+							label={words.groupDatesBy}
+							text={bucket?.label.toLocaleLowerCase() ?? ''}
+							options={buckets}
+							value={config.bucket ?? 'day'}
+							onpick={(value) => setChart({ bucket: value as ChartConfig['bucket'] })}
+						/>
+					{/snippet}
+				</Rich>
+			</p>
+			<div class="flex flex-wrap items-center gap-2">
+				<Segmented
+					label={words.chartKind}
+					items={[
+						{
+							id: 'bar',
+							label: words.bars,
+							active: config.kind === 'bar',
+							onclick: () => setChart({ kind: 'bar' })
+						},
+						{
+							id: 'line',
+							label: words.line,
+							active: config.kind === 'line',
+							onclick: () => setChart({ kind: 'line' })
+						}
+					]}
+				/>
+				<ChartToken
+					label={words.colourBy}
+					text={words.chartColour(colorField?.name ?? null)}
+					options={[
+						{ value: '', label: words.oneSeries },
+						...fieldOptions(fields.filter((field) => field.type === 'choice'))
+					]}
+					value={config.color ?? ''}
+					onpick={(field) => setChart({ color: field || null })}
+				/>
+				{#if config.kind === 'line' && byDate}
+					<ChartNumber
+						label={words.rollingAverage}
+						text={config.rolling ? words.rollingOf(config.rolling) : words.noRolling}
+						value={config.rolling ? String(config.rolling) : ''}
+						placeholder="7"
+						read={(raw) => {
+							const days = readNumber(raw);
+							return days !== null && Number.isInteger(days) && days > 1 ? days : null;
+						}}
+						onset={(rolling) => setChart({ rolling })}
 					/>
-					<ChartToken
-						label={words.colourBy}
-						text={words.chartColour(colorField?.name ?? null)}
-						options={[
-							{ value: '', label: words.oneSeries },
-							...fieldOptions(fields.filter((field) => field.type === 'choice'))
-						]}
-						value={config.color ?? ''}
-						onpick={(field) => setChart({ color: field || null })}
+				{/if}
+			</div>
+		</div>
+	{/if}
+	{#if data === null}
+		<Empty
+			text={empty ? words.noData : xField === undefined ? words.chartNoAxis : words.chartUnset}
+		>
+			{#if adds && empty}
+				<Button variant="primary" onclick={() => (shell.newRow = true)}>{words.addARow}</Button>
+			{/if}
+		</Empty>
+	{:else}
+		{#if latest !== null}
+			<div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+				<p class="text-hero-lg leading-none font-semibold tighter">{amount(latest.y)}</p>
+				{#if gap !== null}
+					<span class="text-lg text-ink-2" data-testid="chart-gap">
+						{gap >= 0 ? words.left(amount(gap)) : words.over(amount(-gap))}
+					</span>
+				{/if}
+				{#if !fixed}
+					<ChartNumber
+						label={words.goal}
+						text={goalText}
+						value={goalEdit}
+						placeholder={words.goal}
+						read={readGoal}
+						onset={(goal) => setChart({ goal: goal ?? undefined })}
 					/>
-				</div>
+				{/if}
 			</div>
 		{/if}
-		{#if latest !== null}
-			<p class="text-hero-lg leading-none font-semibold tighter">{amount(latest.y)}</p>
-		{/if}
-		<p class="mb-3 text-ink-2">
+		<p class="text-ink-2 {delta === null ? 'mb-3' : ''}">
 			{[
-				latest === null ? '' : latest.x === '' ? '' : label(latest.x),
+				latest === null || latest.x === ''
+					? ''
+					: latest.x === bucketAt(bucketIndex(todayIso(), 'day'), 'day')
+						? words.today
+						: label(latest.x),
 				per,
-				config.rolling ? words.rolling(config.rolling) : ''
+				config.rolling && config.kind === 'line' ? words.rolling(config.rolling) : ''
 			]
 				.filter((part) => part !== '')
 				.join(', ')}
 		</p>
+		{#if delta !== null}
+			<p class="mb-3 text-ink-2" data-testid="chart-change">{delta}</p>
+		{/if}
 
+		{#if long}
+			<div class="mb-2">
+				<Segmented
+					label={words.period}
+					items={[...PERIODS, null].map((count) => ({
+						id: String(count),
+						label: count === null ? words.allTime : words.months(count),
+						active: months === count,
+						onclick: () => {
+							months = count;
+							unpin();
+						}
+					}))}
+				/>
+			</div>
+		{/if}
 		{#if xs.length === 0}
 			<Empty text={words.noData}>
 				{#if adds}
@@ -360,7 +609,7 @@
 				{/if}
 			</Empty>
 		{:else}
-			<div class="relative" bind:clientWidth={width}>
+			<div class="relative" bind:clientWidth={width} {onfocusout}>
 				<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 				<svg
 					viewBox="0 0 {W} {H}"
@@ -371,11 +620,10 @@
 					aria-label={words.chartName(valueName, data.xName)}
 					tabindex="0"
 					onpointermove={pointAt}
-					onpointerdown={pointAt}
+					onpointerdown={tap}
 					onpointerleave={(event) => {
-						if (event.pointerType === 'mouse') active = null;
+						if (event.pointerType === 'mouse' && !pinned) active = null;
 					}}
-					onblur={() => (active = null)}
 					{onkeydown}
 				>
 					{#each scale as tick (tick)}
@@ -400,7 +648,7 @@
 					{#if config.kind === 'bar'}
 						{#if active !== null}
 							<rect
-								x={PAD.left + active * band}
+								x={xPos(active) - band / 2}
 								y={PAD.top}
 								width={band}
 								height={H - PAD.top - PAD.bottom}
@@ -411,7 +659,7 @@
 							<rect
 								x={bar.x}
 								y={bar.y}
-								width={Math.max(1, band * 0.7)}
+								width={barWidth}
 								height={Math.max(0, bar.h - (series.length > 1 ? 1 : 0))}
 								fill={bar.color}
 								opacity={active === null || active === bar.index ? 1 : 0.55}
@@ -428,14 +676,22 @@
 							/>
 						{/if}
 						{#each lines as line (line.name)}
-							<polyline
-								points={line.points}
-								fill="none"
-								stroke={line.color}
-								stroke-width="2"
-								stroke-linejoin="round"
-								stroke-linecap="round"
-							/>
+							{#each line.steps as step (step.to.unit)}
+								<line
+									x1={step.from.x}
+									y1={step.from.y}
+									x2={step.to.x}
+									y2={step.to.y}
+									stroke={line.color}
+									stroke-width={step.gap ? 1 : 2}
+									stroke-opacity={step.gap ? 0.35 : 1}
+									stroke-linecap="round"
+									data-step={step.gap ? 'gap' : 'next'}
+								/>
+							{/each}
+							{#each line.dots as dot (dot.unit)}
+								<circle cx={dot.x} cy={dot.y} r="3" fill={line.color} />
+							{/each}
 						{/each}
 						{#if readout !== null && active !== null}
 							{#each readout.rows as row (row.name)}
@@ -451,28 +707,36 @@
 						{/if}
 					{/if}
 
-					{#each xTicks as index (index)}
+					{#if config.goal !== undefined}
+						<line
+							x1={PAD.left}
+							x2={W - PAD.right}
+							y1={yPos(config.goal)}
+							y2={yPos(config.goal)}
+							stroke="var(--ink-2)"
+							stroke-dasharray="4 4"
+							data-testid="chart-goal"
+						/>
+					{/if}
+
+					{#each xTicks as tick (tick.x)}
 						<text
-							x={xPos(index)}
+							x={tick.x}
 							y={H - 8}
-							text-anchor={config.kind === 'bar' || xs.length === 1
-								? 'middle'
-								: index === 0
-									? 'start'
-									: index === xs.length - 1
-										? 'end'
-										: 'middle'}
+							text-anchor={tick.anchor}
 							font-size="11.5"
 							fill="var(--ink-3)"
 						>
-							{label(xs[index])}
+							{tick.text}
 						</text>
 					{/each}
 				</svg>
 
 				{#if readout !== null}
 					<div
-						class="pointer-events-none absolute top-0 z-10 flex min-w-32 -translate-x-1/2 flex-col gap-1 rounded-panel bg-float px-3 py-2 shadow-float"
+						class="absolute top-0 z-10 flex min-w-32 -translate-x-1/2 flex-col gap-1 rounded-panel bg-float px-3 py-2 whitespace-nowrap shadow-float {pinned
+							? ''
+							: 'pointer-events-none'}"
 						style="left: {tipLeft}%"
 						data-testid="chart-readout"
 					>
@@ -495,6 +759,9 @@
 								<span class="text-ink-2">{words.total}</span>
 							</span>
 						{/if}
+						{#if pinned}
+							<Button class="mt-1" onclick={showRows}>{words.showRows}</Button>
+						{/if}
 					</div>
 				{/if}
 			</div>
@@ -512,3 +779,23 @@
 		{/if}
 	{/if}
 </div>
+
+<Dialog
+	bind:open={listOpen}
+	title={listed.x === '' && !byDate ? words.noValue : label(listed.x)}
+	readFirst
+>
+	<ul class="flex flex-col">
+		{#each listed.ids as id (id)}
+			<li>
+				<button type="button" class="{menuItem} w-full hover:bg-tint-2" onclick={() => openRow(id)}>
+					<span class="min-w-0 flex-1 truncate text-left">{rowName(id)}</span>
+					<span class="shrink-0 text-ink-2 tabular-nums">{rowAmount(id)}</span>
+				</button>
+			</li>
+		{/each}
+	</ul>
+</Dialog>
+{#if rowOpen}
+	<RowSheet bind:open={rowOpen} {tableId} {rowId} order={listed.ids} />
+{/if}

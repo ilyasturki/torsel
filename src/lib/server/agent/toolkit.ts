@@ -82,6 +82,7 @@ import {
 	RESULT_TYPES,
 	VIEW_TYPES,
 	hasChoices,
+	isDated,
 	sortsOf
 } from '../../core/model.ts';
 import { nameTaken, numberedName, sameName } from '../../core/names.ts';
@@ -808,7 +809,14 @@ const VIEW_CONFIG = z
 			.max(90)
 			.nullable()
 			.optional()
-			.describe('line chart: rolling average over N days; null for none')
+			.describe('line chart: rolling average over N days; null for none'),
+		goal: z
+			.number()
+			.nullable()
+			.optional()
+			.describe(
+				'chart: a target per x group (per day when dates are grouped by day), drawn as a line; null removes it'
+			)
 	})
 	.describe('the view settings, fields given by name; null clears a setting');
 
@@ -846,12 +854,18 @@ function viewConfig(
 	if (input.title !== undefined) config.title = id(input.title);
 	if (input.show !== undefined) config.show = ids(input.show);
 	if (input.kind !== undefined) config.kind = input.kind;
-	if (input.x !== undefined) config.x = id(input.x);
+	if (input.x !== undefined) {
+		config.x = id(input.x);
+		const type = config.x === null ? null : ws.field(config.x)?.type;
+		if (type && type !== 'choice' && !isDated(type))
+			throw new ToolError(`${input.x} can't be the x axis: use a date or a choice field`);
+	}
 	if (input.bucket !== undefined) config.bucket = input.bucket;
 	if (input.agg !== undefined) config.agg = input.agg;
 	if (input.y !== undefined) config.y = id(input.y);
 	if (input.color !== undefined) config.color = id(input.color);
 	if (input.rolling !== undefined) config.rolling = input.rolling;
+	if (input.goal !== undefined) config.goal = input.goal ?? undefined;
 
 	return config;
 }
@@ -1239,7 +1253,8 @@ const VIEW_OUT = z.strictObject({
 		agg: z.enum(['count', 'sum', 'avg', 'max', 'min']).optional(),
 		y: z.string().optional(),
 		color: z.string().optional(),
-		rolling: z.number().optional()
+		rolling: z.number().optional(),
+		goal: z.number().optional()
 	})
 });
 
@@ -1276,6 +1291,7 @@ export function describeView(ws: Workspace, view: ViewDef): z.infer<typeof VIEW_
 	if (config.bucket !== undefined) out.bucket = config.bucket;
 	if (config.agg !== undefined) out.agg = config.agg;
 	if (typeof config.rolling === 'number') out.rolling = config.rolling;
+	if (typeof config.goal === 'number') out.goal = config.goal;
 
 	return { id: view.id, name: view.name, type: view.type, config: out };
 }

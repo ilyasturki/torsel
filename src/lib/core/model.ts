@@ -223,6 +223,8 @@ export type ChartConfig = {
 	y?: string | null;
 	color?: string | null;
 	rolling?: number | null;
+	// Per bucket: a daily goal on a chart grouped by day.
+	goal?: number;
 };
 
 export type ViewConfig = FilterConfig & GridConfig & EntryConfig & ListConfig & ChartConfig;

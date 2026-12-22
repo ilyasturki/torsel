@@ -2,7 +2,7 @@ import type { Actor, Target } from '../core/access.ts';
 import { allowed, canAddRows, canEditValues, canWrite } from '../core/access.ts';
 import { chartSetup } from '../core/actions.ts';
 import type { ChartData } from '../core/chart.ts';
-import { chartData } from '../core/chart.ts';
+import { chartData, rowsAt, spanValue } from '../core/chart.ts';
 import { Hlc } from '../core/clock.ts';
 import type { MemoryEngine } from '../core/engine.ts';
 import { openEngine } from '../core/engine.ts';
@@ -594,17 +594,37 @@ class TorselApp {
 			return early?.revision === this.ws.revision(tableId) ? early.data : null;
 		}
 		const engine = this.built_(tableId);
-		const only =
-			(config.filters ?? []).length === 0
-				? null
-				: filteredRows(
-						this.ws,
-						tableId,
-						config,
-						this.computed(tableId),
-						formulaHits((stored) => this.formulaPreview(tableId, stored))
-					).map((row) => row.id);
-		return chartData(engine, this.ws, tableId, config, only);
+		return chartData(engine, this.ws, tableId, config, this.kept(tableId, config));
+	}
+
+	/** The calculation of a chart over a range of days, null before SQLite loads. */
+	public chartSpan(
+		tableId: string,
+		config: ChartConfig & FilterConfig,
+		from: string,
+		to: string
+	): number | null {
+		if (!this.ready) return null;
+		const engine = this.built_(tableId);
+		return spanValue(engine, this.ws, tableId, config, from, to, this.kept(tableId, config));
+	}
+
+	public chartRows(tableId: string, config: ChartConfig & FilterConfig, x: string): string[] {
+		if (!this.ready) return [];
+		const engine = this.built_(tableId);
+		return rowsAt(engine, this.ws, tableId, config, x, this.kept(tableId, config));
+	}
+
+	/** The ids the filters keep, null without any filter. */
+	private kept(tableId: string, config: FilterConfig): string[] | null {
+		if ((config.filters ?? []).length === 0) return null;
+		return filteredRows(
+			this.ws,
+			tableId,
+			config,
+			this.computed(tableId),
+			formulaHits((stored) => this.formulaPreview(tableId, stored))
+		).map((row) => row.id);
 	}
 
 	/** Shows this chart until SQLite loads, unless the table changes first. */

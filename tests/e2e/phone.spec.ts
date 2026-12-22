@@ -2,16 +2,7 @@ import names from '../../src/lib/i18n/names.ts';
 import type { APIRequestContext, Locator } from '@playwright/test';
 
 import { createBase, createTable, defaultViews, insertRows } from '../../src/lib/core/actions.ts';
-import {
-	expect,
-	expectView,
-	newView,
-	pick,
-	seed,
-	tablePath,
-	test,
-	viewSettings
-} from './harness.ts';
+import { expect, expectView, newView, seed, tablePath, test } from './harness.ts';
 
 test.beforeEach(() => {
 	test.skip(test.info().project.name !== 'phone', 'a phone-sized screen is the point here');
@@ -87,12 +78,11 @@ test('the last field scrolls clear of the button under it', async ({ page, conte
 	await page.goto(tablePath(table));
 	await newView(page, 'Chart');
 	await expectView(page, 'Chart');
-	await viewSettings(page);
+	await page.getByRole('button', { name: 'Line', exact: true }).click();
+	await page.getByRole('button', { name: 'Rolling average: No average' }).click();
 	const sheet = page.getByRole('dialog');
-	await sheet.getByRole('button', { name: 'Line', exact: true }).click();
-	await pick(sheet.getByRole('combobox', { name: 'Horizontal axis' }), 'Day');
-	const last = sheet.getByRole('textbox', { name: 'Rolling average (days)' });
-	expect(await clearOf(last, sheet.getByRole('button', { name: 'Delete' })), 'chart sheet').toBe(
+	const days = sheet.getByRole('textbox', { name: 'Rolling average' });
+	expect(await clearOf(days, sheet.getByRole('button', { name: 'Save' })), 'average sheet').toBe(
 		true
 	);
 	await sheet.getByRole('button', { name: 'Close' }).click();

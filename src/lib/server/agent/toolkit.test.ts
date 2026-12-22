@@ -522,6 +522,41 @@ describe('assistant tools', () => {
 		expect(ctx.ws.view(grid.id)?.config.group).toBeNull();
 	});
 
+	it('sets, describes and removes a chart goal, and keeps the axis to a date or a choice', async () => {
+		const { call, ctx } = session();
+		const made = (await call('create_table', {
+			name: 'Meals',
+			fields: [
+				{ name: 'Day', type: 'date' },
+				{ name: 'Kcal', type: 'number' }
+			]
+		})) as { id: string; base: string };
+		await call('create_view', {
+			base: made.base,
+			table: 'Meals',
+			name: 'Trend',
+			type: 'chart',
+			config: { x: 'Day', y: 'Kcal', agg: 'sum', goal: 2200 }
+		});
+		const chart = ctx.ws.views(made.id).find((view) => view.type === 'chart');
+		if (chart === undefined) throw new Error('no chart');
+		expect(chart.config.goal).toBe(2200);
+		const described = (await call('describe_base', { base: made.base })) as {
+			tables: { views: { id: string; config: unknown }[] }[];
+		};
+		expect(described.tables[0].views.find((view) => view.id === chart.id)?.config).toMatchObject({
+			goal: 2200
+		});
+
+		const update = (config: unknown): Promise<unknown> =>
+			call('update_view', { base: made.base, table: 'Meals', view: chart.id, config });
+		expect(await update({ x: 'Kcal' })).toEqual({
+			error: expect.stringMatching(/Kcal/u)
+		});
+		expect(await update({ goal: null })).toEqual({ updated: chart.id });
+		expect(ctx.ws.view(chart.id)?.config.goal).toBeUndefined();
+	});
+
 	it('shows a table or a page rather than changing anything', async () => {
 		const { call, actions, shown } = session();
 		const made = (await call('create_table', {

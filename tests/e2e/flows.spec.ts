@@ -693,8 +693,7 @@ test.describe('fields and views', () => {
 		await expect(page.getByRole('heading', { level: 2 })).toHaveCount(0);
 
 		await page.goto(tablePath(table, chart));
-		sheet = await open();
-		await expect(sheet.getByRole('combobox', { name: 'Horizontal axis' })).toHaveValue('Date');
+		await expect(page.getByRole('button', { name: 'Horizontal axis: Date' })).toBeVisible();
 	});
 
 	test('view settings name the filter the header set, and clear it', async ({

@@ -65,7 +65,6 @@ const en = {
 	of: 'Of',
 	colourBy: 'Colour by',
 	oneSeries: 'One series',
-	rollingDays: 'Rolling average (days)',
 	/** A chart's value: what it calculates, of which field. */
 	chartValue: {
 		count: (_field: string) => 'Row count',
@@ -88,7 +87,35 @@ const en = {
 	total: 'Total',
 	yes: 'yes',
 	no: 'no',
-	chartUnset: 'Pick an axis and a calculation for this chart in View settings.',
+	chartNoAxis: 'Add a date or choice field to draw a chart.',
+	chartUnset: 'Pick what to calculate.',
+	pickField: 'Pick a field',
+	notANumber: 'Not a number',
+	goal: 'Goal',
+	addGoal: 'Add goal',
+	goalOf: (value: string) => `Goal ${value}`,
+	left: (value: string) => `${value} left`,
+	over: (value: string) => `${value} over`,
+	rollingAverage: 'Rolling average',
+	noRolling: 'No average',
+	rollingOf: (days: number) => `${days}-day average`,
+	period: 'Period',
+	months: (count: number) => (count === 12 ? '1Y' : `${count}M`),
+	allTime: 'All',
+	showRows: 'Show rows',
+	/** A change against an earlier period; `delta` carries its sign. */
+	versus: (
+		delta: string,
+		day: string | null,
+		bucket: 'day' | 'week' | 'month',
+		current: boolean,
+		partial: boolean,
+		yesterday: boolean
+	) => {
+		if (day !== null) return `${delta} vs ${yesterday ? 'yesterday' : day}`;
+		const before = current ? `last ${bucket}` : `the ${bucket} before`;
+		return `${delta} vs ${partial ? `the same days ${before}` : before}`;
+	},
 	noData: 'No data yet. Add a row and it shows up here.',
 	addARow: 'Add a row',
 	noRows: 'No rows yet.',
@@ -167,7 +194,6 @@ const fr: typeof en = {
 	of: 'Champ',
 	colourBy: 'Colorer par',
 	oneSeries: 'Une seule série',
-	rollingDays: 'Moyenne glissante (jours)',
 	chartValue: {
 		count: (_field) => 'Nombre de lignes',
 		sum: (field) => `Total ${deFr(field.toLowerCase())}`,
@@ -192,7 +218,29 @@ const fr: typeof en = {
 	total: 'Total',
 	yes: 'oui',
 	no: 'non',
-	chartUnset: 'Choisis un axe et un calcul dans les réglages de la vue.',
+	chartNoAxis: 'Ajoute un champ date ou choix pour tracer un graphique.',
+	chartUnset: 'Choisis quoi calculer.',
+	pickField: 'Choisis un champ',
+	notANumber: 'Ce n’est pas un nombre',
+	goal: 'Objectif',
+	addGoal: 'Ajouter un objectif',
+	goalOf: (value) => `Objectif ${value}`,
+	left: (value) => `Reste ${value}`,
+	over: (value) => `${value} en trop`,
+	rollingAverage: 'Moyenne glissante',
+	noRolling: 'Sans moyenne',
+	rollingOf: (days) => `Moyenne ${days} j`,
+	period: 'Période',
+	months: (count) => (count === 12 ? '1 an' : `${count} mois`),
+	allTime: 'Tout',
+	showRows: 'Voir les lignes',
+	versus: (delta, day, bucket, current, partial, yesterday) => {
+		if (day !== null) return `${delta} par rapport ${yesterday ? 'à hier' : `au ${day}`}`;
+		const week = bucket === 'week';
+		const before = `${week ? 'semaine' : 'mois'} ${current ? (week ? 'dernière' : 'dernier') : 'd’avant'}`;
+		if (partial) return `${delta} par rapport aux mêmes jours ${week ? 'de la' : 'du'} ${before}`;
+		return `${delta} par rapport ${week ? 'à la' : 'au'} ${before}`;
+	},
 	noData: 'Pas encore de données. Ajoute une ligne pour la voir ici.',
 	addARow: 'Ajouter une ligne',
 	noRows: 'Aucune ligne pour l’instant.',
