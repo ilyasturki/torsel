@@ -274,18 +274,30 @@ export async function redo(page: Page): Promise<void> {
 export type SignInMail = { link: string | null; code: string };
 
 /** The newest mail the server logged instead of sending to this address. */
+const lastMail = (email: string): string | undefined =>
+	readFileSync(base.info().project.metadata.log, 'utf8')
+		.split('\n')
+		.findLast((text) => text.startsWith('[email]') && text.includes(` to ${email} `));
+
+const linkIn = (line: string | undefined): string | null =>
+	line?.match(/\(link: (\S+)\)/u)?.[1] ?? null;
+
+/** Where the last mail sent to an address leads. */
+export async function mailedLink(email: string): Promise<string> {
+	await expect.poll(() => linkIn(lastMail(email)), 'the server logs the mail').not.toBeNull();
+	return linkIn(lastMail(email)) ?? '';
+}
+
 export async function mailTo(email: string): Promise<SignInMail> {
 	let found: SignInMail | undefined;
 	await expect
 		.poll(() => {
-			const line = readFileSync(base.info().project.metadata.log, 'utf8')
-				.split('\n')
-				.findLast((text) => text.startsWith('[email]') && text.includes(` to ${email} `));
+			const line = lastMail(email);
 			const code = line?.match(/\(code: (\d{6})\)/u)?.[1];
 			if (line === undefined || code === undefined) {
 				return false;
 			}
-			found = { code, link: line.match(/\(link: (\S+)\)/u)?.[1] ?? null };
+			found = { code, link: linkIn(line) };
 			return true;
 		}, 'the server logs the mail')
 		.toBe(true);

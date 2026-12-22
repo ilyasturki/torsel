@@ -42,6 +42,7 @@
 		field,
 		sorted,
 		hidden,
+		owned,
 		onshow,
 		addable,
 		filter,
@@ -60,6 +61,8 @@
 		field: FieldDef | undefined;
 		sorted: 'asc' | 'desc' | null;
 		hidden: FieldDef[];
+		/** The table is the account's own: its fields can change. */
+		owned: boolean;
 		onshow: (ids: string[]) => void;
 		// The view sorts on other fields, which this one can follow.
 		addable: boolean;
@@ -80,6 +83,12 @@
 
 	// What a column is done to now and then, one level under the rest.
 	const rare = $derived.by((): Entry[] => [
+		...(owned ? shaping : []),
+		{ action: 'find', label: words.findReplace, icon: 'search', shortcut: keys('mod', 'h') },
+		{ action: 'fit', label: words.fitAll, icon: 'fit' }
+	]);
+
+	const shaping = $derived.by((): Entry[] => [
 		...(field?.type === 'formula'
 			? [{ action: 'formula', label: words.editFormula, icon: 'formula' } as const]
 			: []),
@@ -88,9 +97,7 @@
 		{ action: 'duplicate', label: words.duplicate, icon: 'copy' },
 		...(field !== undefined && field.fill !== null && canFill(field.type)
 			? [{ action: 'fill', label: assistantWords.fillEmpty, icon: 'spark' } as const]
-			: []),
-		{ action: 'find', label: words.findReplace, icon: 'search', shortcut: keys('mod', 'h') },
-		{ action: 'fit', label: words.fitAll, icon: 'fit' }
+			: [])
 	]);
 
 	let more = $state(false);
@@ -159,8 +166,10 @@
 			</MenuItem>
 		{/if}
 		<MenuSeparator />
-		<MenuItem icon="pencil" onSelect={() => onaction('rename')}>{common.rename}</MenuItem>
-		<MenuItem icon="settings" onSelect={() => onaction('settings')}>{words.editField}</MenuItem>
+		{#if owned}
+			<MenuItem icon="pencil" onSelect={() => onaction('rename')}>{common.rename}</MenuItem>
+			<MenuItem icon="settings" onSelect={() => onaction('settings')}>{words.editField}</MenuItem>
+		{/if}
 		<MenuItem icon="eye-off" onSelect={() => onaction('hide')}>{words.hide}</MenuItem>
 		{#if hidden.length > 0}
 			<MenuSub label={words.hiddenFields(hidden.length)} icon="eye">
@@ -189,7 +198,9 @@
 				</MenuItem>
 			{/each}
 		</MenuSub>
-		<MenuItem icon="x" onSelect={() => onaction('delete')}>{common.delete}</MenuItem>
+		{#if owned}
+			<MenuItem icon="x" onSelect={() => onaction('delete')}>{common.delete}</MenuItem>
+		{/if}
 	</Menu>
 {:else if field}
 	<Dialog bind:open title={field.name} typeOnOpen={false} {onCloseAutoFocus}>
@@ -223,8 +234,10 @@
 			{#if field.type !== 'image'}
 				{@render item(grouped ? words.ungroup : words.groupRows, () => ongroup(!grouped))}
 			{/if}
-			{@render item(common.rename, () => onaction('rename'))}
-			{@render item(words.editField, () => onaction('settings'))}
+			{#if owned}
+				{@render item(common.rename, () => onaction('rename'))}
+				{@render item(words.editField, () => onaction('settings'))}
+			{/if}
 			{@render item(words.hide, () => onaction('hide'))}
 			{#each hidden as other (other.id)}
 				{@render item(words.showField(other.name), () => onshow([other.id]))}
@@ -236,7 +249,7 @@
 					{/each}
 				</div>
 			</Disclosure>
-			{@render item(common.delete, () => onaction('delete'))}
+			{#if owned}{@render item(common.delete, () => onaction('delete'))}{/if}
 		</div>
 	</Dialog>
 {/if}

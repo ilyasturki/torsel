@@ -8,10 +8,17 @@
 		removeThread,
 		restoreThread
 	} from '#lib/client/assistant.svelte.ts';
-	import { formatDate, formatNumber } from '#lib/client/format.ts';
+	import { formatDate, formatNumber, formatValue } from '#lib/client/format.ts';
 	import { me } from '#lib/client/session.svelte.ts';
 	import { applyWithUndo, showToast } from '#lib/client/toast.svelte.ts';
-	import { deletedItems, restoreDeleted, type DeletedItem } from '#lib/core/deleted.ts';
+	import {
+		deletedItems,
+		deletedRows,
+		restoreDeleted,
+		restoreRows,
+		type DeletedItem,
+		type DeletedRows
+	} from '#lib/core/deleted.ts';
 	import { KEPT_THREAD_MS, type DeletedThread } from '#lib/core/thread.ts';
 	import { todayIso } from '#lib/core/values.ts';
 	import { deleted as words } from '#lib/i18n/deleted.ts';
@@ -29,6 +36,15 @@
 
 	const day = (ms: number): string => formatDate(todayIso(new Date(ms)));
 
+	function rowsName({ table, rows }: DeletedRows): string {
+		const primary = app.ws.primaryField(table);
+		const title =
+			rows.length > 1 || primary === undefined
+				? ''
+				: formatValue(primary, app.ws.get(rows[0])?.data[primary.id]);
+		return title || words.rows(rows.length, formatNumber(rows.length));
+	}
+
 	const items = $derived.by((): Listed[] => {
 		void app.version;
 		return [
@@ -36,6 +52,14 @@
 				...item,
 				details: words.details(item.kind, item.holds, formatNumber(item.holds), day(item.at)),
 				restore: () => restore(item)
+			})),
+			...deletedRows(app.ws).map((step) => ({
+				id: step.rows[0],
+				name: rowsName(step),
+				at: step.at,
+				details: words.byGuest(app.ws.table(step.table)?.name ?? '', step.by, day(step.at)),
+				restore: () =>
+					applyWithUndo(restoreRows(app.ws, step.rows), words.rowsRestored(step.rows.length))
 			})),
 			...threads.map((thread) => ({
 				id: thread.id,

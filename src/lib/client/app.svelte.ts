@@ -10,10 +10,12 @@ import { openEngine } from '../core/engine.ts';
 import { imagesIn } from '../core/images.ts';
 import { latestClock, sameRec } from '../core/merge.ts';
 import type { Change, ChartConfig, FieldDef, FilterConfig, Rec } from '../core/model.ts';
-import type { Cursor, SyncResponse } from '../core/protocol.ts';
+import type { Cursor, SharedTable, SyncResponse } from '../core/protocol.ts';
 import type { Published } from '../core/published.ts';
 import { openPublished as publishedChanges } from '../core/published.ts';
-import { lacking, nodeOf, redated, settled } from '../core/replica.ts';
+import { lacking, nodeOf, redated, settled, takeShared } from '../core/replica.ts';
+import type { Role } from '../core/shared.ts';
+import { isSharedBase, ownClock, roleOf, sharedTableId } from '../core/shared.ts';
 import type { FormulaProblems, SqlRow, SqlValue } from '../core/sql.ts';
 import { formulaProblem, formulaTables, formulaValues, materializeTable } from '../core/sql.ts';
 import { DELETED } from '../core/model.ts';
@@ -22,10 +24,11 @@ import type { Step } from '../core/untouched.ts';
 import { Workspace } from '../core/workspace.ts';
 import { filteredRows } from '../views/grid.ts';
 import { formulaHits } from '../views/rules.ts';
-import { dropDrafts } from './drafts.ts';
+import { draftKeys, dropDraft, dropDrafts } from './drafts.ts';
 import type { Decision, LocalDb } from './local.ts';
 import {
 	decisionKey,
+	dropImages,
 	eraseIfOrdered,
 	forgetDecisions,
 	handOver,
@@ -34,9 +37,11 @@ import {
 	orderErase,
 	readDecisions,
 	readMeta,
+	readShares,
 	readWritten,
 	requeueImages,
-	save
+	save,
+	shareKey
 } from './local.ts';
 
 export type Group = {
@@ -57,7 +62,11 @@ type Stacks = { undo: Group[]; redo: Group[] };
 export type Stepped = Group & { done: 'all' | 'some' | 'none' };
 
 /** Tells the other tabs a transaction committed; each re-reads the store, so the store's commit order settles a race. */
-type Written = { ids: string[]; decided: Decision[]; replaced?: Rec[] } | 'restart';
+type Written =
+	{ ids: string[]; decided: Decision[]; replaced?: Rec[]; gone?: string[] } | 'restart';
+
+/** A table no longer shared with the account, and how many of the edits made here never left. */
+export type Gone = { base: string; name: string; unsent: number };
 
 const HISTORY = 50;
 const HISTORY_KEY = 'history';
@@ -116,6 +125,8 @@ class TorselApp {
 	// In memory but not on disk, each written as it stands by the next `persist`.
 	private readonly unsaved = new Set<string>();
 	private readonly unsavedMeta = new Map<string, unknown>();
+	// Dropped from memory and not yet from the disk.
+	private readonly gone = new Set<string>();
 	// Versions overridden whatever their clocks: a tab still holding them must not merge them back.
 	private replaced: Rec[] = [];
 	// The newest write to carry each meta key: a failed older one must not bring its value back.
@@ -277,6 +288,21 @@ class TorselApp {
 		return canAddRows(this.lookup, this.actor, tableId);
 	}
 
+	/** What its owner lets this account do in a table shared with it; null for one of its own. */
+	public guest(tableId: string): Role | null {
+		return roleOf(this.ws.get(this.ws.get(tableId)?.base ?? ''));
+	}
+
+	/** Whether this device may change the table itself: its name, fields and views. */
+	public owns(tableId: string): boolean {
+		return !this.readOnly && this.guest(tableId) === null;
+	}
+
+	/** Whether this device may write in the table's rows, but for the cells `lockedFields` names. */
+	public edits(tableId: string): boolean {
+		return !this.readOnly && this.guest(tableId) !== 'viewer';
+	}
+
 	public lockedFields(tableId: string): Set<string> {
 		return new Set(
 			this.ws
@@ -306,12 +332,14 @@ class TorselApp {
 			if (back.change === null) continue;
 			const { set } = back.change;
 			const seen = latestClock(this.ws.get(kept.id), Object.keys(set));
-			const stamped = this.ws.stamp(back.change, this.hlc.tick(seen));
+			const own = kept.kind === 'view' && isSharedBase(kept.base);
+			const clock = this.hlc.tick(seen);
+			const stamped = this.ws.stamp(back.change, own ? ownClock(clock) : clock);
 			// A record brought back is taken away again only if nothing of it has changed since.
 			const wrote = set[DELETED] === null ? stamped.rec.data : set;
 			inverse.unshift({ ...stamped.inverse, wrote: { ...wrote } });
 			this.unsaved.add(stamped.rec.id);
-			this.dirty.add(stamped.rec.id);
+			if (!own) this.dirty.add(stamped.rec.id);
 		}
 
 		return { inverse, left };
@@ -325,12 +353,14 @@ class TorselApp {
 			return Promise.resolve();
 		}
 
-		const ids = [...this.unsaved];
+		const ids = [...this.unsaved].filter((id) => this.ws.get(id) !== undefined);
+		const gone = [...this.gone].filter((id) => this.ws.get(id) === undefined);
 		const meta = new Map(this.unsavedMeta);
 		const attempt = (this.writes += 1);
 		const replaced = this.replaced;
 		this.replaced = [];
 		this.unsaved.clear();
+		this.gone.clear();
 		this.unsavedMeta.clear();
 		for (const key of meta.keys()) {
 			this.carried.set(key, attempt);
@@ -342,16 +372,19 @@ class TorselApp {
 			dirty: this.dirty.has(id)
 		}));
 
-		return save(this.db, entries, Object.fromEntries(meta)).then(
+		return save(this.db, entries, Object.fromEntries(meta), gone).then(
 			() => {
 				if (this.unsaved.size === 0 && this.unsavedMeta.size === 0) {
 					this.saveFailed = false;
 				}
-				this.announce(ids, meta, replaced);
+				this.announce(ids, meta, replaced, gone);
 			},
 			() => {
 				for (const id of ids) {
 					this.unsaved.add(id);
+				}
+				for (const id of gone) {
+					this.gone.add(id);
 				}
 				this.replaced.unshift(...replaced);
 				for (const [key, value] of meta) {
@@ -369,12 +402,17 @@ class TorselApp {
 		void this.persist();
 	}
 
-	private announce(ids: string[], meta: Map<string, unknown>, replaced: Rec[]): void {
+	private announce(
+		ids: string[],
+		meta: Map<string, unknown>,
+		replaced: Rec[],
+		gone: string[]
+	): void {
 		const decided = [...meta]
 			.filter(([key]) => isDecisionKey(key))
 			.map(([, value]) => value as Decision);
-		if (ids.length > 0 || decided.length > 0 || meta.has(HISTORY_KEY)) {
-			this.channel?.postMessage({ ids, decided, replaced } satisfies Written);
+		if (ids.length > 0 || gone.length > 0 || decided.length > 0 || meta.has(HISTORY_KEY)) {
+			this.channel?.postMessage({ ids, decided, replaced, gone } satisfies Written);
 		}
 	}
 
@@ -392,12 +430,17 @@ class TorselApp {
 			HISTORY_KEY
 		);
 
+		this.forget(written.gone ?? []);
 		const replaced = new Map(written.replaced?.map((old) => [old.id, old]));
 		for (const { id, rec, dirty } of entries) {
 			this.hlc.observe(latestClock(rec));
 			const current = this.ws.get(id);
 			const old = replaced.get(id);
-			if (current !== undefined && old !== undefined) {
+			const shared = isSharedBase(rec.base);
+			// A shared base carries no clock, and the owner's answer may lack a cell refused here.
+			if (rec.kind === 'base' ? shared : shared && old !== undefined && sameRec(current, old)) {
+				this.ws.replace(rec);
+			} else if (current !== undefined && old !== undefined) {
 				this.ws.replace(settled(current, old, rec));
 			} else {
 				this.ws.put(rec);
@@ -431,6 +474,14 @@ class TorselApp {
 			this.onDecided?.(
 				written.decided.map((sent) => held.find(({ id }) => id === sent.id) ?? sent)
 			);
+		}
+	}
+
+	private forget(ids: string[]): void {
+		for (const id of ids) {
+			this.ws.drop(id);
+			this.dirty.delete(id);
+			this.unsaved.delete(id);
 		}
 	}
 
@@ -566,10 +617,86 @@ class TorselApp {
 		return out;
 	}
 
+	/** Where the next sync picks up each table shared with the account, from the start for one not wholly here. */
+	public async shares(): Promise<Record<string, Cursor>> {
+		await this.load();
+		const held = await readShares(this.db as LocalDb);
+		return Object.fromEntries(
+			Object.keys(held).map((base) => [
+				base,
+				this.ws.get(base) === undefined ? { watermark: 0 } : held[base]
+			])
+		);
+	}
+
+	/** Drops a table the server no longer shares: its records, images, drafts and undo steps. */
+	private async leaveTable(base: string): Promise<Gone | null> {
+		this.unsavedMeta.set(shareKey(base), undefined);
+		const table = sharedTableId(base);
+		if (table === null || this.ws.get(base) === undefined) return null;
+
+		const held = this.ws.baseRecords(base);
+		const rows = held.filter((rec) => rec.kind === 'row' && this.dirty.has(rec.id));
+		const name = this.ws.get(table)?.data.name;
+		const ids = held.map((rec) => rec.id);
+		this.forget(ids);
+		for (const id of ids) this.gone.add(id);
+		const others = (groups: Group[]): Group[] =>
+			groups.flatMap((group) => {
+				const inverse = group.inverse.filter((step) => step.base !== base);
+				return inverse.length === group.inverse.length
+					? [group]
+					: inverse.length === 0
+						? []
+						: [{ ...group, inverse }];
+			});
+		this.history = others(this.history);
+		this.undone = others(this.undone);
+		this.unsavedMeta.set(HISTORY_KEY, { undo: this.history, redo: this.undone });
+		draftKeys(`row.${table}.`).forEach(dropDraft);
+
+		const kept = new Set([...this.ws.records.values()].flatMap(imagesIn).map((ref) => ref.id));
+		const images = held.flatMap(imagesIn).map((ref) => ref.id);
+		const unsentImages = await dropImages(
+			this.db as LocalDb,
+			base,
+			images.filter((id) => !kept.has(id))
+		);
+		return {
+			base,
+			name: typeof name === 'string' ? name : '',
+			unsent: Math.max(rows.length, unsentImages)
+		};
+	}
+
+	private settleShared(shared: SharedTable[], sent: ReadonlyMap<string, Rec>): boolean {
+		let changed = false;
+		for (const item of shared) {
+			for (const rec of item.changes?.records ?? []) this.hlc.observe(latestClock(rec));
+			const taken = takeShared(this.ws, item, sent, this.dirty);
+			if (taken === null || item.changes === undefined) continue;
+			for (const id of taken.written) this.unsaved.add(id);
+			this.replaced.push(...taken.replaced);
+			changed ||= taken.written.length > 0;
+			const { watermark, mark } = item.changes;
+			this.unsavedMeta.set(shareKey(item.base.id), { watermark, mark } satisfies Cursor);
+		}
+		return changed;
+	}
+
+	/** `named` are the shared bases the request told the server of: one the answer leaves out is gone. */
 	public async settle(
 		pushed: Rec[],
-		{ records: received, watermark, mark, whole }: SyncResponse
-	): Promise<void> {
+		{ records: received, watermark, mark, whole, shared = [] }: SyncResponse,
+		named: string[] = []
+	): Promise<Gone[]> {
+		const gone: Gone[] = [];
+		for (const base of named) {
+			if (shared.some((item) => item.base.id === base)) continue;
+			const left = await this.leaveTable(base);
+			if (left !== null) gone.push(left);
+		}
+
 		// Each stays in `unsaved` until a write holds it: the next watermark passes it, and `put` won't report it again.
 		for (const rec of pushed) {
 			const current = this.ws.get(rec.id);
@@ -579,10 +706,12 @@ class TorselApp {
 			}
 		}
 
-		let changed = false;
+		let changed = gone.length > 0;
 		const sent = new Map(pushed.map((rec) => [rec.id, rec]));
 		for (const rec of received) {
 			this.hlc.observe(latestClock(rec));
+			// The account's own record takes the place of one shared under its id.
+			if (isSharedBase(this.ws.get(rec.id)?.base)) this.forget([rec.id]);
 			const current = this.ws.get(rec.id);
 			const push = sent.get(rec.id);
 			if (current !== undefined && push !== undefined) {
@@ -599,15 +728,17 @@ class TorselApp {
 			}
 		}
 
+		changed = this.settleShared(shared, sent) || changed;
+
 		if (whole) {
 			for (const id of lacking(this.ws, pushed, received)) {
 				this.dirty.add(id);
 				this.unsaved.add(id);
 			}
-			const named = [...this.ws.records.values()].flatMap((rec) =>
-				imagesIn(rec).map((ref) => ({ base: rec.base, ref }))
+			const refs = [...this.ws.records.values()].flatMap((rec) =>
+				isSharedBase(rec.base) ? [] : imagesIn(rec).map((ref) => ({ base: rec.base, ref }))
 			);
-			await requeueImages(this.db as LocalDb, named, new Set(whole.images));
+			await requeueImages(this.db as LocalDb, refs, new Set(whole.images));
 		}
 
 		this.time = { ...this.time, since: this.hlc.last() };
@@ -619,6 +750,7 @@ class TorselApp {
 		this.version += changed ? 1 : 0;
 		this.pending = this.dirty.size;
 		await saved;
+		return gone;
 	}
 
 	/** The device's store, once open; none behind the landing's sample tables. */

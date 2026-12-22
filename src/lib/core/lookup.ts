@@ -94,11 +94,13 @@ function lean(words: string): number {
  * tables; null when they don't say.
  */
 export function tableLanguage(ws: Workspace, tableId?: string): Locale | null {
-	const tables = ws.bases().flatMap((base) => ws.tables(base.id).map((table) => ({ base, table })));
+	const tables = ws
+		.everyBase()
+		.flatMap((base) => ws.tables(base.id).map((table) => ({ base, table })));
 	const names = (some: typeof tables) =>
 		some
 			.flatMap(({ base, table }) => [
-				base.name,
+				base.role === null ? base.name : '',
 				table.name,
 				...ws.fields(table.id).flatMap((field) => [field.name, ...field.choices.map((c) => c.name)])
 			])

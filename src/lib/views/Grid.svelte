@@ -289,6 +289,15 @@
 
 	const readOnly = $derived(app.readOnly);
 
+	const owned = $derived.by(() => {
+		void app.version;
+		return app.owns(tableId);
+	});
+	const edits = $derived.by(() => {
+		void app.version;
+		return app.edits(tableId);
+	});
+
 	const writable = (row: Rec | undefined, field: FieldDef): boolean =>
 		(row !== undefined || adds) && !locked.has(field.id);
 
@@ -933,7 +942,7 @@
 	// One offer on screen: the selected cell's, else the first.
 	const offerAt = $derived.by(() => {
 		void app.version;
-		if (readOnly) return undefined;
+		if (!edits) return undefined;
 		const waiting = offersHeld().filter(
 			({ scope, field }) => rowIndex.has(scope) && fieldIndex.has(field)
 		);
@@ -1039,7 +1048,7 @@
 			return;
 		}
 		if (field.type === 'formula') {
-			if (readOnly) return;
+			if (!owned) return;
 			const cell = document.getElementById(cellId(headRow, headCol));
 			if (cell !== null) formulaEdit = { field: field.id, anchor: cell, typed: typed ?? '' };
 			return;
@@ -1865,7 +1874,7 @@
 	}
 
 	function onheaderdown(event: PointerEvent, field: FieldDef): void {
-		if (event.button !== 0 || event.pointerType === 'touch') return;
+		if (event.button !== 0 || event.pointerType === 'touch' || !owned) return;
 		const from = event.clientX;
 		const point = { x: event.clientX, y: event.clientY + headHeight * 2 };
 		let stopScroll: (() => void) | null = null;
@@ -1988,7 +1997,7 @@
 
 	function openFind(replace: boolean): void {
 		finding = true;
-		replacing ||= replace && !readOnly;
+		replacing ||= replace && edits;
 		flushSync();
 		findInput?.focus();
 		findInput?.select();
@@ -2274,7 +2283,7 @@
 					values={field.type === 'choices' ? (Array.isArray(value) ? value.map(String) : []) : null}
 					{seed}
 					onquery={(typed) => (query = typed)}
-					creatable={hasChoices(field.type)}
+					creatable={owned && hasChoices(field.type)}
 					onpick={(picked, down, across) => {
 						if (editing === target) settle(target, picked, down, across, false);
 					}}
@@ -2372,7 +2381,7 @@
 				{/if}
 			{/if}
 		{/if}
-		{#if r === bottom && c === right && row !== null && editing === null && filling === null && !readOnly}
+		{#if r === bottom && c === right && row !== null && editing === null && filling === null && edits}
 			<div
 				aria-hidden="true"
 				class="absolute -right-1 -bottom-1 z-5 size-2 cursor-crosshair bg-accent ring-2 ring-raised pointer-coarse:hidden"
@@ -2605,7 +2614,7 @@
 														: ''}"
 											>
 												{#if field.type === 'formula'}<span>ƒ</span>{/if}
-												{#if locked.has(field.id)}<Icon name="lock" class="size-3" />{/if}
+												{#if edits && locked.has(field.id)}<Icon name="lock" class="size-3" />{/if}
 												<span class="min-w-0 truncate">{field.name}</span>
 												{#if sortKey !== null}
 													<Icon
@@ -2642,9 +2651,9 @@
 						{/each}
 						<th
 							class="sticky top-0 z-20 border-b border-rule-strong bg-band"
-							aria-hidden={readOnly || undefined}
+							aria-hidden={!owned || undefined}
 						>
-							{#if !readOnly}
+							{#if owned}
 								<AddField
 									{tableId}
 									bind:open={shell.addingField}
@@ -2832,6 +2841,7 @@
 	anchor={menuAnchor}
 	field={menuFieldDef}
 	sorted={menuFieldDef === undefined ? null : (sortOf(menuFieldDef)?.dir ?? null)}
+	{owned}
 	hidden={hiddenFields}
 	onshow={(ids) => {
 		const shown = new Set(ids);

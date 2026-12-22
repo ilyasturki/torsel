@@ -48,6 +48,11 @@
 		onfound?: (found: Found) => void;
 	} = $props();
 
+	const owned = $derived.by(() => {
+		void app.version;
+		return app.owns(field.table);
+	});
+
 	const targets = $derived.by(() => {
 		void app.version;
 		if (field.type !== 'link' || field.target === null) {
@@ -117,7 +122,7 @@
 		options={choices}
 		value={Array.isArray(value) ? value.filter((name) => typeof name === 'string') : []}
 		onchange={(names) => (value = names.length === 0 ? null : names)}
-		oncreate={addChoice}
+		oncreate={owned ? addChoice : undefined}
 		{used}
 	/>
 {:else if field.type === 'check'}

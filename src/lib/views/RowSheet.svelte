@@ -79,6 +79,11 @@
 		return !app.canAddRows(tableId);
 	});
 
+	const edits = $derived.by(() => {
+		void app.version;
+		return app.edits(tableId);
+	});
+
 	const stored = $derived.by(() => {
 		void app.version;
 		return current === null ? undefined : app.ws.live(current);
@@ -489,7 +494,7 @@
 						<span class="min-w-0 truncate">
 							<CellValue {field} value={stored?.data[field.id] ?? null} />
 						</span>
-						<Icon name="lock" class="ml-auto size-4 shrink-0 text-ink-3" />
+						{#if edits}<Icon name="lock" class="ml-auto size-4 shrink-0 text-ink-3" />{/if}
 					</p>
 				{:else}
 					<div class="min-w-0 {field.type === 'check' ? 'flex h-control items-center px-2' : ''}">

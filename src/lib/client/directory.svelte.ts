@@ -1,5 +1,6 @@
 import { parseClock } from '../core/clock.ts';
 import { DELETED, isDeleted, type Rec } from '../core/model.ts';
+import { isSharedBase } from '../core/shared.ts';
 import type { Dated, Named } from '../core/slug.ts';
 import { resolveSlug, slugsOf } from '../core/slug.ts';
 import { createdAt, tableDef, viewDef } from '../core/workspace.ts';
@@ -22,7 +23,8 @@ function dated(rec: Rec, def: Named, parent?: Rec): Dated {
 	const gone = [goneAt(rec), parent && goneAt(parent)].filter((at) => at !== undefined);
 	return {
 		...def,
-		at: createdAt(rec),
+		// A table shared with the account never takes the address of one of its own.
+		at: isSharedBase(rec.base) ? Number.MAX_SAFE_INTEGER : createdAt(rec),
 		gone: gone.length === 0 ? undefined : Math.min(...gone)
 	};
 }
@@ -46,7 +48,7 @@ const tables = $derived.by(() => {
 	void app.version;
 	return level(
 		'',
-		app.ws.bases().flatMap((base) => app.ws.tables(base.id)),
+		app.ws.everyBase().flatMap((base) => app.ws.tables(base.id)),
 		app.ws
 			.everChildren('', 'base')
 			.flatMap((base) =>

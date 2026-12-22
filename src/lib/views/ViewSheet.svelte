@@ -48,6 +48,11 @@
 		return app.ws.fields(tableId);
 	});
 
+	const owned = $derived.by(() => {
+		void app.version;
+		return app.owns(tableId);
+	});
+
 	const type = $derived<ViewType>(existing?.type ?? 'grid');
 	const config = $derived<ViewConfig>(existing?.config ?? {});
 
@@ -169,32 +174,43 @@
 	): boolean => (config[key] ?? fallback).includes(field.id);
 </script>
 
-<Dialog bind:open title={words.viewSettings} onsubmit={() => (open = false)}>
-	<div class="flex flex-col gap-3">
-		<Field label={words.name}>
-			<Input
-				value={draft ?? (existing === undefined ? '' : viewName(existing))}
-				placeholder={viewLabel(type)}
-				oninput={(event) => (draft = event.currentTarget.value)}
-				onchange={rename}
-			/>
-		</Field>
+{#snippet deleting()}
+	<Button variant="ghost" onclick={remove}>{common.delete}</Button>
+{/snippet}
 
-		<div class="grid grid-cols-4 gap-1" role="group" aria-label={words.viewType}>
-			{#each VIEW_TYPES as option (option.id)}
-				<button
-					type="button"
-					class="flex h-control items-center justify-center gap-2 rounded-box font-medium transition-colors motion max-sm:h-auto max-sm:flex-col max-sm:gap-1 max-sm:py-2 {focus} {type ===
-					option.id
-						? 'bg-fill text-on-fill'
-						: 'bg-tint text-ink-2 hover:bg-tint-2 hover:text-ink'}"
-					aria-pressed={type === option.id}
-					onclick={() => pickType(option.id)}
-				>
-					<Icon name={option.icon} /><span class="max-sm:text-sm">{viewLabel(option.id)}</span>
-				</button>
-			{/each}
-		</div>
+<Dialog
+	bind:open
+	title={words.viewSettings}
+	onsubmit={() => (open = false)}
+	footer={owned ? deleting : undefined}
+>
+	<div class="flex flex-col gap-3">
+		{#if owned}
+			<Field label={words.name}>
+				<Input
+					value={draft ?? (existing === undefined ? '' : viewName(existing))}
+					placeholder={viewLabel(type)}
+					oninput={(event) => (draft = event.currentTarget.value)}
+					onchange={rename}
+				/>
+			</Field>
+
+			<div class="grid grid-cols-4 gap-1" role="group" aria-label={words.viewType}>
+				{#each VIEW_TYPES as option (option.id)}
+					<button
+						type="button"
+						class="flex h-control items-center justify-center gap-2 rounded-box font-medium transition-colors motion max-sm:h-auto max-sm:flex-col max-sm:gap-1 max-sm:py-2 {focus} {type ===
+						option.id
+							? 'bg-fill text-on-fill'
+							: 'bg-tint text-ink-2 hover:bg-tint-2 hover:text-ink'}"
+						aria-pressed={type === option.id}
+						onclick={() => pickType(option.id)}
+					>
+						<Icon name={option.icon} /><span class="max-sm:text-sm">{viewLabel(option.id)}</span>
+					</button>
+				{/each}
+			</div>
+		{/if}
 
 		{#if type === 'grid'}
 			{#if (config.filters ?? []).length > 0}
@@ -320,8 +336,4 @@
 			</fieldset>
 		{/if}
 	</div>
-
-	{#snippet footer()}
-		<Button variant="ghost" onclick={remove}>{common.delete}</Button>
-	{/snippet}
 </Dialog>

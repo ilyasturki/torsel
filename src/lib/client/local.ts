@@ -3,6 +3,7 @@ import { openDB } from 'idb';
 
 import type { ImageRef } from '../core/images.ts';
 import type { Rec } from '../core/model.ts';
+import type { Cursor } from '../core/protocol.ts';
 import type { ActionStatus } from '../core/thread.ts';
 import { dropDrafts } from './drafts.ts';
 
@@ -18,6 +19,13 @@ export const decisionKey = (id: string): string => `${DECISION}${id}`;
 export const isDecisionKey = (key: string): boolean => key.startsWith(DECISION);
 
 const decisionKeys = (): IDBKeyRange => IDBKeyRange.bound(DECISION, `${DECISION}\uffff`);
+
+const SHARE = 'share:';
+
+/** Where the cursor of a shared base is kept, apart from the others' for another tab's sake. */
+export const shareKey = (base: string): string => `${SHARE}${base}`;
+
+const shareKeys = (): IDBKeyRange => IDBKeyRange.bound(SHARE, `${SHARE}\uffff`);
 
 /** An image not yet on the server, under `outboxKey`; its bytes stay in `images`. */
 export type Outgoing = { base: string; ref: ImageRef };
@@ -72,7 +80,8 @@ export async function readMeta<T>(db: LocalDb, key: string): Promise<T | undefin
 export async function save(
 	db: LocalDb,
 	entries: Stored[],
-	meta: Record<string, unknown> = {}
+	meta: Record<string, unknown> = {},
+	gone: string[] = []
 ): Promise<void> {
 	const tx = db.transaction(BOTH, 'readwrite');
 	const records = tx.objectStore('records');
@@ -82,8 +91,11 @@ export async function save(
 		for (const entry of entries) {
 			writes.push(records.put(entry));
 		}
+		for (const id of gone) {
+			writes.push(records.delete(id));
+		}
 		for (const [key, value] of Object.entries(meta)) {
-			writes.push(metaStore.put(value, key));
+			writes.push(value === undefined ? metaStore.delete(key) : metaStore.put(value, key));
 		}
 		tx.commit();
 	} catch (error) {
@@ -92,6 +104,19 @@ export async function save(
 		throw error;
 	}
 	await Promise.all(writes);
+}
+
+/** The cursor of each shared base this device holds. */
+export async function readShares(db: LocalDb): Promise<Record<string, Cursor>> {
+	const tx = db.transaction('meta', 'readonly');
+	const [keys, cursors] = await Promise.all([
+		tx.store.getAllKeys(shareKeys()),
+		tx.store.getAll(shareKeys()),
+		tx.done
+	]);
+	return Object.fromEntries(
+		keys.map((key, at) => [String(key).slice(SHARE.length), cursors[at] as Cursor])
+	);
 }
 
 export async function readDecisions(db: LocalDb): Promise<Decision[]> {
@@ -143,6 +168,7 @@ function wipe(
 		tx.objectStore('images').clear(),
 		tx.objectStore('outbox').clear(),
 		meta.delete(decisionKeys()),
+		meta.delete(shareKeys()),
 		tx.done
 	];
 	for (const key of ['cursor', 'history', ...drop]) {
@@ -222,6 +248,20 @@ export async function requeueImages(
 		if (kept.has(ref.id) && !held.has(key)) writes.push(outbox.put({ base, ref }, key));
 	}
 	await Promise.all(writes);
+}
+
+/** Forgets the images of a base and those `named`; how many of them never reached the server. */
+export async function dropImages(db: LocalDb, base: string, named: string[]): Promise<number> {
+	const tx = db.transaction(['images', 'outbox'], 'readwrite');
+	const outbox = tx.objectStore('outbox');
+	const queued = IDBKeyRange.bound(outboxKey(base, ''), outboxKey(base, '\uffff'));
+	const [unsent] = await Promise.all([
+		outbox.count(queued),
+		outbox.delete(queued),
+		...named.map((id) => tx.objectStore('images').delete(id)),
+		tx.done
+	]);
+	return unsent;
 }
 
 export function readImage(db: LocalDb, id: string): Promise<Blob | undefined> {

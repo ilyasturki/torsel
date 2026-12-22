@@ -307,16 +307,19 @@ export class Workspace {
 
 	/** The account's own bases. */
 	public bases(): BaseDef[] {
-		return this.everyBase().filter((base) => !isSharedBase(base.id));
+		return this.everyBase().filter((base) => base.role === null);
 	}
 
 	/** One base for each table someone shares with the account, named after its owner. */
 	public sharedBases(): BaseDef[] {
-		return this.everyBase().filter((base) => isSharedBase(base.id));
+		return this.everyBase().filter((base) => base.role !== null);
 	}
 
+	/** The account's own first. */
 	public everyBase(): BaseDef[] {
-		return this.liveChildren('', 'base').map(baseDef).sort(byOrder);
+		return this.liveChildren('', 'base')
+			.map(baseDef)
+			.sort((a, b) => Number(a.role !== null) - Number(b.role !== null) || byOrder(a, b));
 	}
 
 	public tables(baseId: string): TableDef[] {

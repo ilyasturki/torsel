@@ -10,8 +10,10 @@ import {
 	updateRecord
 } from './actions.ts';
 import { Hlc } from './clock.ts';
-import { deletedItems, restoreDeleted } from './deleted.ts';
+import { deletedItems, deletedRows, restoreDeleted, restoreRows } from './deleted.ts';
 import type { Change } from './model.ts';
+import { DELETED } from './model.ts';
+import { DELETED_BY } from './shared.ts';
 import { Workspace } from './workspace.ts';
 
 function setup() {
@@ -122,5 +124,41 @@ describe('recently deleted', () => {
 
 		apply(updateRecord(ws, twin.id, { name: 'Other' }));
 		expect(restoreDeleted(ws, old.id)).toEqual([]);
+	});
+});
+
+describe('rows deleted by a guest', () => {
+	it('come back by the step, and the owner’s own deletions are not listed', () => {
+		const { ws, apply, wait, table, base } = setup();
+		const sets = table(base('Gym'), 'Sets', 4);
+		const [first, second, third, own] = ws.rows(sets.id).map((row) => row.id);
+		const byGuest = (rows: string[]): void => {
+			apply(deleteRecords(ws, rows));
+			for (const id of rows) {
+				const rec = ws.get(id);
+				if (rec === undefined) continue;
+				ws.replace({
+					...rec,
+					data: { ...rec.data, [DELETED_BY]: 'guest@example.com' },
+					clocks: { ...rec.clocks, [DELETED_BY]: rec.clocks[DELETED] }
+				});
+			}
+		};
+		byGuest([first, second]);
+		wait();
+		byGuest([third]);
+		wait();
+		apply(deleteRecords(ws, [own]));
+
+		const steps = deletedRows(ws);
+		expect(steps.map(({ by, rows }) => [by, rows.length])).toEqual([
+			['guest@example.com', 1],
+			['guest@example.com', 2]
+		]);
+
+		apply(restoreRows(ws, steps[1].rows));
+
+		expect(ws.rows(sets.id).map((row) => row.data[sets.field])).toEqual(['Row 0', 'Row 1']);
+		expect(deletedRows(ws)).toHaveLength(1);
 	});
 });

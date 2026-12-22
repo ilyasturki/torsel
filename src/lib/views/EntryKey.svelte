@@ -27,6 +27,11 @@
 
 	const SEARCHED = 12;
 
+	const owned = $derived.by(() => {
+		void app.version;
+		return app.owns(field.table);
+	});
+
 	let all = $state(false);
 	let search = $state('');
 	let adding = $state(false);
@@ -155,7 +160,7 @@
 						onblur={add}
 					/>
 				</form>
-			{:else}
+			{:else if owned}
 				<button type="button" class="{chip} {chipOff}" onclick={() => (adding = true)}>
 					<Icon name="plus" />
 					{words.new}

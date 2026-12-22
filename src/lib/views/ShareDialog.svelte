@@ -1,0 +1,196 @@
+<script lang="ts">
+	import { tick } from 'svelte';
+
+	import { ApiError, request, sentence } from '#lib/client/api.ts';
+	import { app } from '#lib/client/app.svelte.ts';
+	import { syncNow } from '#lib/client/sync.svelte.ts';
+	import { showToast } from '#lib/client/toast.svelte.ts';
+	import type { TableDef } from '#lib/core/model.ts';
+	import type { Role } from '#lib/core/shared.ts';
+	import { ROLES, crossing } from '#lib/core/shared.ts';
+	import { share as words } from '#lib/i18n/share.ts';
+	import Button from '#lib/ui/Button.svelte';
+	import Dialog from '#lib/ui/Dialog.svelte';
+	import IconButton from '#lib/ui/IconButton.svelte';
+	import Input from '#lib/ui/Input.svelte';
+	import { roomy } from '#lib/ui/media.svelte.ts';
+	import Select from '#lib/ui/Select.svelte';
+
+	let { open = $bindable(false), table }: { open?: boolean; table: TableDef } = $props();
+
+	type Person = { email: string; role: Role };
+	type Answer = { people: Person[]; mailed?: boolean };
+
+	let people = $state<Person[]>([]);
+	let email = $state('');
+	let role = $state<Role>('editor');
+	let busy = $state(false);
+	let problem = $state<string | null>(null);
+	let address = $state<HTMLInputElement>();
+	let list = $state<HTMLElement>();
+
+	const crossed = $derived.by(() => {
+		void app.version;
+		return crossing(app.ws, table.id);
+	});
+	const roles = ROLES.map((value) => ({ value, label: words.roles[value] }));
+	const path = $derived(`/api/shares/${table.id}`);
+
+	const reason = (error: unknown): string =>
+		error instanceof ApiError && error.status >= 400 && error.status < 500
+			? sentence(error.message)
+			: words.failed;
+
+	$effect(() => {
+		if (!open) return;
+		let current = true;
+		people = [];
+		email = '';
+		problem = null;
+		void request<Answer>(path).then(
+			(answer) => {
+				if (current) people = answer.people;
+			},
+			(error: unknown) => {
+				// A table made a moment ago isn't on the server yet: nobody has it.
+				if (current && !(error instanceof ApiError && error.status === 404)) {
+					problem = reason(error);
+				}
+			}
+		);
+		return () => {
+			current = false;
+		};
+	});
+
+	async function send(
+		method: 'PUT' | 'DELETE',
+		body: Record<string, unknown>
+	): Promise<Answer | null> {
+		busy = true;
+		problem = null;
+		try {
+			const answer = await request<Answer>(path, { method, body });
+			people = answer.people;
+			return answer;
+		} catch (error) {
+			problem = reason(error);
+			return null;
+		} finally {
+			busy = false;
+		}
+	}
+
+	async function invite(): Promise<void> {
+		const to = email.trim();
+		if (busy) return;
+		if (to === '') {
+			address?.focus();
+			return;
+		}
+		busy = true;
+		await syncNow();
+		const answer = await send('PUT', { email: to, role });
+		if (answer === null) return;
+		email = '';
+		address?.focus();
+		if (answer.mailed === false) problem = words.notMailed(to);
+		else showToast(words.invited(to));
+	}
+
+	async function give(person: Person, next: Role): Promise<void> {
+		if (busy || next === person.role) return;
+		if ((await send('PUT', { email: person.email, role: next })) === null) return;
+		showToast(words.roleChanged(person.email, words.roles[next]), () => void back(person));
+	}
+
+	async function remove(person: Person): Promise<void> {
+		if (busy) return;
+		const at = people.indexOf(person);
+		if ((await send('DELETE', { email: person.email })) === null) return;
+		showToast(words.removed(person.email), () => void back(person));
+		await tick();
+		const left = list?.querySelectorAll<HTMLElement>('[data-remove]') ?? [];
+		(left[Math.min(at, left.length - 1)] ?? address)?.focus();
+	}
+
+	/** Undoes a change, even once the dialog has closed. */
+	async function back(person: Person): Promise<void> {
+		if ((await send('PUT', { ...person, notify: false })) !== null) {
+			showToast(words.roleChanged(person.email, words.roles[person.role]));
+		} else if (!open && problem !== null) showToast(problem);
+	}
+</script>
+
+{#snippet shared()}
+	{#if people.length > 0}
+		<ul class="flex flex-col gap-3 sm:gap-1" bind:this={list} aria-label={words.people}>
+			{#each people as person (person.email)}
+				<li class="flex items-center gap-x-2 max-sm:flex-wrap">
+					<span class="min-w-0 truncate max-sm:basis-full sm:flex-1" title={person.email}>
+						{person.email}
+					</span>
+					<Select
+						class="max-sm:flex-1 sm:w-52"
+						aria-label={words.roleOf(person.email)}
+						options={roles}
+						bind:value={() => person.role, (next) => next !== undefined && void give(person, next)}
+					/>
+					<IconButton
+						icon="x"
+						label={words.remove(person.email)}
+						data-remove
+						onclick={(event) => {
+							// The second click of a double-click lands on whoever took the place.
+							if (event.detail < 2) void remove(person);
+						}}
+					/>
+				</li>
+			{/each}
+		</ul>
+	{/if}
+{/snippet}
+
+<Dialog
+	bind:open
+	title={words.title(table.name)}
+	typeOnOpen={false}
+	wide
+	onsubmit={() => void invite()}
+>
+	<div class="flex flex-col gap-4">
+		<!-- A phone's sheet grows upwards: under the list, the form stays where the thumb is. -->
+		{#if !roomy.current}{@render shared()}{/if}
+		{#if crossed !== null}
+			<p class="text-ink-2">{words.crosses(crossed.name)}</p>
+		{:else}
+			<div class="flex flex-wrap items-center gap-2">
+				<Input
+					type="email"
+					bind:ref={address}
+					class="min-w-0 max-sm:basis-full sm:flex-1"
+					aria-label={words.email}
+					placeholder={words.email}
+					autocomplete="off"
+					autocapitalize="none"
+					spellcheck="false"
+					enterkeyhint="send"
+					bind:value={email}
+				/>
+				<Select
+					class="max-sm:flex-1 sm:w-52"
+					aria-label={words.access}
+					options={roles}
+					bind:value={role}
+				/>
+				<Button variant="primary" onclick={() => void invite()}>
+					{words.invite}
+				</Button>
+			</div>
+		{/if}
+		{#if problem !== null}
+			<p class="rounded-box bg-tint p-2" role="alert">{problem}</p>
+		{/if}
+		{#if roomy.current}{@render shared()}{/if}
+	</div>
+</Dialog>

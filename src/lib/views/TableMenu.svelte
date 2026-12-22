@@ -14,6 +14,7 @@
 	import { isPublishable } from '#lib/core/published.ts';
 	import { names } from '#lib/i18n/names.ts';
 	import { publish as publishWords } from '#lib/i18n/publish.ts';
+	import { share as shareWords } from '#lib/i18n/share.ts';
 	import { common } from '#lib/i18n/common.ts';
 	import { shell as shellWords } from '#lib/i18n/shell.ts';
 	import { table as words } from '#lib/i18n/table.ts';
@@ -30,6 +31,8 @@
 	import MenuSub from '#lib/ui/MenuSub.svelte';
 
 	import PublishDialog from './PublishDialog.svelte';
+	import LeaveTableDialog from './LeaveTableDialog.svelte';
+	import ShareDialog from './ShareDialog.svelte';
 	import { VIEW_TYPES, addView, viewLabel } from './views.ts';
 
 	let {
@@ -58,13 +61,28 @@
 	let handed = false;
 	let more = $state(false);
 	let publishing = $state(false);
+	let sharing = $state(false);
+	let leaving = $state(false);
 
-	const publishable = $derived(view !== undefined && isPublishable(view.type) && !!me.account);
+	// Someone else's table keeps its name, fields and views from here.
+	const owned = $derived.by(() => {
+		void app.version;
+		return app.owns(table.id);
+	});
 
-	// A table a source fills takes no rows from a file.
+	const guest = $derived.by(() => {
+		void app.version;
+		return !!me.account && app.guest(table.id) !== null;
+	});
+
+	const publishable = $derived(
+		owned && view !== undefined && isPublishable(view.type) && !!me.account
+	);
+
+	// A table a source fills takes no rows from a file, and a file can bring new fields.
 	const adds = $derived.by(() => {
 		void app.version;
-		return app.canAddRows(table.id);
+		return owned && app.canAddRows(table.id);
 	});
 
 	$effect(() => {
@@ -153,17 +171,26 @@
 				</span>
 			</MenuItem>
 		{/if}
-		<MenuSub icon="plus" label={viewWords.newView}>
-			{#each everyday as option (option.id)}
-				<MenuItem icon={option.icon} onSelect={() => run(() => addView(table.id, option.id))}>
-					{viewLabel(option.id)}
+		{#if owned}
+			<MenuSub icon="plus" label={viewWords.newView}>
+				{#each everyday as option (option.id)}
+					<MenuItem icon={option.icon} onSelect={() => run(() => addView(table.id, option.id))}>
+						{viewLabel(option.id)}
+					</MenuItem>
+				{/each}
+			</MenuSub>
+			<MenuItem icon="pencil" onSelect={rename}>{words.renameTable}</MenuItem>
+			{#if me.account}
+				<MenuItem icon="email" onSelect={() => run(() => (sharing = true))}>
+					{shareWords.share}
 				</MenuItem>
-			{/each}
-		</MenuSub>
-		<MenuItem icon="pencil" onSelect={rename}>{words.renameTable}</MenuItem>
+			{/if}
+		{/if}
 		<MenuSeparator />
 		<MenuSub icon="more" label={common.more}>
-			<MenuItem icon="copy" onSelect={() => run(duplicate)}>{words.duplicateTable}</MenuItem>
+			{#if owned}
+				<MenuItem icon="copy" onSelect={() => run(duplicate)}>{words.duplicateTable}</MenuItem>
+			{/if}
 			{#if view?.type === 'grid'}
 				<MenuItem icon="fit" onSelect={() => run(fitAll)}>{words.fitAll}</MenuItem>
 			{/if}
@@ -178,11 +205,19 @@
 			{#if view !== undefined}
 				<MenuItem icon="arrow-up" onSelect={() => run(exportHere)}>{words.exportCsv}</MenuItem>
 			{/if}
-			<MenuItem icon="view-list" onSelect={() => run(addList)}>
-				{viewWords.newViewOf(viewLabel('list'))}
-			</MenuItem>
+			{#if owned}
+				<MenuItem icon="view-list" onSelect={() => run(addList)}>
+					{viewWords.newViewOf(viewLabel('list'))}
+				</MenuItem>
+			{/if}
 		</MenuSub>
-		<MenuItem icon="x" onSelect={remove}>{words.deleteTable}</MenuItem>
+		{#if owned}
+			<MenuItem icon="x" onSelect={remove}>{words.deleteTable}</MenuItem>
+		{:else if guest}
+			<MenuItem icon="x" onSelect={() => run(() => (leaving = true))}>
+				{shareWords.leave}
+			</MenuItem>
+		{/if}
 		<MenuSeparator />
 		<MenuItem icon="user" onSelect={() => run(() => void goto(SETTINGS))}>
 			{shellWords.settings}
@@ -210,23 +245,30 @@
 					{@render item(ruleWords.colors, colorRules, colors)}
 				{/if}
 			{/if}
-			<span class="px-3 pt-2 text-sm text-ink-3" id="new-view">{viewWords.newView}</span>
-			<div class="grid grid-cols-3 gap-1 px-1 pb-1" role="group" aria-labelledby="new-view">
-				{#each everyday as option (option.id)}
-					<Button
-						class="flex-col gap-1 py-2"
-						aria-label={viewWords.newViewOf(viewLabel(option.id))}
-						onclick={() => run(() => addView(table.id, option.id))}
-					>
-						<Icon name={option.icon} />
-						<span class="text-sm">{viewLabel(option.id)}</span>
-					</Button>
-				{/each}
-			</div>
-			{@render item(words.renameTable, rename)}
+			{#if owned}
+				<span class="px-3 pt-2 text-sm text-ink-3" id="new-view">{viewWords.newView}</span>
+				<div class="grid grid-cols-3 gap-1 px-1 pb-1" role="group" aria-labelledby="new-view">
+					{#each everyday as option (option.id)}
+						<Button
+							class="flex-col gap-1 py-2"
+							aria-label={viewWords.newViewOf(viewLabel(option.id))}
+							onclick={() => run(() => addView(table.id, option.id))}
+						>
+							<Icon name={option.icon} />
+							<span class="text-sm">{viewLabel(option.id)}</span>
+						</Button>
+					{/each}
+				</div>
+				{@render item(words.renameTable, rename)}
+				{#if me.account}
+					{@render item(shareWords.share, () => run(() => (sharing = true)))}
+				{/if}
+			{/if}
 			<Disclosure bind:open={more}>
 				<div class="flex flex-col items-stretch pl-3">
-					{@render item(words.duplicateTable, () => run(duplicate))}
+					{#if owned}
+						{@render item(words.duplicateTable, () => run(duplicate))}
+					{/if}
 					{#if view?.type === 'grid'}
 						{@render item(words.fitAll, () => run(fitAll))}
 					{/if}
@@ -239,10 +281,16 @@
 					{#if view !== undefined}
 						{@render item(words.exportCsv, () => run(exportHere))}
 					{/if}
-					{@render item(viewWords.newViewOf(viewLabel('list')), () => run(addList))}
+					{#if owned}
+						{@render item(viewWords.newViewOf(viewLabel('list')), () => run(addList))}
+					{/if}
 				</div>
 			</Disclosure>
-			{@render item(words.deleteTable, remove)}
+			{#if owned}
+				{@render item(words.deleteTable, remove)}
+			{:else if guest}
+				{@render item(shareWords.leave, () => run(() => (leaving = true)))}
+			{/if}
 			<a
 				href={SETTINGS}
 				class="inline-flex h-control items-center rounded-box px-3 font-medium text-ink-2 transition-colors motion hover:bg-tint hover:text-ink"
@@ -257,3 +305,5 @@
 {#if view !== undefined}
 	<PublishDialog bind:open={publishing} {view} />
 {/if}
+<ShareDialog bind:open={sharing} {table} />
+<LeaveTableDialog bind:open={leaving} {table} />

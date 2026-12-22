@@ -39,6 +39,11 @@
 
 	const HOLD = 250;
 
+	const owned = $derived.by(() => {
+		void app.version;
+		return app.owns(table.id);
+	});
+
 	let strip: HTMLElement | undefined = $state();
 	let drag = $state<{ id: string; from: number; to: number; dx: number; width: number } | null>(
 		null
@@ -63,7 +68,7 @@
 	}
 
 	function begin(event: PointerEvent, view: ViewDef, at: number): void {
-		if (event.button !== 0 || views.length < 2) return;
+		if (event.button !== 0 || views.length < 2 || !owned) return;
 		const all = tabs();
 		const own = all[at];
 		press = {
@@ -150,7 +155,7 @@
 
 	function onkeydown(event: KeyboardEvent, view: ViewDef, at: number): void {
 		const command = mac ? event.metaKey : event.ctrlKey;
-		if (!command || !event.shiftKey) return;
+		if (!command || !event.shiftKey || !owned) return;
 		if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
 			event.preventDefault();
 			void move(view, at + (event.key === 'ArrowLeft' ? -1 : 1));
@@ -245,8 +250,12 @@
 						<MenuItem icon="settings" onSelect={() => onsettings(view.id)}>
 							{words.viewSettings}
 						</MenuItem>
-						<MenuItem icon="plus" onSelect={() => duplicate(view)}>{words.duplicateView}</MenuItem>
-						{#if isPublishable(view.type) && me.account}
+						{#if owned}
+							<MenuItem icon="plus" onSelect={() => duplicate(view)}>
+								{words.duplicateView}
+							</MenuItem>
+						{/if}
+						{#if owned && isPublishable(view.type) && me.account}
 							<MenuItem
 								icon="link"
 								onSelect={() => {
@@ -257,24 +266,26 @@
 								{publishWords.publish}
 							</MenuItem>
 						{/if}
-						<MenuItem
-							icon="arrow-left"
-							shortcut={keys('mod', 'shift', '←')}
-							disabled={at === 0}
-							onSelect={() => void move(view, at - 1)}
-						>
-							{words.moveLeft}
-						</MenuItem>
-						<MenuItem
-							icon="arrow-right"
-							shortcut={keys('mod', 'shift', '→')}
-							disabled={at === views.length - 1}
-							onSelect={() => void move(view, at + 1)}
-						>
-							{words.moveRight}
-						</MenuItem>
-						<MenuSeparator />
-						<MenuItem icon="x" onSelect={() => remove(view)}>{words.deleteView}</MenuItem>
+						{#if owned}
+							<MenuItem
+								icon="arrow-left"
+								shortcut={keys('mod', 'shift', '←')}
+								disabled={at === 0}
+								onSelect={() => void move(view, at - 1)}
+							>
+								{words.moveLeft}
+							</MenuItem>
+							<MenuItem
+								icon="arrow-right"
+								shortcut={keys('mod', 'shift', '→')}
+								disabled={at === views.length - 1}
+								onSelect={() => void move(view, at + 1)}
+							>
+								{words.moveRight}
+							</MenuItem>
+							<MenuSeparator />
+							<MenuItem icon="x" onSelect={() => remove(view)}>{words.deleteView}</MenuItem>
+						{/if}
 					</ContextMenu>
 				{/snippet}
 			</Tooltip>

@@ -1,0 +1,318 @@
+import type { Browser, BrowserContext, Page } from '@playwright/test';
+
+import { createBase, createTable, defaultViews, insertRows } from '../../src/lib/core/actions.ts';
+import names from '../../src/lib/i18n/names.ts';
+import type { Account } from './harness.ts';
+import {
+	cell,
+	columnMenu,
+	editCell,
+	expect,
+	expectListed,
+	freshEmail,
+	mailTo,
+	mailedLink,
+	menuItem,
+	newAccount,
+	openTable,
+	pick,
+	seed,
+	signIn,
+	tableList,
+	tableMenu,
+	tablePath,
+	test,
+	toastButton,
+	watchErrors
+} from './harness.ts';
+
+type Guest = { account: Account; context: BrowserContext; page: Page };
+
+async function join(browser: Browser, errors: string[], locale = 'en-US'): Promise<Guest> {
+	const account = newAccount();
+	const { baseURL, viewport, hasTouch, isMobile } = test.info().project.use;
+	const context = await browser.newContext({ baseURL, viewport, hasTouch, isMobile, locale });
+	await signIn(context, account);
+	const page = await context.newPage();
+	watchErrors(page, errors);
+	return { account, context, page };
+}
+
+function seedSets(context: BrowserContext, fields: { name: string; link?: boolean }[] = []) {
+	return seed(context.request, (ws, commit) => {
+		const base = createBase(ws, 'Gym');
+		commit(base.changes);
+		const other = createTable(ws, base.id, 'Coaches', [{ name: 'Name', type: 'text' }], () =>
+			defaultViews(names.en)
+		);
+		commit(other.changes);
+		const table = createTable(
+			ws,
+			base.id,
+			'Sets',
+			[
+				{ name: 'Exercise', type: 'text' },
+				{ name: 'Kg', type: 'number' },
+				...fields.map(({ name }) => ({ name, type: 'link' as const, target: other.id }))
+			],
+			() => defaultViews(names.en)
+		);
+		commit(table.changes);
+		const [exercise, kg] = table.fieldIds;
+		commit(
+			insertRows(ws, table.id, [
+				{ [exercise]: 'Squat', [kg]: 100 },
+				{ [exercise]: 'Bench press', [kg]: 80 }
+			]).changes
+		);
+		return tablePath(table.id);
+	});
+}
+
+const dialog = (page: Page, title = 'Share “Sets”') => page.getByRole('dialog', { name: title });
+
+async function invite(page: Page, email: string, role: string): Promise<void> {
+	await tableMenu(page, 'Share');
+	await dialog(page).getByRole('textbox', { name: 'Email address' }).fill(email);
+	await pick(dialog(page).getByRole('combobox', { name: 'Access' }), role);
+	await dialog(page).getByRole('button', { name: 'Invite' }).click();
+	await expect(dialog(page).getByRole('list', { name: 'Shared with' })).toContainText(email);
+	await page.keyboard.press('Escape');
+	await expect(dialog(page)).toHaveCount(0);
+}
+
+const synced = (page: Page) =>
+	page.waitForResponse((response) => response.url().endsWith('/api/sync') && response.ok());
+
+/** What coming back to the app does. */
+async function sync(page: Page): Promise<void> {
+	const done = synced(page);
+	await page.evaluate(() => window.dispatchEvent(new Event('online')));
+	await done;
+}
+
+test('two accounts edit one table, and it leaves the guest once taken back', async ({
+	page,
+	context,
+	browser,
+	account,
+	pageErrors
+}) => {
+	const path = await seedSets(context);
+	const guest = await join(browser, pageErrors);
+	await page.goto(path);
+	const alone = page.waitForRequest('**/api/sync');
+	await sync(page);
+	expect(Object.keys((await alone).postDataJSON()).sort()).toEqual([
+		'mark',
+		'now',
+		'push',
+		'watermark'
+	]);
+	await expect(cell(page, 'Squat')).toBeVisible();
+	await invite(page, guest.account.email, 'Can edit rows');
+
+	await guest.page.goto('/app');
+	const owned = guest.page.getByRole('list', { name: `Shared by ${account.email}` });
+	await expect(owned.getByRole('link')).toHaveCount(1);
+	await owned.getByRole('link', { name: 'Sets' }).click();
+	await editCell(guest.page, '100', '105');
+	await sync(guest.page);
+	await sync(page);
+	await expect(cell(page, '105')).toBeVisible();
+	await editCell(page, '80', '85');
+	await sync(page);
+	await sync(guest.page);
+	await expect(cell(guest.page, '85')).toBeVisible();
+
+	await columnMenu(guest.page, 'Kg', 'Sort ascending');
+	await expect(guest.page.getByRole('row').nth(1)).toContainText('Bench press');
+	await sync(guest.page);
+	await sync(page);
+	await expect(page.getByRole('row').nth(1)).toContainText('Squat');
+	await guest.page.reload();
+	await expect(guest.page.getByRole('row').nth(1)).toContainText('Bench press');
+
+	await guest.context.setOffline(true);
+	await editCell(guest.page, 'Squat', 'Front squat');
+	await tableMenu(page, 'Share');
+	await dialog(page)
+		.getByRole('button', { name: `Remove ${guest.account.email}` })
+		.click();
+	await expect(dialog(page).getByRole('list')).toHaveCount(0);
+	await guest.context.setOffline(false);
+	await expect(guest.page.getByRole('status')).toContainText(
+		'“Sets” is no longer shared with you. 1 change made here couldn’t be sent.'
+	);
+	await expect(guest.page).toHaveURL(/\/app$/u);
+	await guest.page.reload();
+	await expect(guest.page.getByText('No tables', { exact: false }).first()).toBeVisible();
+	await page.keyboard.press('Escape');
+	await sync(page);
+	await expect(cell(page, 'Squat')).toBeVisible();
+	await guest.context.close();
+});
+
+test('a guest’s deleted row comes back from the owner’s Settings, with who deleted it', async ({
+	page,
+	context,
+	browser,
+	account,
+	pageErrors
+}) => {
+	void account;
+	const path = await seedSets(context);
+	const guest = await join(browser, pageErrors);
+	await page.goto(path);
+	await invite(page, guest.account.email, 'Can edit rows');
+	await guest.page.goto('/app');
+	await guest.page.getByRole('link', { name: 'Sets' }).click();
+	await cell(guest.page, 'Squat').click();
+	await guest.page.getByRole('button', { name: 'Open row' }).first().click();
+	const row = guest.page.getByRole('dialog', { name: 'Squat' });
+	await row.getByRole('button', { name: 'More' }).click();
+	const sent = synced(guest.page);
+	await guest.page.getByRole('menuitem', { name: 'Delete row' }).click();
+	await sent;
+
+	await page.goto('/app/settings');
+	const deleted = page.locator('section').filter({ hasText: 'Recently deleted' });
+	await expect(deleted).toContainText(`Sets, deleted by ${guest.account.email}`);
+	await deleted.getByRole('button', { name: 'Restore Squat' }).click();
+	await expect(deleted).toHaveCount(0);
+	await page.goto(path);
+	await expect(cell(page, 'Squat')).toBeVisible();
+	await guest.context.close();
+});
+
+test('a viewer reads and sorts, with nothing that would be refused', async ({
+	page,
+	context,
+	browser,
+	account,
+	pageErrors
+}) => {
+	const path = await seedSets(context);
+	const guest = await join(browser, pageErrors);
+	await page.goto(path);
+	await invite(page, guest.account.email, 'Can view');
+	await seedSets(guest.context);
+
+	await guest.page.goto('/app');
+	await expect(guest.page.getByRole('link', { name: 'Sets' })).toHaveCount(2);
+	await expectListedByOwner(guest.page, account.email);
+	await openTable(guest.page, `Sets, Shared by ${account.email}`);
+	await expect(cell(guest.page, 'Squat')).toBeVisible();
+	await expect(guest.page.getByRole('button', { name: 'New row' })).toHaveCount(0);
+	await expect(guest.page.getByRole('button', { name: 'Add field' })).toHaveCount(0);
+	await cell(guest.page, 'Squat').dblclick();
+	await expect(guest.page.getByRole('gridcell').getByRole('textbox')).toHaveCount(0);
+	await columnMenu(guest.page, 'Kg', 'Sort ascending');
+	await expect(guest.page.getByRole('row').nth(1)).toContainText('Bench press');
+	await guest.page
+		.getByRole('columnheader', { name: 'Kg', exact: true })
+		.getByRole('button')
+		.click();
+	await expect(menuItem(guest.page, 'Hide')).toBeVisible();
+	for (const name of ['Rename', 'Edit field', 'Delete']) {
+		await expect(menuItem(guest.page, name)).toHaveCount(0);
+	}
+	await guest.page.keyboard.press('Escape');
+	await guest.page.getByRole('banner').getByRole('button', { name: 'More' }).click();
+	await expect(menuItem(guest.page, 'View settings')).toBeVisible();
+	for (const name of ['Rename table', 'Share', 'Delete table']) {
+		await expect(menuItem(guest.page, name)).toHaveCount(0);
+	}
+	await guest.context.close();
+});
+
+async function expectListedByOwner(page: Page, owner: string): Promise<void> {
+	await page.getByRole('link', { name: 'Sets' }).first().click();
+	await expectListed(page, 'Sets');
+	await expectListed(page, `Sets, Shared by ${owner}`);
+	await tableList(page);
+}
+
+test('an invited address without an account finds the table once it signs up', async ({
+	page,
+	context,
+	account,
+	browser,
+	pageErrors
+}) => {
+	const email = freshEmail();
+	await page.goto(await seedSets(context));
+	await expect(cell(page, 'Squat')).toBeVisible();
+	await invite(page, email, 'Can edit rows');
+
+	const { baseURL, viewport, hasTouch, isMobile } = test.info().project.use;
+	const other = await browser.newContext({ baseURL, viewport, hasTouch, isMobile });
+	const guest = await other.newPage();
+	watchErrors(guest, pageErrors);
+	await guest.goto(await mailedLink(email));
+	await guest.getByLabel('Email').fill(email);
+	await guest.getByRole('button', { name: 'Continue', exact: true }).click();
+	await guest.getByRole('button', { name: 'Create account' }).click();
+	await expect(guest.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+	await guest.getByLabel('Digit 1 of 6').fill((await mailTo(email)).code);
+
+	await expect(cell(guest, 'Squat')).toBeVisible();
+	await expect(guest).toHaveURL(/\/app\/t\/sets/u);
+	await guest.goto('/app');
+	await expect(guest.getByRole('list', { name: `Shared by ${account.email}` })).toBeVisible();
+	await other.close();
+});
+
+test('a guest leaves a table, and what they wrote stays', async ({
+	page,
+	context,
+	browser,
+	pageErrors
+}) => {
+	const path = await seedSets(context);
+	const guest = await join(browser, pageErrors);
+	await page.goto(path);
+	await expect(cell(page, 'Squat')).toBeVisible();
+	await invite(page, guest.account.email, 'Can edit rows');
+
+	await guest.page.goto(path);
+	await editCell(guest.page, '100', '105');
+	await tableMenu(guest.page, 'Leave table');
+	const asked = dialog(guest.page, 'Leave “Sets”?');
+	await asked.getByRole('button', { name: 'Leave table' }).click();
+	await expect(guest.page).toHaveURL(/\/app$/u);
+	await expect(guest.page.getByText('No tables', { exact: false }).first()).toBeVisible();
+
+	await sync(page);
+	await expect(cell(page, '105')).toBeVisible();
+	await tableMenu(page, 'Share');
+	await expect(dialog(page).getByRole('textbox', { name: 'Email address' })).toBeVisible();
+	await expect(dialog(page).getByRole('list')).toHaveCount(0);
+	await guest.context.close();
+});
+
+test('the owner changes a role and takes back a removal; a linked table says why it stays', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const path = await seedSets(context);
+	await page.goto(path);
+	await invite(page, 'someone@e2e.test', 'Can view');
+	await tableMenu(page, 'Share');
+	const role = dialog(page).getByRole('combobox', { name: 'What someone@e2e.test can do' });
+	await expect(role).toHaveValue('Can view');
+	await pick(role, 'Can edit rows');
+	await expect(page.getByRole('status')).toContainText('someone@e2e.test: can edit rows');
+	await dialog(page).getByRole('button', { name: 'Remove someone@e2e.test' }).click();
+	await expect(role).toHaveCount(0);
+	await toastButton(page, 'Undo').click();
+	await expect(role).toHaveValue('Can edit rows');
+
+	const linked = await seedSets(context, [{ name: 'Coach', link: true }]);
+	await page.goto(linked);
+	await tableMenu(page, 'Share');
+	await expect(dialog(page)).toContainText('“Coach” reads rows of another table');
+	await expect(dialog(page).getByRole('textbox')).toHaveCount(0);
+});

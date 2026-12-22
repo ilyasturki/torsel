@@ -17,6 +17,7 @@ import {
 	updateRow
 } from './actions.ts';
 import { exportOf, parseExport, restoreChanges } from './backup.ts';
+import { sharedBase } from './shared.ts';
 import { Hlc } from './clock.ts';
 import {
 	NEW_FIELD,
@@ -474,6 +475,26 @@ describe('a JSON export', () => {
 		const { ws } = lifts();
 
 		expect(restoreChanges(ws, parseExport(exportOf(ws)) ?? [])).toEqual([]);
+	});
+
+	it('leaves out a table someone shares, and brings nothing back over it', () => {
+		const { ws, tableId, ids } = lifts();
+		const own = parseExport(exportOf(ws)) ?? [];
+		const guest = new Workspace();
+		for (const rec of own.filter((rec) => rec.kind !== 'base')) {
+			guest.replace({
+				...rec,
+				base: 's_1_0123456789ab',
+				parent: rec.kind === 'table' ? 's_1_0123456789ab' : rec.parent
+			});
+		}
+		guest.replace(sharedBase('s_1_0123456789ab', 'owner@example.com', 'editor'));
+
+		expect(parseExport(exportOf(guest))).toEqual([]);
+
+		const touched = restoreChanges(guest, own).map(({ id }) => id);
+		expect(touched).not.toContain(tableId);
+		expect(touched).not.toContain(ids[0]);
 	});
 
 	it('refuses what is not an export', () => {

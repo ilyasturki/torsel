@@ -97,8 +97,10 @@
 		{#if blank}
 			<div class="shrink-0">
 				<Empty text={words.empty}>
-					<Button onclick={() => (shell.addingField = true)}>{words.addField}</Button>
-					{#if app.canAddRows(tableId)}
+					{#if app.owns(tableId)}
+						<Button onclick={() => (shell.addingField = true)}>{words.addField}</Button>
+					{/if}
+					{#if app.owns(tableId) && app.canAddRows(tableId)}
 						<Button onclick={() => (shell.importing = { into: tableId })}>
 							{words.importFile}
 						</Button>

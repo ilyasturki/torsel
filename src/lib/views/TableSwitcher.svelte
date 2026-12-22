@@ -4,6 +4,7 @@
 	import { app } from '#lib/client/app.svelte.ts';
 	import { HOME, tableUrl } from '#lib/client/nav.ts';
 	import { shell, startTable } from '#lib/client/shell.svelte.ts';
+	import { share as shareWords } from '#lib/i18n/share.ts';
 	import { shell as shellWords } from '#lib/i18n/shell.ts';
 	import { table as words } from '#lib/i18n/table.ts';
 	import { mergeProps } from '#lib/ui/props.ts';
@@ -19,7 +20,7 @@
 	// As in GridPicker: past this many tables a search earns the phone keyboard's space.
 	const NO_KEYBOARD = 12;
 
-	type Item = { key: string; label: string; count?: number; go: () => void };
+	type Item = { key: string; label: string; count?: number; owner?: string; go: () => void };
 
 	let query = $state('');
 	let active = $state(0);
@@ -29,10 +30,11 @@
 
 	const tables = $derived.by(() => {
 		void app.version;
-		return app.ws.bases().flatMap((base) =>
+		return app.ws.everyBase().flatMap((base) =>
 			app.ws.tables(base.id).map((table) => ({
 				id: table.id,
 				label: table.name,
+				owner: base.role === null ? undefined : base.name,
 				count: app.ws.rows(table.id).length
 			}))
 		);
@@ -47,6 +49,7 @@
 				key: table.id,
 				label: table.label,
 				count: table.count,
+				owner: table.owner,
 				go: () => void goto(tableUrl(table.id))
 			})),
 		{ key: 'all', label: shellWords.allTables, go: () => void goto(HOME) },
@@ -173,7 +176,9 @@
 				type="button"
 				id="table-switcher-{index}"
 				role="option"
-				aria-label={item.label}
+				aria-label={item.owner === undefined
+					? item.label
+					: `${item.label}, ${shareWords.sharedBy(item.owner)}`}
 				aria-selected={index === active}
 				tabindex="-1"
 				class="flex h-control w-full min-w-0 shrink-0 items-center gap-2 rounded-box px-2 text-left {index ===
@@ -192,7 +197,9 @@
 					{/if}
 				</span>
 				<span class="min-w-0 flex-1 truncate">{item.label}</span>
-				{#if item.count !== undefined}
+				{#if item.owner !== undefined}
+					<span class="max-w-1/2 shrink-0 truncate text-sm text-ink-3">{item.owner}</span>
+				{:else if item.count !== undefined}
 					<span class="shrink-0 text-sm text-ink-3">{item.count}</span>
 				{/if}
 			</button>

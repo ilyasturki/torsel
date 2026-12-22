@@ -196,14 +196,14 @@
 
 	const noTables = $derived.by(() => {
 		void app.version;
-		return app.ws.bases().every((base) => app.ws.tables(base.id).length === 0);
+		return app.ws.everyBase().every((base) => app.ws.tables(base.id).length === 0);
 	});
 
 	// What the phone's + offers to log, in the home's order.
 	const loggable = $derived.by(() => {
 		void app.version;
 		return app.ws
-			.bases()
+			.everyBase()
 			.flatMap((base) => lastLogged(app.ws, base.id))
 			.filter((candidate) => app.canAddRows(candidate.id));
 	});

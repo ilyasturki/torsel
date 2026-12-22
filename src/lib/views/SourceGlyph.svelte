@@ -20,7 +20,8 @@
 
 	const mark = $derived.by(() => {
 		void app.version;
-		return sourceMark(app.ws.get(table));
+		// A shared table's source is its owner's to see and refresh.
+		return app.guest(table) === null ? sourceMark(app.ws.get(table)) : null;
 	});
 
 	const running = $derived(refreshing.has(table));

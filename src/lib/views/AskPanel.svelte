@@ -170,7 +170,7 @@
 		if (mention === null) return [];
 		void app.version;
 		const query = mention.query.toLowerCase();
-		const tables = app.ws.bases().flatMap((base) =>
+		const tables = app.ws.everyBase().flatMap((base) =>
 			app.ws.tables(base.id).map((candidate) => ({
 				id: candidate.id,
 				name: candidate.name,
@@ -309,7 +309,7 @@
 		const text = prompt.trim();
 		if (text === '' || assistant.busy || uploading || offline) return;
 		const files = pending.flatMap((item) => (item.file === undefined ? [] : [item.file]));
-		const tables = app.ws.bases().flatMap((base) => app.ws.tables(base.id));
+		const tables = app.ws.everyBase().flatMap((base) => app.ws.tables(base.id));
 		const named = mentionsIn(
 			text,
 			tables.map((candidate) => candidate.name)

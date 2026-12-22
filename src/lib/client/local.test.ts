@@ -8,6 +8,7 @@ import type { Rec } from '../core/model.ts';
 import type { Decision, LocalDb, Stored } from './local.ts';
 import {
 	decisionKey,
+	dropImages,
 	erase,
 	eraseIfOrdered,
 	forgetDecisions,
@@ -19,9 +20,11 @@ import {
 	readImage,
 	readMeta,
 	readOutbox,
+	readShares,
 	readWritten,
 	save,
-	sent
+	sent,
+	shareKey
 } from './local.ts';
 
 let db: LocalDb;
@@ -219,5 +222,37 @@ describe('an ordered erase', () => {
 		await save(db, [entry('new', true)]);
 		await eraseIfOrdered(db);
 		expect(await records()).toEqual(['new']);
+	});
+});
+
+describe('a table shared with the account', () => {
+	it('is remembered with its cursor, and leaves with its records in one write', async () => {
+		await save(db, [entry('a', false), entry('b', false)], {
+			[shareKey('t_1')]: { watermark: 3, mark: 'm' },
+			[shareKey('t_2')]: { watermark: 0 },
+			cursor: { watermark: 9 }
+		});
+		expect(await readShares(db)).toEqual({
+			t_1: { watermark: 3, mark: 'm' },
+			t_2: { watermark: 0 }
+		});
+
+		await save(db, [], { [shareKey('t_1')]: undefined }, ['a']);
+
+		expect(await records()).toEqual(['b']);
+		expect(await readShares(db)).toEqual({ t_2: { watermark: 0 } });
+		expect(await readMeta(db, 'cursor')).toEqual({ watermark: 9 });
+	});
+
+	it('takes its images with it, counting those never sent, and leaves the others', async () => {
+		const other: ImageRef = { ...poster, id: 'b'.repeat(64) };
+		await keepImage(db, poster, new Blob(['x']), 's_1_0123456789ab');
+		await keepImage(db, other, new Blob(['y']), 'b_1');
+
+		expect(await dropImages(db, 's_1_0123456789ab', [poster.id])).toBe(1);
+
+		expect(await readImage(db, poster.id)).toBeUndefined();
+		expect(await readImage(db, other.id)).toBeDefined();
+		expect((await readOutbox(db)).map(({ base }) => base)).toEqual(['b_1']);
 	});
 });

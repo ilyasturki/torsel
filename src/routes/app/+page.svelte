@@ -7,8 +7,10 @@
 	import { isTyping, logTo, shell, startTable } from '#lib/client/shell.svelte.ts';
 	import { currentDay } from '#lib/client/today.svelte.ts';
 	import { lastLogged, tableFigure } from '#lib/core/figure.ts';
+	import { isSharedBase } from '#lib/core/shared.ts';
 	import { signInPath } from '#lib/core/return-path.ts';
 	import { home as words } from '#lib/i18n/home.ts';
+	import { share as shareWords } from '#lib/i18n/share.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Empty from '#lib/ui/Empty.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
@@ -21,25 +23,33 @@
 
 	const today = $derived(currentDay());
 
-	const bases = $derived.by(() => {
-		void app.version;
-		return app.ws.bases().map((base) => ({
-			...base,
-			tables: lastLogged(app.ws, base.id).map((table) => ({
-				...table,
-				adds: app.canAddRows(table.id),
-				figure: tableFigure(app.ws, table.id, {
-					chart: (config) => app.chart(table.id, config),
-					kept: (config) => app.kept(table.id, config),
-					computed: () => app.computed(table.id),
-					today
-				})
-			}))
+	const listed = (base: string) =>
+		lastLogged(app.ws, base).map((table) => ({
+			...table,
+			adds: app.canAddRows(table.id),
+			figure: tableFigure(app.ws, table.id, {
+				chart: (config) => app.chart(table.id, config),
+				kept: (config) => app.kept(table.id, config),
+				computed: () => app.computed(table.id),
+				today
+			})
 		}));
+
+	const groups = $derived.by(() => {
+		void app.version;
+		const owners = Map.groupBy(app.ws.sharedBases(), (base) => base.name);
+		return [
+			...app.ws.bases().map(({ id, name }) => ({ id, name, tables: listed(id) })),
+			...[...owners].map(([owner, bases]) => ({
+				id: bases[0].id,
+				name: shareWords.sharedBy(owner),
+				tables: bases.flatMap((base) => listed(base.id))
+			}))
+		];
 	});
 
-	const filled = $derived(bases.filter((base) => base.tables.length > 0));
-	const grouped = $derived(bases.length > 1);
+	const filled = $derived(groups.filter((group) => group.tables.length > 0));
+	const grouped = $derived(groups.length > 1 || filled.some((group) => isSharedBase(group.id)));
 	const signingIn = $derived(inApp && me.account === null);
 
 	function focusAtDesk(node: HTMLElement, when = true): void {
@@ -98,7 +108,7 @@
 		{#each filled as base (base.id)}
 			{#if grouped}
 				<h2
-					class="border-b border-rule-strong bg-band px-4 py-1.5 text-sm font-medium text-ink-3"
+					class="truncate border-b border-rule-strong bg-band px-4 py-1.5 text-sm font-medium text-ink-3"
 					id="home-{base.id}"
 				>
 					{base.name}

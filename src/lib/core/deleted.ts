@@ -2,6 +2,7 @@ import { parseClock } from './clock.ts';
 import type { Change, Rec, Value } from './model.ts';
 import { DELETED, isDeleted } from './model.ts';
 import { numberedName } from './names.ts';
+import { deletedBy } from './shared.ts';
 import type { Workspace } from './workspace.ts';
 
 export type DeletedItem = {
@@ -13,6 +14,9 @@ export type DeletedItem = {
 	/** The rows of a table, the tables of a base. */
 	holds: number;
 };
+
+/** Rows a guest deleted in one go from a table that is still there. */
+export type DeletedRows = { table: string; by: string; at: number; rows: string[] };
 
 const ONE_STEP_MS = 1000;
 
@@ -57,6 +61,37 @@ export function deletedItems(ws: Workspace): DeletedItem[] {
 		}
 	}
 	return items.toSorted((a, b) => b.at - a.at);
+}
+
+export function deletedRows(ws: Workspace): DeletedRows[] {
+	const steps: DeletedRows[] = [];
+	for (const table of ws.bases().flatMap((base) => ws.tables(base.id))) {
+		const gone = ws
+			.everChildren(table.id, 'row')
+			.flatMap((rec) => {
+				const by = deletedBy(rec);
+				return by === null ? [] : [{ id: rec.id, by, at: parseClock(rec.clocks[DELETED]).wall }];
+			})
+			.toSorted((a, b) => a.by.localeCompare(b.by) || a.at - b.at);
+		let last: DeletedRows | undefined;
+		for (const { id, by, at } of gone) {
+			if (last?.by === by && at - last.at < ONE_STEP_MS) {
+				last.rows.push(id);
+				last.at = at;
+			} else {
+				last = { table: table.id, by, at, rows: [id] };
+				steps.push(last);
+			}
+		}
+	}
+	return steps.toSorted((a, b) => b.at - a.at);
+}
+
+export function restoreRows(ws: Workspace, rows: string[]): Change[] {
+	return rows.flatMap((id) => {
+		const rec = ws.get(id);
+		return rec === undefined ? [] : revive(rec);
+	});
 }
 
 function revive(rec: Rec, set: Record<string, Value> = {}): Change[] {

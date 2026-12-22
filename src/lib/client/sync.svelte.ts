@@ -2,14 +2,16 @@ import { wallTime } from '../core/clock.ts';
 import { latestClock } from '../core/merge.ts';
 import type { Rec } from '../core/model.ts';
 import { pushBatch } from '../core/protocol.ts';
-import type { Cursor, SyncAnswer } from '../core/protocol.ts';
+import type { Cursor, SyncAnswer, SyncResponse } from '../core/protocol.ts';
 import { ApiError, NO_SERVER, OFFLINE, deviceToken, request } from './api.ts';
+import type { Gone } from './app.svelte.ts';
 import { app } from './app.svelte.ts';
 import { countOutbox, flushOutbox, retryMissing } from './images.svelte.ts';
 import type { Account } from './auth.ts';
 import { logout, session } from './auth.ts';
 import { forgetAccount, me } from './session.svelte.ts';
 import { showToast } from './toast.svelte.ts';
+import { share as shareWords } from '../i18n/share.ts';
 import { shell as words } from '../i18n/shell.ts';
 
 export type SyncStatus = 'idle' | 'offline' | 'signed-out' | 'other-account' | 'error';
@@ -48,6 +50,7 @@ let again = false;
 let blocked = false;
 // The stored one, at hand when the page goes and nothing can be awaited.
 let cursor: Cursor = { watermark: 0 };
+let shares: Record<string, Cursor> = {};
 
 export function scheduleSync(delay = DEBOUNCE_MS): void {
 	clearTimeout(timer);
@@ -97,11 +100,40 @@ async function sendImages(): Promise<void> {
 	});
 }
 
-/** Whether the server took back any write of this device. */
-async function exchange(): Promise<boolean> {
+async function readCursors(): Promise<void> {
+	cursor = (await app.meta<Cursor>('cursor')) ?? { watermark: 0 };
+	shares = await app.shares();
+}
+
+/** The cursors a request carries: an account nothing is shared with sends its own alone. */
+const cursors = (): Cursor & { shares?: Record<string, Cursor> } =>
+	Object.keys(shares).length === 0 ? cursor : { ...cursor, shares };
+
+/** Keeps an answer; the tables no longer shared with the account, and whether it took back a write to any other. */
+async function settle(
+	push: Rec[],
+	response: SyncResponse,
+	named: string[]
+): Promise<{ gone: Gone[]; refused: boolean }> {
+	const gone = await app.settle(accepted(push, response.rejected), response, named);
+	const bases = new Set(gone.map(({ base }) => base));
+	const lost = new Set(push.filter((rec) => bases.has(rec.base)).map((rec) => rec.id));
+	return { gone, refused: response.refused.some(({ id }) => !lost.has(id)) };
+}
+
+/** Says what left the device, and whether the server took back any write of it. */
+function tell(gone: Gone[], refused: boolean): void {
+	if (gone.length > 0) {
+		showToast(gone.map(({ name, unsent }) => shareWords.gone(name, unsent)).join(' '));
+	} else if (refused) showToast(words.syncedRefused);
+}
+
+async function exchange(): Promise<void> {
 	sync.aside = sync.aside.filter(({ id, clock }) => latestClock(app.ws.get(id)) === clock);
+	const gone: Gone[] = [];
 	let refused = false;
 	let whole = false;
+	let found: string[] = [];
 	// Before the records, so another device seldom gets a ref ahead of its bytes.
 	await sendImages();
 	let checked = false;
@@ -109,12 +141,14 @@ async function exchange(): Promise<boolean> {
 	let round = 0;
 	while (round < ROUNDS) {
 		const push = pushBatch(sendable()).slice(0, room);
-		cursor = (await app.meta<Cursor>('cursor')) ?? { watermark: 0 };
+		await readCursors();
+		for (const base of found) shares[base] ??= { watermark: 0 };
+		const named = Object.keys(shares);
 
 		const asked = Date.now();
 		const response = await request<SyncAnswer>('/api/sync', {
 			method: 'POST',
-			body: { ...cursor, push, now: checked ? undefined : wallTime() }
+			body: { ...cursors(), push, now: checked ? undefined : wallTime() }
 		}).catch((error: unknown) => {
 			if (error instanceof ApiError && error.status === 413 && push.length > 0) return null;
 			throw error;
@@ -134,17 +168,21 @@ async function exchange(): Promise<boolean> {
 			continue;
 		}
 
-		await app.settle(accepted(push, response.rejected), response);
-		cursor = { watermark: response.watermark, mark: response.mark };
+		const settled = await settle(push, response, named);
+		await readCursors();
 		whole ||= Boolean(response.whole);
-		refused ||= response.refused.length > 0;
+		refused ||= settled.refused;
+		gone.push(...settled.gone);
+		found = (response.shared ?? [])
+			.map(({ base }) => base.id)
+			.filter((base) => !named.includes(base));
 
-		if (sendable().length === 0) {
+		if (sendable().length === 0 && found.length === 0) {
 			break;
 		}
 	}
-	if (whole) await sendImages();
-	return refused;
+	if (whole || gone.length > 0) await sendImages();
+	tell(gone, refused);
 }
 
 /** The network left during an exchange whose answer still came through. */
@@ -165,7 +203,7 @@ export async function syncNow(): Promise<void> {
 			again = false;
 			dropped = false;
 			try {
-				if (await exchange()) showToast(words.syncedRefused);
+				await exchange();
 				sync.status = dropped ? 'offline' : 'idle';
 				sync.at = Date.now();
 				retryMissing();
@@ -209,9 +247,10 @@ export function sendOnLeaving(): void {
 		return;
 	}
 	const asked = Date.now();
+	const named = Object.keys(shares);
 	void request<SyncAnswer>('/api/sync', {
 		method: 'POST',
-		body: { ...cursor, push, now: wallTime() },
+		body: { ...cursors(), push, now: wallTime() },
 		fetch: (input, init) => fetch(input, { ...init, keepalive: true })
 	}).then(
 		(response) => {
@@ -222,7 +261,7 @@ export function sendOnLeaving(): void {
 				return;
 			}
 			sync.at = Date.now();
-			return app.settle(accepted(push, response.rejected), response);
+			return settle(push, response, named).then(({ gone }) => tell(gone, false));
 		},
 		// Unsent, the records stay dirty for the next sync.
 		() => undefined
@@ -358,7 +397,7 @@ async function settleSession(): Promise<void> {
 	sync.status = 'idle';
 	// Kept through a shortage of disk, where the browser would otherwise evict unsent changes.
 	void navigator.storage?.persist?.();
-	cursor = (await app.meta<Cursor>('cursor')) ?? { watermark: 0 };
+	await readCursors();
 	if (await claimOwner(account.id)) {
 		startSync();
 	}

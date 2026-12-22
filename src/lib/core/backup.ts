@@ -1,5 +1,6 @@
 import type { Change, Rec, Value } from './model.ts';
 import { DELETED, KINDS, isDeleted, isRec } from './model.ts';
+import { isSharedBase } from './shared.ts';
 import type { Workspace } from './workspace.ts';
 
 const FORMAT = 'torsel';
@@ -9,7 +10,7 @@ export function exportOf(ws: Workspace, now: Date = new Date()): string {
 		format: FORMAT,
 		version: 1,
 		exportedAt: now.toISOString(),
-		records: [...ws.records.values()]
+		records: [...ws.records.values()].filter((rec) => !isSharedBase(rec.base))
 	});
 }
 
@@ -44,7 +45,8 @@ export function restoreChanges(ws: Workspace, records: Rec[]): Change[] {
 		const local = ws.get(rec.id);
 		if (
 			(local === undefined && isDeleted(rec)) ||
-			(local !== undefined && local.kind !== rec.kind)
+			(local !== undefined && local.kind !== rec.kind) ||
+			isSharedBase((local ?? ws.get(rec.parent))?.base)
 		) {
 			continue;
 		}

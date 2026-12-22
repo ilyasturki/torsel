@@ -34,7 +34,7 @@
 	);
 </script>
 
-{#if field !== undefined && open.length > 0}
+{#if field !== undefined && open.length > 0 && app.owns(field.table)}
 	<div class="flex flex-wrap items-center gap-1" role="group" aria-label={field.name}>
 		{#if label}<span class="mr-1 text-sm text-ink-3">{field.name}</span>{/if}
 		{#each open as name (name)}
