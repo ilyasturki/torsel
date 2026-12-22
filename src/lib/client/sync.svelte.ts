@@ -21,6 +21,8 @@ export const sync = $state({
 	status: 'idle' as SyncStatus,
 	pulled: false,
 	at: null as number | null,
+	// The store belongs to an account, signed in or not.
+	owned: false,
 	aside: [] as { id: string; clock: string; large: boolean }[]
 });
 
@@ -230,6 +232,7 @@ export async function claimOwner(userId: string): Promise<boolean> {
 
 	if (owner === undefined || owner === userId) {
 		await app.setMeta('owner', userId);
+		sync.owned = true;
 		app.actor = { user: userId, path: 'device' };
 		blocked = false;
 		return true;
@@ -312,6 +315,7 @@ async function findAccount(): Promise<Account | null | undefined> {
 async function settleSession(): Promise<void> {
 	await app.load();
 	sync.at = (await app.meta<number>('syncedAt')) ?? null;
+	sync.owned = (await app.meta('owner')) !== undefined;
 	await countOutbox();
 
 	watchSignOuts();

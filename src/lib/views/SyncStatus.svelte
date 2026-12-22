@@ -23,8 +23,8 @@
 	let erasing = $state(false);
 
 	const offline = $derived(sync.status === 'offline');
-	// A device never signed in has nothing to send.
-	const unsent = $derived(me.account || offline ? app.pending + outbox.waiting : 0);
+	// A device never signed in has nothing to send; a signed-out one still does.
+	const unsent = $derived(me.account || offline || sync.owned ? app.pending + outbox.waiting : 0);
 	const problem = $derived(
 		app.saveFailed ||
 			(sync.status !== 'idle' ? !offline : outbox.problem !== null || asideText() !== null)

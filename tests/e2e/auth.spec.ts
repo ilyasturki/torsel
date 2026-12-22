@@ -19,7 +19,10 @@ import {
 	test,
 	watchErrors,
 	newRowButton,
-	nameTable
+	nameTable,
+	cell,
+	editCell,
+	seedLifts
 } from './harness.ts';
 
 const GOOGLE = process.env.TORSEL_TEST_GOOGLE ?? '';
@@ -467,6 +470,32 @@ test.describe('local data at sign-in', () => {
 		await expect(page.getByRole('status')).toContainText(
 			'Session expired, your data stays here, sign in again'
 		);
+	});
+
+	test('signed out with a change never sent, the header does not say it is saved', async ({
+		page,
+		context,
+		account
+	}) => {
+		void account;
+		const path = await seedLifts(context.request);
+		await page.goto(path);
+		await expect(cell(page, 'Squat')).toBeVisible();
+		await page.route('**/api/sync', (route) => route.abort('internetdisconnected'));
+		await editCell(page, 'Squat', 'Bench');
+		await expect(cell(page, 'Bench')).toBeVisible();
+
+		await page.goto('/app/settings');
+		await page.getByRole('button', { name: 'Sign out' }).click();
+		await page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
+		await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
+
+		const header = page.getByRole('banner');
+		await expect(header.getByText('1 to send')).toBeVisible();
+		await expect(header.getByText('Saved')).toHaveCount(0);
+		await page.reload();
+		await expect(header.getByText('1 to send')).toBeVisible();
+		await expect(header.getByText('Saved')).toHaveCount(0);
 	});
 
 	test('other tabs follow a sign-out and a sign-in', async ({ page, context, account }) => {
