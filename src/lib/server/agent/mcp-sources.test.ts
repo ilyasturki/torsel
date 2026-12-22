@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { createBase, createTable, defaultViews } from '../../core/actions.ts';
+import { createBase, addField, createTable, defaultViews, updateRow } from '../../core/actions.ts';
 import names from '../../i18n/names.ts';
 import { createUser } from '../auth/accounts.ts';
 import type { Database } from '../db/client.ts';
@@ -117,6 +117,32 @@ describe('mcp source tools inside the account turn', () => {
 	it('connect_source resolves, and a later write too', async () => {
 		await connected();
 		await laterWriteLands();
+	});
+
+	it('undo takes back the table connect_source made, whatever the sync wrote on it', async () => {
+		await connected();
+		const answer = await within(tool('undo', {}));
+		expect(answer.isError, answer.text).toBeFalsy();
+		const ws = loadWorkspace(db, userId);
+		const left = ws.bases().flatMap((base) => ws.tables(base.id));
+		expect(left.map((table) => table.name)).toEqual(['Notes']);
+	});
+
+	it('undo keeps a linked table holding a column the person added and filled', async () => {
+		await connected();
+		const ws = loadWorkspace(db, userId);
+		const table = ws
+			.bases()
+			.flatMap((base) => ws.tables(base.id))
+			.find((item) => item.name === 'Movies')!;
+		const added = addField(ws, table.id, { name: 'Seen', type: 'text' });
+		writeChanges(db, { user: userId, path: 'device' }, ws, added.changes);
+		const filled = updateRow(ws, ws.rows(table.id)[0].id, { [added.id]: 'yes' });
+		writeChanges(db, { user: userId, path: 'device' }, ws, filled);
+
+		const answer = await within(tool('undo', {}));
+		expect(answer.text).toContain('kept');
+		expect(loadWorkspace(db, userId).table(table.id)).toBeDefined();
 	});
 
 	it('refresh_source resolves, and a later write too', async () => {

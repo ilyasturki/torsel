@@ -129,7 +129,6 @@ export function recordToolChange(
 	}, WRITER);
 }
 
-/** The last change a connected tool made that still stands, and its thread. */
 export function lastToolChange(
 	db: Database,
 	userId: string,

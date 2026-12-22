@@ -1,7 +1,13 @@
 import names from '#lib/i18n/names.ts';
 import { describe, expect, it, vi } from 'vitest';
 
-import { createBase, createTable, defaultViews, updateRecord } from '../../core/actions.ts';
+import {
+	createBase,
+	createTable,
+	defaultViews,
+	insertRows,
+	updateRecord
+} from '../../core/actions.ts';
 import { createUser } from '../auth/accounts.ts';
 import { createDatabase } from '../db/client.ts';
 import { runMigrations } from '../db/migrate.ts';
@@ -234,6 +240,36 @@ describe('mcp', () => {
 			'undone',
 			'undone'
 		]);
+	});
+
+	it('keeps a table it made once that table holds rows of someone else', async () => {
+		const { db, userId, caller } = await account();
+		const run = async (name: string, args: Record<string, unknown>) => {
+			const answer = await result(await serveMcp(db, caller, call(name, args), 'test'));
+			return answer.isError ? { error: answer.text } : JSON.parse(answer.text);
+		};
+		const made = await run('create_table', {
+			name: 'Weights',
+			fields: [
+				{ name: 'Weight', type: 'number' },
+				{ name: 'Double', type: 'formula', formula: 'Weight * 2' },
+				{ name: 'Note', type: 'text' }
+			]
+		});
+
+		const ws = loadWorkspace(db, userId);
+		const theirs = insertRows(ws, String(made.id), [{}]);
+		writeChanges(db, { user: userId, path: 'mcp' }, ws, theirs.changes);
+
+		expect(await run('undo', {})).toHaveProperty('kept');
+		const after = loadWorkspace(db, userId);
+		expect(after.table(String(made.id))).toBeDefined();
+		expect(after.fields(String(made.id)).map((field) => field.name)).toEqual([
+			'Weight',
+			'Double',
+			'Note'
+		]);
+		expect(after.rows(String(made.id))).toHaveLength(1);
 	});
 
 	it("shows each write as an undoable change in the token's own conversation, reads none", async () => {

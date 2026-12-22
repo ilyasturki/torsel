@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
-import type { Change, Value } from '../../core/model.ts';
+import { hasPath, SOURCE } from '../../core/access.ts';
+import type { Change, Rec, Value } from '../../core/model.ts';
 import { DELETED } from '../../core/model.ts';
 import type { Workspace } from '../../core/workspace.ts';
 
@@ -35,20 +36,58 @@ export function revert(ws: Workspace, action: Undoable): { changes: Change[]; ke
 		written.set(change.id, { ...written.get(change.id), ...change.set });
 	}
 
+	const touchedIn = (id: string): string[] => {
+		const rec = ws.get(id);
+		const data = written.get(id) ?? {};
+		// A sync rewrites a linked table's mark and choices on its own.
+		const table = rec?.kind === 'field' ? ws.get(rec.parent) : rec;
+		const synced = table?.data[SOURCE] != null ? [SOURCE, 'choices'] : [];
+		return Object.keys(data).filter(
+			(key) => !synced.includes(key) && !same(rec?.data[key], data[key])
+		);
+	};
+	// A linked table's changes write `deleted: null` on the records they create.
+	const isMade = (change: Change): boolean =>
+		change.set[DELETED] === true && written.get(change.id)?.[DELETED] !== true;
+	const made = new Set(action.before.filter(isMade).map((change) => change.id));
+	const filled = (table: string, field: string): boolean =>
+		ws.rows(table).some((row) => !made.has(row.id) && (row.data[field] ?? '') !== '');
+	// A linked table's rows are its source's: only the columns someone added to it are theirs.
+	const inUse = (table: Rec): boolean =>
+		table.data[SOURCE] == null
+			? ws.rows(table.id).some((row) => !made.has(row.id))
+			: ws
+					.fields(table.id)
+					.some(
+						({ id }) =>
+							!made.has(id) &&
+							!hasPath(ws.get(id)) &&
+							ws.rows(table.id).some((row) => (row.data[id] ?? '') !== '')
+					);
+	// A new table stays whole once renamed or given data of its own, a new field once filled.
+	const held = new Set(
+		[...made].filter((id) => {
+			const rec = ws.get(id);
+			if (rec?.kind === 'table') {
+				return touchedIn(id).length > 0 || inUse(rec);
+			}
+			return rec?.kind === 'field' && !made.has(rec.parent) && filled(rec.parent, id);
+		})
+	);
+
 	const changes: Change[] = [];
 	const kept = new Set<string>();
 	// `before` runs last change first: a record changed twice ends on its earliest values.
 	for (const change of action.before) {
 		const data = written.get(change.id) ?? {};
-		const touched = Object.keys(data).filter(
-			(key) => !same(ws.get(change.id)?.data[key], data[key])
-		);
-		const made = change.set[DELETED] === true && !(DELETED in data);
-		if (made) {
-			if (touched.length === 0) changes.push(change);
+		const touched = touchedIn(change.id);
+		if (isMade(change)) {
+			const parent = ws.get(change.id)?.parent ?? '';
+			if (touched.length === 0 && !held.has(change.id) && !held.has(parent)) changes.push(change);
 			else kept.add(named(ws, change.id, touched));
 			continue;
 		}
+		if (made.has(change.id)) continue;
 		const set = Object.fromEntries(
 			Object.entries(change.set).filter(([key]) => key in data && !touched.includes(key))
 		);
