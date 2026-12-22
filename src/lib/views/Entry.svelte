@@ -32,7 +32,7 @@
 		suggest,
 		titleOf
 	} from '#lib/core/form.ts';
-	import type { ChartConfig, FieldDef, Rec, Value, ViewDef } from '#lib/core/model.ts';
+	import type { FieldDef, Rec, Value, ViewDef } from '#lib/core/model.ts';
 	import { isDated, isNumeric } from '#lib/core/model.ts';
 	import { nowIso, ratingScale, todayIso } from '#lib/core/values.ts';
 	import { createdAt } from '#lib/core/workspace.ts';
@@ -514,9 +514,7 @@
 			.filter((other) => other.type === 'chart')
 			.map((other) => {
 				const setup = chartSetup(all, other.config, logged);
-				// `goal` is the chart's own setting; read by name so a chart without one still totals.
-				const goal = (setup as ChartConfig & { goal?: number }).goal;
-				return { setup: { ...setup, filters: other.config.filters }, goal };
+				return { setup: { ...setup, filters: other.config.filters }, goal: setup.goal };
 			})
 			.filter(({ setup }) => {
 				const x = all.find((field) => field.id === setup.x);
