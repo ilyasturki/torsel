@@ -184,6 +184,26 @@ describe('filling', () => {
 		expect(column(1)).toEqual([null, null, null, null, null]);
 	});
 
+	it('carries no choice the field does not list where none can be made', () => {
+		const { ws, tableId, fields } = fixture();
+		const style = fields.findIndex((field) => field.type === 'choice');
+		const fill = fillChanges(
+			ws,
+			tableId,
+			fields,
+			ws.rows(tableId),
+			new Map(),
+			{ top: 0, bottom: 0, left: 0, right: 0 },
+			{ top: 0, bottom: 0, left: style, right: style },
+			true,
+			new Set(),
+			false
+		);
+
+		expect(fill.changes).toEqual([]);
+		expect(fill.cells).toBe(0);
+	});
+
 	it('carries a value across into the fields it fits, adding a choice it names', () => {
 		const { ws, commit, tableId, fields, column } = fixture();
 		const rows = ws.rows(tableId);

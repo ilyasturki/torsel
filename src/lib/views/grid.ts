@@ -430,7 +430,7 @@ export function fillSelection(matrix: string[][], rows: number, cols: number): s
 		: matrix;
 }
 
-export type GridAccess = { locked: ReadonlySet<string>; adds: boolean };
+export type GridAccess = { locked: ReadonlySet<string>; adds: boolean; newChoices?: boolean };
 
 const OPEN: GridAccess = { locked: new Set(), adds: true };
 
@@ -482,6 +482,12 @@ export function pasteChanges(
 				return;
 			}
 			if (hasChoices(field.type) && value !== null) {
+				const unlisted = (name: unknown): boolean =>
+					!field.choices.some((choice) => choice.name.toLowerCase() === String(name).toLowerCase());
+				if (access.newChoices === false && [value].flat().some(unlisted)) {
+					skipped += 1;
+					return;
+				}
 				const names = (Array.isArray(value) ? value : [value]).map((name) => {
 					const known = choices.get(field.id) ?? field.choices;
 					const match = known.find(

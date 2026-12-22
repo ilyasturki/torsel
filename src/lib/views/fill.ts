@@ -166,7 +166,8 @@ export function fillChanges(
 	from: Box,
 	to: Box,
 	series = true,
-	locked: ReadonlySet<string> = new Set()
+	locked: ReadonlySet<string> = new Set(),
+	newChoices = true
 ): Fill {
 	const vertical = to.top > from.bottom || to.bottom < from.top;
 	const forward = vertical ? to.top > from.bottom : to.left > from.right;
@@ -213,8 +214,13 @@ export function fillChanges(
 			const linked = field.type !== 'link' || raw === null || origin?.target === field.target;
 			const value = linked ? coerce(field, raw) : null;
 			if (value === null && raw !== null && raw !== '') return;
+			const names = hasChoices(field.type) ? [value].flat() : [];
+			const unlisted = names.some(
+				(name) => typeof name === 'string' && !field.choices.some((choice) => choice.name === name)
+			);
+			if (unlisted && !newChoices) return;
 			cells += 1;
-			for (const name of hasChoices(field.type) ? [value].flat() : []) {
+			for (const name of names) {
 				const known = choices.get(field.id) ?? field.choices;
 				if (typeof name === 'string' && !known.some((choice) => choice.name === name)) {
 					choices.set(field.id, [...known, nextChoice(known, name)]);

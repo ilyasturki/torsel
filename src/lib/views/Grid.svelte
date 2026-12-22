@@ -1255,7 +1255,8 @@
 		const matrix = fillSelection([[draft]], box.bottom - box.top + 1, right - left + 1);
 		const paste = pasteChanges(app.ws, tableId, fields, rows, { row: box.top, col: left }, matrix, {
 			locked,
-			adds
+			adds,
+			newChoices: owned
 		});
 		editing = null;
 		const filled = words.filled(paste.rows * paste.cols - paste.skipped - paste.kept);
@@ -1593,7 +1594,8 @@
 		const matrix = fillSelection(parseTsv(text), bottom - top + 1, right - left + 1);
 		const linked = linkedCells(at, matrix);
 		if (linked.length > 0) void pasteLinks(linked);
-		const paste = pasteChanges(app.ws, tableId, fields, rows, at, matrix, { locked, adds });
+		const access = { locked, adds, newChoices: owned };
+		const paste = pasteChanges(app.ws, tableId, fields, rows, at, matrix, access);
 		const skipped = paste.skipped - linked.length;
 		if (paste.changes.length > 0 || skipped > 0 || linked.length === 0) {
 			const count = paste.rows * paste.cols - paste.kept - linked.length;
@@ -1663,7 +1665,18 @@
 	}
 
 	function applyFill(from: Box, to: Box, series: boolean): void {
-		const fill = fillChanges(app.ws, tableId, fields, rows, computed, from, to, series, locked);
+		const fill = fillChanges(
+			app.ws,
+			tableId,
+			fields,
+			rows,
+			computed,
+			from,
+			to,
+			series,
+			locked,
+			owned
+		);
 		if (fill.cells === 0) return;
 		applyWithUndo(fill.changes, words.filled(fill.cells));
 	}

@@ -290,6 +290,25 @@ describe('pasting', () => {
 		expect(rows[1].data[style.id]).toBe('Tempo');
 	});
 
+	it('skips a choice the field does not list where none can be made', () => {
+		const { ws, commit, tableId, style } = fixture();
+		commit(insertRows(ws, tableId, [{}, {}]).changes);
+		const paste = pasteChanges(
+			ws,
+			tableId,
+			[style],
+			ws.rows(tableId),
+			{ row: 0, col: 0 },
+			[['strict'], ['Tempo']],
+			{ locked: new Set(), adds: true, newChoices: false }
+		);
+		commit(paste.changes);
+
+		expect(paste.skipped).toBe(1);
+		expect(ws.rows(tableId).map((row) => row.data[style.id] ?? null)).toEqual(['Strict', null]);
+		expect(ws.field(style.id)?.choices.map((choice) => choice.name)).toEqual(['Strict']);
+	});
+
 	it('writes nothing for what already holds that value', () => {
 		const { ws, commit, tableId, note } = fixture();
 		commit(insertRows(ws, tableId, [{ [note.id]: 'same' }]).changes);
