@@ -71,9 +71,12 @@
 			{@attach dodge}
 		>
 			<div
-				class="pointer-events-auto flex h-control max-w-full items-center gap-3 rounded-panel bg-fill pr-1 pl-3 text-on-fill shadow-float"
+				class="pointer-events-auto flex min-h-control max-w-full items-center gap-3 rounded-panel bg-fill pl-3 text-on-fill shadow-float {toast.action ===
+				null
+					? 'pr-3'
+					: 'pr-1'}"
 			>
-				<span class="truncate">{toast.text}</span>
+				<span class="my-2 line-clamp-4 wrap-anywhere">{toast.text}</span>
 				{#if toast.action !== null}
 					<Tooltip
 						side="top"
@@ -83,7 +86,7 @@
 							<button
 								{...props}
 								type="button"
-								class="h-full shrink-0 rounded-box px-2 font-semibold {focus}"
+								class="shrink-0 self-stretch rounded-box px-2 font-semibold {focus}"
 								onclick={act}
 							>
 								{toast.action?.kind === 'redo' ? common.redo : common.undo}

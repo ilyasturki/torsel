@@ -137,7 +137,7 @@ const fr: typeof en = {
 		plural('fr', count, { one: '1 autre invitation', other: `${count} autres invitations` }),
 	noInvitation: 'Cette invitation n’existe plus, ou elle a été envoyée à une autre adresse.',
 	notYours: (account) =>
-		`Il n’y a pas d’invitation pour ${account} ici. Si tu as reçu son email à une autre adresse, connecte-toi avec celle-là. Sinon, demande qu’on t’invite de nouveau.`,
+		`Il n’y a pas d’invitation pour ${account} ici. Si l’email est arrivé à une autre adresse, connecte-toi avec celle-là. Sinon, demande qu’on t’invite de nouveau.`,
 	otherAddress: 'Changer d’adresse',
 	signInFor: 'Pour voir l’invitation, utilise l’adresse qui a reçu l’email.',
 	ownTwin:

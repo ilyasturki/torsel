@@ -24,6 +24,7 @@ import {
 	menuItem,
 	newAccount,
 	openTable,
+	passwordSignIn,
 	pick,
 	seed,
 	signIn,
@@ -418,6 +419,165 @@ test('the owner changes a role and takes back a removal; a linked table says why
 	await expect(dialog(page).getByRole('textbox')).toHaveCount(0);
 });
 
+const people = (page: Page) => dialog(page).getByRole('list', { name: 'Shared with' });
+
+test('an editor who loses the right to write, or a row, offline reads what was not kept', async ({
+	page,
+	context,
+	browser,
+	account,
+	pageErrors
+}) => {
+	void account;
+	const path = await seedSets(context);
+	const guest = await join(browser, pageErrors);
+	await page.goto(path);
+	await expect(cell(page, 'Squat')).toBeVisible();
+	await invite(page, guest.account.email, 'Can edit rows');
+	await accept(guest.page);
+	await guest.page.goto(path);
+	await expect(cell(guest.page, 'Squat')).toBeVisible();
+
+	await guest.context.setOffline(true);
+	await editCell(guest.page, '100', '105');
+	await cell(page, 'Squat').click();
+	await page.getByRole('button', { name: 'Open row' }).first().click();
+	const row = page.getByRole('dialog', { name: 'Squat' });
+	await row.getByRole('button', { name: 'More' }).click();
+	const deleted = synced(page);
+	await menuItem(page, 'Delete row').click();
+	await deleted;
+	await guest.context.setOffline(false);
+	const said = guest.page.getByRole('status');
+	await expect(
+		said.filter({
+			hasText: 'The row “Squat” was deleted in the meantime. Your change to it wasn’t kept.'
+		})
+	).toBeVisible();
+	const clipped = await said
+		.locator('span')
+		.first()
+		.evaluate(
+			(text) => text.scrollWidth > text.clientWidth || text.scrollHeight > text.clientHeight
+		);
+	expect(clipped).toBe(false);
+	await expect(cell(guest.page, 'Squat')).toHaveCount(0);
+
+	await guest.context.setOffline(true);
+	await editCell(guest.page, '80', '85');
+	await editCell(guest.page, 'Bench press', 'Bench');
+	await tableMenu(page, 'Share');
+	const role = dialog(page).getByRole('combobox', {
+		name: `What ${guest.account.email} can do`
+	});
+	await pick(role, 'Can view');
+	await expect(page.getByRole('status')).toContainText('can view');
+	await guest.context.setOffline(false);
+	await expect(
+		said.filter({ hasText: 'You can now only view “Sets”. 1 change made here couldn’t be sent.' })
+	).toBeVisible();
+	await expect(cell(guest.page, 'Bench press')).toBeVisible();
+	await expect(cell(guest.page, '80')).toBeVisible();
+	await expect(guest.page.getByRole('button', { name: 'New row' })).toHaveCount(0);
+	await guest.context.close();
+});
+
+test('someone already on the list keeps their role, and a waiting invitation goes again', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	await page.goto(await seedSets(context));
+	const email = freshEmail();
+	await invite(page, email, 'Can view');
+	await tableMenu(page, 'Share');
+	const asked = dialog(page);
+	await asked.getByRole('textbox', { name: 'Email address' }).fill(email);
+	await pick(asked.getByRole('combobox', { name: 'Access' }), 'Can edit rows');
+	await asked.getByRole('button', { name: 'Invite' }).click();
+	await expect(asked.getByRole('alert')).toHaveText('This person is already on the list.');
+	const role = asked.getByRole('combobox', { name: `What ${email} can do` });
+	await expect(role).toHaveValue('Can view');
+
+	const first = await mailedLink(email);
+	const again = page.waitForResponse(
+		(response) => response.url().includes('/api/shares/') && response.request().method() === 'POST'
+	);
+	await asked.getByRole('button', { name: `Send the invitation to ${email} again` }).click();
+	expect((await again).ok()).toBe(true);
+	expect(await mailedLink(email)).toBe(first);
+	// Nothing leaves this server by mail: the dialog must not say it did.
+	await expect(asked.getByRole('alert')).toContainText('The email couldn’t be sent again.');
+});
+
+test('the owner sees which table others can open', async ({
+	page,
+	context,
+	browser,
+	account,
+	pageErrors
+}) => {
+	void account;
+	const path = await seedSets(context);
+	const guest = await join(browser, pageErrors);
+	await page.goto(path);
+	await expect(cell(page, 'Squat')).toBeVisible();
+	await invite(page, guest.account.email, 'Can view');
+	const mark = page.getByRole('banner').getByText('shared with others');
+	await sync(page);
+	await expect(mark).toHaveCount(0);
+	await accept(guest.page);
+	await sync(page);
+	await expect(mark).toHaveCount(1);
+	await page.reload();
+	await expect(mark).toHaveCount(1);
+	const list = await tableList(page);
+	await expect(list.getByRole('option', { name: 'Sets, shared with others' })).toHaveCount(1);
+	await expect(list.getByRole('option', { name: 'Coaches', exact: true })).toHaveCount(1);
+	await page.keyboard.press('Escape');
+
+	await tableMenu(page, 'Share');
+	await dialog(page)
+		.getByRole('button', { name: `Remove ${guest.account.email}` })
+		.click();
+	await expect(people(page)).toHaveCount(0);
+	await page.keyboard.press('Escape');
+	await expect(mark).toHaveCount(0);
+	await guest.context.close();
+});
+
+test('an invitation opened with another address says so, and lets them switch', async ({
+	page,
+	context,
+	browser,
+	account,
+	pageErrors
+}) => {
+	const path = await seedSets(context);
+	await page.goto(path);
+	await expect(cell(page, 'Squat')).toBeVisible();
+	const other = await join(browser, pageErrors);
+	const guest = await join(browser, pageErrors);
+	await invite(page, guest.account.email, 'Can view');
+	const link = await mailedLink(guest.account.email);
+
+	await other.page.goto(link);
+	const said = other.page.getByText(`There’s no invitation for ${other.account.email} here.`);
+	await expect(said).toBeVisible();
+	await expect(other.page.locator('body')).not.toContainText(guest.account.email);
+	await other.page.getByRole('button', { name: 'Use another address' }).click();
+	await expect(
+		other.page.getByText('To see the invitation, use the address that got its email.')
+	).toBeVisible();
+	await passwordSignIn(other.page, guest.account);
+	await expect(
+		other.page.getByText(`${account.email} wants to share “⁨Sets⁩” with you`)
+	).toBeVisible();
+	await other.context.close();
+	await guest.context.close();
+});
+
 test('nothing of the table comes before the yes, and the owner sees the answer', async ({
 	page,
 	context,
@@ -439,16 +599,15 @@ test('nothing of the table comes before the yes, and the owner sees the answer',
 	);
 	await expect(guest.page.getByRole('link', { name: 'Sets' })).toHaveCount(0);
 
-	const people = dialog(page).getByRole('list', { name: 'Shared with' });
 	await tableMenu(page, 'Share');
-	await expect(people).toContainText('waiting');
+	await expect(people(page)).toContainText('waiting');
 	await page.keyboard.press('Escape');
 
 	await waiting(guest.page).getByRole('button', { name: 'Decline' }).click();
 	await expect(waiting(guest.page)).toHaveCount(0);
 	await tableMenu(page, 'Share');
-	await expect(people).toContainText('declined');
-	await expect(people.getByRole('combobox')).toHaveCount(0);
+	await expect(people(page)).toContainText('declined');
+	await expect(people(page).getByRole('combobox')).toHaveCount(0);
 	await page.keyboard.press('Escape');
 
 	await toastButton(guest.page, 'Undo').click();
