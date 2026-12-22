@@ -1,8 +1,9 @@
+import type { Rec } from '../core/model.ts';
 import { pushBatch } from '../core/protocol.ts';
 import type { SyncResponse } from '../core/protocol.ts';
 import { ApiError, NO_SERVER, OFFLINE, deviceToken, request } from './api.ts';
 import { app } from './app.svelte.ts';
-import { flushOutbox, retryMissing } from './images.svelte.ts';
+import { countOutbox, flushOutbox, retryMissing } from './images.svelte.ts';
 import type { Account } from './auth.ts';
 import { logout, session } from './auth.ts';
 import { forgetAccount, me } from './session.svelte.ts';
@@ -12,7 +13,12 @@ import { shell as words } from '../i18n/shell.ts';
 export type SyncStatus = 'idle' | 'offline' | 'signed-out' | 'other-account' | 'error';
 
 // `pulled`: this session has asked the server for its records at least once, answered or not.
-export const sync = $state({ status: 'idle' as SyncStatus, pulled: false });
+// `at`: when this device and the server last agreed.
+export const sync = $state({
+	status: 'idle' as SyncStatus,
+	pulled: false,
+	at: null as number | null
+});
 
 /** Whether the tables this device will see soon are here: an address none of them answers to is unknown. */
 export function caughtUp(): boolean {
@@ -22,13 +28,20 @@ export function caughtUp(): boolean {
 const DEBOUNCE_MS = 1500;
 const ROUNDS = 10;
 
+// A browser refuses a keepalive body over 64 KiB.
+const LEAVING_BYTES = 60_000;
+
 // Apart from `owner`, which outlives a sign-out: the store's data stays bound to that account.
 const SIGNED_IN = 'signedIn';
+
+const utf8 = new TextEncoder();
 
 let timer: ReturnType<typeof setTimeout> | undefined;
 let running: Promise<void> | undefined;
 let again = false;
 let blocked = false;
+// The stored watermark, at hand when the page goes and nothing can be awaited.
+let watermark = 0;
 
 export function scheduleSync(delay = DEBOUNCE_MS): void {
 	clearTimeout(timer);
@@ -46,7 +59,7 @@ async function exchange(): Promise<boolean> {
 	});
 	for (let round = 0; round < ROUNDS; round += 1) {
 		const push = pushBatch(app.dirtyRecords());
-		const watermark = (await app.meta<number>('watermark')) ?? 0;
+		watermark = (await app.meta<number>('watermark')) ?? 0;
 
 		const response = await request<SyncResponse>('/api/sync', {
 			method: 'POST',
@@ -54,6 +67,7 @@ async function exchange(): Promise<boolean> {
 		});
 
 		await app.settle(push, response.records, response.watermark);
+		watermark = response.watermark;
 		refused ||= response.refused.length > 0;
 
 		if (app.pending === 0) {
@@ -81,6 +95,7 @@ export async function syncNow(): Promise<void> {
 					showToast(words.syncedRefused);
 				}
 				sync.status = 'idle';
+				sync.at = Date.now();
 				retryMissing();
 				app.onSynced?.();
 			} catch (error) {
@@ -102,6 +117,37 @@ export async function syncNow(): Promise<void> {
 	});
 
 	return running;
+}
+
+/** What fits of the unsent changes goes now, in a request that outlives the page. */
+export function sendOnLeaving(): void {
+	if (!started || blocked || !me.account) {
+		return;
+	}
+	const push: Rec[] = [];
+	let size = 0;
+	for (const rec of app.dirtyRecords()) {
+		const bytes = utf8.encode(JSON.stringify(rec)).length + 1;
+		if (size + bytes <= LEAVING_BYTES) {
+			size += bytes;
+			push.push(rec);
+		}
+	}
+	if (push.length === 0) {
+		return;
+	}
+	void request<SyncResponse>('/api/sync', {
+		method: 'POST',
+		body: { watermark, push },
+		fetch: (input, init) => fetch(input, { ...init, keepalive: true })
+	}).then(
+		(response) => {
+			sync.at = Date.now();
+			return app.settle(push, response.records, response.watermark);
+		},
+		// Unsent, the records stay dirty for the next sync.
+		() => undefined
+	);
 }
 
 /** A store filled under another account never syncs into this one; a store with no owner joins it. */
@@ -192,6 +238,8 @@ async function findAccount(): Promise<Account | null | undefined> {
 
 async function settleSession(): Promise<void> {
 	await app.load();
+	sync.at = (await app.meta<number>('syncedAt')) ?? null;
+	await countOutbox();
 
 	watchSignOuts();
 	const signOuts = signedOutElsewhere;
@@ -216,6 +264,9 @@ async function settleSession(): Promise<void> {
 	}
 	me.account = account;
 	sync.status = 'idle';
+	// Kept through a shortage of disk, where the browser would otherwise evict unsent changes.
+	void navigator.storage?.persist?.();
+	watermark = (await app.meta<number>('watermark')) ?? 0;
 	if (await claimOwner(account.id)) {
 		startSync();
 	}
@@ -302,5 +353,5 @@ export async function signOut(): Promise<boolean> {
 }
 
 export function eraseDevice(): Promise<void> {
-	return app.reset(['owner', SIGNED_IN, 'thread']);
+	return app.reset(['owner', SIGNED_IN, 'thread', 'syncedAt']);
 }

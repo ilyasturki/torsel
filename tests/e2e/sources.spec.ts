@@ -278,7 +278,7 @@ test.describe('tables from a link', () => {
 		await page.goto('/app');
 		await openAsk(page);
 		await page.getByPlaceholder('Ask about your tables').fill(`${key} link my private list`);
-		await page.getByRole('button', { name: 'Send' }).click();
+		await page.getByRole('button', { name: 'Send', exact: true }).click();
 		await expect(page.getByTestId('thread').getByText('Linked.')).toBeVisible();
 
 		const card = page.getByTestId('change');
@@ -317,7 +317,7 @@ test.describe('tables from a link', () => {
 		await page.goto('/app');
 		await openAsk(page);
 		await page.getByPlaceholder('Ask about your tables').fill(`${key} link the public list`);
-		await page.getByRole('button', { name: 'Send' }).click();
+		await page.getByRole('button', { name: 'Send', exact: true }).click();
 		await expect(page.getByTestId('thread').getByText('Linked.')).toBeVisible();
 		const card = page.getByTestId('change');
 		await expect(card.getByRole('link', { name: 'Show' })).toBeVisible();

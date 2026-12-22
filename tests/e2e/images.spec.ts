@@ -218,7 +218,7 @@ test('an image added offline waits on the device, then reaches the server and an
 	await expect(sheet.getByRole('img', { name: 'dune.jpg' })).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(posterCell(page, 'Dune').getByRole('img')).toBeVisible();
-	await expect(page.getByText('Offline, 1 change waiting')).toBeVisible();
+	await expect(page.getByText('Offline, 2 to send')).toBeVisible();
 
 	await context.setOffline(false);
 	await expect.poll(() => serverValue(context.request, movies.rows[0])).toHaveLength(1);
@@ -788,4 +788,43 @@ test.describe('image links', () => {
 			.poll(() => serverValue(context.request, added[0]))
 			.toMatchObject([{ src: url('/dune.jpg'), w: 342, h: 513 }]);
 	});
+});
+
+test('a photo the server refuses stays queued and is told until it goes', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const movies = await seedMovies(context.request);
+	await page.goto(movies.grid);
+	await expect(posterCell(page, 'Dune')).toBeVisible();
+
+	await page.route(`**/api/blobs/${movies.base}/**`, (route) =>
+		route.request().method() === 'POST'
+			? route.fulfill({ status: 422, json: { message: 'No room left' } })
+			: route.fallback()
+	);
+	await posterCell(page, 'Dune').click();
+	await page.keyboard.press('Enter');
+	const sheet = page.getByRole('dialog', { name: 'Poster' });
+	await sheet.locator('input[type="file"]:not([capture])').setInputFiles({
+		name: 'dune.jpg',
+		mimeType: 'image/jpeg',
+		buffer: POSTER
+	});
+	await expect(sheet.getByRole('img', { name: 'dune.jpg' })).toBeVisible();
+	await page.keyboard.press('Escape');
+	const told = page.getByText('Couldn’t send dune.jpg. No room left.');
+	await expect(told).toBeVisible();
+
+	await page.reload();
+	await expect(told).toBeVisible();
+
+	await page.unroute(`**/api/blobs/${movies.base}/**`);
+	await page.getByRole('status').getByRole('button', { name: 'Retry' }).click();
+	await expect(told).toHaveCount(0);
+	const [ref] = (await serverValue(context.request, movies.rows[0])) ?? [];
+	const stored = await context.request.get(`/api/blobs/${movies.base}/${ref.id}`, RETRY_RESET);
+	expect(stored.status()).toBe(200);
 });

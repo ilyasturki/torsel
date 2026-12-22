@@ -10,7 +10,7 @@ const REFUSED =
 
 async function ask(page: Page, text: string): Promise<void> {
 	await page.getByPlaceholder('Ask about your tables').fill(text);
-	await page.getByRole('button', { name: 'Send' }).click();
+	await page.getByRole('button', { name: 'Send', exact: true }).click();
 }
 
 test('once the day’s budget is spent a prompt never reaches the model, and the thread says when to ask again', async ({
@@ -43,7 +43,7 @@ test('once the day’s budget is spent a prompt never reaches the model, and the
 
 	const field = page.getByPlaceholder('Ask about your tables');
 	await expect(field).toBeEditable();
-	await expect(page.getByRole('button', { name: 'Send' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible();
 
 	// A new thread is refused before it exists, so the list keeps only the first.
 	const panel = askPanel(page);

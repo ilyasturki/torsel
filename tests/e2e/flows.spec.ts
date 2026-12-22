@@ -1158,7 +1158,7 @@ test.describe('the audit’s core jobs, at or below their old count, two dearer 
 
 		await openAsk(page);
 		await page.getByPlaceholder('Ask about your tables').fill(`${key} how many sets`);
-		await page.getByRole('button', { name: 'Send' }).click();
+		await page.getByRole('button', { name: 'Send', exact: true }).click();
 		await expect(page.getByTestId('thread').getByText('Two sets.')).toBeVisible();
 		expect(await taps()).toBeLessThanOrEqual(onPhone() ? 3 : 2);
 	});
@@ -1204,7 +1204,7 @@ test.describe('a boot the server does not answer', () => {
 
 		await editCell(page, '100', '123.5');
 		await expect(page.getByRole('status').filter({ hasText: 'Offline' })).toHaveText(
-			'Offline, 1 change waiting'
+			'Offline, 1 to send'
 		);
 
 		await page.unroute('**/api/auth/session');

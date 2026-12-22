@@ -89,7 +89,7 @@ const isPhone = (): boolean => test.info().project.name === 'phone';
 async function ask(page: Page, text: string): Promise<void> {
 	if (!(await panel(page).isVisible())) await tapAsk(page);
 	await page.getByPlaceholder('Ask about your tables').fill(text);
-	await panel(page).getByRole('button', { name: 'Send' }).click();
+	await panel(page).getByRole('button', { name: 'Send', exact: true }).click();
 }
 
 async function seeTable(page: Page): Promise<void> {

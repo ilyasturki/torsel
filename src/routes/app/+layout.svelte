@@ -16,7 +16,7 @@
 	import { visitTable } from '#lib/client/place.ts';
 	import { me } from '#lib/client/session.svelte.ts';
 	import { isTyping, logTo, pastedCells, shell, startTable } from '#lib/client/shell.svelte.ts';
-	import { followOtherTabs, sync } from '#lib/client/sync.svelte.ts';
+	import { followOtherTabs, sendOnLeaving, sync } from '#lib/client/sync.svelte.ts';
 	import { redoChange, undoChange } from '#lib/client/toast.svelte.ts';
 	import { lastLogged } from '#lib/core/figure.ts';
 	import { common } from '#lib/i18n/common.ts';
@@ -61,7 +61,7 @@
 
 	onMount(watchNewRows);
 
-	onMount(() => watchLeaving());
+	onMount(() => watchLeaving(sendOnLeaving));
 
 	onMount(() => {
 		if (!dev && !import.meta.env.APP_BUILD && 'serviceWorker' in navigator) {
@@ -278,6 +278,9 @@
 </svelte:head>
 
 <svelte:window
+	onbeforeunload={(event) => {
+		if (app.saveFailed) event.preventDefault();
+	}}
 	{onkeydown}
 	{onpaste}
 	{ondragover}
@@ -339,7 +342,7 @@
 						</Menu>
 					</div>
 				{/if}
-				{#if roomy.current}<SyncStatus />{/if}
+				<SyncStatus part={roomy.current ? 'all' : 'state'} />
 				<div class="ml-auto flex shrink-0 items-center gap-1">
 					{#if table !== undefined}
 						{#if view !== undefined && view.type !== 'entry'}
@@ -436,7 +439,7 @@
 					</div>
 				</div>
 			</div>
-			{#if !roomy.current}<SyncStatus />{/if}
+			{#if !roomy.current}<SyncStatus part="problem" />{/if}
 		</header>
 
 		<div class="relative flex min-h-0 flex-1 px-gutter pt-3 pb-5 max-sm:p-0 max-sm:pb-safe">

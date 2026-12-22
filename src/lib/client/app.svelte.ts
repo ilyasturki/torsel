@@ -499,6 +499,8 @@ class TorselApp {
 		}
 
 		this.unsavedMeta.set('watermark', watermark);
+		// In the same write: one of its own would retry a failed save and hide the warning.
+		this.unsavedMeta.set('syncedAt', Date.now());
 		const saved = this.persist();
 		this.version += changed ? 1 : 0;
 		this.pending = this.dirty.size;

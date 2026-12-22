@@ -1,21 +1,49 @@
 <script lang="ts">
+	import { Popover } from 'bits-ui';
+
 	import { page } from '$app/state';
 
 	import { app } from '#lib/client/app.svelte.ts';
+	import { syncedLine } from '#lib/client/format.ts';
+	import { outbox, retryRefused } from '#lib/client/images.svelte.ts';
 	import { me } from '#lib/client/session.svelte.ts';
 	import { resolveSession, sync, syncNow } from '#lib/client/sync.svelte.ts';
 	import { signInPath } from '#lib/core/return-path.ts';
+	import { common } from '#lib/i18n/common.ts';
 	import Rich from '#lib/i18n/Rich.svelte';
+	import { settings as settingsWords } from '#lib/i18n/settings.ts';
 	import { shell as words } from '#lib/i18n/shell.ts';
+	import { focus, popup } from '#lib/ui/styles.ts';
+
+	import LeaveDialog from './LeaveDialog.svelte';
+
+	// A narrow header keeps the few words in its row, and a problem's line under it.
+	let { part = 'all' }: { part?: 'all' | 'state' | 'problem' } = $props();
 
 	const action = 'underline';
+	let erasing = $state(false);
+
+	const offline = $derived(sync.status === 'offline');
+	// A device never signed in has nothing to send.
+	const unsent = $derived(me.account || offline ? app.pending + outbox.waiting : 0);
+	const problem = $derived(
+		app.saveFailed || (sync.status !== 'idle' ? !offline : outbox.problem !== null)
+	);
+	const said = $derived(
+		unsent === 0 ? words.saved : offline ? words.offline(unsent) : words.toSend(unsent)
+	);
+
+	function retryPhotos(): void {
+		retryRefused();
+		void syncNow();
+	}
 
 	function retryAll(): void {
 		void (me.account === undefined ? resolveSession() : syncNow());
 	}
 </script>
 
-{#if app.saveFailed || (sync.status !== 'idle' && (sync.status !== 'offline' || app.pending > 0))}
+{#if problem && part !== 'state'}
 	<p
 		role="status"
 		class="flex shrink-0 items-center gap-1 font-medium max-lg:flex-wrap max-lg:pb-2"
@@ -26,10 +54,8 @@
 					<button type="button" class={action} onclick={() => app.retrySave()}>{label}</button>
 				{/snippet}
 			</Rich>
-		{:else if sync.status === 'offline'}
-			{words.offline(app.pending)}
 		{:else if sync.status === 'signed-out'}
-			<Rich text={words.signedOut(app.pending)}>
+			<Rich text={words.signedOut(app.pending + outbox.waiting)}>
 				{#snippet signin(label: string)}
 					<a class={action} href={signInPath(page.url.pathname + page.url.search)}>{label}</a>
 				{/snippet}
@@ -40,12 +66,38 @@
 					<button type="button" class={action} onclick={retryAll}>{label}</button>
 				{/snippet}
 			</Rich>
+		{:else if sync.status === 'idle'}
+			<span>{outbox.problem}</span>
+			<button type="button" class={action} onclick={retryPhotos}>{common.retry}</button>
 		{:else}
 			<Rich text={words.otherAccount}>
 				{#snippet erase(label: string)}
-					<button type="button" class={action} onclick={() => void app.reset()}>{label}</button>
+					<button type="button" class={action} onclick={() => (erasing = true)}>{label}</button>
 				{/snippet}
 			</Rich>
 		{/if}
 	</p>
+{:else if !problem && me.asked && part !== 'problem'}
+	<Popover.Root>
+		<Popover.Trigger
+			class="h-control shrink-0 rounded-box px-1 text-sm font-medium whitespace-nowrap {unsent === 0
+				? 'text-ink-3 hover:text-ink'
+				: 'text-ink'} {focus}"
+		>
+			<span role={offline && unsent > 0 ? 'status' : undefined}>{said}</span>
+		</Popover.Trigger>
+		<Popover.Portal>
+			<Popover.Content sideOffset={4} collisionPadding={8} class="{popup} px-3 py-2 text-sm">
+				{me.account || offline ? syncedLine(sync.at) : words.onlyHere}
+			</Popover.Content>
+		</Popover.Portal>
+	</Popover.Root>
 {/if}
+
+<LeaveDialog
+	bind:open={erasing}
+	title={words.eraseOtherTitle}
+	confirm={settingsWords.eraseForGood}
+	erases
+	onconfirm={() => void app.reset()}
+/>

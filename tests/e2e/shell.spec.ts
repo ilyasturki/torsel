@@ -333,9 +333,9 @@ test('a sheet and the assistant keep room under their buttons', async ({
 	const composer = page
 		.locator('form')
 		.filter({ has: page.getByPlaceholder('Ask about your tables') });
-	expect(await gapBelow(composer, composer.getByRole('button', { name: 'Send' }))).toBeGreaterThan(
-		0
-	);
+	expect(
+		await gapBelow(composer, composer.getByRole('button', { name: 'Send', exact: true }))
+	).toBeGreaterThan(0);
 	await page.keyboard.press('Escape');
 
 	await page.getByRole('button', { name: 'Add row' }).click();

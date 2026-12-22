@@ -1,0 +1,45 @@
+<script lang="ts">
+	import { app } from '#lib/client/app.svelte.ts';
+	import { countOutbox, outbox } from '#lib/client/images.svelte.ts';
+	import { downloadBackup } from '#lib/client/shell.svelte.ts';
+	import { settings as settingsWords } from '#lib/i18n/settings.ts';
+	import { shell as words } from '#lib/i18n/shell.ts';
+	import Button from '#lib/ui/Button.svelte';
+	import Dialog from '#lib/ui/Dialog.svelte';
+
+	let {
+		open = $bindable(false),
+		title,
+		confirm,
+		erases,
+		onconfirm
+	}: {
+		open?: boolean;
+		title: string;
+		confirm: string;
+		/** Whether leaving destroys what was never sent. */
+		erases: boolean;
+		onconfirm: () => void;
+	} = $props();
+
+	$effect(() => {
+		if (open) void countOutbox();
+	});
+
+	const unsent = $derived(app.pending + outbox.waiting);
+</script>
+
+<Dialog bind:open {title} readFirst>
+	<p>
+		{#if unsent === 0}
+			{settingsWords.cantUndo}
+		{:else}
+			{(erases ? words.lost : words.kept)(app.pending, outbox.waiting)}
+			{#if outbox.waiting > 0}{words.noPhotos}{/if}
+		{/if}
+	</p>
+	{#snippet footer()}
+		<Button class="flex-1" onclick={downloadBackup}>{settingsWords.export}</Button>
+		<Button class="flex-1" variant="primary" onclick={onconfirm}>{confirm}</Button>
+	{/snippet}
+</Dialog>

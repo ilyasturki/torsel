@@ -12,15 +12,17 @@
 		revokeToken,
 		setPassword
 	} from '#lib/client/auth.ts';
-	import { formatDate } from '#lib/client/format.ts';
+	import { formatDate, syncedLine } from '#lib/client/format.ts';
+	import { countOutbox, outbox } from '#lib/client/images.svelte.ts';
 	import { SETTINGS } from '#lib/client/nav.ts';
 	import { me } from '#lib/client/session.svelte.ts';
 	import { downloadBackup, shell } from '#lib/client/shell.svelte.ts';
-	import { eraseDevice, signOut } from '#lib/client/sync.svelte.ts';
+	import { eraseDevice, signOut, sync, syncNow } from '#lib/client/sync.svelte.ts';
 	import { showToast } from '#lib/client/toast.svelte.ts';
 	import { signInPath } from '#lib/core/return-path.ts';
 	import { home as homeWords } from '#lib/i18n/home.ts';
 	import { settings as words } from '#lib/i18n/settings.ts';
+	import { shell as shellWords } from '#lib/i18n/shell.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import PasswordInput from '#lib/ui/PasswordInput.svelte';
@@ -28,12 +30,14 @@
 	import Select from '#lib/ui/Select.svelte';
 	import { input } from '#lib/ui/styles.ts';
 	import BaseSettings from '#lib/views/BaseSettings.svelte';
+	import LeaveDialog from '#lib/views/LeaveDialog.svelte';
 	import ServerForm from '#lib/views/ServerForm.svelte';
 
 	let base = $state(apiBase());
 	let newPassword = $state('');
 	let passwordProblem = $state('');
 	let erasing = $state(false);
+	let signingOut = $state(false);
 	let tokens = $state<PublicToken[]>([]);
 	let label = $state('Claude Code');
 	let access = $state<PublicToken['access']>('write');
@@ -85,7 +89,15 @@
 		}
 	}
 
+	async function askLeave(): Promise<void> {
+		await syncNow();
+		await countOutbox();
+		if (app.pending + outbox.waiting > 0) signingOut = true;
+		else await leave();
+	}
+
 	async function leave(): Promise<void> {
+		signingOut = false;
 		showToast((await signOut()) ? words.signedOut : words.stillSignedIn);
 	}
 
@@ -192,8 +204,9 @@
 				{#if me.account}
 					<div class="flex items-center justify-between gap-3">
 						<span class="min-w-0 truncate">{me.account.email}</span>
-						<Button onclick={leave}>{words.signOut}</Button>
+						<Button onclick={askLeave}>{words.signOut}</Button>
 					</div>
+					<p class="text-sm text-ink-3">{syncedLine(sync.at)}</p>
 					<form
 						class="flex flex-col gap-2"
 						onsubmit={(event) => {
@@ -353,19 +366,26 @@
 	{#if me.account === null}
 		<section class="{row} max-sm:flex-row max-sm:items-center">
 			<h2 class="{rowName} max-sm:flex-1 max-sm:font-normal">
-				{erasing
-					? words.cantUndo
-					: import.meta.env.APP_BUILD
-						? words.leavingDevice
-						: words.leavingBrowser}
+				{import.meta.env.APP_BUILD ? words.leavingDevice : words.leavingBrowser}
 			</h2>
-			{#if erasing}
-				<Button onclick={() => void eraseDevice()}>{words.eraseForGood}</Button>
-			{:else}
-				<Button onclick={() => (erasing = true)}>{words.eraseDevice}</Button>
-			{/if}
+			<Button onclick={() => (erasing = true)}>{words.eraseDevice}</Button>
 		</section>
 	{/if}
+
+	<LeaveDialog
+		bind:open={erasing}
+		title={shellWords.eraseTitle}
+		confirm={words.eraseForGood}
+		erases
+		onconfirm={() => void eraseDevice()}
+	/>
+	<LeaveDialog
+		bind:open={signingOut}
+		title={shellWords.signOutTitle}
+		confirm={words.signOut}
+		erases={false}
+		onconfirm={() => void leave()}
+	/>
 
 	<p class="text-sm text-ink-3 sm:py-6">Torsel {import.meta.env.APP_VERSION}</p>
 </div>

@@ -413,7 +413,7 @@ export async function askAddsDeadlift(page: Page, request: APIRequestContext): P
 	]);
 	await openAsk(page);
 	await page.getByPlaceholder('Ask about your tables').fill(`${key} log a deadlift`);
-	await page.getByRole('button', { name: 'Send' }).click();
+	await page.getByRole('button', { name: 'Send', exact: true }).click();
 	await expect(page.getByTestId('thread').getByText('Logged.')).toBeVisible();
 	await expect(page.getByText('2 rows')).toBeVisible();
 }

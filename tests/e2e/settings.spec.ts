@@ -112,7 +112,7 @@ test.describe('in French', () => {
 	});
 });
 
-test('reports changes waiting offline, then falls silent once they are sent', async ({
+test('the header says saved, then what waits offline, and when the server was last reached', async ({
 	page,
 	context,
 	account
@@ -120,14 +120,21 @@ test('reports changes waiting offline, then falls silent once they are sent', as
 	void account;
 	await page.goto(await seedRow(context.request));
 	await expect(page.getByRole('gridcell', { name: 'Squat' })).toBeVisible();
+	const header = page.getByRole('banner');
+	await header.getByRole('button', { name: 'Saved' }).click();
+	await expect(page.getByText(/^Synced /u)).toBeVisible();
+	await page.keyboard.press('Escape');
 
 	await context.setOffline(true);
 	await editCell(page, 'Squat', 'Bench');
 	const offline = page.getByRole('status').filter({ hasText: 'Offline' });
-	await expect(offline).toHaveText('Offline, 1 change waiting');
+	await expect(offline).toHaveText('Offline, 1 to send');
 
 	await context.setOffline(false);
 	await expect(offline).toHaveCount(0);
+	await expect(header.getByRole('button', { name: 'Saved' })).toBeVisible();
+	await page.goto('/app/settings');
+	await expect(page.getByRole('main').getByText(/^Synced /u)).toBeVisible();
 });
 
 test('an expired session asks to sign in again and shows no e-mail', async ({
@@ -210,6 +217,12 @@ test('another account’s unsynced data can be erased', async ({ page, context, 
 
 	await expect(page.getByRole('status')).toContainText('another account’s data');
 	await page.getByRole('button', { name: 'erase it' }).click();
+	const confirm = page.getByRole('dialog', { name: 'Erase the other account’s data?' });
+	await expect(confirm).toContainText('1 change never sent will be lost.');
+	const download = page.waitForEvent('download');
+	await confirm.getByRole('button', { name: 'Export' }).click();
+	expect((await download).suggestedFilename()).toMatch(/^torsel-.*\.json$/u);
+	await confirm.getByRole('button', { name: 'Erase for good' }).click();
 	await expect(page.getByRole('status')).toHaveCount(0);
 	// The erase ends in the app's own reload, which can interrupt this navigation.
 	await expect(async () => {
@@ -245,4 +258,26 @@ test('token errors are shown, and a token can be minted and revoked', async ({ p
 	await page.getByRole('button', { name: 'Revoke' }).click();
 	await expect(page.getByRole('button', { name: 'Revoke' })).toHaveCount(0);
 	await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('signing out and erasing name what was never sent', async ({ page, context, account }) => {
+	void account;
+	await page.goto(await seedRow(context.request));
+	await expect(page.getByRole('gridcell', { name: 'Squat' })).toBeVisible();
+
+	await page.route('**/api/sync', (route) => route.fulfill({ status: 400, json: {} }));
+	await editCell(page, 'Squat', 'Bench');
+	await page.goto('/app/settings');
+
+	await page.getByRole('button', { name: 'Sign out' }).click();
+	const leaving = page.getByRole('dialog', { name: 'Sign out?' });
+	await expect(leaving).toContainText('1 change not sent yet stays on this device.');
+	await expect(leaving.getByRole('button', { name: 'Export' })).toBeVisible();
+	await leaving.getByRole('button', { name: 'Sign out' }).click();
+
+	await page.getByRole('button', { name: 'Erase this device' }).click();
+	const erasing = page.getByRole('dialog', { name: 'Erase this device?' });
+	await expect(erasing).toContainText('1 change never sent will be lost.');
+	await page.keyboard.press('Escape');
+	await expect(erasing).toHaveCount(0);
 });

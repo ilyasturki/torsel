@@ -1,6 +1,22 @@
 import { plural } from './locale.ts';
 import { area } from './runtime.ts';
 
+function counted(changes: number, photos: number): string {
+	return [
+		...(changes === 0 ? [] : [changes === 1 ? '1 change' : `${changes} changes`]),
+		...(photos === 0 ? [] : [photos === 1 ? '1 photo' : `${photos} photos`])
+	].join(' and ');
+}
+
+function compté(changes: number, photos: number): string {
+	return [
+		...(changes === 0
+			? []
+			: [plural('fr', changes, { one: '# modification', other: '# modifications' })]),
+		...(photos === 0 ? [] : [plural('fr', photos, { one: '# photo', other: '# photos' })])
+	].join(' et ');
+}
+
 const en = {
 	unreachable: 'Can’t reach this server.',
 	notTorsel: 'This address isn’t a Torsel server.',
@@ -27,8 +43,12 @@ const en = {
 	serverAddress: 'Server address',
 	connect: 'Connect',
 	saveFailed: 'Couldn’t save on this device, <retry>retry</retry>',
-	offline: (count: number) =>
-		count === 1 ? 'Offline, 1 change waiting' : `Offline, ${count} changes waiting`,
+	saved: 'Saved',
+	toSend: (count: number) => `${count} to send`,
+	offline: (count: number) => `Offline, ${count} to send`,
+	onlyHere: 'On this device only',
+	synced: (when: string) => `Synced ${when}`,
+	neverSynced: 'Not synced yet',
 	signedOut: (count: number) =>
 		count === 0
 			? 'Session expired, your data stays here, <signin>sign in again</signin>'
@@ -37,7 +57,14 @@ const en = {
 				: `Session expired, ${count} waiting edits stay here until you <signin>sign in again</signin>`,
 	syncFailed: 'Sync failed, <retry>retry</retry>',
 	syncedRefused: 'Couldn’t change synced data',
-	otherAccount: 'This device holds another account’s data, <erase>erase it</erase>'
+	otherAccount: 'This device holds another account’s data, <erase>erase it</erase>',
+	eraseTitle: 'Erase this device?',
+	eraseOtherTitle: 'Erase the other account’s data?',
+	signOutTitle: 'Sign out?',
+	lost: (changes: number, photos: number) => `${counted(changes, photos)} never sent will be lost.`,
+	kept: (changes: number, photos: number) =>
+		`${counted(changes, photos)} not sent yet ${changes + photos === 1 ? 'stays' : 'stay'} on this device.`,
+	noPhotos: 'The export holds no photos.'
 };
 
 const fr: typeof en = {
@@ -66,11 +93,12 @@ const fr: typeof en = {
 	serverAddress: 'Adresse du serveur',
 	connect: 'Connecter',
 	saveFailed: 'Échec de l’enregistrement sur cet appareil, <retry>réessayer</retry>',
-	offline: (count) =>
-		plural('fr', count, {
-			one: 'Hors ligne, # modification en attente',
-			other: 'Hors ligne, # modifications en attente'
-		}),
+	saved: 'Enregistré',
+	toSend: (count) => `${count} à envoyer`,
+	offline: (count) => `Hors ligne, ${count} à envoyer`,
+	onlyHere: 'Sur cet appareil seulement',
+	synced: (when) => `Synchronisé ${when}`,
+	neverSynced: 'Pas encore synchronisé',
 	signedOut: (count) =>
 		count === 0
 			? 'Session expirée, tes données restent ici, <signin>reconnecte-toi</signin>'
@@ -81,7 +109,19 @@ const fr: typeof en = {
 				}),
 	syncFailed: 'Échec de la synchro, <retry>réessayer</retry>',
 	syncedRefused: 'Données synchronisées non modifiables',
-	otherAccount: 'Cet appareil contient les données d’un autre compte, <erase>les effacer</erase>'
+	otherAccount: 'Cet appareil contient les données d’un autre compte, <erase>les effacer</erase>',
+	eraseTitle: 'Effacer cet appareil ?',
+	eraseOtherTitle: 'Effacer les données de l’autre compte ?',
+	signOutTitle: 'Se déconnecter ?',
+	lost: (changes, photos) =>
+		changes + photos === 1
+			? `${compté(changes, photos)} jamais envoyée sera perdue.`
+			: `${compté(changes, photos)} jamais envoyées seront perdues.`,
+	kept: (changes, photos) =>
+		changes + photos === 1
+			? `${compté(changes, photos)} pas encore envoyée reste sur cet appareil.`
+			: `${compté(changes, photos)} pas encore envoyées restent sur cet appareil.`,
+	noPhotos: 'L’export ne contient pas les photos.'
 };
 
 export default { en, fr };

@@ -78,7 +78,7 @@ async function openAsk(page: Page): Promise<void> {
 async function ask(page: Page, text: string): Promise<void> {
 	await openAsk(page);
 	await composer(page).fill(text);
-	await panel(page).getByRole('button', { name: 'Send' }).click();
+	await panel(page).getByRole('button', { name: 'Send', exact: true }).click();
 }
 
 /** On a phone the panel covers the table: what a spec reads in the grid needs it closed. */
@@ -359,7 +359,7 @@ test('a new conversation gets a short title beside its first reply, never holdin
 	await ask(page, `${key} log 3x10 at 72 on bench press`);
 
 	await expect(thread(page).getByText('Done.')).toBeVisible();
-	await expect(panel(page).getByRole('button', { name: 'Send' })).toBeVisible();
+	await expect(panel(page).getByRole('button', { name: 'Send', exact: true })).toBeVisible();
 	const header = panel(page).getByTestId('thread-title');
 	await expect(header).not.toHaveText('Bench press sets');
 
@@ -668,10 +668,10 @@ test('files attach to a message, reach the model, import whole, and stay with th
 	const attached = panel(page).getByRole('list', { name: 'Attached files' });
 	await expect(attached.getByRole('listitem')).toHaveCount(2);
 	await expect(attached).toContainText('weigh-ins.csv');
-	await expect(panel(page).getByRole('button', { name: 'Send' })).toBeDisabled();
+	await expect(panel(page).getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
 	await composer(page).fill(`${key} import my weigh-ins`);
-	await expect(panel(page).getByRole('button', { name: 'Send' })).toBeEnabled();
-	await panel(page).getByRole('button', { name: 'Send' }).click();
+	await expect(panel(page).getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
+	await panel(page).getByRole('button', { name: 'Send', exact: true }).click();
 
 	await expect(thread(page).getByText('Imported.')).toBeVisible();
 	await expect(cards(page).first()).toContainText('New table "weigh-ins" from weigh-ins.csv');

@@ -527,7 +527,10 @@ test.describe('the assistant', () => {
 		await page.goto('/app');
 		await openAsk(page);
 		await page.getByPlaceholder('Ask about your tables').fill(`${key} my films`);
-		await page.locator('aside[aria-label="Ask"]').getByRole('button', { name: 'Send' }).click();
+		await page
+			.locator('aside[aria-label="Ask"]')
+			.getByRole('button', { name: 'Send', exact: true })
+			.click();
 		// On a phone the panel gives way to the table the assistant opens.
 		if (!onPhone()) await expect(page.getByTestId('thread').getByText('Ready.')).toBeVisible();
 

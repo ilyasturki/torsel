@@ -104,7 +104,7 @@ test.describe('in a build', () => {
 		await sheet.getByLabel('Kg').fill('140');
 		await sheet.getByLabel('Kg').press('Enter');
 		await expect(cell(page, 'Deadlift')).toBeVisible();
-		await expect(page.getByText('Offline, 1 change waiting')).toBeVisible();
+		await expect(page.getByText('Offline, 1 to send')).toBeVisible();
 
 		await context.setOffline(false);
 		await expect

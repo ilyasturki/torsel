@@ -114,7 +114,7 @@ const KINDS: Kind[] = [
 			await page.getByPlaceholder('Ask about your tables').fill(`${key} log a deadlift`);
 		},
 		async change(page) {
-			await page.getByRole('button', { name: 'Send' }).click();
+			await page.getByRole('button', { name: 'Send', exact: true }).click();
 			await expect(page.getByText('2 rows')).toBeVisible();
 		},
 		async reopened(page) {

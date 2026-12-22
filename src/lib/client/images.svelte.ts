@@ -18,6 +18,14 @@ const KEPT_URLS = 300;
 /** Bumped when bytes may have arrived: an image shown as missing asks again. */
 export const imageStore = $state({ version: 0 });
 
+/** Photos kept here that the server doesn't hold yet, and why the last one that failed did. */
+export const outbox = $state({ waiting: 0, problem: null as string | null });
+
+export async function countOutbox(): Promise<void> {
+	const db = await app.store();
+	if (db !== undefined) outbox.waiting = await db.count('outbox');
+}
+
 export class ImageProblem extends Error {}
 
 async function sha256(blob: Blob): Promise<string> {
@@ -116,6 +124,7 @@ export async function addImages(base: string, files: File[], held: number): Prom
 			const db = await local();
 			const { ref, blob } = await prepareImage(file);
 			await keepImage(db, ref, blob, base);
+			await countOutbox();
 			remember(ref.id, blob);
 			refs.push(ref);
 		} catch (error) {
@@ -253,15 +262,29 @@ async function fetchImage(base: string, ref: ImageRef): Promise<string | null> {
 	return remember(ref.id, typed);
 }
 
-// Refusals that sending again won't change: the image stays on this device only.
+// Refusals that sending again won't change: asked again only at the next load, or by hand.
 const FINAL = new Set([400, 413, 415, 422, 507]);
 
-/** Sends every image waiting here; stops at the first that can't go for now, leaving it and the rest queued. */
+const refused = new Map<string, string>();
+
+/** A refused image is sent again too. */
+export function retryRefused(): void {
+	refused.clear();
+}
+
+/** Sends every image waiting here; one the server does not take stays queued. */
 export async function flushOutbox(): Promise<void> {
 	const db = await app.store();
 	if (db === undefined) return;
 	let flushed = false;
+	let problem: string | null = null;
 	for (const { base, ref, blob } of await readOutbox(db)) {
+		const key = `${base}/${ref.id}`;
+		const before = refused.get(key);
+		if (before !== undefined) {
+			problem = before;
+			continue;
+		}
 		try {
 			for (let offset = 0; offset < blob.size; offset += UPLOAD_PART) {
 				const bytes = new Uint8Array(await blob.slice(offset, offset + UPLOAD_PART).arrayBuffer());
@@ -276,13 +299,17 @@ export async function flushOutbox(): Promise<void> {
 			if (error instanceof ApiError && (error.status === OFFLINE || error.status === 401)) {
 				throw error;
 			}
-			// One image the server can't take now waits for the next sync without holding back the rest.
-			if (!(error instanceof ApiError) || !FINAL.has(error.status)) continue;
-			showToast(words.notKept(ref.name ?? 'image', sentence(error.message)));
+			// One image the server can't take waits without holding back the rest.
+			const message = error instanceof Error ? sentence(error.message) : words.unreadable;
+			problem = words.notSent(ref.name ?? 'image', message);
+			if (error instanceof ApiError && FINAL.has(error.status)) refused.set(key, problem);
+			continue;
 		}
 		await sent(db, base, ref.id);
 		flushed = true;
 	}
+	outbox.problem = problem;
+	await countOutbox();
 	if (flushed) {
 		imageStore.version += 1;
 	}
