@@ -45,7 +45,7 @@
 	let body: HTMLElement | undefined = $state();
 	let confirming = $state(false);
 	let before: HTMLElement | null = null;
-	let shownAt = 0;
+	let repeatedClick = false;
 
 	function ask(): void {
 		before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -60,7 +60,6 @@
 	$effect(() => {
 		if (open) {
 			confirming = false;
-			shownAt = performance.now();
 			dismissEarlierToast();
 		}
 	});
@@ -126,7 +125,10 @@
 	<Dialog.Portal>
 		<Dialog.Overlay
 			class="fixed inset-0 z-40 bg-scrim"
-			onmousedown={(event) => event.preventDefault()}
+			onmousedown={(event) => {
+				event.preventDefault();
+				repeatedClick = event.detail > 1;
+			}}
 		/>
 		<Dialog.Content
 			{@attach backLayer(() => (confirming ? keepEditing() : close()))}
@@ -139,7 +141,7 @@
 			onInteractOutside={(event) => {
 				// The second click of the double-click that opened it lands outside.
 				if (
-					performance.now() - shownAt < 500 ||
+					repeatedClick ||
 					(event.target instanceof Element && event.target.closest('[role="status"]'))
 				) {
 					event.preventDefault();
