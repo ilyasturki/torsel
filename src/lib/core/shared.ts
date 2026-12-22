@@ -1,7 +1,6 @@
 import type { Actor, Lookup } from './access.ts';
 import type { Clock } from './clock.ts';
 import { parseClock } from './clock.ts';
-import { imagesOf } from './images.ts';
 import { compositeOf, keyOf } from './parts.ts';
 import type { FieldDef, Kind, Rec, Value } from './model.ts';
 import { CREATED, DELETED, isDeleted } from './model.ts';
@@ -82,16 +81,6 @@ export function guestLocked(
 	);
 }
 
-/** Whether a guest may write this value: a shape no field type holds would break the owner's screens. */
-export function fitsCell(type: Value | undefined, value: Value): boolean {
-	if (Array.isArray(value)) {
-		return type === 'image'
-			? imagesOf(value).length === value.length
-			: value.every((item) => typeof item === 'string');
-	}
-	return typeof value !== 'object' || value === null;
-}
-
 /** The e-mail of the guest who deleted the row, null when its owner did. */
 export function deletedBy(rec: Rec): string | null {
 	const by = rec.data[DELETED_BY];
@@ -101,7 +90,10 @@ export function deletedBy(rec: Rec): string | null {
 }
 
 /** A stored formula that folds the rows of other tables: it names them, or a field that isn't its own table's. */
-export function readsElsewhere(expr: Value | undefined, own: ReadonlySet<string>): boolean {
+export function readsElsewhere(
+	expr: Value | undefined,
+	own: { has(id: string): boolean }
+): boolean {
 	if (typeof expr !== 'string') return false;
 	return [...expr.matchAll(/\{\{([a-z]_[0-9a-z]+)\}\}/gu)].some(([, id]) => !own.has(id));
 }

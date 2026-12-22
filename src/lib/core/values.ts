@@ -79,6 +79,15 @@ export function parseDate(raw: string): string | null {
 	return null;
 }
 
+/** A date as the app writes it, with a time or without. */
+export function isDay(value: unknown): value is string {
+	return (
+		typeof value === 'string' &&
+		/^.{10}(?:T(?:[01]\d|2[0-3]):[0-5]\d)?$/u.test(value) &&
+		parseDate(value) === value
+	);
+}
+
 const TRUE_WORDS = new Set(['true', 'vrai', 'oui', 'yes', 'x', '1', 'y', 'o']);
 const FALSE_WORDS = new Set(['false', 'faux', 'non', 'no', '0', 'n', '']);
 

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import names from '#lib/i18n/names.ts';
@@ -23,7 +23,7 @@ import { resetRateLimits } from '../auth/rate-limit.ts';
 import type { Database } from '../db/client.ts';
 import { createDatabase } from '../db/client.ts';
 import { runMigrations } from '../db/migrate.ts';
-import { blobs } from '../db/schema.ts';
+import { blobs, records, shares } from '../db/schema.ts';
 import { guestBase } from './grants.ts';
 import type { Answer } from './shares.fixture.test.ts';
 import { PNG, Person, all, call, person, runOn, storedRec } from './shares.fixture.test.ts';
@@ -418,6 +418,320 @@ describe('a table its owner has deleted', () => {
 			email: guest.email
 		});
 		expect(answer.status).toBeLessThan(300);
+	});
+});
+
+describe('a push naming the owner’s images', () => {
+	const refs = Array.from({ length: 20 }, (_, at) => ({
+		id: createHash('sha256').update(String(at)).digest('hex'),
+		type: 'image/png',
+		w: 1,
+		h: 1,
+		size: 1
+	}));
+
+	it('costs the same few reads for a thousand rows as for one', async () => {
+		for (const { id } of refs) {
+			db.insert(blobs)
+				.values({
+					userId: owner.id,
+					baseId: base,
+					id,
+					type: 'image/png',
+					size: 1,
+					w: 1,
+					h: 1,
+					data: PNG,
+					createdAt: new Date()
+				})
+				.run();
+		}
+		const rows = insertRows(
+			owner.ws,
+			table,
+			Array.from({ length: 1600 }, (_, at) => ({ [exercise]: `Set ${at}` }))
+		);
+		owner.act(rows.changes);
+		owner.act(updateRecord(owner.ws, rows.ids[0], { [photo]: refs }));
+		const pending = [...owner.pending.values()];
+		owner.pending.clear();
+		for (let from = 0; from < pending.length; from += 1000) {
+			await owner.send({ push: pending.slice(from, from + 1000) });
+		}
+		await invite('editor');
+		await guest.sync();
+
+		const push = rows.ids
+			.slice(1, 1001)
+			.map((id) => forged(guest.hlc, id, { [photo]: refs as unknown as Value }));
+		const started = performance.now();
+		const answer = await guest.send({ push });
+		const took = performance.now() - started;
+
+		expect(answer.refused).toEqual([]);
+		expect(took).toBeLessThan(5_000);
+		console.warn(`1,000 rows of 20 images: ${Math.round(took)} ms`);
+		expect(storedRec(owner, rows.ids[1000])?.data[photo]).toHaveLength(20);
+	});
+});
+
+describe('a row an editor fills', () => {
+	const push = (data: Record<string, Value>, id = row) =>
+		guest.send({ push: [forged(guest.hlc, id, data)] });
+
+	it('holds no cell past what a cell takes', async () => {
+		await invite('editor');
+		await guest.sync();
+
+		const answer = await push({ [exercise]: 'x'.repeat(50_001) });
+
+		expect(answer.refused).toEqual([{ id: row, keys: [exercise] }]);
+		expect(storedRec(owner, row)?.data[exercise]).toBe('Squat');
+		expect((await push({ [exercise]: 'x'.repeat(50_000) })).refused).toEqual([]);
+	});
+
+	it('never grows past what the owner’s next edit or deletion can send', async () => {
+		const columns = Array.from({ length: 12 }, (_, at) => `f_note${at}`);
+		owner.act(
+			columns.map((id) => ({
+				id,
+				kind: 'field' as const,
+				base,
+				parent: table,
+				set: { name: id, type: 'longtext', _at: 1 }
+			}))
+		);
+		await owner.sync();
+		await invite('editor');
+		await guest.sync();
+
+		const refused: string[] = [];
+		for (const id of columns) {
+			const answer = await push({ [id]: 'é'.repeat(50_000) });
+			refused.push(...answer.refused.flatMap(({ keys }) => keys));
+		}
+		expect(refused).toEqual(columns.slice(2));
+		expect(
+			(await push(Object.fromEntries(columns.map((id) => [id, 'é'.repeat(9_000)])))).refused
+		).toEqual([]);
+
+		await owner.sync();
+		owner.act(updateRecord(owner.ws, row, { [exercise]: 'y'.repeat(50_000) }));
+		const [mine] = owner.pending.values();
+		expect(Buffer.byteLength(JSON.stringify(mine))).toBeLessThan(400_000);
+		await owner.sync();
+		expect(storedRec(owner, row)?.data[exercise]).toHaveLength(50_000);
+
+		expect((await push({ [weight]: 1 })).refused).toEqual([]);
+		expect((await push({ _del: true })).refused).toEqual([]);
+		expect(deletedBy(storedRec(owner, row) as Rec)).toBe(guest.email);
+	});
+
+	it('is still edited down and deleted by its owner once past every limit', async () => {
+		const long = 'x'.repeat(2_100_000);
+		const rec = storedRec(owner, row) as Rec;
+		const huge = { ...rec, data: { ...rec.data, [exercise]: long } };
+		db.update(records)
+			.set({ record: huge })
+			.where(and(eq(records.userId, owner.id), eq(records.id, row)))
+			.run();
+		owner.ws.replace(huge);
+		const send = async (data: Record<string, Value>) => {
+			owner.act(updateRecord(owner.ws, row, data));
+			return owner.sync();
+		};
+
+		expect((await send({ [exercise]: `${long}x` })).refused).toEqual([
+			{ id: row, keys: [exercise] }
+		]);
+		expect((await send({ [weight]: 200 })).refused).toEqual([]);
+		expect((await send({ [exercise]: long.slice(1) })).refused).toEqual([]);
+		owner.act(deleteRecords(owner.ws, [row]));
+		expect((await owner.sync()).refused).toEqual([]);
+		expect(storedRec(owner, row)?.data._del).toBe(true);
+	});
+
+	it.each<[string, () => string, Value]>([
+		['a day no calendar has', () => 'f_day', '9999-99-99'],
+		['an hour no clock has', () => 'f_day', '2026-12-01T99:99'],
+		['a number for a date', () => 'f_day', 5e15],
+		['a list for a number', () => weight, ['1', '2']],
+		['a text for a number', () => weight, '12'],
+		['a list for a text', () => exercise, ['a']],
+		['a number for a text', () => exercise, 1],
+		['an object', () => exercise, { a: 1 }],
+		['a list of anything for images', () => photo, ['a']]
+	])('takes no %s', async (_, field, value) => {
+		owner.act([
+			{
+				id: 'f_day',
+				kind: 'field',
+				base,
+				parent: table,
+				set: { name: 'Day', type: 'date', _at: 1 }
+			}
+		]);
+		await owner.sync();
+		await invite('editor');
+		await guest.sync();
+		const before = storedRec(owner, row);
+
+		expect((await push({ [field()]: value })).refused).toEqual([{ id: row, keys: [field()] }]);
+
+		expect(storedRec(owner, row)).toEqual(before);
+	});
+
+	it('takes nothing once its owner deleted it, so nothing comes back with it', async () => {
+		await invite('editor');
+		await guest.sync();
+		owner.act(deleteRecords(owner.ws, [row]));
+		await owner.sync();
+		const before = storedRec(owner, row);
+
+		const answer = await push({ [exercise]: 'planted', [weight]: 1 });
+
+		expect(answer.refused).toEqual([{ id: row, keys: [exercise, weight] }]);
+		expect(storedRec(owner, row)).toEqual(before);
+	});
+});
+
+describe('the settings of a field', () => {
+	it.each(['viewer', 'editor'])('tell a %s neither the place nor the prompt', async (role) => {
+		owner.act([
+			{
+				id: exercise,
+				kind: 'field',
+				base,
+				parent: table,
+				set: {
+					lookup: {
+						provider: 'places',
+						near: '48.8771,2.3412',
+						nearName: 'hush street',
+						map: { city: 'f_city' }
+					},
+					fill: { prompt: 'hush prompt', web: true, auto: true, since: 1 },
+					auto: true,
+					someday: 'hush setting'
+				}
+			}
+		]);
+		await owner.sync();
+		await invite(role);
+		await guest.sync();
+
+		const read = [
+			JSON.stringify([...guest.ws.records.values()]),
+			JSON.stringify((await call(guest.api, 'GET', `/api/v1/bases/${sharedBase}`)).body),
+			(await guest.tool('describe_base', { base: sharedBase })).text
+		].join();
+		expect(read).toContain('Exercise');
+		expect(read).not.toMatch(/hush|48\.8771/u);
+		expect(guest.ws.field(exercise)).toMatchObject({ fill: null, auto: false });
+		expect(guest.ws.field(exercise)?.lookup).toEqual(
+			role === 'editor' ? { provider: 'places', near: null, map: { city: 'f_city' } } : null
+		);
+	});
+});
+
+describe('an owner storing what the app never writes', () => {
+	it('reaches no guest’s screen with it', async () => {
+		await invite('viewer');
+		const [view] = owner.ws.views(table);
+		const clock = (data: Record<string, unknown>) =>
+			Object.fromEntries(Object.keys(data).map((key) => [key, owner.hlc.tick()]));
+		const raw = (rec: Pick<Rec, 'id' | 'kind'>, data: Record<string, unknown>): Rec =>
+			({ ...rec, base, parent: table, data, clocks: clock(data) }) as Rec;
+		await owner.send({
+			push: [
+				raw({ id: row, kind: 'row' }, { [exercise]: { a: 1 }, [weight]: 'x', [photo]: 5 }),
+				raw({ id: weight, kind: 'field' }, { currency: 'nope', choices: [null, 5, { name: 1 }] }),
+				raw(
+					{ id: view.id, kind: 'view' },
+					{
+						config: {
+							filters: [5, { field: weight, op: 'is', value: { toString: 1 } }],
+							sort: 'x',
+							hidden: 5,
+							widths: 'x',
+							colors: [null],
+							totals: { [weight]: 'x' },
+							agg: 'max(1) from x; select sum',
+							anything: 'else'
+						}
+					}
+				),
+				raw({ id: 'f_x real); drop table x; --', kind: 'field' }, { name: 'sql', type: 'text' })
+			]
+		});
+
+		await guest.sync();
+
+		expect(guest.ws.get(row)?.data).toMatchObject({
+			[exercise]: null,
+			[weight]: null,
+			[photo]: null
+		});
+		expect(guest.ws.field(weight)).toMatchObject({ currency: null, choices: [] });
+		expect(guest.ws.view(view.id)?.config).toEqual({
+			filters: [],
+			widths: undefined,
+			colors: [],
+			totals: {}
+		});
+		expect(JSON.stringify([...guest.ws.records.values()])).not.toContain('drop table');
+	});
+});
+
+describe('the most tables an account takes', () => {
+	it('syncs, and no owner takes it past that', async () => {
+		const tables = Array.from({ length: 201 }, (_, at) =>
+			createTable(owner.ws, base, `Table ${at}`, [{ name: 'Name', type: 'text' }], () => [])
+		);
+		for (const { changes } of tables) owner.act(changes);
+		await owner.sync();
+		db.insert(shares)
+			.values(
+				tables.slice(0, 200).map(({ id }, at) => ({
+					ownerId: owner.id,
+					tableId: id,
+					email: guest.email,
+					guestId: guest.id,
+					role: 'viewer' as const,
+					createdAt: new Date(at)
+				}))
+			)
+			.run();
+		const last = tables[200].id;
+		expect((await propose('viewer', guest.email, last)).status).toBe(200);
+		expect((await guest.answer(guestBase(owner.id, last) as string)).status).toBe(409);
+
+		await guest.sync();
+
+		expect(guest.cursors.size).toBe(200);
+		expect((await guest.send()).shared).toHaveLength(200);
+	});
+});
+
+describe('an account that shares nothing', () => {
+	it('sends and receives what it did before there were shares', async () => {
+		const seen: string[] = [];
+		const plain = await person('alone@example.com');
+		const home = createBase(plain.ws, 'Mine');
+		plain.act(home.changes);
+		const answer = await plain.send({ push: [...plain.pending.values()] });
+		seen.push(...Object.keys(answer));
+		seen.push(...Object.keys(await plain.send()));
+
+		expect([...new Set(seen)].toSorted()).toEqual([
+			'mark',
+			'now',
+			'records',
+			'refused',
+			'rejected',
+			'watermark',
+			'whole'
+		]);
 	});
 });
 

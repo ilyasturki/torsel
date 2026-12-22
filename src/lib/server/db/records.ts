@@ -17,7 +17,10 @@ import type {
 	SharedTable,
 	SyncResponse
 } from '../../core/protocol.ts';
-import { DELETED_BY, deletedBy, fitsCell, isSharedBase } from '../../core/shared.ts';
+import { MAX_GUEST_RECORD, MAX_RECORD, outgrown } from '../../core/protocol.ts';
+import { DELETED_BY, deletedBy, isSharedBase } from '../../core/shared.ts';
+import { fitsCell, outgrows } from '../../core/shown.ts';
+import { MAX_CELL } from '../../core/values.ts';
 import { Workspace } from '../../core/workspace.ts';
 import type { Grant, Shown } from '../shares/grants.ts';
 import {
@@ -31,7 +34,7 @@ import {
 	tombstone,
 	within
 } from '../shares/grants.ts';
-import { guestCell } from '../shares/images.ts';
+import { GuestImages } from '../shares/images.ts';
 import { invitationsOf } from '../shares/invitations.ts';
 import { track } from '../track.ts';
 import type { Database } from './client.ts';
@@ -163,7 +166,7 @@ function mergeOwn(writer: Writer, pushed: Rec): Merged {
 	// A record it may not create is refused whole, one that carries no key included.
 	const barred =
 		existing === undefined && !returned && !canWrite(writer.get, actor, incoming, [CREATED]);
-	const refused = barred
+	let refused = barred
 		? keys.length === 0
 			? [CREATED]
 			: keys
@@ -173,8 +176,13 @@ function mergeOwn(writer: Writer, pushed: Rec): Merged {
 				incoming,
 				keys.filter((key) => !ours(key))
 			);
-	const rec =
+	const settled = (): Rec =>
 		refused.length === 0 ? merge(existing, incoming) : guarded(writer, existing, incoming, refused);
+	let rec = settled();
+	if (outgrown(existing, rec, MAX_RECORD)) {
+		refused = keys.filter((key) => existing === undefined || key !== DELETED);
+		rec = settled();
+	}
 
 	if (existing !== undefined && sameRec(existing, rec)) {
 		return { rec, refused, created: false };
@@ -184,7 +192,7 @@ function mergeOwn(writer: Writer, pushed: Rec): Merged {
 	return { rec, refused, created: existing === undefined && !isDeleted(rec) };
 }
 
-type Guest = { grant: Grant; writer: Writer; get: Lookup; shown(): Shown };
+type Guest = { grant: Grant; writer: Writer; get: Lookup; images: GuestImages; shown(): Shown };
 
 function guestOf(tx: Executor, actor: Actor, base: string): Guest | null {
 	const grant = grantOf(tx, actor.user, base);
@@ -197,7 +205,7 @@ function guestOf(tx: Executor, actor: Actor, base: string): Guest | null {
 		const rec = writer.get(id);
 		return rec === undefined ? undefined : (reader().of(rec) ?? undefined);
 	};
-	return { grant, writer, get, shown: reader };
+	return { grant, writer, get, images: new GuestImages(tx, grant, reader), shown: reader };
 }
 
 const ROW_ID = /^r_[0-9a-z]{1,32}$/u;
@@ -224,17 +232,18 @@ function mergeShared(guest: Guest, pushed: Rec): Omit<Merged, 'rec'> & { rec: Re
 		// Deleted again, the row would forget who deleted it first.
 		(key) => !(gone && key === DELETED && pushed.data[key] === true)
 	);
-	// A guest undoes a guest's deletion, never the owner's.
-	const owners = gone && deletedBy(existing) === null;
+	// A guest undoes a guest's deletion, never the owner's, and leaves no cell for the row to come back with.
+	if (gone && deletedBy(existing) === null) return { rec: held, refused: moved, created: false };
 	const refused = moved.filter(
 		(key) =>
-			(owners && key === DELETED) ||
 			locked.has(key) ||
 			pushed.clocks[key] === undefined ||
 			pushed.data[key] === undefined ||
 			(key === CREATED
 				? typeof pushed.data[key] !== 'number'
-				: !fitsCell(get(key)?.data.type, pushed.data[key]))
+				: key !== DELETED &&
+					(!fitsCell(get(key)?.data.type, pushed.data[key]) ||
+						outgrows(pushed.data[key], existing?.data[key], MAX_CELL)))
 	);
 	const kept = moved.filter((key) => !refused.includes(key));
 	// A new row states when it was made: without that, nothing it carries makes one.
@@ -243,31 +252,41 @@ function mergeShared(guest: Guest, pushed: Rec): Omit<Merged, 'rec'> & { rec: Re
 	}
 
 	const latest = Date.now() + MAX_AHEAD_MS;
-	const incoming = bounded(writer, existing, {
-		id: pushed.id,
-		kind: 'row',
-		base: grant.home,
-		parent: grant.table,
-		data: Object.fromEntries(
-			kept.map((key) => {
-				const value = pushed.data[key];
-				if (key === CREATED) return [key, Math.min(Math.max(Number(value), 0), latest)];
-				return get(key)?.data.type === 'image'
-					? [key, guestCell(writer.tx, grant, value, existing?.data[key])]
-					: [key, value];
-			})
-		),
-		clocks: Object.fromEntries(kept.map((key) => [key, pushed.clocks[key]]))
-	});
-	if (DELETED in incoming.data) {
-		const deleted = incoming.data[DELETED] === true;
-		incoming.data[DELETED] = deleted ? true : null;
-		if (deleted) {
-			incoming.data[DELETED_BY] = grant.guest;
-			incoming.clocks[DELETED_BY] = incoming.clocks[DELETED];
+	const mergedWith = (keys: string[]): Rec => {
+		const incoming = bounded(writer, existing, {
+			id: pushed.id,
+			kind: 'row',
+			base: grant.home,
+			parent: grant.table,
+			data: Object.fromEntries(
+				keys.map((key) => {
+					const value = pushed.data[key];
+					if (key === CREATED) return [key, Math.min(Math.max(Number(value), 0), latest)];
+					return get(key)?.data.type === 'image'
+						? [key, guest.images.cell(value, existing?.data[key])]
+						: [key, value];
+				})
+			),
+			clocks: Object.fromEntries(keys.map((key) => [key, pushed.clocks[key]]))
+		});
+		if (DELETED in incoming.data) {
+			const deleted = incoming.data[DELETED] === true;
+			incoming.data[DELETED] = deleted ? true : null;
+			if (deleted) {
+				incoming.data[DELETED_BY] = grant.guest;
+				incoming.clocks[DELETED_BY] = incoming.clocks[DELETED];
+			}
 		}
+		return merge(existing, incoming);
+	};
+	let rec = mergedWith(kept);
+	if (outgrown(existing, rec, MAX_GUEST_RECORD)) {
+		if (existing === undefined || !kept.includes(DELETED)) {
+			return { rec: held, refused: sent, created: false };
+		}
+		refused.push(...kept.filter((key) => key !== DELETED));
+		rec = mergedWith([DELETED]);
 	}
-	const rec = merge(existing, incoming);
 	if (existing === undefined || !sameRec(existing, rec)) store(writer, rec);
 	return {
 		rec: guest.shown().of(rec) ?? undefined,

@@ -4,7 +4,7 @@ import { blank } from './entry.ts';
 import { counterField, doneBy } from './form.ts';
 import type { ChartConfig, FieldDef, FilterConfig, Rec, TableDef, Value } from './model.ts';
 import { isDated } from './model.ts';
-import { pad } from './values.ts';
+import { isDay, pad } from './values.ts';
 import type { Workspace } from './workspace.ts';
 import { createdAt } from './workspace.ts';
 
@@ -52,7 +52,7 @@ export function shiftDay(day: string, by: number): string {
 }
 
 const dayOf = (value: Value | undefined): string =>
-	typeof value === 'string' ? value.slice(0, 10) : '';
+	typeof value === 'string' && isDay(value.slice(0, 10)) ? value.slice(0, 10) : '';
 
 const typeOf = (field: FieldDef): string | null =>
 	field.type === 'formula' ? (field.result ?? null) : field.type;

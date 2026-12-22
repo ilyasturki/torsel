@@ -50,12 +50,27 @@ export const MAX_PUSH = 1000;
 const MAX_PUSH_BYTES = 400_000;
 const utf8 = new TextEncoder();
 
+const bytesOf = (value: unknown): number => utf8.encode(JSON.stringify(value)).length;
+
+/** The most a record grows to, whoever writes it: under the 4M body the server takes as we start it. */
+export const MAX_RECORD = 2_000_000;
+
+/** The most a guest makes a row grow to: the owner's next edit sends the row whole, and must still fit a push. */
+export const MAX_GUEST_RECORD = 250_000;
+
+/** Whether a write takes a record past `max`; one already past it may still shrink or stay as it is. */
+export function outgrown(before: Rec | undefined, after: Rec, max: number): boolean {
+	return (
+		bytesOf(after) > max && (before === undefined || bytesOf(after.data) > bytesOf(before.data))
+	);
+}
+
 /** The dirty records one sync request carries: never empty when some are dirty, even one over the limit. */
 export function pushBatch(dirty: Rec[]): Rec[] {
 	const batch: Rec[] = [];
 	let bytes = 0;
 	for (const rec of dirty.slice(0, MAX_PUSH)) {
-		bytes += utf8.encode(JSON.stringify(rec)).length + 1;
+		bytes += bytesOf(rec) + 1;
 		if (batch.length > 0 && bytes > MAX_PUSH_BYTES) {
 			break;
 		}

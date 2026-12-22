@@ -15,7 +15,7 @@ import type {
 	ViewType
 } from './model.ts';
 import { CREATED, DELETED, FORMAT_OF, hasChoices, isDated, isNumeric } from './model.ts';
-import { coerce, typeOfValues } from './values.ts';
+import { coerce, isDay, typeOfValues } from './values.ts';
 import type { Workspace } from './workspace.ts';
 
 export type FieldSpec = {
@@ -162,7 +162,9 @@ function sessionKeys(fields: FieldDef[], keys: FieldDef[], rows: Rec[]): string[
 		const value = row.data[date.id];
 		if (typeof value !== 'string' || value === '') continue;
 		const day = value.slice(0, 10);
-		days.set(day, [...(days.get(day) ?? []), row]);
+		const held = days.get(day);
+		if (held === undefined) days.set(day, [row]);
+		else held.push(row);
 	}
 	const busy = [...days.values()].filter((list) => list.length > 1);
 	if (busy.length < 2 || busy.length * 2 < days.size) return null;
@@ -273,8 +275,8 @@ function chartGuess(fields: FieldDef[], rows: Rec[], x: string | null): ChartCon
 	if (axis === undefined || !isDated(axis.type)) return {};
 	const days = rows
 		.map((row) => row.data[axis.id])
-		.filter((value) => typeof value === 'string' && value !== '')
 		.map((value) => String(value).slice(0, 10))
+		.filter(isDay)
 		.sort();
 	if (days.length === 0) return {};
 

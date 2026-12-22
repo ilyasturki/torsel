@@ -6,9 +6,11 @@ import { and, asc, eq, or, sql } from 'drizzle-orm';
 import { PATH, SOURCE, hasPath, hasSource } from '../../core/access.ts';
 import type { Kind, Rec, Value } from '../../core/model.ts';
 import { CREATED, DELETED, isDeleted } from '../../core/model.ts';
+import { isSqlName } from '../../core/ids.ts';
 import type { Role } from '../../core/shared.ts';
 import { readsElsewhere, sharedBase, sharedBaseId, sharedTableId } from '../../core/shared.ts';
 import { compositeOf } from '../../core/parts.ts';
+import { fitsCell, shownConfig, shownField } from '../../core/shown.ts';
 import { markValue } from '../../core/source.ts';
 import { records, shares, users } from '../db/schema.ts';
 import type { Executor } from '../db/seq.ts';
@@ -176,6 +178,11 @@ export function tombstone(rec: Rec): Rec {
 	};
 }
 
+const scalars = (data: Record<string, Value>): Record<string, Value> =>
+	Object.fromEntries(
+		Object.entries(data).map(([key, value]) => [key, typeof value === 'object' ? null : value])
+	);
+
 /** What a guest may read of the owner's records: the table, its fields but those reading other tables, its views, and its rows' cells in those fields. */
 export class Shown {
 	private readonly fields: Map<string, Rec>;
@@ -190,6 +197,7 @@ export class Shown {
 				.filter(
 					(field) =>
 						!isDeleted(field) &&
+						isSqlName(field.id) &&
 						field.data.type !== 'link' &&
 						!(field.data.type === 'formula' && readsElsewhere(field.data.expr, own))
 				)
@@ -197,10 +205,11 @@ export class Shown {
 		);
 	}
 
-	/** Names the set of fields: rows sent before it changed lack the cells of one that came back. */
+	/** Names what the guest gets of a row: rows sent before it changed lack the cells of a field that came back. */
 	print(): string {
+		const fields = [...this.fields].map(([id, { data }]) => `${id}:${String(data.type)}`);
 		return createHash('sha256')
-			.update([...this.fields.keys()].toSorted().join())
+			.update([this.grant.role, ...fields.toSorted()].join())
 			.digest('hex')
 			.slice(0, 16);
 	}
@@ -210,20 +219,19 @@ export class Shown {
 			typeof item === 'object' && item !== null && 'field' in item ? item.field : undefined;
 		return (
 			(typeof field === 'string' && !this.fields.has(field)) ||
-			readsElsewhere(JSON.stringify(item), new Set(this.fields.keys()))
+			readsElsewhere(JSON.stringify(item), this.fields)
 		);
 	}
 
 	/** Without the filters, sorts and rules that read what the guest doesn't get. */
 	private view(rec: Rec): Rec {
 		const key = compositeOf('view') as string;
-		const config = rec.data[key];
-		if (typeof config !== 'object' || config === null || Array.isArray(config)) return rec;
-		const kept = Object.entries(config).map(([name, value]) => [
-			name,
-			Array.isArray(value) ? value.filter((item) => !this.foreign(item as Value)) : value
+		const { name = null, type = null, order = null } = rec.data;
+		const kept = Object.entries(shownConfig(rec.data[key])).map(([setting, value]) => [
+			setting,
+			Array.isArray(value) ? value.filter((item) => !this.foreign(item)) : value
 		]);
-		return { ...rec, data: { ...rec.data, [key]: Object.fromEntries(kept) } };
+		return only(rec, { ...scalars({ name, type, order }), [key]: Object.fromEntries(kept) });
 	}
 
 	/** Null for a record that isn't the table's. */
@@ -232,7 +240,7 @@ export class Shown {
 		if (rec.kind === 'table') {
 			if (rec.id !== table) return null;
 			const { name = null, order = null } = rec.data;
-			const data: Record<string, Value> = { name, order };
+			const data = scalars({ name, order });
 			// That a source fills it, and nothing of the source.
 			if (hasSource(rec)) data[SOURCE] = markValue({ name: '', problem: null, at: null });
 			return { ...only(rec, data), base, parent: base };
@@ -243,9 +251,7 @@ export class Shown {
 			return tombstone(mine);
 		}
 		if (rec.kind === 'field') {
-			// What the field was before may still name another table.
-			const { target: _, expr, ...data } = rec.data;
-			if (data.type === 'formula' && expr !== undefined) data.expr = expr;
+			const data = shownField(rec.data, this.grant.role);
 			if (hasPath(rec)) data[PATH] = '*';
 			return only(mine, data);
 		}
@@ -253,9 +259,13 @@ export class Shown {
 		return only(
 			mine,
 			Object.fromEntries(
-				Object.entries(rec.data).filter(
-					([key]) => key === CREATED || key === DELETED || this.fields.has(key)
-				)
+				Object.entries(rec.data).flatMap(([key, value]) => {
+					if (key === CREATED) return [[key, typeof value === 'number' ? value : null]];
+					if (key === DELETED) return [[key, value]];
+					const field = this.fields.get(key);
+					if (field === undefined) return [];
+					return [[key, fitsCell(field.data.type, value) ? value : null]];
+				})
 			)
 		);
 	}
