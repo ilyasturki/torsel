@@ -292,6 +292,10 @@ test('a late answer too tall for the room below turns the list above', async ({
 	await name.pressSequentially('Chez');
 	await expect(page.getByRole('option', { name: 'Chez Ancien' })).toBeVisible();
 	const top = async (part: Locator): Promise<number> => (await part.boundingBox())?.y ?? 0;
+	// A popover not placed yet, or a font not in yet, measures wrong: the room cut from it then
+	// lands short, and the list rightly opens above the box before the late answer.
+	await page.evaluate(() => document.fonts.ready.then(() => undefined));
+	await expect.poll(async () => (await top(list(page))) - (await top(name))).toBeGreaterThan(0);
 	const panel = await list(page).locator('..').boundingBox();
 	// Just room for the past names under the box.
 	await page.setViewportSize({
