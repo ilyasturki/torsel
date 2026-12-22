@@ -879,7 +879,9 @@ const VIEW_CONFIG = z
 			.boolean()
 			.optional()
 			.describe('grid: rows three times as tall, for larger images and text on three lines'),
-		fields: z.array(z.string()).optional().describe('entry: the fields to fill, in order'),
+		fields: z.array(z.string()).optional().describe(
+			'entry: the fields to fill, in order; a new view keeps every field filled by hand, update_view narrows them'
+		),
 		match: z
 			.array(z.string())
 			.optional()
@@ -923,6 +925,14 @@ const VIEW_CONFIG = z
 			)
 	})
 	.describe('the view settings, fields given by name; null clears a setting');
+
+/** A form that leaves out a field a person fills leaves it empty for good: a new one holds them all. */
+function handFilled(ws: Workspace, tableId: string): string[] {
+	return ws
+		.fields(tableId)
+		.filter((field) => field.type !== 'formula' && !field.fill?.auto)
+		.map((field) => field.id);
+}
 
 function viewConfig(
 	ws: Workspace,
@@ -1976,6 +1986,9 @@ const ALL: Tool[] = [
 			const table = findTable(ctx.ws, base.id, input.table);
 			const name = givenName(input.name, 'view');
 			const config = viewConfig(ctx.ws, table.id, input.config ?? {});
+			if (input.type === 'entry' && config.fields !== undefined) {
+				config.fields = [...new Set([...config.fields, ...handFilled(ctx.ws, table.id)])];
+			}
 			await validateConditions(ctx.ws, table.id, config);
 			const made = createView(ctx.ws, table.id, { name, type: input.type, config });
 			ctx.commit({

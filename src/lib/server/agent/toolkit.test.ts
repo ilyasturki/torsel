@@ -662,6 +662,46 @@ describe('assistant tools', () => {
 		expect(ctx.ws.view(grid.id)?.config).toMatchObject({ filters: [], colors: [], totals: {} });
 	});
 
+	it('makes an entry view that keeps every field filled by hand, which a change may narrow', async () => {
+		const { ctx, call } = session();
+		const ws = ctx.ws;
+		const base = (await call('create_base', { name: 'Food' })) as { id: string };
+		await call('create_table', {
+			base: base.id,
+			name: 'Meals',
+			fields: [
+				{ name: 'Name', type: 'text' },
+				{ name: 'kcal', type: 'number' },
+				{ name: 'Photo', type: 'image' }
+			]
+		});
+		await call('add_field', {
+			base: base.id,
+			table: 'Meals',
+			field: { name: 'Double', type: 'formula', expression: '[kcal] * 2' }
+		});
+		const table = ws.tables(base.id)[0];
+		const named = (ids: string[] | undefined) =>
+			ids?.map((id) => ws.fields(table.id).find((field) => field.id === id)?.name);
+
+		const { id } = (await call('create_view', {
+			base: base.id,
+			table: 'Meals',
+			name: 'Log',
+			type: 'entry',
+			config: { fields: ['kcal'] }
+		})) as { id: string };
+		expect(named(ws.view(id)?.config.fields)).toEqual(['kcal', 'Name', 'Photo']);
+
+		await call('update_view', {
+			base: base.id,
+			table: 'Meals',
+			view: id,
+			config: { fields: ['kcal'] }
+		});
+		expect(named(ws.view(id)?.config.fields)).toEqual(['kcal']);
+	});
+
 	it('groups a grid by name, describes it by name, and refuses an image field', async () => {
 		const { call, ctx } = session();
 		const made = (await call('create_table', {

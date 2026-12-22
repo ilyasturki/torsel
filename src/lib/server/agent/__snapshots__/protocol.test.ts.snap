@@ -2527,7 +2527,7 @@ exports[`lists the same tools in every era 1`] = `
               "description": "grid: colour rules in order, the first a row meets colours it, such as [{"when": {"field": "RPE", "op": "gte", "value": 9}, "color": "red"}, {"choices": "Status"}]; a scale shades its own cells",
             },
             "fields": {
-              "description": "entry: the fields to fill, in order",
+              "description": "entry: the fields to fill, in order; a new view keeps every field filled by hand, update_view narrows them",
               "items": {
                 "type": "string",
               },
@@ -3425,7 +3425,7 @@ exports[`lists the same tools in every era 1`] = `
               "description": "grid: colour rules in order, the first a row meets colours it, such as [{"when": {"field": "RPE", "op": "gte", "value": 9}, "color": "red"}, {"choices": "Status"}]; a scale shades its own cells",
             },
             "fields": {
-              "description": "entry: the fields to fill, in order",
+              "description": "entry: the fields to fill, in order; a new view keeps every field filled by hand, update_view narrows them",
               "items": {
                 "type": "string",
               },
