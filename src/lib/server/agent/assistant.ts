@@ -45,7 +45,7 @@ import {
 	silenceTurn,
 	unreportDecisions
 } from './threads.ts';
-import { followUp } from './followup.ts';
+import { followUp, tablesNote } from './followup.ts';
 import type { Meter } from './quota.ts';
 import { generateTitle } from './title.ts';
 import type { Action, ToolContext } from './toolkit.ts';
@@ -415,11 +415,12 @@ function offerNext(
 	client: Anthropic,
 	meter: Meter,
 	screen: string[] | null,
+	tables: string[],
 	asked: string,
 	replied: string,
 	emit: (event: TurnEvent) => void
 ): Promise<void> {
-	return followUp(client, meter, screen, asked, replied)
+	return followUp(client, meter, screen, tables, asked, replied)
 		.then((text) => {
 			if (text !== null) emit({ type: 'followup', text });
 		})
@@ -645,7 +646,9 @@ export async function runTurn(turn: Turn): Promise<void> {
 						? tableNote(ws, ask.context)
 						: null;
 				const replied = content.flatMap((block) => (block.type === 'text' ? [block.text] : []));
-				turn.beside?.push(offerNext(client, turn.meter, screen, asked, replied.join(''), emit));
+				turn.beside?.push(
+					offerNext(client, turn.meter, screen, tablesNote(ws), asked, replied.join(''), emit)
+				);
 				return;
 			}
 

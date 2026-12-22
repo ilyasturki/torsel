@@ -46,6 +46,8 @@ test('a reply offers one next request: Tab takes it on a desktop, a tap sends it
 	};
 	expect(followUps.length).toBeGreaterThanOrEqual(1);
 	expect(followUps[0].messages[0].content).toContain('<reply>Squat, 100 kg.</reply>');
+	// What the tables already have goes along, so none of it is proposed again.
+	expect(followUps[0].messages[0].content).toMatch(/<tables>\n".+": fields .*Kg.*; views /u);
 });
 
 test('no follow-up leaves the box as it was', async ({ page, context, account }) => {
