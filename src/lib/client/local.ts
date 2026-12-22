@@ -33,8 +33,10 @@ export type Outgoing = {
 	ref: ImageRef;
 	// The server will not take it as it is.
 	refused?: boolean;
-	// Given up by hand: it waits again only if a row holds it again.
+	// Given up by hand.
 	dropped?: boolean;
+	// Owed to no row as of the last pass: a hand-over doesn't wait for it.
+	aside?: boolean;
 };
 
 export const outboxKey = (base: string, id: string): string => `${base}/${id}`;
@@ -213,7 +215,7 @@ export async function handOver(db: LocalDb, owner: string): Promise<boolean> {
 	const stored = await tx.objectStore('records').getAll();
 	const decisions = await tx.objectStore('meta').count(decisionKeys());
 	const queued = await tx.objectStore('outbox').getAll();
-	const outgoing = queued.filter((item) => !item.dropped).length;
+	const outgoing = queued.filter((item) => !item.aside).length;
 	if (decisions > 0 || outgoing > 0 || stored.some((entry) => entry.dirty)) {
 		tx.commit();
 		await tx.done;
@@ -289,7 +291,7 @@ export async function readOutbox(db: LocalDb): Promise<(Outgoing & { blob: Blob 
 export async function markOutbox(
 	db: LocalDb,
 	{ base, ref }: Outgoing,
-	mark: Pick<Outgoing, 'refused' | 'dropped'>
+	mark: Pick<Outgoing, 'refused' | 'dropped' | 'aside'>
 ): Promise<void> {
 	const tx = db.transaction('outbox', 'readwrite');
 	const key = outboxKey(base, ref.id);

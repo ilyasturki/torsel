@@ -14,6 +14,7 @@ import {
 	forgetDecisions,
 	handOver,
 	keepImage,
+	markOutbox,
 	openLocal,
 	orderErase,
 	readDecisions,
@@ -156,6 +157,14 @@ describe('handOver', () => {
 
 		expect(await handOver(db, 'two')).toBe(false);
 		await sent(db, 'b_home', poster.id);
+		expect(await handOver(db, 'two')).toBe(true);
+	});
+
+	it('does not wait for a discarded image no row holds', async () => {
+		await save(db, [entry('a', false)], { owner: 'one' });
+		await keepImage(db, poster, new Blob(['x']), 'b_home');
+		await markOutbox(db, { base: 'b_home', ref: poster }, { aside: true });
+
 		expect(await handOver(db, 'two')).toBe(true);
 	});
 

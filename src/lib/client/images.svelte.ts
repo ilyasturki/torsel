@@ -339,7 +339,9 @@ export async function flushOutbox(): Promise<void> {
 	let problem: string | null = null;
 	let failed: Outgoing | null = null;
 	for (const item of await readOutbox(db)) {
-		if (setAside(item)) continue;
+		const aside = setAside(item);
+		if (aside !== (item.aside ?? false)) await markOutbox(db, item, { aside });
+		if (aside) continue;
 		const { base, ref, blob } = item;
 		const key = `${base}/${ref.id}`;
 		const before = refused.get(key);
@@ -368,7 +370,10 @@ export async function flushOutbox(): Promise<void> {
 			if (error instanceof ApiError && FINAL.has(error.status)) {
 				refused.set(key, told);
 				await markOutbox(db, item, { refused: true });
-				if (setAside({ ...item, refused: true })) continue;
+				if (setAside({ ...item, refused: true })) {
+					await markOutbox(db, item, { aside: true });
+					continue;
+				}
 			}
 			problem = told;
 			failed = { base, ref };
