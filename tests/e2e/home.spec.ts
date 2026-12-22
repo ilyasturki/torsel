@@ -165,11 +165,11 @@ test('a line’s + opens the entry view, or a new row where the table has none',
 	await seedHome(context.request);
 	await page.goto('/app');
 
-	await page.getByRole('button', { name: 'Add to Weigh-ins' }).click();
+	await page.getByRole('button', { name: 'Log to Weigh-ins' }).click();
 	await expect(page).toHaveURL(/\/weigh-ins\/entry$/u);
 
 	await page.goto('/app');
-	await page.getByRole('button', { name: 'Add to Films' }).click();
+	await page.getByRole('button', { name: 'Log to Films' }).click();
 	const dialog = page.getByRole('dialog');
 	await dialog.getByRole('textbox', { name: 'Title' }).fill('Arrival');
 	await dialog.getByRole('button', { name: 'Add', exact: true }).click();
