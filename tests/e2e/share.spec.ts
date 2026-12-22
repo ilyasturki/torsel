@@ -1248,3 +1248,61 @@ test('a withdrawn invitation accepted from the home says so, and its line goes',
 	await expect(guest.page.locator('body')).not.toContainText('another address');
 	await guest.context.close();
 });
+
+test('an editor’s row is dated though the shared form leaves the date out', async ({
+	page,
+	context,
+	browser,
+	account,
+	pageErrors
+}) => {
+	void account;
+	const seeded = await seed(context.request, (ws, commit) => {
+		const base = createBase(ws, 'Gym');
+		commit(base.changes);
+		const table = createTable(
+			ws,
+			base.id,
+			'Sets',
+			[
+				{ name: 'Date', type: 'date' },
+				{ name: 'Exercise', type: 'text' },
+				{ name: 'Kg', type: 'number' }
+			],
+			() => defaultViews(names.en)
+		);
+		commit(table.changes);
+		const [date, exercise, kg] = table.fieldIds;
+		const entry = createView(ws, table.id, {
+			name: 'Log',
+			type: 'entry',
+			config: { fields: [exercise, kg] }
+		});
+		commit(entry.changes);
+		return { path: tablePath(table.id, entry.id), date, exercise };
+	});
+	const guest = await join(browser, pageErrors);
+	const first = synced(page);
+	await page.goto(seeded.path);
+	await first;
+	await invite(page, guest.account.email, 'Can edit rows');
+	await accept(guest.page);
+
+	await guest.page.goto(seeded.path);
+	await guest.page.getByRole('combobox', { name: 'Exercise' }).fill('Deadlift');
+	await guest.page.getByRole('textbox', { name: 'Kg' }).fill('100');
+	await guest.page.getByRole('button', { name: /^(Add|Log set)$/u }).click();
+	await expect(guest.page.getByRole('textbox', { name: 'Kg' })).toHaveValue('');
+
+	const stored = async (): Promise<unknown> => {
+		const response = await context.request.post('/api/sync', {
+			data: { watermark: 0, push: [] }
+		});
+		const { records } = (await response.json()) as {
+			records: { data: Record<string, unknown> }[];
+		};
+		return records.find((rec) => rec.data[seeded.exercise] === 'Deadlift')?.data[seeded.date];
+	};
+	await expect.poll(stored).toBe(new Date().toISOString().slice(0, 10));
+	await guest.context.close();
+});
