@@ -362,16 +362,20 @@
 					<div class="flex min-w-0 max-lg:hidden">
 						<ViewTabs {table} {views} current={view} onsettings={openViewSettings} />
 					</div>
-					<div class="flex min-w-0 lg:hidden">
+					<div class="@container flex min-w-13 flex-1 basis-0 lg:hidden">
 						<Menu label={viewWords.views}>
 							{#snippet trigger(props)}
 								<button
 									{...props}
 									type="button"
 									data-view-menu
+									aria-label={view === undefined ? undefined : viewName(view)}
 									class="flex h-control min-w-0 items-center gap-1 rounded-box px-2 font-medium text-ink-2 transition-colors motion hover:text-ink {focus}"
 								>
-									<span class="truncate">{view === undefined ? '' : viewName(view)}</span>
+									{#if view !== undefined}
+										<Icon name="view-{view.type}" class="size-4 shrink-0 @view-name:hidden" />
+										<span class="hidden truncate @view-name:inline">{viewName(view)}</span>
+									{/if}
 									<Icon name="chevron-down" class="size-3.5 shrink-0 text-ink-3" />
 								</button>
 							{/snippet}

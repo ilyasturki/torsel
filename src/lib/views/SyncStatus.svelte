@@ -11,6 +11,7 @@
 	import Rich from '#lib/i18n/Rich.svelte';
 	import { settings as settingsWords } from '#lib/i18n/settings.ts';
 	import { shell as words } from '#lib/i18n/shell.ts';
+	import Icon from '#lib/ui/Icon.svelte';
 	import Popover from '#lib/ui/Popover.svelte';
 	import { focus } from '#lib/ui/styles.ts';
 
@@ -85,14 +86,18 @@
 			<button
 				{...popover}
 				type="button"
-				class="h-control shrink-0 rounded-box px-1 text-sm font-medium whitespace-nowrap {unsent ===
+				class="h-control shrink-0 rounded-box px-1 text-sm font-medium whitespace-nowrap max-sm:px-2 {unsent ===
 				0
 					? 'text-ink-3 hover:text-ink'
 					: 'text-ink'} {focus}"
 			>
-				<span role={offline && unsent > 0 ? 'status' : undefined}>{said}</span>
+				<Icon name={unsent === 0 ? 'check' : 'arrow-up'} class="size-4 sm:hidden" />
+				<span class="max-sm:sr-only" role={offline && unsent > 0 ? 'status' : undefined}>
+					{said}
+				</span>
 			</button>
 		{/snippet}
+		<p class="sm:hidden">{said}</p>
 		{me.account || offline ? syncedLine(sync.at) : words.onlyHere}
 	</Popover>
 {/if}

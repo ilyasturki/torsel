@@ -345,6 +345,8 @@
 	--spacing-prose: 640px;
 	--spacing-mark: 8px;
 	--spacing-card: 9.5rem;
+	/* The narrowest the header's view menu still shows a name in; under it, the view's icon. */
+	--container-view-name: 7rem;
 	--spacing-home-row: 76px;
 	--spacing-sheet-max: 92dvh;
 	--spacing-ask-clear: 416px;
