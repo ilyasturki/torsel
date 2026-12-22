@@ -13,7 +13,7 @@ import { openPublished as publishedChanges } from '../core/published.ts';
 import type { FormulaProblems, SqlRow, SqlValue } from '../core/sql.ts';
 import { formulaProblem, formulaTables, formulaValues, materializeTable } from '../core/sql.ts';
 import { DELETED } from '../core/model.ts';
-import { untouched } from '../core/untouched.ts';
+import { staying, untouched } from '../core/untouched.ts';
 import type { Step } from '../core/untouched.ts';
 import { Workspace } from '../core/workspace.ts';
 import { filteredRows } from '../views/grid.ts';
@@ -233,10 +233,15 @@ class TorselApp {
 	private stamp(changes: Step[]): { inverse: Step[]; left: boolean } {
 		const inverse: Step[] = [];
 		let left = false;
+		const stays = staying((id) => this.ws.records.get(id), changes);
 
 		for (const change of changes) {
 			const kept = allowed(this.lookup, this.actor, change);
 			if (kept === null) {
+				continue;
+			}
+			if (kept.set[DELETED] === true && stays.has(kept.id)) {
+				left = true;
 				continue;
 			}
 			const set = untouched(this.ws.records.get(kept.id), { ...kept, wrote: change.wrote });

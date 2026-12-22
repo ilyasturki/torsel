@@ -12,7 +12,16 @@ import {
 	insertRows
 } from '../../src/lib/core/actions.ts';
 import type { Rec } from '../../src/lib/core/model.ts';
-import { columnMenu, expect, seed, tablePath, test, toastButton, undo } from './harness.ts';
+import {
+	columnMenu,
+	expect,
+	seed,
+	tablePath,
+	test,
+	toastButton,
+	undo,
+	writtenElsewhere
+} from './harness.ts';
 
 type Expenses = {
 	path: string;
@@ -597,6 +606,28 @@ test.describe('a duration', () => {
 			await editor.press('Enter');
 			await expect.poll(async () => (await stored(page, table))?.[time]).toBe(5100);
 		}
+	});
+
+	test('left open on a phone, the drawer does not write over a newer value', async ({
+		page,
+		context,
+		account
+	}) => {
+		test.skip(!onPhone(), 'the drawer is for touch');
+		void account;
+		const { path, table, time } = await seedExpenses(context.request);
+		await page.goto(path);
+		await at(page, 6).scrollIntoViewIfNeeded();
+		await at(page, 6).tap();
+		await expect(page.getByRole('dialog', { name: 'Time' })).toBeVisible();
+
+		await writtenElsewhere(context.request, 5400, 7200);
+		await page.evaluate(() => window.dispatchEvent(new Event('online')));
+		await expect(at(page, 6)).toContainText('2:00');
+		await page.reload();
+
+		await expect(at(page, 6)).toContainText('2:00');
+		expect((await stored(page, table))?.[time]).toBe(7200);
 	});
 
 	test('steps with − and + in the row sheet', async ({ page, context, account }) => {

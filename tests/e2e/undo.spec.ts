@@ -8,7 +8,6 @@ import {
 	createView,
 	insertRows
 } from '../../src/lib/core/actions.ts';
-import { Hlc } from '../../src/lib/core/clock.ts';
 import type { Rec } from '../../src/lib/core/model.ts';
 import {
 	askAddsDeadlift,
@@ -33,7 +32,8 @@ import {
 	test,
 	toastButton,
 	undo,
-	viewSettings
+	viewSettings,
+	writtenElsewhere
 } from './harness.ts';
 
 function seedLifts(request: APIRequestContext) {
@@ -345,26 +345,6 @@ test('the history survives a reload', async ({ page }) => {
 });
 
 /** Another device writes `to` over the cell holding `from`. */
-async function writtenElsewhere(request: APIRequestContext, from: string | number, to: string) {
-	let found: { rec: Rec; key: string } | undefined;
-	await expect
-		.poll(async () => {
-			const response = await request.post('/api/sync', {
-				...RETRY_RESET,
-				data: { watermark: 0, push: [] }
-			});
-			for (const rec of ((await response.json()) as { records: Rec[] }).records) {
-				const key = Object.keys(rec.data).find((name) => rec.data[name] === from);
-				if (rec.kind === 'row' && key !== undefined) found = { rec, key };
-			}
-			return found !== undefined;
-		})
-		.toBe(true);
-	const { rec, key } = found as { rec: Rec; key: string };
-	const push = [{ ...rec, data: { [key]: to }, clocks: { [key]: new Hlc('other').tick() } }];
-	await request.post('/api/sync', { ...RETRY_RESET, data: { watermark: 0, push } });
-}
-
 test('undo leaves alone a cell another device has changed since', async ({
 	page,
 	context,
@@ -420,4 +400,50 @@ test('undoing a change card leaves a row written to since, and says so', async (
 	await expect(page.getByText('Changed since, so left as is')).toBeVisible();
 	await askPanel(page).getByRole('button', { name: 'Close' }).click();
 	await expect(cell(page, 'Romanian deadlift')).toBeVisible();
+});
+
+test('undoing a change card puts back a cell the change wrote twice', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const pull = await context.request.post('/api/sync', {
+		...RETRY_RESET,
+		data: { watermark: 0, push: [] }
+	});
+	const { records } = (await pull.json()) as { records: Rec[] };
+	const squat = records.find((rec) => Object.values(rec.data).includes('Squat'));
+	const key = await script(context.request, [
+		{
+			blocks: [
+				{
+					type: 'tool',
+					id: 'toolu_twice',
+					name: 'update_rows',
+					input: {
+						base: 'Gym',
+						table: 'Lifts',
+						updates: [
+							{ id: squat?.id, values: { Kg: 110 } },
+							{ id: squat?.id, values: { Kg: 120 } }
+						]
+					}
+				}
+			]
+		},
+		{ blocks: [{ type: 'text', text: 'Changed.' }] }
+	]);
+	await openAsk(page);
+	await page.getByPlaceholder('Ask about your tables').fill(`${key} raise the squat`);
+	await page.getByRole('button', { name: 'Send', exact: true }).click();
+	await expect(page.getByTestId('thread').getByText('Changed.')).toBeVisible();
+	await expect(cell(page, '120')).toBeVisible();
+	// Reloaded, the card has no step left to undo and works from what the action says.
+	await page.reload();
+	await openAsk(page);
+
+	await askPanel(page).getByTestId('change').getByRole('button', { name: 'Undo' }).click();
+	await askPanel(page).getByRole('button', { name: 'Close' }).click();
+	await expect(cell(page, '100')).toBeVisible();
 });

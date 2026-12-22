@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { Hlc } from './clock.ts';
 import { DELETED } from './model.ts';
-import { untouched } from './untouched.ts';
+import { staying, untouched } from './untouched.ts';
 import type { Step } from './untouched.ts';
 import { Workspace } from './workspace.ts';
 
@@ -49,5 +49,30 @@ describe('what a step may put back', () => {
 		expect(left(redo)).toEqual({ [DELETED]: true });
 		elsewhere({ a: '9' });
 		expect(left(redo)).toEqual({});
+	});
+});
+
+describe('what a take-back leaves in place', () => {
+	it('keeps a table whose new row was written to since, with all made inside it', () => {
+		const ws = new Workspace();
+		const hlc = new Hlc('test');
+		const made = [
+			{ id: 't', kind: 'table' as const, base: 'b', parent: 'b' },
+			{ id: 'f', kind: 'field' as const, base: 'b', parent: 't' },
+			{ id: 'r1', kind: 'row' as const, base: 'b', parent: 't' },
+			{ id: 'r2', kind: 'row' as const, base: 'b', parent: 't' }
+		];
+		const steps: Step[] = made
+			.map((record) => {
+				const set = { name: record.id };
+				const { inverse } = ws.stamp({ ...record, set }, hlc.tick());
+				return { ...inverse, wrote: set };
+			})
+			.toReversed();
+		const get = (id: string) => ws.records.get(id);
+
+		expect([...staying(get, steps)]).toEqual([]);
+		ws.stamp({ ...made[2], set: { name: 'edited' } }, hlc.tick());
+		expect([...staying(get, steps)].toSorted()).toEqual(['f', 'r1', 'r2', 't']);
 	});
 });

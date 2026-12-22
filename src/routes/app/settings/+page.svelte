@@ -90,7 +90,8 @@
 	}
 
 	async function askLeave(): Promise<void> {
-		await syncNow();
+		// A sync that fails leaves the changes counted below: it must not block signing out.
+		await syncNow().catch((error: unknown) => console.warn('no sync before sign-out:', error));
 		await countOutbox();
 		if (app.pending + outbox.waiting > 0) signingOut = true;
 		else await leave();

@@ -2,7 +2,16 @@ import names from '../../src/lib/i18n/names.ts';
 import type { APIRequestContext } from '@playwright/test';
 
 import { createBase, createTable, defaultViews, insertRows } from '../../src/lib/core/actions.ts';
-import { cell, expect, pick, seed, tablePath, test, toastButton } from './harness.ts';
+import {
+	cell,
+	expect,
+	pick,
+	seed,
+	tablePath,
+	test,
+	toastButton,
+	writtenElsewhere
+} from './harness.ts';
 
 function seedFilms(request: APIRequestContext) {
 	return seed(request, (ws, commit) => {
@@ -75,4 +84,91 @@ test('a row sheet edits in place, each change undoable, and walks the rows', asy
 	await page.getByRole('dialog').getByRole('button', { name: 'More' }).click();
 	await page.getByRole('menuitem', { name: 'Delete row' }).click();
 	await expect(cell(page, 'Alien')).toHaveCount(0);
+});
+
+test('a value written elsewhere survives a sheet left open on the row', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	await page.goto(await seedFilms(context.request));
+	await page.getByRole('button', { name: 'Open row' }).first().click();
+	const sheet = page.getByRole('dialog', { name: 'Dune' });
+	await expect(sheet.getByLabel('Rating')).toHaveValue('8');
+
+	await writtenElsewhere(context.request, 8, 5);
+	await page.evaluate(() => window.dispatchEvent(new Event('online')));
+	await expect(page.locator('td', { hasText: /^5$/u })).toHaveCount(1);
+	await page.reload();
+
+	await expect(cell(page, 'Dune')).toBeVisible();
+	await expect(cell(page, '5')).toBeVisible();
+});
+
+test('a tick, a searched link and a new row’s photo are saved from the sheet', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const names8 = ['Ana', 'Ben', 'Cleo', 'Dan', 'Eve', 'Fay', 'Gus', 'Ivy'];
+	const path = await seed(context.request, (ws, commit) => {
+		const base = createBase(ws, 'Home');
+		commit(base.changes);
+		const people = createTable(ws, base.id, 'People', [{ name: 'Name', type: 'text' }], () =>
+			defaultViews(names.en)
+		);
+		commit(people.changes);
+		commit(
+			insertRows(
+				ws,
+				people.id,
+				names8.map((name) => ({ [people.fieldIds[0]]: name }))
+			).changes
+		);
+		const chores = createTable(
+			ws,
+			base.id,
+			'Chores',
+			[
+				{ name: 'Chore', type: 'text' },
+				{ name: 'Done', type: 'check' },
+				{ name: 'Who', type: 'link', target: people.id },
+				{ name: 'Photo', type: 'image' }
+			],
+			() => defaultViews(names.en)
+		);
+		commit(chores.changes);
+		commit(insertRows(ws, chores.id, [{ [chores.fieldIds[0]]: 'Dishes' }]).changes);
+		return tablePath(chores.id);
+	});
+	await page.goto(path);
+	await page.getByRole('button', { name: 'Open row' }).click();
+	const sheet = page.getByRole('dialog', { name: 'Dishes' });
+	await sheet.getByLabel('Done').click();
+	await sheet.getByLabel('Who').click();
+	await page.getByRole('combobox').last().fill('Iv');
+	await page.getByRole('option', { name: 'Ivy' }).click();
+	await page.reload();
+	await page.getByRole('button', { name: 'Open row' }).click();
+	await expect(sheet.getByLabel('Done')).toBeChecked();
+	await expect(sheet.getByLabel('Who')).toContainText('Ivy');
+	await page.keyboard.press('Escape');
+
+	await page.getByRole('button', { name: 'Add row', exact: true }).first().click();
+	const added = page.getByRole('dialog');
+	await added.getByLabel('Chore').fill('Laundry');
+	await added.locator('input[type="file"]:not([capture])').setInputFiles({
+		name: 'sock.png',
+		mimeType: 'image/png',
+		buffer: Buffer.from(
+			'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWmIsgAAAABJRU5ErkJggg==',
+			'base64'
+		)
+	});
+	await expect(added.locator('img')).toBeVisible();
+	await added.getByRole('button', { name: 'Add row' }).click();
+	await expect(added).toHaveCount(0);
+	await expect(cell(page, 'Laundry')).toBeVisible();
 });

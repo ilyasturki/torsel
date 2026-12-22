@@ -11,7 +11,7 @@
 	import type { ImageRef } from '#lib/core/images.ts';
 	import { imagesOf, imagesValue } from '#lib/core/images.ts';
 	import type { FieldDef, Value } from '#lib/core/model.ts';
-	import { isContact } from '#lib/core/model.ts';
+	import { isContact, isDated, isNumeric } from '#lib/core/model.ts';
 	import { coerce, freshValue } from '#lib/core/values.ts';
 	import { common } from '#lib/i18n/common.ts';
 	import { shell as shellWords } from '#lib/i18n/shell.ts';
@@ -85,8 +85,10 @@
 		JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 	function unreadable(field: FieldDef): boolean {
+		// Only these hold typed text: a tick, a file and a search box fire `input` too.
+		if (!isNumeric(field.type) && !isDated(field.type) && !isContact(field.type)) return false;
 		const text = texts[field.id]?.trim() ?? '';
-		if (text === '' || field.type === 'text' || field.type === 'longtext') return false;
+		if (text === '') return false;
 		return isContact(field.type)
 			? coerce(field, text) === null
 			: readValue(field, text) === undefined;
@@ -97,6 +99,13 @@
 			fields.some((field) => unreadable(field) || !same(values[field.id], original[field.id]))
 	);
 
+	/** Changed in this sheet: a value it merely still shows must not replace a newer one. */
+	function changed(field: FieldDef): boolean {
+		const value = values[field.id];
+		if (same(value, original[field.id])) return false;
+		return current === null || !same(value, stored?.data[field.id]);
+	}
+
 	type RowDraft = { values: Record<string, Value>; texts: Record<string, string> };
 
 	const draftKey = (row: string | null): string => `row.${tableId}.${row ?? ''}`;
@@ -106,9 +115,8 @@
 		if (!open) return;
 		const draft: RowDraft = { values: {}, texts: {} };
 		for (const field of fields) {
-			const held = current === null ? original[field.id] : (stored?.data[field.id] ?? null);
 			if (unreadable(field)) draft.texts[field.id] = texts[field.id];
-			else if (!same(values[field.id], held)) draft.values[field.id] = values[field.id];
+			else if (changed(field)) draft.values[field.id] = values[field.id];
 		}
 		if (Object.keys(draft.values).length + Object.keys(draft.texts).length > 0) {
 			writeDraft(draftKey(current), draft);
@@ -176,20 +184,22 @@
 
 	function keep(field: FieldDef): void {
 		if (current === null || stored === undefined || unreadable(field)) return;
-		if (same(values[field.id], stored.data[field.id])) return;
-		applyWithUndo(updateRow(app.ws, current, { [field.id]: values[field.id] }), words.rowChanged);
+		if (changed(field)) {
+			applyWithUndo(updateRow(app.ws, current, { [field.id]: values[field.id] }), words.rowChanged);
+		}
+		original[field.id] = values[field.id];
 	}
 
 	function keepAll(): void {
 		if (current === null || stored === undefined) return;
-		const changed: Record<string, Value> = {};
+		const writes: Record<string, Value> = {};
 		for (const field of fields) {
-			if (!unreadable(field) && !same(values[field.id], stored.data[field.id])) {
-				changed[field.id] = values[field.id];
-			}
+			if (unreadable(field)) continue;
+			if (changed(field)) writes[field.id] = values[field.id];
+			original[field.id] = values[field.id];
 		}
-		if (Object.keys(changed).length > 0) {
-			applyWithUndo(updateRow(app.ws, current, changed), words.rowChanged);
+		if (Object.keys(writes).length > 0) {
+			applyWithUndo(updateRow(app.ws, current, writes), words.rowChanged);
 		}
 	}
 
@@ -207,7 +217,7 @@
 		}
 		const next = imagesValue([...imagesOf(app.ws.live(row)?.data[field.id]), ...added]);
 		applyWithUndo(updateRow(app.ws, row, { [field.id]: next }), words.rowChanged);
-		if (row === current) values[field.id] = next;
+		if (row === current) values[field.id] = original[field.id] = next;
 	}
 
 	function set(field: FieldDef, value: Value): void {

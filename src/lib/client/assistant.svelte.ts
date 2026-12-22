@@ -262,16 +262,22 @@ function undoOne(action: ThreadAction): void {
 		if (step?.done === 'some') showToast(shellWords.undidSome(inLocale(action.summary)));
 		return;
 	}
-	const wrote = new Map<string, Record<string, Value>>();
-	for (const { id, set } of plain(action.changes)) wrote.set(id, { ...wrote.get(id), ...set });
-	const before: Step[] = plain(action.before).map((change) => ({
+	const latest = new Map<string, Record<string, Value>>();
+	const wrote = plain(action.changes).map(({ id, set }) => {
+		const soFar = { ...latest.get(id), ...set };
+		latest.set(id, soFar);
+		return soFar;
+	});
+	// `before` runs last change first, and one action may write a cell twice.
+	const before: Step[] = plain(action.before).map((change, at) => ({
 		...change,
-		wrote: wrote.get(change.id)
+		wrote: wrote[wrote.length - 1 - at]
 	}));
 	const left = before.some(
 		(change) =>
-			Object.keys(untouched(app.ws.records.get(change.id), change)).length <
-			Object.keys(change.set).length
+			Object.keys(
+				untouched(app.ws.records.get(change.id), { ...change, wrote: latest.get(change.id) })
+			).length < Object.keys(change.set).length
 	);
 	if (app.apply(before, words.undoSummary(inLocale(action.summary))) === null) {
 		showToast(left ? shellWords.leftAlone : shellWords.syncedRefused);
@@ -285,7 +291,9 @@ function redoOne(action: ThreadAction): void {
 	if (action.status !== 'undone') return;
 	const group = app.undone.find((item) => item.action === action.id);
 	if (group !== undefined) {
-		app.redo(group.id);
+		const step = app.redo(group.id);
+		if (step?.done === 'none') showToast(shellWords.leftAlone);
+		if (step?.done === 'some') showToast(shellWords.redidSome(action.summary));
 		return;
 	}
 	applyAs(action, redone(action));

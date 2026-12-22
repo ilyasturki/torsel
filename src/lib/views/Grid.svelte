@@ -733,11 +733,13 @@
 	function commitForLeaving(): void {
 		const target = editing;
 		if (target === null) return;
+		const field = app.ws.field(target.field);
 		if (drawer === 'duration') {
+			// Untouched, the drawer's value may be older than the cell's by now.
+			if (field === undefined || editText(field, drawerValue) === target.initial) return;
 			keepDuration(target);
 		} else {
 			if (drawer !== null || picking(target)) return;
-			const field = app.ws.field(target.field);
 			// What is not a value stays a draft.
 			if (field !== undefined && draft !== target.initial && !readable(field, draft)) return;
 			commitDraft({ leaving: true });
@@ -773,7 +775,10 @@
 		select(r, c);
 		flushSync();
 		beginEdit(stored.text);
-		if (editing !== null) editing = { ...editing, typed: false };
+		if (editing === null) return;
+		// The cell already holds it: nothing would ever drop the draft.
+		if (editing.initial === stored.text) dropDraft(draftKey);
+		editing = { ...editing, typed: false };
 	}
 
 	onMount(() => {

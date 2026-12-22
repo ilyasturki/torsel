@@ -534,3 +534,28 @@ export function workbook(sheet: string): Buffer {
 	end.writeUInt32LE(offset, 16);
 	return Buffer.concat([...parts, directory, end]);
 }
+
+/** Another device writes `to` over the row cell holding `from`. */
+export async function writtenElsewhere(
+	request: APIRequestContext,
+	from: string | number,
+	to: string | number
+) {
+	let found: { rec: Rec; key: string } | undefined;
+	await expect
+		.poll(async () => {
+			const response = await request.post('/api/sync', {
+				...RETRY_RESET,
+				data: { watermark: 0, push: [] }
+			});
+			for (const rec of ((await response.json()) as { records: Rec[] }).records) {
+				const key = Object.keys(rec.data).find((name) => rec.data[name] === from);
+				if (rec.kind === 'row' && key !== undefined) found = { rec, key };
+			}
+			return found !== undefined;
+		})
+		.toBe(true);
+	const { rec, key } = found as { rec: Rec; key: string };
+	const push = [{ ...rec, data: { [key]: to }, clocks: { [key]: new Hlc('other').tick() } }];
+	await request.post('/api/sync', { ...RETRY_RESET, data: { watermark: 0, push } });
+}
