@@ -149,8 +149,13 @@ test('Entry repeats the last session, set by set, and moves to the next', async 
 	await expect(logSet).toBeDisabled();
 
 	// The unavailable button says why, and one tap takes the grey numbers as they are.
-	await (onPhone() ? logSet.tap({ force: true }) : logSet.click({ force: true }));
-	await expect(page.getByRole('button', { name: 'Missing: Reps, Kg' })).toBeDisabled();
+	// Retried: a tap right after a log counts as the second of a double tap.
+	await expect(async () => {
+		await (onPhone() ? logSet.tap : logSet.click).call(logSet, { force: true, timeout: 500 });
+		await expect(page.getByRole('button', { name: 'Missing: Reps, Kg' })).toBeDisabled({
+			timeout: 500
+		});
+	}).toPass();
 	await expect(page.getByText('7 rows')).toBeVisible();
 	await press(page.getByRole('button', { name: 'Reuse' }));
 	await expect(reps).toHaveValue('10');
