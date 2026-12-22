@@ -30,6 +30,8 @@
 	let problem = $state<string | null>(null);
 	let address = $state<HTMLInputElement>();
 	let list = $state<HTMLElement>();
+	// The table the open dialog shows: an answer may come once it is closed, or on another table.
+	let shown: string | null = null;
 
 	const crossed = $derived.by(() => {
 		void app.version;
@@ -49,7 +51,8 @@
 		email = '';
 		problem = null;
 		const of = path;
-		return reach(
+		shown = of;
+		const stop = reach(
 			() => request<Answer>(of),
 			(answer) => {
 				people = answer.people;
@@ -61,21 +64,31 @@
 				else if (!(error instanceof ApiError && error.status === 404)) problem = reason(error);
 			}
 		);
+		return () => {
+			stop();
+			shown = null;
+		};
 	});
 
+	function tell(of: string, text: string): void {
+		if (shown === of) problem = text;
+		else showToast(text);
+	}
+
 	async function send(
+		of: string,
 		method: 'PUT' | 'POST' | 'PATCH' | 'DELETE',
 		body: Record<string, unknown>
 	): Promise<Answer | null> {
 		busy = true;
 		problem = null;
 		try {
-			const answer = await request<Answer>(path, { method, body });
-			people = answer.people;
+			const answer = await request<Answer>(of, { method, body });
+			if (shown === of) people = answer.people;
 			void syncNow().catch(() => {});
 			return answer;
 		} catch (error) {
-			problem = reason(error);
+			tell(of, reason(error));
 			return null;
 		} finally {
 			busy = false;
@@ -83,7 +96,9 @@
 	}
 
 	async function invite(): Promise<void> {
+		const of = path;
 		const to = email.trim();
+		const given = role;
 		if (busy) return;
 		if (to === '') {
 			address?.focus();
@@ -91,50 +106,60 @@
 		}
 		busy = true;
 		await syncNow().catch(() => {});
-		const answer = await send('PUT', { email: to, role });
+		const answer = await send(of, 'PUT', { email: to, role: given });
 		if (answer === null) return;
-		email = '';
-		address?.focus();
+		if (shown === of) {
+			email = '';
+			address?.focus();
+		}
 		if (answer.mailed === false) {
 			const spent = answer.people.some(
 				(person) => person.spent && person.email === to.toLowerCase()
 			);
-			problem = spent ? words.mailsSpent(to) : words.notMailed(to);
+			tell(of, spent ? words.mailsSpent(to) : words.notMailed(to));
 		} else showToast(words.invited(to));
 	}
 
 	async function mailAgain({ email: to, spent }: Person): Promise<void> {
 		if (spent) problem = words.mailsSpent(to);
 		if (busy || spent) return;
-		const answer = await send('POST', { email: to });
+		const of = path;
+		const answer = await send(of, 'POST', { email: to });
 		if (answer?.mailed === true) showToast(words.invited(to));
 		else if (answer?.mailed === false) {
 			const used = answer.people.some((person) => person.spent && person.email === to);
-			problem = used ? words.mailsSpent(to) : words.notMailedAgain(to);
+			tell(of, used ? words.mailsSpent(to) : words.notMailedAgain(to));
 		}
 	}
 
 	async function give(person: Person, next: Role): Promise<void> {
 		if (busy || next === person.role) return;
-		if ((await send('PATCH', { email: person.email, role: next })) === null) return;
-		showToast(words.roleChanged(person.email, words.roles[next]), () => void back('PATCH', person));
+		const of = path;
+		if ((await send(of, 'PATCH', { email: person.email, role: next })) === null) return;
+		showToast(
+			words.roleChanged(person.email, words.roles[next]),
+			() => void back(of, 'PATCH', person)
+		);
 	}
 
 	async function remove(person: Person): Promise<void> {
 		if (busy) return;
+		const of = path;
 		const at = people.indexOf(person);
-		if ((await send('DELETE', { email: person.email })) === null) return;
-		showToast(words.removed(person.email), () => void back('PUT', person));
+		if ((await send(of, 'DELETE', { email: person.email })) === null) return;
+		showToast(words.removed(person.email), () => void back(of, 'PUT', person));
+		if (shown !== of) return;
 		await tick();
 		const left = list?.querySelectorAll<HTMLElement>('[data-remove]') ?? [];
 		(left[Math.min(at, left.length - 1)] ?? address)?.focus();
 	}
 
-	/** Undoes a change, even once the dialog has closed. */
-	async function back(method: 'PUT' | 'PATCH', person: Person): Promise<void> {
-		if ((await send(method, { email: person.email, role: person.role, notify: false })) !== null) {
-			showToast(words.roleChanged(person.email, words.roles[person.role]));
-		} else if (!open && problem !== null) showToast(problem);
+	/** Undoes a change, even once the dialog has closed or shows another table. */
+	async function back(of: string, method: 'PUT' | 'PATCH', person: Person): Promise<void> {
+		const { email: to, role: given } = person;
+		if ((await send(of, method, { email: to, role: given, notify: false })) !== null) {
+			showToast(words.roleChanged(to, words.roles[given]));
+		}
 	}
 </script>
 

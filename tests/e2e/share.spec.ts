@@ -421,6 +421,144 @@ test('the owner changes a role and takes back a removal; a linked table says why
 	await expect(dialog(page).getByRole('textbox')).toHaveCount(0);
 });
 
+/** Holds the device's syncs until `free` is called; `asked` says one is waiting. */
+async function heldSync(page: Page): Promise<{ asked: Promise<void>; free: () => void }> {
+	const asked = Promise.withResolvers<void>();
+	const freed = Promise.withResolvers<void>();
+	await page.route('**/api/sync', async (route) => {
+		asked.resolve();
+		await freed.promise;
+		await route.continue();
+	});
+	return {
+		asked: asked.promise,
+		free: freed.resolve
+	};
+}
+
+async function sharedWith(context: BrowserContext, path: string): Promise<string[]> {
+	const answer = await context.request.get(`/api/shares/${path.split('/').at(-1)}`);
+	if (answer.status() === 404) return [];
+	const { people: listed } = (await answer.json()) as { people: { email: string; role: string }[] };
+	return listed.map(({ email, role }) => `${email} ${role}`);
+}
+
+function seedSalaries(context: BrowserContext): Promise<string> {
+	return seed(context.request, (ws, commit) => {
+		const base = createBase(ws, 'Home');
+		commit(base.changes);
+		const table = createTable(ws, base.id, 'Salaries', [{ name: 'Who', type: 'text' }], () =>
+			defaultViews(names.en)
+		);
+		commit(table.changes);
+		commit(insertRows(ws, table.id, [{ [table.fieldIds[0]]: 'Nobody else' }]).changes);
+		return tablePath(table.id);
+	});
+}
+
+test('an undo or an invitation still waiting stays with the table it began on', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const path = await seedSets(context);
+	const other = await seedSalaries(context);
+	await page.goto(other);
+	await expect(cell(page, 'Nobody else')).toBeVisible();
+	await openTable(page, 'Sets');
+	const toSalaries = async (): Promise<void> => {
+		await page.keyboard.press('Escape');
+		await expect(dialog(page)).toHaveCount(0);
+		await page.goBack();
+		await expect(cell(page, 'Nobody else')).toBeVisible();
+	};
+	await invite(page, 'kept@e2e.test', 'Can view');
+	await tableMenu(page, 'Share');
+	await dialog(page).getByRole('button', { name: 'Remove kept@e2e.test' }).click();
+	await expect(dialog(page).getByRole('list')).toHaveCount(0);
+	await toSalaries();
+	const undone = page.waitForResponse((response) => response.request().method() === 'PUT');
+	await toastButton(page, 'Undo').click();
+	await undone;
+	expect(await sharedWith(context, other)).toEqual([]);
+	await expect(page.getByRole('status')).toContainText('kept@e2e.test: can view');
+	expect(await sharedWith(context, path)).toEqual(['kept@e2e.test viewer']);
+
+	await openTable(page, 'Sets');
+	await tableMenu(page, 'Share');
+	await pick(
+		dialog(page).getByRole('combobox', { name: 'What kept@e2e.test can do' }),
+		'Can edit rows'
+	);
+	await expect(page.getByRole('status')).toContainText('kept@e2e.test: can edit rows');
+	await toSalaries();
+	await toastButton(page, 'Undo').click();
+	await expect(page.getByRole('status')).toContainText('kept@e2e.test: can view');
+	expect(await sharedWith(context, path)).toEqual(['kept@e2e.test viewer']);
+
+	await openTable(page, 'Sets');
+	await tableMenu(page, 'Share');
+	await dialog(page).getByRole('textbox', { name: 'Email address' }).fill('late@e2e.test');
+	const held = await heldSync(page);
+	await dialog(page).getByRole('button', { name: 'Invite' }).click();
+	await held.asked;
+	await page.keyboard.press('Escape');
+	await openTable(page, 'Salaries');
+	await tableMenu(page, 'Share');
+	const invited = page.waitForResponse((response) => response.request().method() === 'PUT');
+	held.free();
+	await invited;
+	expect(await sharedWith(context, other)).toEqual([]);
+	await expect(page.getByRole('status')).toContainText('late@e2e.test');
+	await expect(dialog(page, 'Share “Salaries”').getByRole('list')).toHaveCount(0);
+	expect(await sharedWith(context, path)).toHaveLength(2);
+});
+
+test('leaving a table while another opens leaves the one it was asked for', async ({
+	page,
+	context,
+	browser,
+	account,
+	pageErrors
+}) => {
+	void page;
+	const guest = await join(browser, pageErrors);
+	const sets = await seedSets(context);
+	const salaries = await seedSalaries(context);
+	for (const path of [sets, salaries]) {
+		const invited = await context.request.put(`/api/shares/${path.split('/').at(-1)}`, {
+			data: { email: guest.account.email, role: 'editor' }
+		});
+		expect(invited.ok()).toBe(true);
+	}
+	await guest.page.goto('/app');
+	const yes = waiting(guest.page).getByRole('button', { name: 'Accept' });
+	for (const left of [1, 0]) {
+		await yes.first().click();
+		await expect(yes).toHaveCount(left);
+	}
+	await guest.page.getByRole('link', { name: 'Sets' }).click();
+	await expect(cell(guest.page, 'Squat')).toBeVisible();
+	await tableMenu(guest.page, 'Leave table');
+	const held = await heldSync(guest.page);
+	await dialog(guest.page, 'Leave “Sets”?').getByRole('button', { name: 'Leave table' }).click();
+	await held.asked;
+	await guest.page.keyboard.press('Escape');
+	await openTable(guest.page, `Salaries, Shared by ${account.email}`);
+	const left = guest.page.waitForResponse(
+		(response) =>
+			response.url().includes('/api/invitations/') && response.request().method() === 'DELETE'
+	);
+	held.free();
+	await left;
+	expect(await sharedWith(context, salaries)).toHaveLength(1);
+	expect(await sharedWith(context, sets)).toEqual([]);
+	await expect(guest.page.getByRole('status')).toHaveText('You left “Sets”.');
+	await expect(cell(guest.page, 'Nobody else')).toBeVisible();
+	await guest.context.close();
+});
+
 const people = (page: Page) => dialog(page).getByRole('list', { name: 'Shared with' });
 
 test('an editor who loses the right to write, or a row, offline reads what was not kept', async ({

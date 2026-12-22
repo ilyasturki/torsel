@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 
 	import { ApiError, request, sentence } from '#lib/client/api.ts';
 	import { app } from '#lib/client/app.svelte.ts';
 	import { HOME } from '#lib/client/nav.ts';
 	import { leaving, syncNow } from '#lib/client/sync.svelte.ts';
+	import { showToast } from '#lib/client/toast.svelte.ts';
 	import type { TableDef } from '#lib/core/model.ts';
 	import { share as words } from '#lib/i18n/share.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -23,22 +25,29 @@
 
 	async function leave(): Promise<void> {
 		if (busy) return;
+		// Another table can be on screen by the time the sync ends.
+		const { base } = table;
+		const at = page.params.table;
 		busy = true;
 		problem = null;
 		try {
 			// What was edited here still belongs in the owner's table.
 			await syncNow();
-			leaving.add(table.base);
-			await request(`/api/invitations/${table.base}`, { method: 'DELETE' });
-			open = false;
-			await goto(HOME);
+			leaving.add(base);
+			await request(`/api/invitations/${base}`, { method: 'DELETE' });
+			if (page.params.table === at) {
+				open = false;
+				await goto(HOME);
+			}
 			await syncNow();
 		} catch (error) {
-			leaving.delete(table.base);
-			problem =
+			leaving.delete(base);
+			const said =
 				error instanceof ApiError && error.status >= 400 && error.status < 500
 					? sentence(error.message)
 					: words.failed;
+			if (open && page.params.table === at) problem = said;
+			else showToast(said);
 		} finally {
 			busy = false;
 		}

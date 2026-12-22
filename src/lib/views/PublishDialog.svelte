@@ -17,16 +17,19 @@
 	let loaded = $state(false);
 	let busy = $state(false);
 	let problem = $state<string | null>(null);
+	// The view the open dialog shows: an answer may come once it is closed, or on another view.
+	let shown: string | null = null;
 
 	const link = $derived(token === null ? '' : `${apiBase() ?? ''}/v/${token}`);
 
 	$effect(() => {
 		if (!open) return;
-		const id = view.id;
+		const { id } = view;
+		shown = id;
 		token = null;
 		loaded = false;
 		problem = null;
-		return reach(
+		const stop = reach(
 			() => request<{ view: string; token: string }[]>('/api/publications'),
 			(listed) => {
 				token = listed.find((item) => item.view === id)?.token ?? null;
@@ -37,36 +40,45 @@
 				problem = offline ? common.offline : words.failed;
 			}
 		);
+		return () => {
+			stop();
+			shown = null;
+		};
 	});
 
-	async function run(action: () => Promise<void>): Promise<void> {
+	async function run(id: string, action: () => Promise<void>): Promise<void> {
 		busy = true;
 		problem = null;
 		try {
 			await action();
 		} catch (error) {
-			problem = error instanceof ApiError && error.status === 404 ? words.notSynced : words.failed;
+			const said =
+				error instanceof ApiError && error.status === 404 ? words.notSynced : words.failed;
+			if (shown === id) problem = said;
+			else showToast(said);
 		} finally {
 			busy = false;
 		}
 	}
 
-	const publishView = () =>
-		run(async () => {
+	const publishView = ({ id }: ViewDef) =>
+		run(id, async () => {
 			await syncNow();
 			const made = await request<{ token: string }>('/api/publications', {
 				method: 'POST',
-				body: { view: view.id }
+				body: { view: id }
 			});
-			token = made.token;
+			if (shown === id) token = made.token;
 		});
 
-	const unpublish = () =>
-		run(async () => {
-			await request(`/api/publications/${view.id}`, { method: 'DELETE' });
-			token = null;
-			open = false;
-			showToast(words.unpublished(viewName(view)));
+	const unpublish = (of: ViewDef) =>
+		run(of.id, async () => {
+			await request(`/api/publications/${of.id}`, { method: 'DELETE' });
+			if (shown === of.id) {
+				token = null;
+				open = false;
+			}
+			showToast(words.unpublished(viewName(of)));
 		});
 
 	async function copy(): Promise<void> {
@@ -95,11 +107,13 @@
 	{#snippet footer()}
 		{#if token === null}
 			<div class="flex-1"></div>
-			<Button variant="primary" disabled={!loaded || busy} onclick={publishView}>
+			<Button variant="primary" disabled={!loaded || busy} onclick={() => void publishView(view)}>
 				{words.publishNow}
 			</Button>
 		{:else}
-			<Button variant="ghost" disabled={busy} onclick={unpublish}>{words.unpublish}</Button>
+			<Button variant="ghost" disabled={busy} onclick={() => void unpublish(view)}>
+				{words.unpublish}
+			</Button>
 			<div class="flex-1"></div>
 			<Button variant="primary" onclick={copy}>{words.copyLink}</Button>
 		{/if}

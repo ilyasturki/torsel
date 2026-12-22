@@ -189,6 +189,48 @@ test('a published grid shows what its view shows, read only, until it is unpubli
 	expect(errors).toEqual([]);
 });
 
+test('a view still waiting to be published is the one that was asked for', async ({
+	page,
+	account
+}) => {
+	void account;
+	const paths = await seedGarden(page.request);
+	await page.goto(paths.grid);
+	await expect(page.getByRole('grid')).toBeVisible();
+	const asked = Promise.withResolvers<void>();
+	const freed = Promise.withResolvers<void>();
+	await tableMenu(page, 'Publish to web');
+	const dialog = page.getByRole('dialog', { name: 'Publish to web' });
+	const button = dialog.getByRole('button', { name: 'Publish', exact: true });
+	await expect(button).toBeEnabled();
+	await page.route('**/api/sync', async (route) => {
+		asked.resolve();
+		await freed.promise;
+		await route.continue();
+	});
+	const published = page.waitForResponse(
+		(response) =>
+			response.url().endsWith('/api/publications') && response.request().method() === 'POST'
+	);
+	await button.click();
+	await asked.promise;
+	await page.keyboard.press('Escape');
+	await expect(dialog).toHaveCount(0);
+	await page.evaluate((path) => {
+		const link = document.createElement('a');
+		link.href = path;
+		document.body.append(link);
+		link.click();
+		link.remove();
+	}, paths.chart);
+	await expect(page.getByRole('grid')).toHaveCount(0);
+	freed.resolve();
+	await published;
+	const listed = await page.request.get('/api/publications');
+	const views = (await listed.json()) as { view: string }[];
+	expect(views.map(({ view }) => view)).toEqual([paths.grid.split('/').at(-1)]);
+});
+
 test('a published chart sends its figures, never its rows', async ({ page, browser, account }) => {
 	void account;
 	const paths = await seedGarden(page.request);
