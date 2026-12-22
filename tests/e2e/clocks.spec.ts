@@ -61,3 +61,79 @@ for (const [name, wrong] of [
 		});
 	}
 }
+
+test('a second tab leaves the edit of a fast device dated when it was made', async ({
+	page,
+	context,
+	browser,
+	account,
+	pageErrors
+}) => {
+	const path = await seedLifts(context.request);
+	await page.goto(path);
+	await expect(cell(page, 'Squat')).toBeVisible();
+
+	const other = await browser.newContext({ baseURL: test.info().project.use.baseURL });
+	await signIn(other, account);
+	const off = await other.newPage();
+	watchErrors(off, pageErrors);
+	await off.clock.install({ time: Date.now() });
+	await off.goto(path);
+	await expect(cell(off, 'Squat')).toBeVisible();
+	const second = await other.newPage();
+	watchErrors(second, pageErrors);
+	await second.goto(path);
+	await expect(cell(second, 'Squat')).toBeVisible();
+	await other.setOffline(true);
+	await off.clock.setSystemTime(Date.now() + YEAR);
+
+	await editCell(off, 'Squat', 'First');
+	await expect(cell(second, 'First')).toBeVisible();
+	const sent = page.waitForResponse('**/api/sync');
+	await editCell(page, 'Squat', 'Later');
+	await sent;
+
+	// The second tab only follows the first one, which has time to hear from it before the server.
+	await second.route('**/api/sync', () => undefined);
+	await off.route('**/api/sync', async (route) => {
+		const response = await route.fetch();
+		await new Promise((resolve) => setTimeout(resolve, 500));
+		await route.fulfill({ response });
+	});
+	await reconnect(other, off);
+	await off.waitForTimeout(4000);
+
+	await page.reload();
+	await expect(cell(page, 'Later')).toBeVisible();
+	await expect(cell(off, 'Later')).toBeVisible();
+	await expect(cell(second, 'Later')).toBeVisible();
+	await other.close();
+});
+
+test('a server that sends no time, as an older one does, leaves the edits readable', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	await page.goto(await seedLifts(context.request));
+	await expect(cell(page, 'Squat')).toBeVisible();
+	await context.route('**/api/sync', async (route) => {
+		const response = await route.fetch();
+		const { records, watermark, refused } = (await response.json()) as Record<string, unknown>;
+		await route.fulfill({ response, json: { records, watermark, refused } });
+	});
+
+	for (const [from, to] of [
+		['Squat', 'First'],
+		['First', 'Second']
+	]) {
+		const sent = page.waitForResponse('**/api/sync');
+		await editCell(page, from, to);
+		await sent;
+	}
+	await context.unroute('**/api/sync');
+	await page.reload();
+	await expect(cell(page, 'Second')).toBeVisible();
+	await expect(page.getByRole('status').filter({ hasText: /sync/iu })).toBeHidden();
+});

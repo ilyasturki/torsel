@@ -56,7 +56,7 @@ type Stacks = { undo: Group[]; redo: Group[] };
 export type Stepped = Group & { done: 'all' | 'some' | 'none' };
 
 /** Tells the other tabs a transaction committed; each re-reads the store, so the store's commit order settles a race. */
-type Written = { ids: string[]; decided: Decision[] } | 'restart';
+type Written = { ids: string[]; decided: Decision[]; replaced?: Rec[] } | 'restart';
 
 const HISTORY = 50;
 const HISTORY_KEY = 'history';
@@ -114,6 +114,8 @@ class TorselApp {
 	// In memory but not on disk, each written as it stands by the next `persist`.
 	private readonly unsaved = new Set<string>();
 	private readonly unsavedMeta = new Map<string, unknown>();
+	// Versions overridden whatever their clocks: a tab still holding them must not merge them back.
+	private replaced: Rec[] = [];
 	// The newest write to carry each meta key: a failed older one must not bring its value back.
 	private readonly carried = new Map<string, number>();
 	private writes = 0;
@@ -189,8 +191,8 @@ class TorselApp {
 		const answered = Date.now();
 		const offset = Math.round(server - (asked + answered) / 2);
 		const shift = offset - clockOffset();
-		// Closer than the network can tell.
-		if (Math.abs(shift) <= Math.max(1000, answered - asked)) return;
+		// No time from a server older than the app, or closer than the network can tell.
+		if (!Number.isFinite(shift) || Math.abs(shift) <= Math.max(1000, answered - asked)) return;
 
 		setClockOffset(offset);
 		this.time = { ...this.time, offset };
@@ -198,6 +200,7 @@ class TorselApp {
 			const { device, since } = this.time;
 			for (const rec of this.dirtyRecords()) {
 				this.ws.replace(redated(rec, { device, since, shift, now: wallTime() }));
+				this.replaced.push(rec);
 				this.unsaved.add(rec.id);
 			}
 		}
@@ -324,6 +327,8 @@ class TorselApp {
 		const ids = [...this.unsaved];
 		const meta = new Map(this.unsavedMeta);
 		const attempt = (this.writes += 1);
+		const replaced = this.replaced;
+		this.replaced = [];
 		this.unsaved.clear();
 		this.unsavedMeta.clear();
 		for (const key of meta.keys()) {
@@ -341,12 +346,13 @@ class TorselApp {
 				if (this.unsaved.size === 0 && this.unsavedMeta.size === 0) {
 					this.saveFailed = false;
 				}
-				this.announce(ids, meta);
+				this.announce(ids, meta, replaced);
 			},
 			() => {
 				for (const id of ids) {
 					this.unsaved.add(id);
 				}
+				this.replaced.unshift(...replaced);
 				for (const [key, value] of meta) {
 					if (this.carried.get(key) === attempt) {
 						this.unsavedMeta.set(key, value);
@@ -362,12 +368,12 @@ class TorselApp {
 		void this.persist();
 	}
 
-	private announce(ids: string[], meta: Map<string, unknown>): void {
+	private announce(ids: string[], meta: Map<string, unknown>, replaced: Rec[]): void {
 		const decided = [...meta]
 			.filter(([key]) => isDecisionKey(key))
 			.map(([, value]) => value as Decision);
 		if (ids.length > 0 || decided.length > 0 || meta.has(HISTORY_KEY)) {
-			this.channel?.postMessage({ ids, decided } satisfies Written);
+			this.channel?.postMessage({ ids, decided, replaced } satisfies Written);
 		}
 	}
 
@@ -385,9 +391,16 @@ class TorselApp {
 			HISTORY_KEY
 		);
 
+		const replaced = new Map(written.replaced?.map((old) => [old.id, old]));
 		for (const { id, rec, dirty } of entries) {
 			this.hlc.observe(latestClock(rec));
-			this.ws.put(rec);
+			const current = this.ws.get(id);
+			const old = replaced.get(id);
+			if (current !== undefined && old !== undefined) {
+				this.ws.replace(settled(current, old, rec));
+			} else {
+				this.ws.put(rec);
+			}
 			const same = sameRec(this.ws.get(id), rec);
 			if (dirty) {
 				this.dirty.add(id);
@@ -559,6 +572,7 @@ class TorselApp {
 				const next = settled(current, push, rec);
 				if (!sameRec(current, next)) {
 					this.ws.replace(next);
+					this.replaced.push(current);
 					changed = true;
 					this.unsaved.add(rec.id);
 				}
@@ -568,7 +582,7 @@ class TorselApp {
 			}
 		}
 
-		if (whole !== null) {
+		if (whole) {
 			for (const id of lacking(this.ws, pushed, received)) {
 				this.dirty.add(id);
 				this.unsaved.add(id);

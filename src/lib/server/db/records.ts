@@ -227,10 +227,9 @@ export function syncExchange(db: Database, actor: Actor, request: RawSyncRequest
 			}
 		}
 
-		const followed =
-			request.watermark > 0 &&
-			request.mark !== undefined &&
-			markOf(tx, actor.user, request.watermark) === request.mark;
+		const given = request.watermark > 0 ? markOf(tx, actor.user, request.watermark) : undefined;
+		// An app older than marks sends none: its watermark stands if this history gave it.
+		const followed = given !== undefined && (request.mark ?? given) === given;
 		let watermark = followed ? request.watermark : 0;
 
 		const fresh = tx

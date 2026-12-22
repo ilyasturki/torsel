@@ -134,7 +134,7 @@ async function exchange(): Promise<boolean> {
 
 		await app.settle(accepted(push, response.rejected), response);
 		cursor = { watermark: response.watermark, mark: response.mark };
-		whole ||= response.whole !== null;
+		whole ||= Boolean(response.whole);
 		refused ||= response.refused.length > 0;
 
 		if (sendable().length === 0) {

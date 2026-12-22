@@ -214,6 +214,23 @@ describe('sync', () => {
 	});
 });
 
+describe('a device that sends no mark, as an older app does', () => {
+	it('gets only what it has not seen, and everything once its watermark is unknown', async () => {
+		const { db, userId } = await setup();
+		const actor: Actor = { user: userId, path: 'device' };
+		const phone = device('phone');
+		act(phone, createBase(phone.ws, 'Muscu').changes);
+		const first = syncExchange(db, actor, { watermark: 0, push: [...phone.pending.values()] });
+
+		const next = syncExchange(db, actor, { watermark: first.watermark, push: [] });
+		expect(next.records).toEqual([]);
+		expect(next.whole).toBeNull();
+		const ahead = syncExchange(db, actor, { watermark: first.watermark + 5, push: [] });
+		expect(ahead.records).toHaveLength(1);
+		expect(ahead.whole).not.toBeNull();
+	});
+});
+
 describe('a database put back to an earlier state', () => {
 	const dirs: string[] = [];
 	afterEach(() => {
