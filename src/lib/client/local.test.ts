@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 
 import { openDB } from 'idb';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ImageRef } from '../core/images.ts';
 import type { Rec } from '../core/model.ts';
@@ -9,10 +9,12 @@ import type { Decision, LocalDb, Stored } from './local.ts';
 import {
 	decisionKey,
 	erase,
+	eraseIfOrdered,
 	forgetDecisions,
 	handOver,
 	keepImage,
 	openLocal,
+	orderErase,
 	readDecisions,
 	readImage,
 	readMeta,
@@ -185,5 +187,37 @@ describe('openLocal', () => {
 		expect(await readMeta(upgraded, 'watermark')).toBe(4);
 		expect((await readOutbox(upgraded)).map((item) => item.ref.id)).toEqual([poster.id]);
 		upgraded.close();
+	});
+});
+
+describe('an ordered erase', () => {
+	beforeEach(() => {
+		const stored = new Map<string, string>();
+		vi.stubGlobal('localStorage', {
+			getItem: (key: string) => stored.get(key) ?? null,
+			setItem: (key: string, value: string) => stored.set(key, value),
+			removeItem: (key: string) => stored.delete(key),
+			key: (at: number) => [...stored.keys()][at] ?? null,
+			get length() {
+				return stored.size;
+			}
+		});
+		return () => vi.unstubAllGlobals();
+	});
+
+	it('runs at the next start when the page died first, and only once', async () => {
+		await save(db, [entry('row', true)], { owner: 'me', cursor: 4 });
+		orderErase(['owner']);
+		db.close();
+
+		db = await openLocal(`test-${opened}`);
+		await eraseIfOrdered(db);
+		expect(await records()).toEqual([]);
+		expect(await readMeta(db, 'owner')).toBeUndefined();
+		expect(await readMeta(db, 'cursor')).toBeUndefined();
+
+		await save(db, [entry('new', true)]);
+		await eraseIfOrdered(db);
+		expect(await records()).toEqual(['new']);
 	});
 });

@@ -26,11 +26,12 @@ import { dropDrafts } from './drafts.ts';
 import type { Decision, LocalDb } from './local.ts';
 import {
 	decisionKey,
-	erase,
+	eraseIfOrdered,
 	forgetDecisions,
 	handOver,
 	isDecisionKey,
 	openLocal,
+	orderErase,
 	readDecisions,
 	readMeta,
 	readWritten,
@@ -151,6 +152,7 @@ class TorselApp {
 			this.channel?.postMessage('restart' satisfies Written)
 		);
 		this.db = db;
+		await eraseIfOrdered(db);
 
 		const time = await readMeta<Time>(db, TIME_KEY);
 		if (time === undefined) {
@@ -639,9 +641,9 @@ class TorselApp {
 	}
 
 	public async reset(drop: string[] = []): Promise<void> {
+		orderErase(drop);
 		await this.load();
-		await erase(this.db as LocalDb, drop);
-		dropDrafts();
+		await eraseIfOrdered(this.db as LocalDb);
 		this.restart();
 	}
 

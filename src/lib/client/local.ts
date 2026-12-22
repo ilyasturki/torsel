@@ -4,6 +4,7 @@ import { openDB } from 'idb';
 import type { ImageRef } from '../core/images.ts';
 import type { Rec } from '../core/model.ts';
 import type { ActionStatus } from '../core/thread.ts';
+import { dropDrafts } from './drafts.ts';
 
 export type Stored = { id: string; rec: Rec; dirty: boolean };
 
@@ -157,6 +158,21 @@ function wipe(
 /** A cursor that outlived its records would keep the server from ever sending them again. */
 export async function erase(db: LocalDb, drop: string[] = []): Promise<void> {
 	await wipe(db.transaction(ALL, 'readwrite'), drop);
+}
+
+const ERASE_ORDER = 'torsel.erase';
+
+/** localStorage is written at once: the order outlives a page that dies before the erase runs. */
+export function orderErase(drop: string[]): void {
+	localStorage.setItem(ERASE_ORDER, JSON.stringify(drop));
+}
+
+export async function eraseIfOrdered(db: LocalDb): Promise<void> {
+	const order = localStorage.getItem(ERASE_ORDER);
+	if (order === null) return;
+	await erase(db, JSON.parse(order) as string[]);
+	dropDrafts();
+	localStorage.removeItem(ERASE_ORDER);
 }
 
 /** False, changing nothing, while a record, a decision or an image here hasn't reached the server. */
