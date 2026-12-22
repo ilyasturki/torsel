@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 
 import { canFill, promptToStored } from '../../core/autofill.ts';
+import { changedParts, compositeOf } from '../../core/parts.ts';
 import type { LookupProvider, LookupSpec } from '../../core/lookup.ts';
 import {
 	LOOKUP_OUTPUTS,
@@ -341,10 +342,15 @@ function altering(ws: Workspace, changes: Change[]): Change[] {
 		const data: Record<string, unknown> = written.get(change.id) ?? ws.get(change.id)?.data ?? {};
 		written.set(change.id, { ...data, ...change.set });
 		const set = Object.fromEntries(
-			Object.entries(change.set).filter(
-				([key, value]) =>
-					!isDeepStrictEqual(data[key] ?? null, JSON.parse(JSON.stringify(value ?? null)))
-			)
+			Object.entries(change.set).filter(([key, value]) => {
+				const next = JSON.parse(JSON.stringify(value ?? null)) as Value;
+				// A choice is stored with a rank the input never carries.
+				if (compositeOf(change.kind) === key) {
+					const parts = changedParts(key, data[key] as Value | undefined, next);
+					if (parts !== null) return parts.keys.length > 0;
+				}
+				return !isDeepStrictEqual(data[key] ?? null, next);
+			})
 		);
 		return Object.keys(set).length === 0 ? [] : [{ ...change, set }];
 	});

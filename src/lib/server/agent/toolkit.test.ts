@@ -1466,6 +1466,8 @@ describe('what a week of use turned up', () => {
 		const described = JSON.stringify(await call('describe_base', { base: 'Food' }));
 		expect(described).toContain('["DÎNER"]');
 		expect(described).not.toContain('Dîner');
+		const again = await call('update_field', { ...target, field: 'Meal', choices });
+		expect(again).toEqual({ error: expect.stringContaining('nothing was changed') });
 	});
 
 	it('refuses to answer updated when nothing changes', async () => {
