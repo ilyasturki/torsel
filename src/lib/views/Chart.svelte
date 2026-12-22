@@ -8,6 +8,7 @@
 		formatMonth,
 		formatNumber,
 		formatValue,
+		signedChange,
 		readNumber,
 		readValue
 	} from '#lib/client/format.ts';
@@ -369,11 +370,10 @@
 		);
 		if (found === null) return null;
 		const size = Number(Math.abs(found.delta).toPrecision(10));
-		const sign = found.delta > 0 ? '+' : found.delta < 0 ? '−' : '±';
 		const yesterday =
 			found.day !== null && bucketIndex(todayIso(), 'day') - bucketIndex(found.day, 'day') === 1;
 		return words.versus(
-			`${sign}${amount(size)}`,
+			signedChange(Math.sign(found.delta) * size, (value) => amount(value), '±'),
 			found.day === null ? null : label(found.day),
 			found.bucket,
 			found.current,

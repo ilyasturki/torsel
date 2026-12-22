@@ -4,7 +4,8 @@
 		formatDate,
 		formatNumber,
 		formatNearMonth,
-		formatValue
+		formatValue,
+		signedChange
 	} from '#lib/client/format.ts';
 	import type { Figure } from '#lib/core/figure.ts';
 	import type { FieldDef } from '#lib/core/model.ts';
@@ -70,8 +71,9 @@
 		const places = shownAs(figure.field).decimals ?? 1;
 		// Through toFixed first: 0.85 stored as 0.8499999 still rounds to 0.9.
 		const shown = Math.round(Number((Math.abs(by) * 10 ** places).toFixed(6))) / 10 ** places;
-		const sign = shown === 0 ? '' : by > 0 ? '+' : '−';
-		const change = sign + formatValue(shownAs(figure.field), shown);
+		const change = signedChange(Math.sign(by) * shown, (size) =>
+			formatValue(shownAs(figure.field), size)
+		);
 		return since === null ? words.over30(change) : words.since(change, formatDate(since));
 	});
 

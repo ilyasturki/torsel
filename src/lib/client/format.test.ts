@@ -14,6 +14,7 @@ import {
 	formatValue,
 	localCurrency,
 	localeFormats,
+	signedChange,
 	timeFrom
 } from './format.ts';
 
@@ -55,6 +56,18 @@ const DATES = [
 	'2026-03-09T23:59',
 	'2001-10-03T09:30'
 ];
+
+describe('signedChange', () => {
+	it('signs a difference, except one written like zero', () => {
+		const { formatNumber } = localeFormats('fr-FR');
+		const kg = (size: number): string => formatNumber(size, { decimals: 1 });
+		expect(signedChange(-0.04, kg)).toBe('0,0');
+		expect(signedChange(-0.04, kg, '±')).toBe('±0,0');
+		expect(signedChange(0.04, kg, '±')).toBe('±0,0');
+		expect(signedChange(-0.06, kg)).toBe('−0,1');
+		expect(signedChange(1.2, kg)).toBe('+1,2');
+	});
+});
 
 describe.each(LOCALES)('%s', (locale) => {
 	const format = localeFormats(locale);

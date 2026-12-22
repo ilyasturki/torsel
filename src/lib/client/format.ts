@@ -87,6 +87,12 @@ export function syncedLine(at: number | null): string {
 	return at === null ? shell.neverSynced : shell.synced(timeFrom(at));
 }
 
+// A difference written like zero gets no sign.
+export function signedChange(by: number, write: (size: number) => string, unchanged = ''): string {
+	const size = write(Math.abs(by));
+	return (size === write(0) ? unchanged : by > 0 ? '+' : '−') + size;
+}
+
 /** Formats and readers for one locale. */
 export function localeFormats(locale: string) {
 	const shown = new Intl.NumberFormat(locale, { maximumFractionDigits: 2, useGrouping: 'min2' });
