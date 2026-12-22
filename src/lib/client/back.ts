@@ -54,9 +54,14 @@ function onpopstate(event: PopStateEvent): void {
 		// Back or Forward into a guard with nothing to close: carry on the same way.
 		const back = at() < leftAt;
 		guardAt = at();
-		if (closers.length === 0) {
-			if (back) history.back();
-			else history.forward();
+		if (closers.length > 0) return;
+		if (back) {
+			// Its popstate is this same Back: not to be taken for another one out of the guard.
+			ignored += 1;
+			guardAt = -1;
+			history.back();
+		} else {
+			history.forward();
 		}
 		return;
 	}
