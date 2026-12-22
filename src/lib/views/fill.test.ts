@@ -1,7 +1,7 @@
 import names from '#lib/i18n/names.ts';
 import { describe, expect, it } from 'vitest';
 
-import { createBase, createTable, defaultViews, insertRows } from '#lib/core/actions.ts';
+import { createBase, createTable, defaultViews, insertRows, updateRow } from '#lib/core/actions.ts';
 import { Hlc } from '#lib/core/clock.ts';
 import type { Change, Value } from '#lib/core/model.ts';
 import { Workspace } from '#lib/core/workspace.ts';
@@ -202,6 +202,29 @@ describe('filling', () => {
 
 		expect(fill.changes).toEqual([]);
 		expect(fill.cells).toBe(0);
+	});
+
+	it('takes a listed choice in any case where none can be made', () => {
+		const { ws, commit, tableId, fields } = fixture();
+		const style = fields.findIndex((field) => field.type === 'choice');
+		const note = fields.findIndex((field) => field.type === 'text');
+		const [first] = ws.rows(tableId);
+		commit(updateRow(ws, first.id, { [fields[note].id]: 'STRICT' }));
+		const fill = fillChanges(
+			ws,
+			tableId,
+			[fields[note], fields[style]],
+			ws.rows(tableId),
+			new Map(),
+			{ top: 0, bottom: 0, left: 0, right: 0 },
+			{ top: 0, bottom: 0, left: 1, right: 1 },
+			true,
+			new Set(),
+			false
+		);
+		commit(fill.changes);
+
+		expect(ws.rows(tableId)[0].data[fields[style].id]).toBe('Strict');
 	});
 
 	it('carries a value across into the fields it fits, adding a choice it names', () => {

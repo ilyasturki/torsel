@@ -212,15 +212,18 @@ export function fillChanges(
 				return;
 			const raw = next[index];
 			const linked = field.type !== 'link' || raw === null || origin?.target === field.target;
-			const value = linked ? coerce(field, raw) : null;
+			let value = linked ? coerce(field, raw) : null;
 			if (value === null && raw !== null && raw !== '') return;
-			const names = hasChoices(field.type) ? [value].flat() : [];
-			const unlisted = names.some(
-				(name) => typeof name === 'string' && !field.choices.some((choice) => choice.name === name)
-			);
-			if (unlisted && !newChoices) return;
+			if (!newChoices && hasChoices(field.type) && value !== null) {
+				const names = [value].flat().map((name) => {
+					const wanted = String(name).toLowerCase();
+					return field.choices.find((choice) => choice.name.toLowerCase() === wanted)?.name;
+				});
+				if (!names.every((name) => name !== undefined)) return;
+				value = field.type === 'choices' ? names : names[0];
+			}
 			cells += 1;
-			for (const name of names) {
+			for (const name of hasChoices(field.type) ? [value].flat() : []) {
 				const known = choices.get(field.id) ?? field.choices;
 				if (typeof name === 'string' && !known.some((choice) => choice.name === name)) {
 					choices.set(field.id, [...known, nextChoice(known, name)]);
