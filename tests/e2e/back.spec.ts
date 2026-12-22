@@ -102,7 +102,7 @@ test('what was typed in an entry view survives Back', async ({ page, context, ac
 	} else {
 		await page.getByRole('link', { name: 'Log', exact: true }).click();
 	}
-	const field = page.getByRole('textbox', { name: 'Exercise' });
+	const field = page.getByRole('combobox', { name: 'Exercise' });
 	await field.fill('dips');
 	await page.goBack();
 	await expect(field).toHaveCount(0);
