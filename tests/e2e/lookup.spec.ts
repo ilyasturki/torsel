@@ -10,7 +10,7 @@ import {
 } from '../../src/lib/core/actions.ts';
 import type { Value } from '../../src/lib/core/model.ts';
 import names from '../../src/lib/i18n/names.ts';
-import { expect, pick, seed, tablePath, test, toastButton, undo } from './harness.ts';
+import { columnMenu, expect, pick, seed, tablePath, test, toastButton, undo } from './harness.ts';
 
 const onPhone = (): boolean => test.info().project.name === 'phone';
 const press = (target: Locator): Promise<void> => (onPhone() ? target.tap() : target.click());
@@ -194,9 +194,7 @@ test('the row dialog fills from a pick, and its undo stays undone', async ({
 	await page.goto(path);
 
 	await press(page.getByRole('button', { name: 'Open row' }).first());
-	const dialog = page
-		.getByRole('dialog', { name: 'Chez Ancien' })
-		.or(page.getByRole('dialog', { name: 'Chez Nouveau' }));
+	const dialog = page.getByRole('dialog');
 	const name = dialog.getByRole('combobox', { name: 'Name' });
 	const address = dialog.getByRole('textbox', { name: 'Address' });
 	await name.fill('Chez Nou');
@@ -267,12 +265,7 @@ test('a field’s settings turn suggestions on, guess the targets and keep a pla
 	await fakeProvider(page);
 	await page.goto(path);
 
-	await press(page.getByRole('columnheader', { name: 'Name' }).getByRole('button'));
-	await press(
-		page
-			.getByRole('menuitem', { name: 'Edit field' })
-			.or(page.getByRole('dialog').getByRole('button', { name: 'Edit field' }))
-	);
+	await columnMenu(page, 'Name', 'Field settings');
 	const settings = page.getByTestId('lookup-settings');
 	await pick(settings.getByRole('combobox', { name: 'Suggestions' }), 'Places');
 	await expect(settings.getByRole('combobox', { name: 'Address' })).toHaveValue('Address');
