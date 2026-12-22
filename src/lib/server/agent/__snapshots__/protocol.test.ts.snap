@@ -9,7 +9,7 @@ exports[`lists the same tools in every era 1`] = `
       "openWorldHint": false,
       "readOnlyHint": true,
     },
-    "description": "The bases of the person, with their tables and the row count of each table.",
+    "description": "Every base of the person with its tables: row count, fields (type, choices, link target, unit, description) and views. It is all a write needs, so call it first; describe_base adds formulas, view settings and ids.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
@@ -35,6 +35,76 @@ exports[`lists the same tools in every era 1`] = `
                 "items": {
                   "additionalProperties": false,
                   "properties": {
+                    "fields": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "choices": {
+                            "items": {
+                              "type": "string",
+                            },
+                            "type": "array",
+                          },
+                          "currency": {
+                            "type": "string",
+                          },
+                          "description": {
+                            "type": "string",
+                          },
+                          "from": {
+                            "description": "the path its source fills it from: read-only",
+                            "type": "string",
+                          },
+                          "max": {
+                            "type": "number",
+                          },
+                          "min": {
+                            "type": "number",
+                          },
+                          "name": {
+                            "type": "string",
+                          },
+                          "step": {
+                            "type": "number",
+                          },
+                          "target": {
+                            "type": "string",
+                          },
+                          "type": {
+                            "enum": [
+                              "text",
+                              "longtext",
+                              "number",
+                              "currency",
+                              "percent",
+                              "rating",
+                              "duration",
+                              "date",
+                              "datetime",
+                              "choice",
+                              "choices",
+                              "check",
+                              "link",
+                              "url",
+                              "email",
+                              "phone",
+                              "image",
+                              "formula",
+                            ],
+                            "type": "string",
+                          },
+                          "unit": {
+                            "type": "string",
+                          },
+                        },
+                        "required": [
+                          "name",
+                          "type",
+                        ],
+                        "type": "object",
+                      },
+                      "type": "array",
+                    },
                     "id": {
                       "type": "string",
                     },
@@ -44,11 +114,42 @@ exports[`lists the same tools in every era 1`] = `
                     "rows": {
                       "type": "number",
                     },
+                    "source": {
+                      "description": "what fills the table: its rows come from there, never added or deleted here",
+                      "type": "string",
+                    },
+                    "views": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                          },
+                          "type": {
+                            "enum": [
+                              "grid",
+                              "entry",
+                              "list",
+                              "chart",
+                            ],
+                            "type": "string",
+                          },
+                        },
+                        "required": [
+                          "name",
+                          "type",
+                        ],
+                        "type": "object",
+                      },
+                      "type": "array",
+                    },
                   },
                   "required": [
                     "id",
                     "name",
                     "rows",
+                    "fields",
+                    "views",
                   ],
                   "type": "object",
                 },
@@ -85,13 +186,10 @@ exports[`lists the same tools in every era 1`] = `
       "additionalProperties": false,
       "properties": {
         "base": {
-          "description": "name or id of the base",
+          "description": "name or id of the base; leave out when there is only one",
           "type": "string",
         },
       },
-      "required": [
-        "base",
-      ],
       "type": "object",
     },
     "name": "describe_base",
@@ -118,25 +216,18 @@ exports[`lists the same tools in every era 1`] = `
                         "additionalProperties": false,
                         "properties": {
                           "color": {
-                            "anyOf": [
-                              {
-                                "enum": [
-                                  "gray",
-                                  "orange",
-                                  "amber",
-                                  "green",
-                                  "teal",
-                                  "blue",
-                                  "violet",
-                                  "pink",
-                                  "red",
-                                ],
-                                "type": "string",
-                              },
-                              {
-                                "type": "null",
-                              },
+                            "enum": [
+                              "gray",
+                              "orange",
+                              "amber",
+                              "green",
+                              "teal",
+                              "blue",
+                              "violet",
+                              "pink",
+                              "red",
                             ],
+                            "type": "string",
                           },
                           "name": {
                             "type": "string",
@@ -144,7 +235,6 @@ exports[`lists the same tools in every era 1`] = `
                         },
                         "required": [
                           "name",
-                          "color",
                         ],
                         "type": "object",
                       },
@@ -727,7 +817,7 @@ exports[`lists the same tools in every era 1`] = `
       "additionalProperties": false,
       "properties": {
         "base": {
-          "description": "name or id of the base",
+          "description": "name or id of the base; leave out when there is only one",
           "type": "string",
         },
         "offset": {
@@ -742,7 +832,6 @@ exports[`lists the same tools in every era 1`] = `
         },
       },
       "required": [
-        "base",
         "sql",
       ],
       "type": "object",
@@ -813,7 +902,7 @@ exports[`lists the same tools in every era 1`] = `
       "openWorldHint": false,
       "readOnlyHint": false,
     },
-    "description": "Adds rows to a table, last unless placed with after or before. Values are given by field name; a choice not seen before is added to its field. A value the field cannot hold refuses the whole call.",
+    "description": "Adds rows to a table, last unless placed with after or before. Values are given by field name; a choice matches an existing one whatever its case or accents, and one not seen before is added to its field and named in new_choices. A value the field cannot hold refuses the whole call.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
@@ -823,7 +912,7 @@ exports[`lists the same tools in every era 1`] = `
           "type": "string",
         },
         "base": {
-          "description": "name or id of the base",
+          "description": "name or id of the base; leave out when there is only one",
           "type": "string",
         },
         "before": {
@@ -870,7 +959,6 @@ exports[`lists the same tools in every era 1`] = `
         },
       },
       "required": [
-        "base",
         "table",
         "rows",
       ],
@@ -886,6 +974,19 @@ exports[`lists the same tools in every era 1`] = `
             "type": "string",
           },
           "type": "array",
+        },
+        "new_choices": {
+          "additionalProperties": {
+            "items": {
+              "type": "string",
+            },
+            "type": "array",
+          },
+          "description": "the choices this call created, by field: check none is a misspelling of one that exists",
+          "propertyNames": {
+            "type": "string",
+          },
+          "type": "object",
         },
       },
       "required": [
@@ -908,7 +1009,7 @@ exports[`lists the same tools in every era 1`] = `
       "additionalProperties": false,
       "properties": {
         "base": {
-          "description": "name or id of the base",
+          "description": "name or id of the base; leave out when there is only one",
           "type": "string",
         },
         "table": {
@@ -964,7 +1065,6 @@ exports[`lists the same tools in every era 1`] = `
         },
       },
       "required": [
-        "base",
         "table",
         "updates",
       ],
@@ -975,6 +1075,19 @@ exports[`lists the same tools in every era 1`] = `
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
       "properties": {
+        "new_choices": {
+          "additionalProperties": {
+            "items": {
+              "type": "string",
+            },
+            "type": "array",
+          },
+          "description": "the choices this call created, by field: check none is a misspelling of one that exists",
+          "propertyNames": {
+            "type": "string",
+          },
+          "type": "object",
+        },
         "updated": {
           "type": "number",
         },
@@ -999,7 +1112,7 @@ exports[`lists the same tools in every era 1`] = `
       "additionalProperties": false,
       "properties": {
         "base": {
-          "description": "name or id of the base",
+          "description": "name or id of the base; leave out when there is only one",
           "type": "string",
         },
         "ids": {
@@ -1016,7 +1129,6 @@ exports[`lists the same tools in every era 1`] = `
         },
       },
       "required": [
-        "base",
         "table",
         "ids",
       ],
@@ -1284,7 +1396,7 @@ exports[`lists the same tools in every era 1`] = `
       "additionalProperties": false,
       "properties": {
         "base": {
-          "description": "name or id of the base",
+          "description": "name or id of the base; leave out when there is only one",
           "type": "string",
         },
         "choices": {
@@ -1481,7 +1593,6 @@ exports[`lists the same tools in every era 1`] = `
       "required": [
         "name",
         "type",
-        "base",
         "table",
       ],
       "type": "object",
@@ -1515,11 +1626,11 @@ exports[`lists the same tools in every era 1`] = `
       "additionalProperties": false,
       "properties": {
         "base": {
-          "description": "name or id of the base",
+          "description": "name or id of the base; leave out when there is only one",
           "type": "string",
         },
         "choices": {
-          "description": "every choice, in order: a name, or {name, color} to set its colour (gray, orange, amber, green, teal, blue, violet, pink, red); a name alone keeps the colour it has; one left out is removed",
+          "description": "every choice, in order: a name, or {name, color} to set its colour (gray, orange, amber, green, teal, blue, violet, pink, red); a name alone keeps the colour it has; one matching an existing choice whatever its case or accents is that choice; one left out is removed",
           "items": {
             "anyOf": [
               {
@@ -1736,7 +1847,6 @@ exports[`lists the same tools in every era 1`] = `
         },
       },
       "required": [
-        "base",
         "table",
         "field",
       ],
@@ -1775,7 +1885,7 @@ exports[`lists the same tools in every era 1`] = `
       "additionalProperties": false,
       "properties": {
         "base": {
-          "description": "name or id of the base",
+          "description": "name or id of the base; leave out when there is only one",
           "type": "string",
         },
         "config": {
@@ -2261,7 +2371,6 @@ exports[`lists the same tools in every era 1`] = `
         },
       },
       "required": [
-        "base",
         "table",
         "name",
         "type",
@@ -2298,7 +2407,7 @@ exports[`lists the same tools in every era 1`] = `
       "additionalProperties": false,
       "properties": {
         "base": {
-          "description": "name or id of the base",
+          "description": "name or id of the base; leave out when there is only one",
           "type": "string",
         },
         "id": {
@@ -2306,7 +2415,6 @@ exports[`lists the same tools in every era 1`] = `
         },
       },
       "required": [
-        "base",
         "id",
       ],
       "type": "object",
@@ -2340,7 +2448,7 @@ exports[`lists the same tools in every era 1`] = `
       "additionalProperties": false,
       "properties": {
         "base": {
-          "description": "name or id of the base",
+          "description": "name or id of the base; leave out when there is only one",
           "type": "string",
         },
         "id": {
@@ -2352,7 +2460,6 @@ exports[`lists the same tools in every era 1`] = `
         },
       },
       "required": [
-        "base",
         "id",
         "name",
       ],
@@ -2387,7 +2494,7 @@ exports[`lists the same tools in every era 1`] = `
       "additionalProperties": false,
       "properties": {
         "base": {
-          "description": "name or id of the base",
+          "description": "name or id of the base; leave out when there is only one",
           "type": "string",
         },
         "field": {
@@ -2416,7 +2523,6 @@ exports[`lists the same tools in every era 1`] = `
         },
       },
       "required": [
-        "base",
         "table",
       ],
       "type": "object",
@@ -2453,7 +2559,7 @@ exports[`lists the same tools in every era 1`] = `
       "additionalProperties": false,
       "properties": {
         "base": {
-          "description": "name or id of the base",
+          "description": "name or id of the base; leave out when there is only one",
           "type": "string",
         },
         "config": {
@@ -2934,7 +3040,6 @@ exports[`lists the same tools in every era 1`] = `
         },
       },
       "required": [
-        "base",
         "table",
         "view",
       ],
@@ -2969,7 +3074,7 @@ exports[`lists the same tools in every era 1`] = `
       "additionalProperties": false,
       "properties": {
         "base": {
-          "description": "name or id of the base",
+          "description": "name or id of the base; leave out when there is only one",
           "type": "string",
         },
         "field": {
@@ -2991,7 +3096,6 @@ exports[`lists the same tools in every era 1`] = `
         },
       },
       "required": [
-        "base",
         "table",
         "position",
       ],

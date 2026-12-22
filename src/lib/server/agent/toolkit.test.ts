@@ -112,6 +112,24 @@ describe('assistant tools', () => {
 		]);
 	});
 
+	it('takes the only base when none is named, and lists them when there are several', async () => {
+		const { call } = session();
+		await call('create_base', { name: 'Food' });
+		await call('create_table', {
+			base: 'Food',
+			name: 'Meals',
+			fields: [{ name: 'Dish', type: 'text' }]
+		});
+		const row = { table: 'Meals', rows: [{ Dish: 'soup' }] };
+
+		expect(await call('add_rows', row)).toHaveProperty('added');
+
+		await call('create_base', { name: 'Gym' });
+		expect(await call('add_rows', row)).toEqual({
+			error: 'give base: the bases are "Food", "Gym"'
+		});
+	});
+
 	it('applies what it writes and reads back its own changes', async () => {
 		const { ctx, actions, call } = session();
 

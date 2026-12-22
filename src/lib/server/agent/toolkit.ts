@@ -230,8 +230,19 @@ function freeName(
 	return trimmed;
 }
 
-export function findBase(ws: Workspace, ref: string): { id: string; name: string } {
-	return resolve(ws.bases(), ref, 'base', '');
+export function findBase(ws: Workspace, ref: string | undefined): { id: string; name: string } {
+	const bases = ws.bases();
+	if (ref !== undefined) {
+		return resolve(bases, ref, 'base', '');
+	}
+	if (bases.length !== 1) {
+		throw new ToolError(
+			bases.length === 0
+				? 'there is no base yet: create_base or create_table makes one'
+				: `give base: the bases are ${listed(bases)}`
+		);
+	}
+	return bases[0];
 }
 
 export function findTable(ws: Workspace, baseId: string, ref: string): TableDef {
@@ -370,7 +381,10 @@ async function validateConditions(
 	}
 }
 
-const BASE = z.string().describe('name or id of the base');
+const BASE = z
+	.string()
+	.optional()
+	.describe('name or id of the base; leave out when there is only one');
 const TABLE = z.string().describe('name or id of the table');
 const CELL = z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(z.string())], {
 	error: (issue) =>
@@ -1206,7 +1220,7 @@ const FIELD_OUT = z.strictObject({
 	dateStyle: z.enum(DATE_STYLES).optional(),
 	result: z.enum(RESULT_TYPES).optional(),
 	choices: z
-		.array(z.strictObject({ name: z.string(), color: z.enum(DATA_COLORS).nullable() }))
+		.array(z.strictObject({ name: z.string(), color: z.enum(DATA_COLORS).optional() }))
 		.optional(),
 	target: z.string().optional(),
 	formula: z.string().optional(),
@@ -1229,10 +1243,9 @@ function describeField(ws: Workspace, field: FieldDef): z.infer<typeof FIELD_OUT
 		if (field[key] !== null && !(key === 'grouping' && field[key])) out[key] = field[key];
 	}
 	if (hasChoices(field.type))
-		out.choices = field.choices.map((choice) => ({
-			name: choice.name,
-			color: isDataColor(choice.color) ? choice.color : null
-		}));
+		out.choices = field.choices.map((choice) =>
+			isDataColor(choice.color) ? { name: choice.name, color: choice.color } : { name: choice.name }
+		);
 	const target =
 		field.type === 'link' && field.target !== null ? ws.table(field.target) : undefined;
 	if (target !== undefined) out.target = target.name;
@@ -1252,6 +1265,41 @@ function describeField(ws: Workspace, field: FieldDef): z.infer<typeof FIELD_OUT
 	if (typeof from === 'string' && from !== '') out.from = from;
 
 	return out as z.infer<typeof FIELD_OUT>;
+}
+
+const SOURCE = z
+	.string()
+	.optional()
+	.describe('what fills the table: its rows come from there, never added or deleted here');
+
+const WRITE_KEYS = [
+	'name',
+	'type',
+	'unit',
+	'currency',
+	'min',
+	'max',
+	'step',
+	'target',
+	'description',
+	'from'
+] as const;
+
+const BRIEF_FIELD = FIELD_OUT.pick(
+	Object.fromEntries(WRITE_KEYS.map((key) => [key, true])) as Record<
+		(typeof WRITE_KEYS)[number],
+		true
+	>
+).extend({ choices: z.array(z.string()).optional() });
+
+/** A field as a write needs it: no id, colour or display setting. */
+function briefField(ws: Workspace, field: FieldDef): z.infer<typeof BRIEF_FIELD> {
+	const full = describeField(ws, field);
+	const out = Object.fromEntries(
+		WRITE_KEYS.flatMap((key) => (full[key] === undefined ? [] : [[key, full[key]]]))
+	) as unknown as z.infer<typeof BRIEF_FIELD>;
+	if (full.choices !== undefined) out.choices = full.choices.map((choice) => choice.name);
+	return out;
 }
 
 const VIEW_OUT = z.strictObject({
@@ -1333,14 +1381,24 @@ export const TOOLS: Tool[] = [
 	{
 		name: 'list_bases',
 		title: TITLES.list_bases,
-		description: 'The bases of the person, with their tables and the row count of each table.',
+		description:
+			'Every base of the person with its tables: row count, fields (type, choices, link target, unit, description) and views. It is all a write needs, so call it first; describe_base adds formulas, view settings and ids.',
 		input: z.strictObject({}),
 		output: z.strictObject({
 			bases: z.array(
 				z.strictObject({
 					id: z.string(),
 					name: z.string(),
-					tables: z.array(z.strictObject({ id: z.string(), name: z.string(), rows: z.number() }))
+					tables: z.array(
+						z.strictObject({
+							id: z.string(),
+							name: z.string(),
+							rows: z.number(),
+							source: SOURCE,
+							fields: z.array(BRIEF_FIELD),
+							views: z.array(z.strictObject({ name: z.string(), type: z.enum(VIEW_TYPES) }))
+						})
+					)
 				})
 			)
 		}),
@@ -1351,9 +1409,14 @@ export const TOOLS: Tool[] = [
 			bases: ws.bases().map((base) => ({
 				id: base.id,
 				name: base.name,
-				tables: ws
-					.tables(base.id)
-					.map((table) => ({ id: table.id, name: table.name, rows: ws.rows(table.id).length }))
+				tables: ws.tables(base.id).map((table) => ({
+					id: table.id,
+					name: table.name,
+					rows: ws.rows(table.id).length,
+					...sourceOf(ws, table.id),
+					fields: ws.fields(table.id).map((field) => briefField(ws, field)),
+					views: ws.views(table.id).map(({ name, type }) => ({ name, type }))
+				}))
 			}))
 		})
 	},
@@ -1371,12 +1434,7 @@ export const TOOLS: Tool[] = [
 					id: z.string(),
 					name: z.string(),
 					rows: z.number(),
-					source: z
-						.string()
-						.optional()
-						.describe(
-							'what fills the table: its rows come from there, never added or deleted here'
-						),
+					source: SOURCE,
 					fields: z.array(FIELD_OUT),
 					views: z.array(VIEW_OUT)
 				})
@@ -1385,7 +1443,7 @@ export const TOOLS: Tool[] = [
 		kind: 'read',
 		destructive: false,
 		idempotent: true,
-		run: ({ ws }, { base }: { base: string }) => {
+		run: ({ ws }, { base }: { base?: string }) => {
 			const found = findBase(ws, base);
 			return {
 				id: found.id,
@@ -1435,7 +1493,7 @@ export const TOOLS: Tool[] = [
 		kind: 'read',
 		destructive: false,
 		idempotent: true,
-		run: ({ ws }, { base, sql, offset }: { base: string; sql: string; offset?: number }) => {
+		run: ({ ws }, { base, sql, offset }: { base?: string; sql: string; offset?: number }) => {
 			const found = findBase(ws, base);
 			return inWorker(ws, found.id, { kind: 'query', sql, offset: offset ?? 0 }, sqlRefusal);
 		}
@@ -1459,7 +1517,7 @@ export const TOOLS: Tool[] = [
 		run: async (
 			ctx,
 			input: {
-				base: string;
+				base?: string;
 				table: string;
 				rows: Record<string, unknown>[];
 				after?: string;
@@ -1510,7 +1568,7 @@ export const TOOLS: Tool[] = [
 		run: async (
 			ctx,
 			input: {
-				base: string;
+				base?: string;
 				table: string;
 				updates: { id: string; values: Record<string, unknown> }[];
 			}
@@ -1556,7 +1614,7 @@ export const TOOLS: Tool[] = [
 		kind: 'write',
 		destructive: true,
 		idempotent: true,
-		run: (ctx, input: { base: string; table: string; ids: string[] }) => {
+		run: (ctx, input: { base?: string; table: string; ids: string[] }) => {
 			const base = findBase(ctx.ws, input.base);
 			const table = findTable(ctx.ws, base.id, input.table);
 			const ids = [...new Set(input.ids)];
@@ -1650,7 +1708,7 @@ export const TOOLS: Tool[] = [
 		run: async (
 			ctx,
 			input: FieldInput & {
-				base: string;
+				base?: string;
 				table: string;
 				position?: number;
 				lookup?: LookupInput;
@@ -1721,7 +1779,7 @@ export const TOOLS: Tool[] = [
 		run: async (
 			ctx,
 			input: FormatInput & {
-				base: string;
+				base?: string;
 				table: string;
 				field: string;
 				name?: string;
@@ -1836,7 +1894,7 @@ export const TOOLS: Tool[] = [
 		run: async (
 			ctx,
 			input: {
-				base: string;
+				base?: string;
 				table: string;
 				name: string;
 				type: (typeof VIEW_TYPES)[number];
@@ -1866,7 +1924,7 @@ export const TOOLS: Tool[] = [
 		kind: 'write',
 		destructive: true,
 		idempotent: true,
-		run: (ctx, input: { base: string; id: string }) => {
+		run: (ctx, input: { base?: string; id: string }) => {
 			const base = findBase(ctx.ws, input.base);
 			const rec = ctx.ws.live(input.id);
 			if (
@@ -1907,7 +1965,7 @@ export const TOOLS: Tool[] = [
 		kind: 'write',
 		destructive: true,
 		idempotent: true,
-		run: (ctx, input: { base: string; id: string; name: string }) => {
+		run: (ctx, input: { base?: string; id: string; name: string }) => {
 			const base = findBase(ctx.ws, input.base);
 			const rec = ctx.ws.live(input.id);
 			if (rec?.kind === 'field' && rec.base === base.id) {
@@ -1967,7 +2025,7 @@ export const TOOLS: Tool[] = [
 		run: (
 			ctx,
 			input: {
-				base: string;
+				base?: string;
 				table: string;
 				field?: string;
 				view?: string;
@@ -2040,7 +2098,7 @@ export const TOOLS: Tool[] = [
 		run: async (
 			ctx,
 			input: {
-				base: string;
+				base?: string;
 				table: string;
 				view: string;
 				name?: string;
@@ -2219,7 +2277,7 @@ export const TOOLS: Tool[] = [
 		idempotent: true,
 		run: (
 			ctx,
-			input: { base: string; table: string; field?: string; view?: string; position: number }
+			input: { base?: string; table: string; field?: string; view?: string; position: number }
 		) => {
 			const base = findBase(ctx.ws, input.base);
 			const table = findTable(ctx.ws, base.id, input.table);

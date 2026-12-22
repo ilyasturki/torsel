@@ -43,8 +43,16 @@ const CONTRACTS: Record<string, Contract> = {
 						id: expect.any(String),
 						name: 'Gym',
 						tables: [
-							{ id: expect.any(String), name: 'Exercises', rows: 1 },
-							{ id: expect.any(String), name: 'Sets', rows: 1 }
+							expect.objectContaining({ id: expect.any(String), name: 'Exercises', rows: 1 }),
+							{
+								id: expect.any(String),
+								name: 'Sets',
+								rows: 1,
+								fields: expect.arrayContaining([
+									{ name: 'Exercise', type: 'link', target: 'Exercises' }
+								]),
+								views: expect.arrayContaining([{ name: expect.any(String), type: 'grid' }])
+							}
 						]
 					}
 				]
