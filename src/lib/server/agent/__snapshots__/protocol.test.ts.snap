@@ -3904,11 +3904,15 @@ exports[`lists the same tools in every era 1`] = `
       "openWorldHint": true,
       "readOnlyHint": true,
     },
-    "description": "Real things matching a name, from open data: places (OpenStreetMap), foods (the French Ciqual table and packaged products, per 100 g), books (Open Library), films (Wikidata). Each comes with what it holds (places: address, city, cuisine, website; foods: kcal, protein, serving, brand, barcode; books: author, year, pages, isbn; films: year, director, genres, minutes). Use it to add one by name: write the values of the right one, in the fields the table's lookup names. An empty list means nothing was found or the provider did not answer.",
+    "description": "Real things matching a name, from open data: places (OpenStreetMap), foods (the French Ciqual table and packaged products, per 100 g), books (Open Library), films (Wikidata). Each comes with what it holds (places: address, city, cuisine, website; foods: kcal, protein, serving, brand, barcode; books: author, year, pages, isbn; films: year, director, genres, minutes). Use it to add one by name: write the values of the right one, in the fields the table's lookup names. Give table, so that they come in the language it is written in. An empty list means nothing was found or the provider did not answer.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
       "properties": {
+        "base": {
+          "description": "name or id of the base; leave out when there is only one",
+          "type": "string",
+        },
         "near": {
           "description": "places only: "latitude,longitude" to prefer results around, such as a field's own near",
           "type": "string",
@@ -3926,6 +3930,10 @@ exports[`lists the same tools in every era 1`] = `
           "description": "the name, or a barcode for a food",
           "maxLength": 200,
           "minLength": 2,
+          "type": "string",
+        },
+        "table": {
+          "description": "the table the values are for",
           "type": "string",
         },
       },

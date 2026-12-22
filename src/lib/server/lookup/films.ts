@@ -6,8 +6,8 @@ import { getJson, list, record, str, urlWith, valuesOf } from './source.ts';
 
 const API = 'https://www.wikidata.org/w/api.php';
 
-// Film, animated film, animated feature, television film, documentary, short.
-const FILMS = ['Q11424', 'Q202866', 'Q29168811', 'Q506240', 'Q93204', 'Q24862'];
+// Film, animated film, animated feature, anime film, television film, documentary, short.
+const FILMS = ['Q11424', 'Q202866', 'Q29168811', 'Q20650540', 'Q506240', 'Q93204', 'Q24862'];
 const MINUTE = 'Q7727';
 const HOUR = 'Q25235';
 
@@ -54,9 +54,14 @@ function idsOf(entry: Record<string, unknown>, property: string): string[] {
 		.slice(0, 4);
 }
 
-/** "science fiction film" and "film de science-fiction" both name the genre alone. */
+/** "cinéma de science-fiction" and "science fiction film" both name the genre alone; "" for no genre. */
 function genreName(name: string): string {
-	const bare = name.replace(/ film$/u, '').replace(/^film (?!ou |et )(de |d[’'])?/u, '');
+	// Wikidata files a film's source and setting among its genres.
+	if (/^(adaptation |film based |sur )/iu.test(name)) return '';
+	const bare = name
+		.replace(/^(film|cinéma)( (ou|et) téléfilm)? (de |d[’']|à )?/iu, '')
+		.replace(/ film$/u, '')
+		.replace(/(?<!science) fiction$/u, '');
 	return bare.charAt(0).toUpperCase() + bare.slice(1);
 }
 
@@ -119,20 +124,21 @@ export const films: Source = {
 			)
 		].slice(0, 50);
 		const labels = named.length === 0 ? {} : await entities(named, 'labels');
-		const names = (entry: Record<string, unknown>, property: string): string =>
+		const names = (entry: Record<string, unknown>, property: string): string[] =>
 			idsOf(entry, property)
 				.map((id) => worded(record(labels[id]).labels, language))
-				.filter(Boolean)
-				.map((name) => (property === 'P136' ? genreName(name) : name))
-				.join(property === 'P136' ? '; ' : ', ');
+				.filter(Boolean);
+		const genres = (entry: Record<string, unknown>): string[] => [
+			...new Set(names(entry, 'P136').map(genreName).filter(Boolean))
+		];
 		return ids.flatMap((id): [string, Item][] => {
 			const entry = record(found[id]);
 			const title = worded(entry.labels, language);
 			if (title === '') return [];
 			const values = valuesOf({
 				year: yearOf(entry),
-				director: names(entry, 'P57'),
-				genres: names(entry, 'P136'),
+				director: names(entry, 'P57').join(', '),
+				genres: genres(entry).join('; '),
 				minutes: minutesOf(entry)
 			});
 			return [[id, { title, values }]];

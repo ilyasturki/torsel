@@ -1,5 +1,3 @@
-import { AsyncLocalStorage } from 'node:async_hooks';
-
 import type { Handle } from '@sveltejs/kit/hooks';
 import { building } from '$app/env';
 
@@ -10,19 +8,12 @@ import {
 	pickLocale,
 	type Locale
 } from '../../i18n/locale.ts';
-import { readServerLocale, readServerTags } from '../../i18n/runtime.ts';
+import { inLocale, store } from './locale-store.ts';
 
-const store = new AsyncLocalStorage<{ locale: Locale; tags: readonly string[] }>();
-readServerLocale(() => store.getStore()?.locale);
-readServerTags(() => store.getStore()?.tags);
+export { inLocale };
 
 export function requestLocale(request: Request): Locale {
 	return pickLocale(acceptedLanguages(request.headers.get('accept-language')));
-}
-
-/** Server text in `locale`, for work that outlives the request's own context. */
-export function inLocale<T>(locale: Locale, run: () => T): T {
-	return store.run({ locale, tags: [] }, run);
 }
 
 export const handleLocale: Handle = async ({ event, resolve }) => {

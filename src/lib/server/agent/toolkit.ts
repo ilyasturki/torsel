@@ -5,7 +5,8 @@ import {
 	LOOKUP_PROVIDERS,
 	NEAR,
 	outputFits,
-	outputType
+	outputType,
+	tableLanguage
 } from '../../core/lookup.ts';
 import { z } from 'zod';
 
@@ -2428,7 +2429,7 @@ const ALL: Tool[] = [
 	{
 		name: 'lookup',
 		title: TITLES.lookup,
-		description: `Real things matching a name, from open data: places (OpenStreetMap), foods (the French Ciqual table and packaged products, per 100 g), books (Open Library), films (Wikidata). Each comes with what it holds (${OUTPUTS}). Use it to add one by name: write the values of the right one, in the fields the table's lookup names. An empty list means nothing was found or the provider did not answer.`,
+		description: `Real things matching a name, from open data: places (OpenStreetMap), foods (the French Ciqual table and packaged products, per 100 g), books (Open Library), films (Wikidata). Each comes with what it holds (${OUTPUTS}). Use it to add one by name: write the values of the right one, in the fields the table's lookup names. Give table, so that they come in the language it is written in. An empty list means nothing was found or the provider did not answer.`,
 		input: z.strictObject({
 			provider: z.enum(LOOKUP_PROVIDERS),
 			query: z.string().min(2).max(MAX_QUERY).describe('the name, or a barcode for a food'),
@@ -2437,7 +2438,9 @@ const ALL: Tool[] = [
 				.optional()
 				.describe(
 					'places only: "latitude,longitude" to prefer results around, such as a field\'s own near'
-				)
+				),
+			base: BASE,
+			table: z.string().optional().describe('the table the values are for')
 		}),
 		output: z.strictObject({
 			items: z.array(
@@ -2453,17 +2456,33 @@ const ALL: Tool[] = [
 		destructive: false,
 		idempotent: true,
 		openWorld: true,
-		run: async (ctx, input: { provider: LookupProvider; query: string; near?: string }) => {
+		run: async (
+			ctx,
+			input: {
+				provider: LookupProvider;
+				query: string;
+				near?: string;
+				base?: string;
+				table?: string;
+			}
+		) => {
 			const { provider } = input;
+			const table =
+				input.table === undefined
+					? undefined
+					: findTable(ctx.ws, findBase(ctx.ws, input.base).id, input.table);
+			const language = tableLanguage(ctx.ws, table?.id);
 			if (overLookupLimit(ctx.actor.user))
 				throw new ToolError('too many lookups in the last minute; wait and call again');
 			const { items, attribution } = await suggest(provider, input.query, {
-				near: nearOf(input.near)
+				near: nearOf(input.near),
+				language
 			});
 			const first = items.slice(0, LOOKED_UP);
 			const held = await details(
 				provider,
-				first.map((found) => found.id)
+				first.map((found) => found.id),
+				language
 			);
 			return {
 				items: first.map((found) => ({

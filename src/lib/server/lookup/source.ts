@@ -33,7 +33,7 @@ export async function getJson(url: URL, maxBytes = 2 * 1024 * 1024): Promise<unk
 	const answer = await guardedFetch(url, {
 		accept: 'application/json',
 		headers: { 'user-agent': USER_AGENT },
-		timeoutMs: 5000,
+		timeoutMs: 15_000,
 		maxBytes,
 		maxRedirects: 2
 	});

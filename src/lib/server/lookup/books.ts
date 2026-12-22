@@ -15,10 +15,15 @@ const FIELDS = [
 	'editions',
 	'editions.title',
 	'editions.language',
-	'editions.isbn'
+	'editions.isbn',
+	'editions.publisher'
 ].join(',');
 
 const EDITION_LANGUAGE: Record<Locale, string> = { en: 'eng', fr: 'fre' };
+
+// Print-on-demand copies of other people's books, with ISBNs and titles of their own.
+const SELF_PUBLISHED =
+	/independently published|createspace|lulu\.com|books on demand|kindle|blurb/iu;
 
 // Three a second for a client that says who it is.
 const turn = spaced(350);
@@ -28,7 +33,9 @@ function book(value: unknown, language: Locale): { found: Found; item: Item } | 
 	const id = str(work.key).replace('/works/', '');
 	// The one edition Open Library picked for the language asked, when it has one.
 	const edition = record(list(record(work.editions).docs)[0]);
-	const translated = list(edition.language).includes(EDITION_LANGUAGE[language]);
+	const publishers = list(edition.publisher).map(str).filter(Boolean);
+	const published = publishers.length > 0 && !publishers.some((name) => SELF_PUBLISHED.test(name));
+	const translated = published && list(edition.language).includes(EDITION_LANGUAGE[language]);
 	const title = (translated && str(edition.title)) || str(work.title);
 	if (!books.id.test(id) || title === '') return null;
 	const authors = list(work.author_name).map(str).filter(Boolean).slice(0, 3).join(', ');

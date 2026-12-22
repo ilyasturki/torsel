@@ -2,6 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GET as item } from '../../../routes/api/lookup/item/+server.ts';
 import { GET as search } from '../../../routes/api/lookup/+server.ts';
+import { createBase, createTable } from '../../core/actions.ts';
+import { Hlc } from '../../core/clock.ts';
+import { tableLanguage } from '../../core/lookup.ts';
+import type { Change } from '../../core/model.ts';
+import { Workspace } from '../../core/workspace.ts';
 import { inLocale } from '../http/locale.ts';
 import { guardedFetch } from '../net/guard.ts';
 import { details, resetLookups, suggest } from './index.ts';
@@ -14,6 +19,7 @@ const fetched = vi.mocked(guardedFetch);
 const urls = (): URL[] => fetched.mock.calls.map(([url]) => url as URL);
 
 beforeEach(() => {
+	vi.useRealTimers();
 	resetLookups();
 	fetched.mockReset().mockImplementation(recorded);
 	vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -48,7 +54,7 @@ describe('places', () => {
 				website: 'https://www.procope.com'
 			}
 		});
-		expect(urls()[1].host).toBe('nominatim.openstreetmap.org');
+		expect(urls().at(-1)?.host).toBe('nominatim.openstreetmap.org');
 	});
 
 	it('lists a place once when the provider repeats it', async () => {
@@ -191,6 +197,135 @@ describe('books and films', () => {
 		expect((await suggest('films', 'metropoli')).items.map((one) => one.title)).toEqual([
 			'Metropolis'
 		]);
+	});
+});
+
+describe('what the acceptance found', () => {
+	const places = (names: [number, string, number, number][]) => ({
+		features: names.map(([osm_id, name, lat, lon]) => ({
+			properties: { osm_type: 'N', osm_id, name },
+			geometry: { coordinates: [lon, lat] }
+		}))
+	});
+
+	it.each([
+		['Pink Mama', 'Pink Mam'],
+		['Le Richer', 'Richer']
+	])('asks looser for %s when nothing close answers', async (typed, loose) => {
+		fetched.mockImplementation((url, options) =>
+			answers(
+				(url as URL).searchParams.get('q') === loose
+					? places([[2, 'Found', 48.88, 2.33]])
+					: places([[1, 'Pink Mama', 31.2, 121.8]])
+			)(url, options)
+		);
+
+		const { items } = await suggest('places', typed, { near: '48.877,2.341' });
+
+		expect(items.map((one) => one.title)).toEqual(['Found', 'Pink Mama']);
+	});
+
+	it('asks once when enough close names answer', async () => {
+		fetched.mockImplementation(answers(places([[1, 'Le Procope', 48.85, 2.33]])));
+
+		await suggest('places', 'Le Procope', { near: '48.853,2.338' });
+
+		expect(fetched).toHaveBeenCalledTimes(1);
+	});
+
+	it('answers a slow provider from the cache on the next try', async () => {
+		vi.useFakeTimers();
+		fetched.mockImplementation(
+			(url, options) => new Promise((done) => setTimeout(() => done(recorded(url, options)), 8000))
+		);
+
+		const first = suggest('books', 'notre-dame de paris');
+		await vi.advanceTimersByTimeAsync(5000);
+		expect((await first).items).toEqual([]);
+		await vi.advanceTimersByTimeAsync(4000);
+
+		expect((await suggest('books', 'notre-dame de paris')).items.length).toBeGreaterThan(0);
+		expect(fetched).toHaveBeenCalledTimes(1);
+	});
+
+	it('drops a product said to hold more energy than pure fat', async () => {
+		const product = { code: '3017620422003', product_name: 'Pain' };
+		fetched.mockImplementation(
+			answers({ hits: [{ ...product, nutriments: { 'energy-kcal_100g': 1555.6 } }] })
+		);
+
+		expect((await suggest('foods', 'zzz')).items).toEqual([]);
+	});
+
+	it.each([
+		[['Gallimard'], '9782070360024'],
+		[['Independently Published'], undefined],
+		[undefined, undefined]
+	])('takes an ISBN from a publisher’s edition only: %s', async (publisher, isbn) => {
+		const edition = {
+			title: 'L’Étranger',
+			language: ['fre'],
+			isbn: ['9782070360024'],
+			publisher
+		};
+		fetched.mockImplementation(
+			answers({
+				docs: [{ key: '/works/OL1W', title: 'L’Étranger', editions: { docs: [edition] } }]
+			})
+		);
+
+		await inLocale('fr', () => suggest('books', 'l’étranger'));
+		const held = await inLocale('fr', () => details('books', ['OL1W']));
+
+		expect(held.get('OL1W')?.values.isbn).toBe(isbn);
+	});
+
+	it('names a genre as a person says it', async () => {
+		const label = (fr: string) => ({ labels: { fr: { value: fr } } });
+		const genres = [
+			'film et téléfilm d’action',
+			'cinéma de science-fiction',
+			'film ou téléfilm biographique',
+			'adaptation d’une œuvre littéraire au cinéma'
+		];
+		const claims = genres.map((_, at) => ({
+			mainsnak: { datavalue: { value: { id: `Q${at + 1}` } } }
+		}));
+		fetched.mockImplementation((url, options) => {
+			const film = (url as URL).searchParams.get('props') === 'labels|claims';
+			const entities = film
+				? { Q9: { ...label('Film'), claims: { P136: claims } } }
+				: Object.fromEntries(genres.map((genre, at) => [`Q${at + 1}`, label(genre)]));
+			return answers({ entities })(url, options);
+		});
+
+		const held = await inLocale('fr', () => details('films', ['Q9']));
+
+		expect(held.get('Q9')?.values.genres).toBe('Action; Science-fiction; Biographique');
+	});
+
+	it('tells a table’s language by its names', () => {
+		const table = (name: string, fields: string[]) => {
+			const ws = new Workspace();
+			const hlc = new Hlc('test');
+			const commit = (changes: Change[]) =>
+				changes.forEach((change) => ws.stamp(change, hlc.tick()));
+			const base = createBase(ws, 'Mine');
+			commit(base.changes);
+			const made = createTable(
+				ws,
+				base.id,
+				name,
+				fields.map((field) => ({ name: field, type: 'text' as const })),
+				() => []
+			);
+			commit(made.changes);
+			return tableLanguage(ws, made.id);
+		};
+
+		expect(table('Restaurants', ['Nom', 'Adresse', 'Cuisine'])).toBe('fr');
+		expect(table('Restaurants', ['Name', 'Address', 'Cuisine'])).toBe('en');
+		expect(table('Films', ['X'])).toBeNull();
 	});
 });
 

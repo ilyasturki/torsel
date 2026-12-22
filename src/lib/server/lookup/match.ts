@@ -1,5 +1,6 @@
-import type { Locale } from '../../i18n/locale.ts';
+import { LOCALES, type Locale } from '../../i18n/locale.ts';
 import table from './ciqual.json' with { type: 'json' };
+import everyday from './everyday.json' with { type: 'json' };
 
 /** A generic food of the Ciqual table, per 100 g. */
 export type Food = { code: number; name: string; kcal: number | null; protein: number | null };
@@ -64,6 +65,9 @@ const PLAIN = ['blanc', 'blanche', 'nature', 'moyen', 'white', 'plain', 'average
 
 // What people say for what the table calls otherwise: "blanc de poulet" is a breast fillet.
 const SAID: [RegExp, string][] = [[/\bblancs? de (poulet|dinde|volaille)/u, 'filet de $1']];
+
+// Everyday foods whose plain entry the table's wording buries: "pâtes" folds like "pâté", "baguette" heads only sandwiches.
+const EVERYDAY: Record<string, number[]> = everyday;
 
 export function fold(text: string): string {
 	return text
@@ -138,17 +142,25 @@ function distance(entry: Entry, asked: string[]): number | null {
 	return score;
 }
 
-/** The generic foods matching `q`, the plain one first. */
+/** The generic foods matching `q` in either language, the plain one first, named in `language`. */
 export function matchFoods(q: string, language: Locale, limit = 5): Food[] {
-	const typed = fold(q);
+	const typed = fold(q).trim().replace(/\s+/gu, ' ');
 	const variants = [typed, ...SAID.map(([said, meant]) => typed.replace(said, meant))];
 	const asked = [...new Set(variants)].map(words).filter((list) => list.length > 0);
-	const scored: { food: Food; score: number }[] = [];
-	for (const entry of index(language)) {
-		const scores = asked.map((list) => distance(entry, list)).filter((score) => score !== null);
-		if (scores.length > 0) scored.push({ food: entry.food, score: Math.min(...scores) });
+	const everyday = EVERYDAY[typed] ?? [];
+	const scores = new Map<number, number>(everyday.map((code, at) => [code, at - everyday.length]));
+	for (const searched of LOCALES) {
+		for (const entry of index(searched)) {
+			const found = asked.map((list) => distance(entry, list)).filter((score) => score !== null);
+			if (found.length === 0) continue;
+			// A tie goes to the language asked for.
+			const score = Math.min(...found) + (searched === language ? 0 : 0.25);
+			const { code } = entry.food;
+			scores.set(code, Math.min(score, scores.get(code) ?? Infinity));
+		}
 	}
-	return scored
+	return [...scores]
+		.map(([code, score]) => ({ food: foodByCode(code, language) as Food, score }))
 		.sort((a, b) => a.score - b.score || a.food.name.length - b.food.name.length)
 		.slice(0, limit)
 		.map(({ food }) => food);

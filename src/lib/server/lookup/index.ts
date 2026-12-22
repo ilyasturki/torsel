@@ -1,6 +1,8 @@
 import type { Found, Item, LookupProvider } from '../../core/lookup.ts';
+import type { Locale } from '../../i18n/locale.ts';
 import { locale } from '../../i18n/runtime.ts';
 import { slidingWindow } from '../auth/rate-limit.ts';
+import { inLocale } from '../http/locale-store.ts';
 import { books } from './books.ts';
 import { films } from './films.ts';
 import { foods } from './foods.ts';
@@ -11,6 +13,10 @@ const SOURCES: Record<LookupProvider, Source> = { places, foods, books, films };
 
 export const MIN_QUERY = 2;
 export const MAX_QUERY = 200;
+
+// Typing waits less than a pick; past either, the call goes on and the next try reads the cache.
+const SEARCH_WAIT_MS = 5000;
+const ITEMS_WAIT_MS = 12_000;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const CACHED = 500;
@@ -39,8 +45,34 @@ function keep(key: string, value: unknown): void {
 	cache.set(key, { at: Date.now(), value });
 }
 
+const running = new Map<string, Promise<unknown>>();
+
+/** `call`'s answer within `wait`, else `missed`; a second asker joins the call still running. */
+async function answered<T>(
+	key: string,
+	wait: number,
+	missed: T,
+	call: () => Promise<T>
+): Promise<T> {
+	let pending = running.get(key) as Promise<T> | undefined;
+	if (pending === undefined) {
+		pending = call().finally(() => running.delete(key));
+		running.set(key, pending);
+	}
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const late = new Promise<T>((done) => {
+		timer = setTimeout(done, wait, missed);
+	});
+	try {
+		return await Promise.race([pending, late]);
+	} finally {
+		clearTimeout(timer);
+	}
+}
+
 export function resetLookups(): void {
 	cache.clear();
+	running.clear();
 	asked.reset();
 }
 
@@ -58,11 +90,21 @@ function warn(provider: LookupProvider, error: unknown): void {
 export async function suggest(
 	provider: LookupProvider,
 	q: string,
-	options: { near?: string | null; area?: boolean } = {}
+	options: { near?: string | null; area?: boolean; language?: Locale | null } = {}
+): Promise<Results> {
+	const language = options.language ?? locale();
+	return inLocale(language, () => search(provider, q, language, options));
+}
+
+async function search(
+	provider: LookupProvider,
+	q: string,
+	language: Locale,
+	options: { near?: string | null; area?: boolean }
 ): Promise<Results> {
 	const source = SOURCES[provider];
 	const query: Query = {
-		language: locale(),
+		language,
 		near: options.near ?? null,
 		area: options.area === true
 	};
@@ -70,26 +112,38 @@ export async function suggest(
 	if (typed.length < MIN_QUERY || typed.length > MAX_QUERY) return { items: [], attribution: [] };
 	const key = JSON.stringify(['search', provider, typed.toLowerCase(), query]);
 	let found = cached<Found[]>(key);
-	if (found === undefined) {
+	found ??= await answered<Found[]>(key, SEARCH_WAIT_MS, [], async () => {
 		try {
 			const searched = await source.search(typed, query);
-			found = searched.found;
 			for (const [id, item] of searched.known ?? []) {
 				keep(JSON.stringify(['item', provider, id, query.language]), item);
 			}
-			if (searched.partial !== true) keep(key, found);
+			if (searched.partial !== true) keep(key, searched.found);
+			return searched.found;
 		} catch (error) {
 			warn(provider, error);
-			found = [];
+			return [];
 		}
-	}
+	});
 	const ids = found.map((one) => one.id);
 	return { items: found, attribution: ids.length === 0 ? [] : source.credits(ids) };
 }
 
-export async function details(provider: LookupProvider, ids: string[]): Promise<Map<string, Item>> {
+export async function details(
+	provider: LookupProvider,
+	ids: string[],
+	asked?: Locale | null
+): Promise<Map<string, Item>> {
+	const language = asked ?? locale();
+	return inLocale(language, () => held(provider, ids, language));
+}
+
+async function held(
+	provider: LookupProvider,
+	ids: string[],
+	language: Locale
+): Promise<Map<string, Item>> {
 	const source = SOURCES[provider];
-	const language = locale();
 	const keyOf = (id: string) => JSON.stringify(['item', provider, id, language]);
 	const out = new Map<string, Item>();
 	const missing: string[] = [];
@@ -99,14 +153,18 @@ export async function details(provider: LookupProvider, ids: string[]): Promise<
 		else out.set(id, item);
 	}
 	if (missing.length > 0) {
-		try {
-			for (const [id, item] of await source.items(missing, language)) {
-				keep(keyOf(id), item);
-				out.set(id, item);
+		const call = JSON.stringify(['items', provider, missing, language]);
+		const read = await answered<[string, Item][]>(call, ITEMS_WAIT_MS, [], async () => {
+			try {
+				const items = await source.items(missing, language);
+				for (const [id, item] of items) keep(keyOf(id), item);
+				return items;
+			} catch (error) {
+				warn(provider, error);
+				return [];
 			}
-		} catch (error) {
-			warn(provider, error);
-		}
+		});
+		for (const [id, item] of read) out.set(id, item);
 	}
 	return out;
 }

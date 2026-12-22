@@ -147,17 +147,27 @@ describe('the lookup tool', () => {
 		const { call } = await restaurants();
 
 		const answer = await call('lookup', { provider: 'places', query: 'Le Procop' });
-		expect(answer).toMatchObject({ attribution: ['© OpenStreetMap contributors'] });
+		expect(answer).toMatchObject({ attribution: ['© les contributeurs d’OpenStreetMap'] });
 		expect((answer as { items: object[] }).items[0]).toEqual({
 			name: 'Le Procope',
 			about: "Rue de l'Ancienne Comédie, Paris, France",
 			values: {
 				address: "Rue de l'Ancienne Comédie",
 				city: 'Paris',
-				cuisine: 'French',
+				cuisine: 'Française',
 				website: 'https://www.procope.com'
 			}
 		});
+	});
+
+	it('answers a request without a language in the table’s own, which table names', async () => {
+		const { call, at } = await restaurants();
+
+		const answer = await call('lookup', { provider: 'foods', query: 'banane', ...at });
+
+		expect((answer as { items: { name: string }[] }).items[0].name).toBe(
+			'Banane, chair sans peau, crue'
+		);
 	});
 
 	it('gives numbers as numbers and genres as a list', async () => {
@@ -167,7 +177,7 @@ describe('the lookup tool', () => {
 		expect((answer as { items: { values: object }[] }).items[0].values).toEqual({
 			year: 1927,
 			director: 'Fritz Lang',
-			genres: ['Silent', 'Drama', 'Science fiction', 'Dystopian'],
+			genres: ['Muet', 'Drame', 'Science-fiction', 'Dystopique'],
 			minutes: 153
 		});
 	});

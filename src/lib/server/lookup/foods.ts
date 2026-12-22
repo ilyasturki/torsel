@@ -22,6 +22,9 @@ const FIELDS = [
 
 const BARCODE = /^\d{8,14}$/u;
 
+// Pure fat is 900 kcal per 100 g: more is a wrong entry.
+const MOST_KCAL = 900;
+
 // A code typed by hand passes through shorter digit strings, which the check digit rules out.
 function wholeBarcode(code: string): boolean {
 	if (![8, 12, 13, 14].includes(code.length)) return false;
@@ -61,7 +64,7 @@ function product(value: unknown, language: Locale): { found: Found; item: Item }
 	const title = str(entry[`product_name_${language}`]) || str(entry.product_name);
 	const nutriments = record(entry.nutriments);
 	const kcal = amount(nutriments['energy-kcal_100g']);
-	if (!BARCODE.test(code) || title === '' || kcal === undefined) return null;
+	if (!BARCODE.test(code) || title === '' || kcal === undefined || kcal > MOST_KCAL) return null;
 	// The search names brands as a list of tags, the product page as one string.
 	const brand = (Array.isArray(entry.brands) ? entry.brands : str(entry.brands).split(','))
 		.map((name) => str(name).replace(/^[a-z]{2}:/u, ''))
