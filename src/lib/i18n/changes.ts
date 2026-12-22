@@ -40,8 +40,7 @@ const labels: Record<string, string> = {
 	result: 'Result',
 	fill: 'Filled by AI',
 	cover: 'Cover',
-	tall: 'Tall rows',
-	goal: 'Goal'
+	tall: 'Tall rows'
 };
 
 // A setting's stored value in words.
@@ -186,8 +185,7 @@ const fr: typeof en = {
 		result: 'Résultat',
 		fill: 'Rempli par l’IA',
 		cover: 'Couverture',
-		tall: 'Lignes hautes',
-		goal: 'Objectif'
+		tall: 'Lignes hautes'
 	},
 	none: 'aucun',
 	sorted: (field, ascending) => `${field} ${ascending ? 'croissant' : 'décroissant'}`,
