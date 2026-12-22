@@ -574,6 +574,39 @@ describe('assistant tools', () => {
 		expect(actions.at(-1)?.summary).toMatch(/^Delete base/u);
 	});
 
+	it('keeps what "last time" is read on when an entry view fills another field', async () => {
+		const { call, ctx } = session();
+		const made = (await call('create_table', {
+			name: 'Meals',
+			fields: [{ name: 'Name', type: 'text' }]
+		})) as { id: string; base: string };
+		const view = (await call('create_view', {
+			base: made.base,
+			table: 'Meals',
+			name: 'Visit',
+			type: 'entry',
+			config: { fields: ['Name'] }
+		})) as { id: string };
+		await call('add_field', {
+			base: made.base,
+			table: 'Meals',
+			name: 'Kind',
+			type: 'choice',
+			choices: ['lunch']
+		});
+		expect(ctx.ws.view(view.id)?.config.match).toBeUndefined();
+
+		await call('update_view', {
+			base: made.base,
+			table: 'Meals',
+			view: view.id,
+			config: { fields: ['Name', 'Kind'] }
+		});
+
+		expect(ctx.ws.view(view.id)?.config.fields).toHaveLength(2);
+		expect(ctx.ws.view(view.id)?.config.match).toEqual([]);
+	});
+
 	it('sets filters, colour rules and totals by name, and refuses what a field cannot take', async () => {
 		const { call, ctx } = session();
 		const made = (await call('create_table', {

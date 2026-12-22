@@ -336,10 +336,16 @@
 			(field) => (field.type === 'choice' || field.type === 'check') && !blank(carried(field))
 		)
 	);
+	// The row's name leads the form even when "last time" is read on it.
+	const nameKey = $derived.by((): FieldDef | undefined => {
+		void app.version;
+		const name = app.ws.primaryField(tableId);
+		return name?.type === 'text' ? keys.find((field) => field.id === name.id) : undefined;
+	});
 	const inputs = $derived(
 		formOrder(
 			headed ? fields.filter((field) => field.id !== dateField?.id) : offered,
-			title
+			nameKey ?? title
 		).filter(
 			(field) =>
 				field.id !== counter?.id &&
@@ -535,6 +541,7 @@
 				measured.every((field) => !fields.includes(field) || !blank(shown(field)))
 			);
 		}
+		if (nameKey !== undefined && !blank(keyValue(nameKey))) return true;
 		if (title !== undefined) return !blank(shown(title));
 		return others.some((field) => !blank(shown(field)));
 	});

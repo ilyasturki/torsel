@@ -30,8 +30,10 @@ import {
 	createBase,
 	createTable,
 	createView,
+	defaultMatch,
 	defaultViews,
 	deleteRecords,
+	entryFields,
 	formulasSaying,
 	homeBase,
 	insertRows,
@@ -2375,6 +2377,13 @@ const ALL: Tool[] = [
 					view.type === 'chart'
 						? chartPatch(ctx.ws.fields(table.id), view.config, config, ctx.ws.rows(table.id))
 						: { ...view.config, ...config };
+				// As by hand: filling another field leaves "last time" on what it is read on.
+				if (view.type === 'entry' && config.fields !== undefined) {
+					next.match ??= defaultMatch(
+						entryFields(ctx.ws.fields(table.id), view.config),
+						ctx.ws.rows(table.id)
+					);
+				}
 				set.config = next as Value;
 			}
 			const changes = altering(ctx.ws, updateRecord(ctx.ws, view.id, set));

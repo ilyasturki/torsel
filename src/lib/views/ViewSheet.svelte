@@ -103,6 +103,8 @@
 		fallback: string[]
 	): void {
 		edit((next) => {
+			// Filling another field leaves "last time" on what it is read on now.
+			if (key === 'fields') next.match ??= fallbackMatch;
 			const list = next[key] ?? fallback;
 			const toggled = list.includes(id) ? list.filter((item) => item !== id) : [...list, id];
 			const at = (item: string): number => fields.findIndex((field) => field.id === item);

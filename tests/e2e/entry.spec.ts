@@ -9,6 +9,7 @@ import {
 	insertRows,
 	updateRecord
 } from '../../src/lib/core/actions.ts';
+import type { ViewConfig } from '../../src/lib/core/model.ts';
 import { expect, seed, tablePath, test, viewSettings } from './harness.ts';
 
 const onPhone = (): boolean => test.info().project.name === 'phone';
@@ -766,4 +767,66 @@ test('an entry view saved without its photo field adds it in one tap', async ({
 	await expect(settings.getByRole('button', { name: 'Add photo fields' })).toHaveCount(0);
 	await page.keyboard.press('Escape');
 	await expect(photo).toBeVisible();
+});
+
+function seedDishes(request: APIRequestContext, config: (ids: string[]) => ViewConfig) {
+	return seed(request, (ws, commit) => {
+		const base = createBase(ws, 'Food');
+		commit(base.changes);
+		const table = createTable(
+			ws,
+			base.id,
+			'Dishes',
+			[
+				{ name: 'Name', type: 'text' },
+				{ name: 'Address', type: 'text' },
+				{ name: 'Cuisine', type: 'choice', choices: [{ name: 'thai', color: null }] }
+			],
+			() => defaultViews(names.en)
+		);
+		commit(table.changes);
+		const [name, address] = table.fieldIds;
+		commit(insertRows(ws, table.id, [{ [name]: 'Bao', [address]: '1 rue Neuve' }]).changes);
+		const view = createView(ws, table.id, {
+			name: 'Log',
+			type: 'entry',
+			config: config(table.fieldIds)
+		});
+		commit(view.changes);
+		return tablePath(table.id, view.id);
+	});
+}
+
+test('filling a choice field leaves "last time" on what it was read on', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	await page.goto(
+		await seedDishes(context.request, ([name, address]) => ({ fields: [name, address] }))
+	);
+	await viewSettings(page);
+	const dialog = page.getByRole('dialog');
+	const filled = dialog.getByRole('group', { name: 'Fields to fill' });
+	const matched = dialog.getByRole('group', { name: '"Last time" matches on' });
+	await filled.getByRole('checkbox', { name: 'Cuisine' }).click();
+	await expect(filled.getByRole('checkbox', { name: 'Cuisine' })).toBeChecked();
+	await expect(matched.getByRole('checkbox', { name: 'Cuisine' })).not.toBeChecked();
+});
+
+test('the row’s name stays first when "last time" is read on it', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	await page.goto(
+		await seedDishes(context.request, ([name, address]) => ({
+			fields: [address, name],
+			match: [name]
+		}))
+	);
+	const form = page.getByRole('group', { name: 'New row' });
+	await expect(form.locator('input').first()).toHaveAccessibleName('Name');
 });
