@@ -163,6 +163,18 @@ test('Entry repeats the last session, set by set, and moves to the next', async 
 	}
 });
 
+test('a long number shows whole in its stepper', async ({ page, context, account }) => {
+	void account;
+	await page.goto(await seedSessions(context.request));
+	const kg = page.getByRole('textbox', { name: 'Kg' });
+	for (const typed of ['102,5', '1 234,5']) {
+		await kg.fill(typed);
+		await expect
+			.poll(() => kg.evaluate((box) => box.scrollWidth - box.clientWidth))
+			.toBeLessThanOrEqual(0);
+	}
+});
+
 test('a planned line can be logged out of turn, and another exercise added', async ({
 	page,
 	context,
