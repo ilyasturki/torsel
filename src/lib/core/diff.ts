@@ -322,7 +322,14 @@ export function diffOf(ws: Workspace, action: ThreadAction): Diff {
 		return found;
 	};
 
+	// One action may write a record twice: the card lists it once.
+	const written = new Map<string, ThreadAction['changes'][number]>();
 	for (const change of action.changes) {
+		const seen = written.get(change.id);
+		written.set(change.id, { ...change, set: { ...seen?.set, ...change.set } });
+	}
+
+	for (const change of written.values()) {
 		const prior = before.get(change.id) ?? {};
 		const created = prior[DELETED] === true;
 		const deleted = change.set[DELETED] === true;
