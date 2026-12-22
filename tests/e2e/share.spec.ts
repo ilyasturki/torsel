@@ -488,6 +488,27 @@ test('an editor who loses the right to write, or a row, offline reads what was n
 	await guest.context.close();
 });
 
+test('an invitation leaves though the device cannot sync, and says so when it cannot leave', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	await page.goto(await seedSets(context));
+	await expect(cell(page, 'Squat')).toBeVisible();
+	await page.route('**/api/sync', (route) => route.fulfill({ json: {} }));
+	await invite(page, 'someone@e2e.test', 'Can view');
+
+	await page.route('**/api/shares/**', (route) =>
+		route.request().method() === 'PUT' ? route.abort('internetdisconnected') : route.fallback()
+	);
+	await tableMenu(page, 'Share');
+	await dialog(page).getByRole('textbox', { name: 'Email address' }).fill('other@e2e.test');
+	await dialog(page).getByRole('button', { name: 'Invite' }).click();
+	await expect(dialog(page).getByRole('alert')).toBeVisible();
+	await expect(dialog(page).getByRole('list')).not.toContainText('other@e2e.test');
+});
+
 test('someone already on the list keeps their role, and a waiting invitation goes again', async ({
 	page,
 	context,

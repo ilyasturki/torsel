@@ -90,11 +90,7 @@
 			return;
 		}
 		busy = true;
-		try {
-			await syncNow();
-		} finally {
-			busy = false;
-		}
+		await syncNow().catch(() => {});
 		const answer = await send('PUT', { email: to, role });
 		if (answer === null) return;
 		email = '';
