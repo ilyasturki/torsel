@@ -16,7 +16,8 @@ import {
 	tableMenu,
 	tablePath,
 	test,
-	watchErrors
+	watchErrors,
+	writtenElsewhere
 } from './harness.ts';
 
 const SECRET = 'SENTINEL the hidden note';
@@ -189,7 +190,7 @@ test('a published grid shows what its view shows, read only, until it is unpubli
 	expect(errors).toEqual([]);
 });
 
-test('a view still waiting to be published stays private once the dialog is closed', async ({
+test('a view still waiting to be published stays private once closed, or says it is public', async ({
 	page,
 	account
 }) => {
@@ -212,6 +213,29 @@ test('a view still waiting to be published stays private once the dialog is clos
 	await asked.promise;
 	await page.keyboard.press('Escape');
 	await expect(dialog).toHaveCount(0);
+	await tableMenu(page, 'Publish to web');
+	await expect(dialog).toBeVisible();
+	freed.resolve();
+	await expect(button).toBeEnabled();
+	const listed = async (): Promise<string[]> => {
+		const answer = await page.request.get('/api/publications');
+		return ((await answer.json()) as { view: string }[]).map(({ view }) => view);
+	};
+	expect(await listed()).toEqual([]);
+
+	const sent = Promise.withResolvers<void>();
+	const answered = Promise.withResolvers<void>();
+	await page.route('**/api/publications', async (route) => {
+		if (route.request().method() === 'POST') {
+			sent.resolve();
+			await answered.promise;
+		}
+		await route.continue();
+	});
+	await button.click();
+	await sent.promise;
+	await page.keyboard.press('Escape');
+	await expect(dialog).toHaveCount(0);
 	await page.evaluate((path) => {
 		const link = document.createElement('a');
 		link.href = path;
@@ -220,12 +244,28 @@ test('a view still waiting to be published stays private once the dialog is clos
 		link.remove();
 	}, paths.chart);
 	await expect(page.getByRole('grid')).toHaveCount(0);
-	freed.resolve();
-	// Enabled again once the first has ended.
+	answered.resolve();
+	await expect(page.getByRole('status')).toContainText(' published');
+	expect(await listed()).toEqual([paths.grid.split('/').at(-1)]);
+});
+
+test('a view changed by the sync that publishing waits for is published all the same', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const paths = await seedGarden(page.request);
+	await page.goto(paths.grid);
+	await expect(page.getByRole('grid')).toBeVisible();
 	await tableMenu(page, 'Publish to web');
+	const dialog = page.getByRole('dialog', { name: 'Publish to web' });
+	const button = dialog.getByRole('button', { name: 'Publish', exact: true });
 	await expect(button).toBeEnabled();
-	const listed = await page.request.get('/api/publications');
-	expect(await listed.json()).toEqual([]);
+
+	await writtenElsewhere(context.request, 'Public', 'Shown', 'view');
+	await button.click();
+	await expect(dialog.getByRole('button', { name: 'Copy link' })).toBeVisible();
 });
 
 test('a published chart sends its figures, never its rows', async ({ page, browser, account }) => {

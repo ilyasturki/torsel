@@ -583,11 +583,12 @@ export function workbook(sheet: string): Buffer {
 	return Buffer.concat([...parts, directory, end]);
 }
 
-/** Another device writes `to` over the row cell holding `from`. */
+/** Another device writes `to` over the row cell, or the `kind`'s value, holding `from`. */
 export async function writtenElsewhere(
 	request: APIRequestContext,
 	from: string | number,
-	to: string | number
+	to: string | number,
+	kind: Rec['kind'] = 'row'
 ) {
 	let found: { rec: Rec; key: string } | undefined;
 	await expect
@@ -598,7 +599,7 @@ export async function writtenElsewhere(
 			});
 			for (const rec of ((await response.json()) as { records: Rec[] }).records) {
 				const key = Object.keys(rec.data).find((name) => rec.data[name] === from);
-				if (rec.kind === 'row' && key !== undefined) found = { rec, key };
+				if (rec.kind === kind && key !== undefined) found = { rec, key };
 			}
 			return found !== undefined;
 		})

@@ -6,7 +6,7 @@
 	import { app } from '#lib/client/app.svelte.ts';
 	import { tableBySlug } from '#lib/client/directory.svelte.ts';
 	import { HOME } from '#lib/client/nav.ts';
-	import { leaving, syncNow } from '#lib/client/sync.svelte.ts';
+	import { leaving, sync, syncNow } from '#lib/client/sync.svelte.ts';
 	import { showToast } from '#lib/client/toast.svelte.ts';
 	import type { TableDef } from '#lib/core/model.ts';
 	import { share as words } from '#lib/i18n/share.ts';
@@ -36,6 +36,7 @@
 		try {
 			// What was edited here still belongs in the owner's table.
 			await syncNow();
+			if (sync.status !== 'idle') throw new Error('not synced');
 			leaving.add(base);
 			await request(`/api/invitations/${base}`, { method: 'DELETE' });
 			if (still()) {

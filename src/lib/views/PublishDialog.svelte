@@ -19,13 +19,17 @@
 	let problem = $state<string | null>(null);
 	// The view the open dialog shows: an answer may come once it is closed, or on another view.
 	let shown: string | null = null;
+	let opening = 0;
 
+	// A sync can hand the same view over as another object.
+	const viewId = $derived(view.id);
 	const link = $derived(token === null ? '' : `${apiBase() ?? ''}/v/${token}`);
 
 	$effect(() => {
 		if (!open) return;
-		const { id } = view;
+		const id = viewId;
 		shown = id;
+		opening += 1;
 		token = null;
 		loaded = false;
 		problem = null;
@@ -61,16 +65,19 @@
 		}
 	}
 
-	const publishView = ({ id }: ViewDef) =>
-		run(id, async () => {
+	const publishView = (of: ViewDef) =>
+		run(of.id, async () => {
+			const { id } = of;
+			const at = opening;
 			await syncNow();
-			// Closed meanwhile: nothing goes public unseen.
-			if (shown !== id) return;
+			// Closed meanwhile, even if open again: nothing goes public unasked.
+			if (shown !== id || opening !== at) return;
 			const made = await request<{ token: string }>('/api/publications', {
 				method: 'POST',
 				body: { view: id }
 			});
 			if (shown === id) token = made.token;
+			else showToast(words.published(viewName(of)));
 		});
 
 	const unpublish = (of: ViewDef) =>

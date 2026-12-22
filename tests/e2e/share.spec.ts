@@ -575,6 +575,39 @@ test('leaving a table while another opens leaves the one it was asked for', asyn
 	await guest.context.close();
 });
 
+test('a table is not left while the edits made in it are still waiting to be sent', async ({
+	page,
+	context,
+	browser,
+	account,
+	pageErrors
+}) => {
+	void account;
+	const path = await seedSets(context);
+	const guest = await join(browser, pageErrors);
+	await page.goto(path);
+	await invite(page, guest.account.email, 'Can edit rows');
+	await accept(guest.page);
+	await guest.page.goto(path);
+	await expect(cell(guest.page, 'Squat')).toBeVisible();
+
+	await guest.page.route('**/api/sync', (route) => route.abort('internetdisconnected'));
+	await editCell(guest.page, '100', '105');
+	await tableMenu(guest.page, 'Leave table');
+	const leave = dialog(guest.page, 'Leave “Sets”?');
+	await leave.getByRole('button', { name: 'Leave table' }).click();
+	await expect(leave.getByRole('alert')).toBeVisible();
+	expect(await sharedWith(context, path)).toHaveLength(1);
+
+	await guest.page.unroute('**/api/sync');
+	await leave.getByRole('button', { name: 'Leave table' }).click();
+	await expect(guest.page).toHaveURL(/\/app$/u);
+	expect(await sharedWith(context, path)).toEqual([]);
+	await page.reload();
+	await expect(cell(page, '105')).toBeVisible();
+	await guest.context.close();
+});
+
 const people = (page: Page) => dialog(page).getByRole('list', { name: 'Shared with' });
 
 test('an editor who loses the right to write, or a row, offline reads what was not kept', async ({
