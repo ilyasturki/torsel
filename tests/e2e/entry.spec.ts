@@ -121,6 +121,7 @@ test('Entry repeats the last session, set by set, and moves to the next', async 
 	await expect(reps).toHaveValue('8');
 	await expect(kg).toHaveValue('60');
 	await expect(page.getByText('Oct 30').last()).toBeVisible();
+	if (onPhone()) await expect(kg).toHaveCSS('font-size', /^(1[7-9]|[2-9]\d)(\.\d+)?px$/u);
 
 	await press(logSet);
 	await expect(page.getByText('5 rows')).toBeVisible();
