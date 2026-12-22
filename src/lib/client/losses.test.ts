@@ -11,8 +11,8 @@ import { ApiError, OFFLINE, request } from './api.ts';
 import { app } from './app.svelte.ts';
 import type { Account } from './auth.ts';
 import { me } from './session.svelte.ts';
-import { syncNow } from './sync.svelte.ts';
-import { showToast } from './toast.svelte.ts';
+import { leaving, syncNow } from './sync.svelte.ts';
+import { keepNotice, showToast } from './toast.svelte.ts';
 
 const page = vi.hoisted(() => {
 	const same = <T>(value: T): T => value;
@@ -39,7 +39,7 @@ const page = vi.hoisted(() => {
 });
 
 vi.mock('./api.ts', async (original) => ({ ...(await original<object>()), request: vi.fn() }));
-vi.mock('./toast.svelte.ts', () => ({ showToast: vi.fn() }));
+vi.mock('./toast.svelte.ts', () => ({ showToast: vi.fn(), keepNotice: vi.fn() }));
 vi.mock('./images.svelte.ts', () => ({
 	flushOutbox: vi.fn(async () => undefined),
 	countOutbox: vi.fn(),
@@ -89,7 +89,8 @@ const answer = (tables: SharedTable[]) => {
 	};
 };
 
-const said = () => vi.mocked(showToast).mock.calls.map(([text]) => text);
+const said = () => vi.mocked(keepNotice).mock.calls.map(([text]) => text);
+const passing = () => vi.mocked(showToast).mock.calls.map(([text]) => text);
 const editAlpha = () => app.apply(updateRecord(app.ws, 'r_alpha', { f_alpha: 'offline' }), 'Edit');
 
 beforeAll(async () => {
@@ -99,6 +100,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
 	vi.mocked(showToast).mockClear();
+	vi.mocked(keepNotice).mockClear();
 	vi.mocked(request).mockReset();
 	vi.mocked(request).mockResolvedValue(
 		answer([shared(ALPHA, 'editor', true), shared(BETA, 'editor', true)])
@@ -133,4 +135,15 @@ it('losses met while the page is hidden are all said once it shows', async () =>
 	expect(said()).toEqual([
 		'“alpha” is no longer shared with you. 1 change made here couldn’t be sent. You can now only view “beta”.'
 	]);
+});
+
+it.each([
+	['removed by the owner', false, '“alpha” is no longer shared with you.'],
+	['left by the person', true, 'You left “alpha”.']
+])('a table %s, with nothing typed lost, is said in passing', async (_, self, text) => {
+	if (self) leaving.add(ALPHA);
+	vi.mocked(request).mockResolvedValue(answer([shared(BETA, 'editor')]));
+	await syncNow();
+	expect(passing()).toEqual([text]);
+	expect(said()).toEqual([]);
 });

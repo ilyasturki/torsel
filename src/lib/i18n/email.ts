@@ -22,7 +22,7 @@ const en = {
 	shareIntro: (owner: string, table: string | null, edits: boolean) =>
 		`${owner} wants to share ${table === null ? 'a table' : `the table “${table}”`} with you on Torsel. Once you accept, you can ${edits ? 'see it and edit its rows' : 'see it'}.`,
 	shareAccount: (to: string) =>
-		`Torsel is a spreadsheet you just ask. No account yet? Create one with this address (${to}) and the invitation will be there.`,
+		`Torsel is a spreadsheet that does what you ask. No account yet? Create one with this address (${to}) and the invitation will be there.`,
 	shareAction: 'See the invitation',
 	shareLink: (link: string) => `See the invitation: ${link}`,
 	shareIgnore: 'If you don’t know this person, ignore this email.'

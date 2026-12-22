@@ -275,11 +275,14 @@ describe('the mail of an invitation', () => {
 	it('goes again while the person has not answered, within the day’s few', async () => {
 		const texts = mailService();
 		await invite(owner, guest.email, table);
+		expect(texts[0]).toContain('Torsel is a spreadsheet that does what you ask. No account yet?');
 		const mailed = [];
 		for (let at = 0; at < 3; at += 1) mailed.push((await mailAgain(guest.email)).body.mailed);
 		expect(mailed).toEqual([true, true, false]);
 		expect(texts).toHaveLength(3);
 		expect(new Set(texts).size).toBe(1);
+		const spent = [{ email: guest.email, role: 'editor', state: 'pending', spent: true }];
+		expect((await call(owner.token, 'GET', `/api/shares/${table}`)).body.people).toEqual(spent);
 	});
 
 	it('is not sent again to someone who answered, nor to an address never invited', async () => {

@@ -384,6 +384,7 @@ test('a guest leaves a table, and what they wrote stays', async ({
 	await asked.getByRole('button', { name: 'Leave table' }).click();
 	await expect(guest.page).toHaveURL(/\/app$/u);
 	await expect(guest.page.getByText('No tables', { exact: false }).first()).toBeVisible();
+	await expect(guest.page.getByRole('status')).toHaveText('You left “Sets”.');
 
 	await sync(page);
 	await expect(cell(page, '105')).toBeVisible();
@@ -462,6 +463,11 @@ test('an editor who loses the right to write, or a row, offline reads what was n
 		);
 	expect(clipped).toBe(false);
 	await expect(cell(guest.page, 'Squat')).toHaveCount(0);
+	// Past the time any passing notice gets.
+	await guest.page.waitForTimeout(7000);
+	await expect(said).toContainText('wasn’t kept');
+	await said.getByRole('button', { name: 'Close' }).click();
+	await expect(said).toHaveCount(0);
 
 	await guest.context.setOffline(true);
 	await editCell(guest.page, '80', '85');
@@ -692,4 +698,66 @@ test('a stranger’s formulas run out of time, and the guest’s app goes on', a
 	await editCell(reader, '100', '105');
 	await expect(cell(reader, '105')).toBeVisible();
 	await expect(reader.getByRole('alert')).toHaveCount(0);
+});
+
+test('the day’s mails to an address used up are said, and sending again is not offered', async ({
+	page,
+	context,
+	account,
+	pageErrors
+}) => {
+	void account;
+	void pageErrors;
+	const email = freshEmail();
+	await page.goto(await seedSets(context));
+	await expect(cell(page, 'Squat')).toBeVisible();
+	await invite(page, email, 'Can view');
+	await tableMenu(page, 'Share');
+	const again = dialog(page).getByRole('button', { name: `Send the invitation to ${email} again` });
+	const said = dialog(page).getByRole('alert');
+	const spent = `No more emails to ${email} today. You can send the invitation again tomorrow.`;
+	await again.click();
+	await expect(said).toContainText('couldn’t be sent again');
+	await again.click();
+	await expect(said).toHaveText(spent);
+	await expect(again).toHaveAttribute('aria-disabled', 'true');
+
+	await page.keyboard.press('Escape');
+	await tableMenu(page, 'Share');
+	await expect(said).toHaveCount(0);
+	await again.click({ force: true });
+	await expect(said).toHaveText(spent);
+});
+
+test('a withdrawn invitation accepted from the home says so, and its line goes', async ({
+	page,
+	context,
+	browser,
+	account,
+	pageErrors
+}) => {
+	void account;
+	const path = await seedSets(context);
+	const guest = await join(browser, pageErrors);
+	await page.goto(path);
+	await expect(cell(page, 'Squat')).toBeVisible();
+	await invite(page, guest.account.email, 'Can view');
+	await guest.page.goto('/app');
+	await expect(waiting(guest.page).getByRole('button', { name: 'Accept' })).toBeVisible();
+
+	await tableMenu(page, 'Share');
+	await dialog(page)
+		.getByRole('button', { name: `Remove ${guest.account.email}` })
+		.click();
+	await expect(dialog(page).getByRole('list')).toHaveCount(0);
+
+	// The refusal is a 404 the browser logs.
+	guest.page.removeAllListeners('console');
+	await waiting(guest.page).getByRole('button', { name: 'Accept' }).click();
+	await expect(
+		guest.page.getByRole('status').filter({ hasText: 'This invitation no longer exists.' })
+	).toBeVisible();
+	await expect(waiting(guest.page)).toHaveCount(0);
+	await expect(guest.page.locator('body')).not.toContainText('another address');
+	await guest.context.close();
 });

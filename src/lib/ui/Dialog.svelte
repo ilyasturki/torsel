@@ -31,7 +31,7 @@
 		dirty?: boolean;
 		/** False keeps a touch keyboard down on open, for a sheet whose first field is optional. */
 		typeOnOpen?: boolean;
-		wide?: boolean;
+		wide?: boolean | 'people';
 		/** Opens on the sheet itself, no field in edit, for content read before it is changed. */
 		readFirst?: boolean;
 		onsubmit?: () => void;
@@ -132,9 +132,12 @@
 		/>
 		<Dialog.Content
 			{@attach backLayer(() => (confirming ? keepEditing() : close()))}
-			class="fixed inset-x-0 bottom-0 z-50 flex max-h-sheet-max enter flex-col rounded-panel bg-float pb-safe shadow-float outline-none sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 {wide
-				? 'sm:w-sheet-wide'
-				: 'sm:w-sheet'} sm:-translate-x-1/2 sm:-translate-y-1/2 sm:pb-0"
+			class="fixed inset-x-0 bottom-0 z-50 flex max-h-sheet-max enter flex-col rounded-panel bg-float pb-safe shadow-float outline-none sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-w-[calc(100vw-2rem)] {wide ===
+			'people'
+				? 'sm:w-sheet-people'
+				: wide
+					? 'sm:w-sheet-wide'
+					: 'sm:w-sheet'} sm:-translate-x-1/2 sm:-translate-y-1/2 sm:pb-0"
 			onOpenAutoFocus={focusFirstControl}
 			{onCloseAutoFocus}
 			onEscapeKeydown={guard}

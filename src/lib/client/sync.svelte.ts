@@ -10,7 +10,7 @@ import { countOutbox, flushOutbox, retryMissing } from './images.svelte.ts';
 import type { Account } from './auth.ts';
 import { logout, session } from './auth.ts';
 import { forgetAccount, me } from './session.svelte.ts';
-import { showToast } from './toast.svelte.ts';
+import { keepNotice, showToast } from './toast.svelte.ts';
 import { share as shareWords } from '../i18n/share.ts';
 import { shell as words } from '../i18n/shell.ts';
 
@@ -123,16 +123,25 @@ function added(before: Unsent[], more: Unsent[]): Unsent[] {
 	return [...all.values()];
 }
 
-const untold: string[] = [];
+/** The shared bases this page is leaving: their going is the person's own doing. */
+export const leaving = new Set<string>();
+
+const untold: { text: string; lost: boolean }[] = [];
 
 function showUntold(): void {
-	showToast(untold.splice(0).join(' '));
+	const said = untold.splice(0);
+	const text = said.map((one) => one.text).join(' ');
+	// What was typed is gone: the word of it waits to be read.
+	if (said.some((one) => one.lost)) keepNotice(text);
+	else showToast(text);
 }
 
 function tell({ gone, readOnly, deleted, unadded, refused }: TakenBack): void {
 	const left = new Set(gone.map(({ base }) => base));
 	const said = [
-		...gone.map(({ name, unsent }) => shareWords.gone(name, unsent)),
+		...gone.map(({ base, name, unsent }) =>
+			(leaving.delete(base) ? shareWords.left : shareWords.gone)(name, unsent)
+		),
 		...readOnly
 			.filter(({ base }) => !left.has(base))
 			.map(({ name, unsent }) => shareWords.readOnly(name, unsent))
@@ -147,7 +156,11 @@ function tell({ gone, readOnly, deleted, unadded, refused }: TakenBack): void {
 	}
 	if (said.length === 0 && refused) said.push(words.syncedRefused);
 	if (said.length === 0) return;
-	untold.push(...said);
+	const lost =
+		[...gone, ...readOnly].some(({ unsent }) => unsent > 0) ||
+		unadded.length + deleted.length > 0 ||
+		refused;
+	untold.push({ text: said.join(' '), lost });
 	// Said to nobody, the loss of what they wrote would go unnoticed.
 	if (document.hidden) document.addEventListener('visibilitychange', showUntold, { once: true });
 	else showUntold();

@@ -20,7 +20,7 @@
 
 	let { open = $bindable(false), table }: { open?: boolean; table: TableDef } = $props();
 
-	type Person = { email: string; role: Role; state: ShareState };
+	type Person = { email: string; role: Role; state: ShareState; spent?: boolean };
 	type Answer = { people: Person[]; mailed?: boolean };
 
 	let people = $state<Person[]>([]);
@@ -99,15 +99,23 @@
 		if (answer === null) return;
 		email = '';
 		address?.focus();
-		if (answer.mailed === false) problem = words.notMailed(to);
-		else showToast(words.invited(to));
+		if (answer.mailed === false) {
+			const spent = answer.people.some(
+				(person) => person.spent && person.email === to.toLowerCase()
+			);
+			problem = spent ? words.mailsSpent(to) : words.notMailed(to);
+		} else showToast(words.invited(to));
 	}
 
-	async function mailAgain({ email: to }: Person): Promise<void> {
-		if (busy) return;
+	async function mailAgain({ email: to, spent }: Person): Promise<void> {
+		if (spent) problem = words.mailsSpent(to);
+		if (busy || spent) return;
 		const answer = await send('POST', { email: to });
 		if (answer?.mailed === true) showToast(words.invited(to));
-		else if (answer?.mailed === false) problem = words.notMailedAgain(to);
+		else if (answer?.mailed === false) {
+			const used = answer.people.some((person) => person.spent && person.email === to);
+			problem = used ? words.mailsSpent(to) : words.notMailedAgain(to);
+		}
 	}
 
 	async function give(person: Person, next: Role): Promise<void> {
@@ -149,6 +157,9 @@
 					{#if person.state === 'pending'}
 						<Button
 							variant="ghost"
+							class={person.spent ? 'text-ink-3' : ''}
+							aria-disabled={person.spent}
+							title={person.spent ? words.mailsSpent(person.email) : undefined}
 							aria-label={words.resendTo(person.email)}
 							onclick={() => void mailAgain(person)}
 						>
@@ -184,7 +195,7 @@
 	bind:open
 	title={words.title(table.name)}
 	typeOnOpen={false}
-	wide
+	wide="people"
 	onsubmit={() => void invite()}
 >
 	<div class="flex flex-col gap-4">

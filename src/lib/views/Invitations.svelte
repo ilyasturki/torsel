@@ -3,6 +3,7 @@
 
 	import { app } from '#lib/client/app.svelte.ts';
 	import { answerInvitation } from '#lib/client/invitations.ts';
+	import { showToast } from '#lib/client/toast.svelte.ts';
 	import type { Invitation } from '#lib/core/shared.ts';
 	import { share as words } from '#lib/i18n/share.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -28,9 +29,10 @@
 		busy = id;
 		problem = null;
 		const at = app.invitations.findIndex((one) => one.id === id);
-		const text = await answerInvitation(id, answer);
+		const refusal = await answerInvitation(id, answer);
 		busy = null;
-		if (text !== null) problem = { id, text };
+		if (refusal?.gone) showToast(words.withdrawn);
+		else if (refusal !== null) problem = { id, text: refusal.text };
 		await tick();
 		if (document.activeElement !== document.body) return;
 		const left = list?.querySelectorAll<HTMLElement>('[data-answer]') ?? [];

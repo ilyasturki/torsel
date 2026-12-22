@@ -88,10 +88,16 @@ export const INVITES = {
 
 const MAILS = { address: slidingWindow(20, 24 * HOUR), pair: slidingWindow(3, 24 * HOUR) };
 
+/** No more invitation mails to this address from this sender until tomorrow. */
+export function mailsSpent(sender: string, address: string): boolean {
+	const pair = JSON.stringify([sender, address]);
+	return MAILS.pair.wait(pair) > 0 || MAILS.address.wait(address) > 0;
+}
+
 /** Whether an invitation may be mailed. Only one that is counts, so a sender past their own share uses up no one else's. */
 export function mayMail(sender: string, address: string): boolean {
+	if (mailsSpent(sender, address)) return false;
 	const pair = JSON.stringify([sender, address]);
-	if (MAILS.pair.wait(pair) > 0 || MAILS.address.wait(address) > 0) return false;
 	MAILS.pair.hit(pair);
 	MAILS.address.hit(address);
 	return true;

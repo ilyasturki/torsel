@@ -60,7 +60,7 @@
 	async function say(answer: 'accept' | 'refuse'): Promise<void> {
 		if (busy || found === null) return;
 		busy = true;
-		problem = await answerInvitation(id, answer);
+		problem = (await answerInvitation(id, answer))?.text ?? null;
 		busy = false;
 		if (problem !== null) return;
 		if (answer === 'accept') await open(found.table);

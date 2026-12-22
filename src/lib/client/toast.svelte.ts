@@ -9,6 +9,13 @@ type ToastAction =
 
 export const toast = $state({ text: '', action: null as ToastAction | null, seq: 0 });
 
+// Apart from the toast, which the next change replaces: this one goes only when dismissed.
+export const notice = $state({ text: '' });
+
+export function keepNotice(text: string): void {
+	notice.text = notice.text === '' ? text : `${notice.text} ${text}`;
+}
+
 let timer: ReturnType<typeof setTimeout> | undefined;
 let shownAt = 0;
 

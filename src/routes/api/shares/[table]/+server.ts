@@ -6,7 +6,7 @@ import { isRole } from '#lib/core/shared.ts';
 import { errors } from '#lib/i18n/errors.ts';
 import { share as words } from '#lib/i18n/share.ts';
 import { emailProblem, normalizeEmail } from '#lib/server/auth/accounts.ts';
-import { INVITES, mayMail } from '#lib/server/auth/rate-limit.ts';
+import { INVITES, mailsSpent, mayMail } from '#lib/server/auth/rate-limit.ts';
 import { siteOrigin } from '#lib/server/config.ts';
 import { getDatabase } from '#lib/server/db/client.ts';
 import type { User } from '#lib/server/db/schema.ts';
@@ -24,6 +24,15 @@ function owned(user: User, table: string): string {
 		error(404, words.notSynced);
 	}
 	return name;
+}
+
+/** The list as the dialog shows it: who is still waiting and can't be mailed again today. */
+function listed(user: User, table: string) {
+	return peopleOf(getDatabase(), user.id, table).map((person) =>
+		person.state === 'pending' && mailsSpent(user.id, person.email)
+			? { ...person, spent: true }
+			: person
+	);
 }
 
 function roleIn(body: Record<string, unknown>): Role {
@@ -50,7 +59,7 @@ async function mailInvitation(
 export const GET: RequestHandler = ({ locals, params }) => {
 	const { user } = requireCredential(locals);
 	owned(user, params.table);
-	return json({ people: peopleOf(getDatabase(), user.id, params.table) });
+	return json({ people: listed(user, params.table) });
 };
 
 /** Invites `{email}` to the table as `{role}`. Whether the address has an account is never told. */
@@ -87,7 +96,7 @@ export const PUT: RequestHandler = async ({ locals, params, request, url }) => {
 
 	const mailed =
 		!undo && (await mailInvitation(user, { table: params.table, name, email, role }, url));
-	return json({ people: peopleOf(db, user.id, params.table), mailed });
+	return json({ people: listed(user, params.table), mailed });
 };
 
 /** Mails `{email}` its invitation again while it waits for an answer; `mailed` is left out once it no longer does. */
@@ -98,11 +107,11 @@ export const POST: RequestHandler = async ({ locals, params, request, url }) => 
 	const people = peopleOf(getDatabase(), user.id, params.table);
 	const person = people.find((held) => held.email === email && held.state === 'pending');
 	if (person === undefined) {
-		return json({ people });
+		return json({ people: listed(user, params.table) });
 	}
 	const { role } = person;
 	const mailed = await mailInvitation(user, { table: params.table, name, email, role }, url);
-	return json({ people, mailed });
+	return json({ people: listed(user, params.table), mailed });
 };
 
 /** Changes what `{email}` may do to `{role}`. */
@@ -114,7 +123,7 @@ export const PATCH: RequestHandler = async ({ locals, params, request }) => {
 	if (!giveRole(db, user.id, params.table, requiredString(body, 'email'), role)) {
 		error(404, words.notListed);
 	}
-	return json({ people: peopleOf(db, user.id, params.table) });
+	return json({ people: listed(user, params.table) });
 };
 
 /** Takes the table back from `{email}`. */
@@ -123,5 +132,5 @@ export const DELETE: RequestHandler = async ({ locals, params, request }) => {
 	const email = requiredString(await readJsonBody(request), 'email');
 	const db = getDatabase();
 	unshare(db, user.id, params.table, email);
-	return json({ people: peopleOf(db, user.id, params.table) });
+	return json({ people: listed(user, params.table) });
 };
