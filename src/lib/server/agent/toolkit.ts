@@ -1343,6 +1343,7 @@ const WRITE_KEYS = [
 	'step',
 	'target',
 	'description',
+	'lookup',
 	'from'
 ] as const;
 

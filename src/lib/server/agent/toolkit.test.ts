@@ -441,6 +441,23 @@ describe('assistant tools', () => {
 		});
 	});
 
+	it('tells a writer in list_bases what a name field looks up and fills', async () => {
+		const { call } = session();
+		const made = (await call('create_table', {
+			name: 'Meals',
+			fields: [
+				{ name: 'Food', type: 'text' },
+				{ name: 'Kcal', type: 'number' }
+			]
+		})) as { id: string; base: string };
+		const lookup = { provider: 'foods', fields: { kcal: 'Kcal' } };
+		await call('update_field', { base: made.base, table: made.id, field: 'Food', lookup });
+
+		expect(await call('list_bases', {})).toMatchObject({
+			bases: [{ tables: [{ fields: [{ name: 'Food', lookup }, { name: 'Kcal' }] }] }]
+		});
+	});
+
 	it('duplicates a table, a field, a view and rows, as the menus do', async () => {
 		const { call, ctx } = session();
 		const made = (await call('create_table', {
