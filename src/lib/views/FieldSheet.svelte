@@ -36,6 +36,7 @@
 	import Icon from '#lib/ui/Icon.svelte';
 	import IconButton from '#lib/ui/IconButton.svelte';
 	import Select from '#lib/ui/Select.svelte';
+	import { selectAll } from '#lib/ui/select-all.ts';
 	import { checkbox, input } from '#lib/ui/styles.ts';
 
 	import { typeLabel, typeOptions } from './field-types.ts';
@@ -549,6 +550,7 @@
 					<input
 						class={input}
 						inputmode="decimal"
+						{@attach selectAll}
 						bind:value={step}
 						placeholder="1"
 						onblur={apply}

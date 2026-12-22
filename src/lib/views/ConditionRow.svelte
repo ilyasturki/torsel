@@ -20,6 +20,7 @@
 	import { fieldIcon } from '#lib/ui/field-icons.ts';
 	import IconButton from '#lib/ui/IconButton.svelte';
 	import Select from '#lib/ui/Select.svelte';
+	import { selectAll } from '#lib/ui/select-all.ts';
 	import { input } from '#lib/ui/styles.ts';
 
 	import DateInput from './DateInput.svelte';
@@ -311,6 +312,7 @@
 					placeholder={shape === 'two' ? (at === 0 ? words.from : words.to) : words.value}
 					inputmode={kind === 'number' ? 'decimal' : undefined}
 					value={textOf(at)}
+					{@attach kind === 'number' && selectAll}
 					onchange={(event) => typed(at, event.currentTarget.value)}
 				/>
 			{/each}

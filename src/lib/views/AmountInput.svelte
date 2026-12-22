@@ -7,6 +7,7 @@
 	import { currencyOf } from '#lib/core/values.ts';
 	import { grid as words } from '#lib/i18n/grid.ts';
 	import AffixInput from '#lib/ui/AffixInput.svelte';
+	import { selectAll } from '#lib/ui/select-all.ts';
 
 	let {
 		field,
@@ -48,6 +49,7 @@
 	suffix={marks.suffix}
 	inputmode="decimal"
 	autocomplete="off"
+	{@attach selectAll}
 	{placeholder}
 	value={text}
 	aria-invalid={foreign || undefined}
