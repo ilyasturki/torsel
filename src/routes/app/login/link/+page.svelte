@@ -6,24 +6,19 @@
 
 	import { verifyLink } from '#lib/client/auth.ts';
 	import { SETTINGS } from '#lib/client/nav.ts';
+	import { reach } from '#lib/client/reach.ts';
 	import { adoptSession } from '#lib/client/sync.svelte.ts';
 	import { returnTarget, signInPath } from '#lib/core/return-path.ts';
+	import { common } from '#lib/i18n/common.ts';
 	import { login as words } from '#lib/i18n/login.ts';
 	import Logo from '#lib/ui/Logo.svelte';
 
 	const to = page.url.searchParams.get('to');
 
-	let outcome = $state<'checking' | 'dropped' | 'expired'>('checking');
+	let outcome = $state<'checking' | 'offline' | 'dropped' | 'expired'>('checking');
 
-	onMount(async () => {
-		const token = page.url.searchParams.get('token');
-		if (token === null) {
-			outcome = 'expired';
-			return;
-		}
-
+	async function signedIn(droppedPassword: boolean): Promise<void> {
 		try {
-			const { droppedPassword } = await verifyLink(token);
 			await adoptSession();
 			if (droppedPassword) {
 				outcome = 'dropped';
@@ -33,6 +28,22 @@
 		} catch {
 			outcome = 'expired';
 		}
+	}
+
+	onMount(() => {
+		const token = page.url.searchParams.get('token');
+		if (token === null) {
+			outcome = 'expired';
+			return;
+		}
+
+		return reach(
+			() => verifyLink(token),
+			({ droppedPassword }) => void signedIn(droppedPassword),
+			(offline) => {
+				outcome = offline ? 'offline' : 'expired';
+			}
+		);
 	});
 </script>
 
@@ -46,6 +57,8 @@
 		<div class="mb-1"><Logo wordmark class="h-6" /></div>
 		{#if outcome === 'checking'}
 			<p role="status" class="text-ink-2">{words.signingIn}</p>
+		{:else if outcome === 'offline'}
+			<p role="status">{common.offline}</p>
 		{:else if outcome === 'dropped'}
 			<p role="status">{words.signedIn}</p>
 			<p class="text-ink-2">{words.passwordDropped}</p>

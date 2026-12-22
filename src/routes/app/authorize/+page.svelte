@@ -8,8 +8,10 @@
 	import type { PendingAuthorization } from '#lib/client/auth.ts';
 	import { answerAuthorization, pendingAuthorization } from '#lib/client/auth.ts';
 	import { HOME } from '#lib/client/nav.ts';
+	import { reach } from '#lib/client/reach.ts';
 	import { signInPath } from '#lib/core/return-path.ts';
 	import { authorize as words } from '#lib/i18n/authorize.ts';
+	import { common } from '#lib/i18n/common.ts';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Logo from '#lib/ui/Logo.svelte';
@@ -44,13 +46,16 @@
 
 	onMount(() => {
 		if (id === null) return;
-		pendingAuthorization(id).then(
+		return reach(
+			() => pendingAuthorization(id),
 			(request) => {
 				readOnly = request.access === 'read';
 				shown = { kind: 'ask', request };
 			},
-			(error: unknown) => {
-				if (error instanceof ApiError && error.status === 401) {
+			(offline, error) => {
+				if (offline) {
+					shown = { kind: 'gone', title: common.offline, hint: '' };
+				} else if (error instanceof ApiError && error.status === 401) {
 					void goto(signInPath(page.url.pathname + page.url.search), { replaceState: true });
 				} else if (error instanceof ApiError && error.status === 404) {
 					shown = refused(null);
@@ -123,7 +128,7 @@
 			{#if problem}<p role="alert">{problem}</p>{/if}
 		{:else if shown.kind === 'gone'}
 			<h1 class="text-lg font-semibold text-balance">{shown.title}</h1>
-			<p class="text-ink-2">{shown.hint}</p>
+			{#if shown.hint}<p class="text-ink-2">{shown.hint}</p>{/if}
 			<a class="{linkButton} self-start" href={HOME}>{words.openTorsel}</a>
 		{/if}
 	</div>

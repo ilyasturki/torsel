@@ -193,7 +193,7 @@ test('a boot with the server out of reach retries when the network returns', asy
 	const session = `${SERVER}/api/auth/session`;
 	await page.route(session, (route) => route.abort('internetdisconnected'));
 	await page.reload();
-	await expect(page.getByText('Can’t reach the server right now.')).toBeVisible();
+	await expect(page.getByText('Offline', { exact: true }).first()).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toHaveCount(0);
 
 	await page.unroute(session);

@@ -6,7 +6,9 @@
 	import { ApiError, request } from '#lib/client/api.ts';
 	import { app } from '#lib/client/app.svelte.ts';
 	import { imagesFromLink } from '#lib/client/images.svelte.ts';
+	import { reach } from '#lib/client/reach.ts';
 	import type { Published } from '#lib/core/published.ts';
+	import { common } from '#lib/i18n/common.ts';
 	import { publish as words } from '#lib/i18n/publish.ts';
 	import { viewName } from '#lib/i18n/names.ts';
 	import { locale } from '#lib/i18n/runtime.ts';
@@ -19,26 +21,28 @@
 	import List from '#lib/views/List.svelte';
 
 	let shown = $state.raw<Published | null>(null);
-	let failed = $state<'gone' | 'error' | null>(null);
+	let failed = $state<'gone' | 'offline' | 'error' | null>(null);
 
 	const view = $derived.by(() => {
 		void app.version;
 		return shown === null ? undefined : app.ws.view(shown.view.id);
 	});
 
-	onMount(async () => {
+	onMount(() => {
 		const token = page.params.token ?? '';
-		try {
-			const published = await request<Published>('/api/published', {
-				method: 'POST',
-				body: { token }
-			});
-			imagesFromLink(token);
-			app.openPublished(published);
-			shown = published;
-		} catch (error) {
-			failed = error instanceof ApiError && error.status === 404 ? 'gone' : 'error';
-		}
+		return reach(
+			() => request<Published>('/api/published', { method: 'POST', body: { token } }),
+			(published) => {
+				failed = null;
+				imagesFromLink(token);
+				app.openPublished(published);
+				shown = published;
+			},
+			(offline, error) => {
+				if (offline) failed = 'offline';
+				else failed = error instanceof ApiError && error.status === 404 ? 'gone' : 'error';
+			}
+		);
 	});
 </script>
 
@@ -60,7 +64,7 @@
 		>
 			<Logo class="size-5 text-ink-3" />
 			<h1 class="pt-2 text-lg font-semibold text-balance">
-				{failed === 'gone' ? words.gone : words.loadFailed}
+				{failed === 'gone' ? words.gone : failed === 'offline' ? common.offline : words.loadFailed}
 			</h1>
 			{#if failed === 'gone'}
 				<p class="text-ink-2">{words.goneWhy}</p>

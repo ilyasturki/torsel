@@ -42,6 +42,9 @@ const LEAVING_BYTES = 60_000;
 // Apart from `owner`, which outlives a sign-out: the store's data stays bound to that account.
 const SIGNED_IN = 'signedIn';
 
+// Who the device is signed in as, for a screen opened with no server to ask.
+export const EMAIL = 'email';
+
 const utf8 = new TextEncoder();
 
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -420,6 +423,7 @@ async function settleSession(): Promise<void> {
 	}
 
 	await app.setMeta(SIGNED_IN, true);
+	await app.setMeta(EMAIL, account.email);
 	// That account's session ended while this tab was still asking about it.
 	if (signOuts !== signedOutElsewhere) {
 		await app.setMeta(SIGNED_IN, false);
@@ -516,5 +520,5 @@ export async function signOut(): Promise<boolean> {
 }
 
 export function eraseDevice(): Promise<void> {
-	return app.reset(['owner', SIGNED_IN, 'thread', 'syncedAt']);
+	return app.reset(['owner', SIGNED_IN, EMAIL, 'thread', 'syncedAt']);
 }

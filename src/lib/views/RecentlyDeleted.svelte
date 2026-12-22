@@ -9,6 +9,7 @@
 		restoreThread
 	} from '#lib/client/assistant.svelte.ts';
 	import { formatDate, formatNumber, formatValue } from '#lib/client/format.ts';
+	import { reach } from '#lib/client/reach.ts';
 	import { me } from '#lib/client/session.svelte.ts';
 	import { applyWithUndo, showToast } from '#lib/client/toast.svelte.ts';
 	import {
@@ -79,7 +80,12 @@
 	}
 
 	$effect(() => {
-		if (me.account) void loadThreads();
+		if (!me.account) return;
+		return reach(
+			deletedThreads,
+			(found) => (threads = found),
+			() => {}
+		);
 	});
 
 	function restore(item: DeletedItem): void {

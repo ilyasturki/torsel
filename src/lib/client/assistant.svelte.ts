@@ -26,6 +26,7 @@ import { assistant as words } from '../i18n/assistant.ts';
 import { inLocale } from './summaries.ts';
 import { shell as shellWords } from '../i18n/shell.ts';
 import { ApiError, NO_SERVER, OFFLINE, apiBase, request, streamLines } from './api.ts';
+import { isOffline } from './reach.ts';
 import type { Group } from './app.svelte.ts';
 import { app } from './app.svelte.ts';
 import { limitMessage, limitOf } from './limit.ts';
@@ -99,6 +100,7 @@ export async function loadSuggestions(
 		if (offer.key === key) offer.list = suggestions;
 	} catch {
 		// A hint the app can do without: offline or refused, the thread starts blank.
+		if (offer.key === key) offer.key = '';
 	}
 }
 
@@ -696,17 +698,16 @@ export function newThread(): void {
 	void app.setMeta(THREAD_META, null);
 }
 
-export async function listThreads(): Promise<void> {
-	assistant.threads = await request<ThreadSummary[]>('/api/ai/threads').catch(
-		() => assistant.threads
-	);
+export function fetchThreads(): Promise<ThreadSummary[]> {
+	return request<ThreadSummary[]>('/api/ai/threads');
 }
 
-export async function showThreads(): Promise<void> {
+export async function listThreads(): Promise<void> {
+	assistant.threads = await fetchThreads().catch(() => assistant.threads);
+}
+
+export function showThreads(): void {
 	assistant.listing = !assistant.listing;
-	if (assistant.listing) {
-		await listThreads();
-	}
 }
 
 export async function renameThread(id: string, title: string): Promise<void> {
@@ -783,7 +784,9 @@ export async function resumeThread(): Promise<void> {
 	if (assistant.id === null) {
 		const id = await app.meta<string | null>(THREAD_META);
 		if (id) {
-			await openThread(id).catch(() => app.setMeta(THREAD_META, null));
+			await openThread(id).catch((error: unknown) =>
+				isOffline(error) ? undefined : app.setMeta(THREAD_META, null)
+			);
 		}
 	}
 }

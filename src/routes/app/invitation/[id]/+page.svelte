@@ -5,10 +5,12 @@
 	import { ApiError, request } from '#lib/client/api.ts';
 	import { answerInvitation } from '#lib/client/invitations.ts';
 	import { HOME, tableUrl } from '#lib/client/nav.ts';
+	import { reach } from '#lib/client/reach.ts';
 	import { me } from '#lib/client/session.svelte.ts';
 	import { syncNow } from '#lib/client/sync.svelte.ts';
 	import { signInPath } from '#lib/core/return-path.ts';
 	import type { Invitation, ShareState } from '#lib/core/shared.ts';
+	import { common } from '#lib/i18n/common.ts';
 	import { home as homeWords } from '#lib/i18n/home.ts';
 	import { share as words } from '#lib/i18n/share.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -22,7 +24,7 @@
 
 	let found = $state<Found | null>(null);
 	let missing = $state(false);
-	let failed = $state(false);
+	let failed = $state<string | null>(null);
 	let problem = $state<string | null>(null);
 	let busy = $state(false);
 
@@ -31,26 +33,28 @@
 		await goto(tableUrl(table), { replaceState: true });
 	}
 
-	async function ask(of: string): Promise<void> {
-		missing = false;
-		failed = false;
-		try {
-			const answer = await request<Found>(`/api/invitations/${of}`);
-			if (of !== id) return;
-			if (answer.state === 'accepted') await open(answer.table);
-			else found = answer;
-		} catch (error) {
-			if (of !== id) return;
-			if (error instanceof ApiError && error.status === 404) missing = true;
-			else failed = true;
-		}
-	}
-
 	$effect(() => {
 		found = null;
+		missing = false;
+		failed = null;
 		if (me.account === null) {
 			void goto(signInPath(page.url.pathname), { replaceState: true });
-		} else if (me.account !== undefined || me.asked) void ask(id);
+			return;
+		}
+		if (me.account === undefined && !me.asked) return;
+		const of = id;
+		return reach(
+			() => request<Found>(`/api/invitations/${of}`),
+			(answer) => {
+				failed = null;
+				if (answer.state === 'accepted') void open(answer.table);
+				else found = answer;
+			},
+			(offline, error) => {
+				if (error instanceof ApiError && error.status === 404) missing = true;
+				else failed = offline ? common.offline : words.failed;
+			}
+		);
 	});
 
 	async function say(answer: 'accept' | 'refuse'): Promise<void> {
@@ -83,8 +87,8 @@
 			<Button onclick={() => void goto(HOME)}>{homeWords.backToTables}</Button>
 		</Empty>
 	</div>
-{:else if failed}
-	<Empty text={words.failed}>
+{:else if failed !== null}
+	<Empty text={failed}>
 		<Button onclick={() => void goto(HOME)}>{homeWords.backToTables}</Button>
 	</Empty>
 {/if}

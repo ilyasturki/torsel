@@ -17,6 +17,7 @@
 		verifyCode
 	} from '#lib/client/auth.ts';
 	import { INVITATION, SETTINGS } from '#lib/client/nav.ts';
+	import { reach } from '#lib/client/reach.ts';
 	import { adoptSession } from '#lib/client/sync.svelte.ts';
 	import { returnPath, returnTarget } from '#lib/core/return-path.ts';
 	import Rich from '#lib/i18n/Rich.svelte';
@@ -61,22 +62,20 @@
 
 	const google = $derived(!inApp && config?.google === true);
 
-	async function loadConfig(): Promise<void> {
-		try {
-			config = await authConfig();
-		} catch {
-			config = null;
-		}
-	}
+	$effect(() => {
+		if (base === null) return;
+		return reach(
+			authConfig,
+			(answer) => (config = answer),
+			() => (config = null)
+		);
+	});
 
 	onMount(() => {
 		if (page.url.searchParams.has('error')) {
 			const clean = new URL(page.url.href);
 			clean.searchParams.delete('error');
 			replaceState(clean, {});
-		}
-		if (base !== null) {
-			void loadConfig();
 		}
 	});
 
@@ -219,7 +218,6 @@
 				onconnected={(address) => {
 					base = address;
 					step = 'email';
-					void loadConfig();
 				}}
 			/>
 			<a class="text-ink-2 underline" href={target}>{words.keepOnPhone}</a>

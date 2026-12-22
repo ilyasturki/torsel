@@ -1,13 +1,15 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 
 	import { ApiError, request, sentence } from '#lib/client/api.ts';
 	import { app } from '#lib/client/app.svelte.ts';
+	import { reach } from '#lib/client/reach.ts';
 	import { syncNow } from '#lib/client/sync.svelte.ts';
 	import { showToast } from '#lib/client/toast.svelte.ts';
 	import type { TableDef } from '#lib/core/model.ts';
 	import type { Role, ShareState } from '#lib/core/shared.ts';
 	import { ROLES, crossing } from '#lib/core/shared.ts';
+	import { common } from '#lib/i18n/common.ts';
 	import { share as words } from '#lib/i18n/share.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
@@ -43,24 +45,22 @@
 
 	$effect(() => {
 		if (!open) return;
-		let current = true;
 		people = [];
 		email = '';
 		problem = null;
-		void request<Answer>(path).then(
+		const of = path;
+		return reach(
+			() => request<Answer>(of),
 			(answer) => {
-				if (current) people = answer.people;
+				people = answer.people;
+				if (untrack(() => problem) === common.offline) problem = null;
 			},
-			(error: unknown) => {
+			(offline, error) => {
 				// A table made a moment ago isn't on the server yet: nobody has it.
-				if (current && !(error instanceof ApiError && error.status === 404)) {
-					problem = reason(error);
-				}
+				if (offline) problem = common.offline;
+				else if (!(error instanceof ApiError && error.status === 404)) problem = reason(error);
 			}
 		);
-		return () => {
-			current = false;
-		};
 	});
 
 	async function send(

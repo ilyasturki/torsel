@@ -1,8 +1,10 @@
 <script lang="ts">
 	import { ApiError, apiBase, request } from '#lib/client/api.ts';
+	import { reach } from '#lib/client/reach.ts';
 	import { syncNow } from '#lib/client/sync.svelte.ts';
 	import { showToast } from '#lib/client/toast.svelte.ts';
 	import type { ViewDef } from '#lib/core/model.ts';
+	import { common } from '#lib/i18n/common.ts';
 	import { viewName } from '#lib/i18n/names.ts';
 	import { publish as words } from '#lib/i18n/publish.ts';
 	import Input from '#lib/ui/Input.svelte';
@@ -21,23 +23,20 @@
 	$effect(() => {
 		if (!open) return;
 		const id = view.id;
-		let current = true;
 		token = null;
 		loaded = false;
 		problem = null;
-		void request<{ view: string; token: string }[]>('/api/publications').then(
+		return reach(
+			() => request<{ view: string; token: string }[]>('/api/publications'),
 			(listed) => {
-				if (!current) return;
 				token = listed.find((item) => item.view === id)?.token ?? null;
 				loaded = true;
+				problem = null;
 			},
-			() => {
-				if (current) problem = words.failed;
+			(offline) => {
+				problem = offline ? common.offline : words.failed;
 			}
 		);
-		return () => {
-			current = false;
-		};
 	});
 
 	async function run(action: () => Promise<void>): Promise<void> {

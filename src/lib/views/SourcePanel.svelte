@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { ApiError } from '#lib/client/api.ts';
 	import { timeFrom } from '#lib/client/format.ts';
+	import { reach } from '#lib/client/reach.ts';
 	import {
 		changeLinked,
 		readLinked,
@@ -11,6 +12,7 @@
 	import { showToast } from '#lib/client/toast.svelte.ts';
 	import type { Every, Missing, SourceState } from '#lib/core/source.ts';
 	import { EVERY, MISSING, sourceName } from '#lib/core/source.ts';
+	import { common } from '#lib/i18n/common.ts';
 	import { sources as words } from '#lib/i18n/sources.ts';
 	import Input from '#lib/ui/Input.svelte';
 	import Button from '#lib/ui/Button.svelte';
@@ -31,9 +33,16 @@
 	const running = $derived(refreshing.has(table));
 
 	$effect(() => {
-		readLinked(table).then(
-			(state) => (source = state),
-			(error) => (problem = error instanceof ApiError ? error.message : '')
+		const of = table;
+		return reach(
+			() => readLinked(of),
+			(state) => {
+				source = state;
+				problem = '';
+			},
+			(offline, error) => {
+				problem = offline ? common.offline : error instanceof ApiError ? error.message : '';
+			}
 		);
 	});
 

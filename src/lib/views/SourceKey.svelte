@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { ApiError } from '#lib/client/api.ts';
+	import { reach } from '#lib/client/reach.ts';
 	import { changeLinked, readLinked } from '#lib/client/sources.ts';
 	import { SOURCE } from '#lib/core/access.ts';
 	import type { SourceState } from '#lib/core/source.ts';
@@ -21,7 +22,9 @@
 
 	$effect(() => {
 		if (table === undefined || action.status !== 'applied') return;
-		readLinked(table).then(
+		const of = table;
+		return reach(
+			() => readLinked(of),
 			(state) => (source = state),
 			() => (source = null)
 		);

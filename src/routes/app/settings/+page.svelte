@@ -13,11 +13,14 @@
 	} from '#lib/client/auth.ts';
 	import { formatDate, syncedLine } from '#lib/client/format.ts';
 	import { SETTINGS } from '#lib/client/nav.ts';
+	import { reach } from '#lib/client/reach.ts';
+	import { app } from '#lib/client/app.svelte.ts';
 	import { me } from '#lib/client/session.svelte.ts';
 	import { downloadBackup, shell } from '#lib/client/shell.svelte.ts';
-	import { eraseDevice, sync } from '#lib/client/sync.svelte.ts';
+	import { EMAIL, eraseDevice, sync } from '#lib/client/sync.svelte.ts';
 	import { showToast } from '#lib/client/toast.svelte.ts';
 	import { signInPath } from '#lib/core/return-path.ts';
+	import { common } from '#lib/i18n/common.ts';
 	import { home as homeWords } from '#lib/i18n/home.ts';
 	import { settings as words } from '#lib/i18n/settings.ts';
 	import { shell as shellWords } from '#lib/i18n/shell.ts';
@@ -46,6 +49,17 @@
 	let apps = $state<ConnectedApp[]>([]);
 	let appProblem = $state('');
 	let signInConnects = $state(false);
+	let offline = $state(false);
+	let remembered = $state<string>();
+	void app.meta<string>(EMAIL).then((email) => (remembered = email));
+
+	// Unasked or unanswered, the server leaves the device its own word on who is signed in.
+	const unanswered = $derived(
+		me.account === undefined && (sync.status === 'offline' || sync.status === 'error')
+	);
+	const email = $derived(me.account?.email ?? (unanswered ? remembered : undefined));
+	const needsServer = $derived(!me.account || offline);
+	const unreached = $derived(sync.status === 'error' ? words.serverUnreachable : common.offline);
 
 	// From sm up a section reads as a row: its name on the left, what it holds on the right.
 	const row = 'flex flex-col gap-3 sm:flex-row sm:gap-8 sm:border-b sm:border-rule sm:py-6';
@@ -79,11 +93,17 @@
 
 	$effect(() => {
 		if (!me.account) return;
-		void refreshTokens();
-		void refreshApps();
-		authConfig().then(
-			(config) => (signInConnects = config.oauth),
-			() => (signInConnects = false)
+		return reach(
+			() => Promise.all([listTokens(), listConnectedApps(), authConfig()]),
+			([all, granted, config]) => {
+				offline = false;
+				tokens = all.filter((token) => token.kind === 'api');
+				apps = granted;
+				signInConnects = config.oauth;
+			},
+			(lost) => {
+				offline = lost;
+			}
 		);
 	});
 
@@ -197,57 +217,61 @@
 		<section class={row}>
 			<h2 class={rowName}>{words.account}</h2>
 			<div class={rowBody}>
-				{#if me.account}
+				{#if email !== undefined}
 					<div class="flex items-center justify-between gap-3">
-						<span class="min-w-0 truncate">{me.account.email}</span>
+						<span class="min-w-0 truncate">{email}</span>
 						<SignOutButton />
 					</div>
 					<p class="text-sm text-ink-3">{syncedLine(sync.at)}</p>
-					<form
-						class="flex flex-col gap-2"
-						onsubmit={(event) => {
-							event.preventDefault();
-							void savePassword();
-						}}
-					>
-						<Input
-							bare
-							class="sr-only"
-							type="text"
-							name="email"
-							autocomplete="username"
-							value={me.account.email}
-							readonly
-							tabindex={-1}
-							aria-hidden="true"
-						/>
-						<Field
-							label={me.account.hasPassword ? words.newPassword : words.password}
-							hint={me.account.hasPassword ? words.changeHint : words.setHint}
+					{#if needsServer || !me.account}
+						<p class="text-ink-2">{unreached}</p>
+					{:else}
+						<form
+							class="flex flex-col gap-2"
+							onsubmit={(event) => {
+								event.preventDefault();
+								void savePassword();
+							}}
 						>
-							<PasswordInput
-								bind:value={newPassword}
-								autocomplete="new-password"
-								minlength={8}
-								required
+							<Input
+								bare
+								class="sr-only"
+								type="text"
+								name="email"
+								autocomplete="username"
+								value={me.account.email}
+								readonly
+								tabindex={-1}
+								aria-hidden="true"
 							/>
-						</Field>
-						<Button type="submit" class="self-start">
-							{me.account.hasPassword ? words.changePassword : words.setPassword}
-						</Button>
-						{#if passwordProblem}<p role="alert">{passwordProblem}</p>{/if}
-					</form>
+							<Field
+								label={me.account.hasPassword ? words.newPassword : words.password}
+								hint={me.account.hasPassword ? words.changeHint : words.setHint}
+							>
+								<PasswordInput
+									bind:value={newPassword}
+									autocomplete="new-password"
+									minlength={8}
+									required
+								/>
+							</Field>
+							<Button type="submit" class="self-start">
+								{me.account.hasPassword ? words.changePassword : words.setPassword}
+							</Button>
+							{#if passwordProblem}<p role="alert">{passwordProblem}</p>{/if}
+						</form>
+					{/if}
 				{:else if me.account === null}
 					<a class="self-start font-medium underline" href={signInPath(SETTINGS)}>{words.signIn}</a>
-				{:else}
-					<p class="text-ink-2">{words.serverUnreachable}</p>
+				{:else if me.asked}
+					<p class="text-ink-2">{unreached}</p>
 					<p class="text-sm text-ink-3">{syncedLine(sync.at)}</p>
 				{/if}
 			</div>
 		</section>
 	{/if}
 
-	{#if me.account}
+	{#if email !== undefined}
 		<section class={row}>
 			<h2 class={rowName}>{words.agents}</h2>
 			<div class={rowBody}>
@@ -263,62 +287,66 @@
 						{words.apiDocs}
 					</a>
 				</div>
-				{#if signInConnects}
-					<div class="flex flex-col items-start gap-2">
-						<code class="font-mono text-sm break-all">{addCommand}</code>
-						<Button onclick={() => void navigator.clipboard.writeText(addCommand)}>
-							{words.copyCommand}
-						</Button>
-					</div>
-				{/if}
-				<form
-					class="flex flex-wrap gap-2"
-					onsubmit={(event) => {
-						event.preventDefault();
-						void mint();
-					}}
-				>
-					<Input
-						class="min-w-0 basis-full sm:flex-1 sm:basis-auto"
-						bind:value={label}
-						aria-label={words.tokenName}
-					/>
-					<Select
-						class="flex-1 sm:w-44 sm:flex-none"
-						options={ACCESS}
-						bind:value={access}
-						aria-label={words.access}
-					/>
-					<Select
-						class="flex-1 sm:w-40 sm:flex-none"
-						options={LIFETIMES}
-						bind:value={lifetime}
-						aria-label={words.expiry}
-					/>
-					<Button type="submit" class="max-sm:basis-full">{words.createToken}</Button>
-				</form>
-				{#if tokenProblem}<p role="alert">{tokenProblem}</p>{/if}
-				{#if minted}
-					<div class="flex flex-col items-start gap-2 rounded-box bg-tint p-3">
-						<p class="font-medium">{words.copyNow}</p>
-						<code class="font-mono text-sm break-all">{command}</code>
-						<Button onclick={() => void navigator.clipboard.writeText(command)}>
-							{words.copyCommand}
-						</Button>
-					</div>
-				{/if}
-				{#if tokens.length > 0}
-					<div class="flex flex-col">
-						{#each tokens as token (token.id)}
-							<div class="flex min-h-row items-center justify-between gap-3">
-								<span class="flex min-w-0 flex-col">
-									<span class="truncate">{token.label}</span>
-									<span class="text-sm text-ink-3">{details(token)}</span>
-								</span>
-								<Button variant="ghost" onclick={() => revoke(token.id)}>{words.revoke}</Button>
-							</div>
-						{/each}
-					</div>
+				{#if needsServer}
+					<p class="text-ink-2">{unreached}</p>
+				{:else}
+					{#if signInConnects}
+						<div class="flex flex-col items-start gap-2">
+							<code class="font-mono text-sm break-all">{addCommand}</code>
+							<Button onclick={() => void navigator.clipboard.writeText(addCommand)}>
+								{words.copyCommand}
+							</Button>
+						</div>
+					{/if}
+					<form
+						class="flex flex-wrap gap-2"
+						onsubmit={(event) => {
+							event.preventDefault();
+							void mint();
+						}}
+					>
+						<Input
+							class="min-w-0 basis-full sm:flex-1 sm:basis-auto"
+							bind:value={label}
+							aria-label={words.tokenName}
+						/>
+						<Select
+							class="flex-1 sm:w-44 sm:flex-none"
+							options={ACCESS}
+							bind:value={access}
+							aria-label={words.access}
+						/>
+						<Select
+							class="flex-1 sm:w-40 sm:flex-none"
+							options={LIFETIMES}
+							bind:value={lifetime}
+							aria-label={words.expiry}
+						/>
+						<Button type="submit" class="max-sm:basis-full">{words.createToken}</Button>
+					</form>
+					{#if tokenProblem}<p role="alert">{tokenProblem}</p>{/if}
+					{#if minted}
+						<div class="flex flex-col items-start gap-2 rounded-box bg-tint p-3">
+							<p class="font-medium">{words.copyNow}</p>
+							<code class="font-mono text-sm break-all">{command}</code>
+							<Button onclick={() => void navigator.clipboard.writeText(command)}>
+								{words.copyCommand}
+							</Button>
+						</div>
+					{/if}
+					{#if tokens.length > 0}
+						<div class="flex flex-col">
+							{#each tokens as token (token.id)}
+								<div class="flex min-h-row items-center justify-between gap-3">
+									<span class="flex min-w-0 flex-col">
+										<span class="truncate">{token.label}</span>
+										<span class="text-sm text-ink-3">{details(token)}</span>
+									</span>
+									<Button variant="ghost" onclick={() => revoke(token.id)}>{words.revoke}</Button>
+								</div>
+							{/each}
+						</div>
+					{/if}
 				{/if}
 			</div>
 		</section>

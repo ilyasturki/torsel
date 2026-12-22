@@ -5,6 +5,7 @@ import { createBase, createTable, defaultViews, insertRows } from '../../src/lib
 import {
 	expect,
 	newAccount,
+	openSettings,
 	passwordSignIn,
 	pick,
 	RETRY_RESET,
@@ -280,4 +281,46 @@ test('signing out and erasing name what was never sent', async ({ page, context,
 	await expect(erasing).toContainText('1 change never sent will be lost.');
 	await page.keyboard.press('Escape');
 	await expect(erasing).toHaveCount(0);
+});
+
+test('opens with the network gone, warns before leaving unsent changes, and fills in after', async ({
+	page,
+	context,
+	account,
+	pageErrors
+}) => {
+	await seedRow(context.request);
+	await page.goto('/app');
+	await page.getByRole('link', { name: 'Lifts' }).click();
+	await expect(page.getByRole('gridcell', { name: 'Squat' })).toBeVisible();
+	await page.goto('/app');
+	await page.waitForLoadState('networkidle');
+	await context.setOffline(true);
+	// The requests that find no network are logged by the browser.
+	page.removeAllListeners('console');
+
+	await page.getByRole('link', { name: 'Lifts' }).click();
+	await editCell(page, 'Squat', 'Front squat');
+	await page.goBack();
+	await openSettings(page);
+	await expect(page.getByText(account.email)).toBeVisible();
+	await expect(page.getByText('Offline', { exact: true }).first()).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Agents (MCP)' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeVisible();
+	await page.getByRole('button', { name: 'Sign out' }).click();
+	const asked = page.getByRole('dialog', { name: 'Sign out?' });
+	await expect(asked).toContainText('1 change');
+	await page.keyboard.press('Escape');
+
+	await context.setOffline(false);
+	await expect(page.getByText('Offline', { exact: true })).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Change password' })).toBeVisible();
+	expect(pageErrors).toEqual([]);
+});
+
+test('a sign-in link opened with the network gone is not called expired', async ({ page }) => {
+	await page.route('**/api/auth/**', (route) => route.abort('internetdisconnected'));
+	page.removeAllListeners('console');
+	await page.goto('/app/login/link?token=abc');
+	await expect(page.getByText('Offline', { exact: true })).toBeVisible();
 });

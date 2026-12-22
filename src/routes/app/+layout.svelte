@@ -3,7 +3,7 @@
 	import { onMount, untrack } from 'svelte';
 
 	import { dev } from '$app/env';
-	import { afterNavigate, goto } from '$app/navigation';
+	import { afterNavigate, goto, preloadCode } from '$app/navigation';
 	import { page } from '$app/state';
 
 	import { app } from '#lib/client/app.svelte.ts';
@@ -67,9 +67,24 @@
 
 	let { children } = $props();
 
+	const SCREENS = [
+		'/app',
+		'/app/settings',
+		'/app/t/[table]/[[view]]',
+		'/app/invitation/[id]',
+		'/app/login',
+		'/app/login/link',
+		'/app/authorize'
+	] as const;
+
 	markDocumentLocale();
 
 	onMount(followOtherTabs);
+
+	// A screen's code asked for once the network is gone is the error screen.
+	onMount(() => {
+		for (const route of SCREENS) preloadCode(route).catch(() => {});
+	});
 
 	onMount(watchNewRows);
 

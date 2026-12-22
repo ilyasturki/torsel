@@ -10,12 +10,14 @@
 		deleteSaved,
 		deleteThread,
 		edit,
+		fetchThreads,
 		lastPrompt,
 		loadSaved,
 		loadSuggestions,
 		newThread,
 		offer,
 		openThread,
+		problemOf,
 		redoTurn,
 		renameThread,
 		retry,
@@ -29,7 +31,9 @@
 		upload
 	} from '#lib/client/assistant.svelte.ts';
 	import { app } from '#lib/client/app.svelte.ts';
+	import { reach } from '#lib/client/reach.ts';
 	import { formatDate, formatNumber } from '#lib/client/format.ts';
+	import { showToast } from '#lib/client/toast.svelte.ts';
 	import { SETTINGS } from '#lib/client/nav.ts';
 	import { clearSelection, selection } from '#lib/client/selection.svelte.ts';
 	import { me } from '#lib/client/session.svelte.ts';
@@ -228,6 +232,21 @@
 
 	$effect(() => {
 		if (open && me.account && assistant.kind !== 'tool') void loadSaved();
+	});
+
+	let unlisted = $state(false);
+
+	$effect(() => {
+		if (!open || !assistant.listing) return;
+		unlisted = false;
+		return reach(
+			fetchThreads,
+			(threads) => {
+				assistant.threads = threads;
+				unlisted = false;
+			},
+			(offline) => (unlisted = offline)
+		);
 	});
 
 	function pick(item: SavedPrompt): void {
@@ -534,7 +553,7 @@
 			variant="ghost"
 			class={assistant.listing ? 'bg-tint-2 text-ink' : ''}
 			aria-pressed={assistant.listing}
-			onclick={() => void showThreads()}
+			onclick={showThreads}
 		>
 			{words.history}
 		</Button>
@@ -582,7 +601,8 @@
 						<button
 							type="button"
 							class="flex min-w-0 flex-1 items-baseline gap-2 px-2 py-1.5 text-left"
-							onclick={() => void openThread(thread.id)}
+							onclick={() =>
+								void openThread(thread.id).catch((error: unknown) => showToast(problemOf(error)))}
 						>
 							<span class="min-w-0 flex-1 truncate">{thread.title}</span>
 							<span class="shrink-0 text-sm text-ink-3">{when(thread.updatedAt)}</span>
@@ -605,7 +625,7 @@
 					{/if}
 				</li>
 			{:else}
-				<li class="px-2 text-ink-2">{words.noThreads}</li>
+				<li class="px-2 text-ink-2">{unlisted ? common.offline : words.noThreads}</li>
 			{/each}
 		</ul>
 	{:else}
