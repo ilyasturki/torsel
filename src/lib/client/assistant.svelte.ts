@@ -293,7 +293,7 @@ function redoOne(action: ThreadAction): void {
 	if (group !== undefined) {
 		const step = app.redo(group.id);
 		if (step?.done === 'none') showToast(shellWords.leftAlone);
-		if (step?.done === 'some') showToast(shellWords.redidSome(action.summary));
+		if (step?.done === 'some') showToast(shellWords.redidSome(inLocale(action.summary)));
 		return;
 	}
 	applyAs(action, redone(action));
