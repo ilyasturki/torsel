@@ -104,6 +104,59 @@ describe('sync', () => {
 		expect(merged?.data[reps]).toBe(7);
 	});
 
+	it('keeps the choice each of two devices added, and the setting each changed', async () => {
+		const { db, userId } = await setup();
+		const actor = { user: userId, path: 'device' } as const;
+		const phone = device('phone');
+		const laptop = device('laptop');
+		const base = createBase(phone.ws, 'Films');
+		act(phone, base.changes);
+		const table = createTable(
+			phone.ws,
+			base.id,
+			'Films',
+			[{ name: 'Genre', type: 'choice', choices: [{ name: 'Drama', color: null }] }],
+			() => defaultViews(names.en)
+		);
+		act(phone, table.changes);
+		const [genre] = table.fieldIds;
+		const view = phone.ws.views(table.id)[0].id;
+		const send = (dev: ReturnType<typeof device>, watermark: number): number => {
+			const answer = syncExchange(db, actor, { watermark, push: [...dev.pending.values()] });
+			dev.pending.clear();
+			for (const rec of answer.records) dev.ws.put(rec);
+			return answer.watermark;
+		};
+		const start = send(phone, 0);
+		send(laptop, 0);
+
+		const add = (dev: ReturnType<typeof device>, name: string): void => {
+			const choices = [...(dev.ws.field(genre)?.choices ?? []), { name, color: null }];
+			act(dev, updateRecord(dev.ws, genre, { choices }));
+		};
+		const set = (dev: ReturnType<typeof device>, setting: Record<string, string>): void => {
+			const config = { ...dev.ws.view(view)?.config, ...setting };
+			act(dev, updateRecord(dev.ws, view, { config }));
+		};
+		add(phone, 'Horror');
+		set(phone, { rowHeight: 'tall' });
+		add(laptop, 'Comedy');
+		set(laptop, { group: genre });
+		send(phone, start);
+		send(laptop, start);
+		send(phone, start);
+
+		for (const ws of [phone.ws, laptop.ws, loadWorkspace(db, userId)]) {
+			expect(
+				ws
+					.field(genre)
+					?.choices?.map((choice) => choice.name)
+					.toSorted()
+			).toEqual(['Comedy', 'Drama', 'Horror']);
+			expect(ws.view(view)?.config).toMatchObject({ rowHeight: 'tall', group: genre });
+		}
+	});
+
 	it('stamps server writes after the edits they touch', async () => {
 		const { db, userId } = await setup();
 		const phone = device('phone');

@@ -9,6 +9,7 @@ import { stampAll } from '../../core/diff.ts';
 import { latestClock, merge, sameRec } from '../../core/merge.ts';
 import type { Change, Kind, Rec } from '../../core/model.ts';
 import { CREATED, DELETED, isDeleted } from '../../core/model.ts';
+import { keyOf, movedKeys } from '../../core/parts.ts';
 import type { Refusal, SyncRequest, SyncResponse } from '../../core/protocol.ts';
 import { Workspace } from '../../core/workspace.ts';
 import { track } from '../track.ts';
@@ -59,21 +60,14 @@ function writerOf(tx: Executor, actor: Actor): Writer {
 	return { tx, actor, get, held };
 }
 
-/** The keys whose clock is newer than the stored one: what merging would change. */
-function moving(existing: Rec | undefined, incoming: Rec): string[] {
-	return Object.keys(incoming.clocks).filter((key) => {
-		const mine = existing?.clocks[key];
-		return mine === undefined || incoming.clocks[key] > mine;
-	});
-}
-
 /** Refused keys get the stored value back under a newer clock so the writer converges; a refused creation is tombstoned. */
 function guarded(writer: Writer, existing: Rec | undefined, incoming: Rec, refused: string[]): Rec {
-	const clock = clockOf(writer.actor.user).tick(latestClock(incoming, refused));
+	const [sent, held] = [incoming, existing].map((rec) => latestClock(rec, refused));
+	const clock = clockOf(writer.actor.user).tick(sent > held ? sent : held);
 
 	if (
 		existing === undefined &&
-		Object.keys(incoming.clocks).every((key) => refused.includes(key))
+		Object.keys(incoming.clocks).every((key) => refused.includes(keyOf(key)))
 	) {
 		const { id, kind, base, parent } = incoming;
 		return { id, kind, base, parent, data: { [DELETED]: true }, clocks: { [DELETED]: clock } };
@@ -81,11 +75,14 @@ function guarded(writer: Writer, existing: Rec | undefined, incoming: Rec, refus
 
 	const data = { ...incoming.data };
 	const kept = { ...incoming.clocks };
-	for (const key of refused) {
-		delete data[key];
-		delete kept[key];
+	for (const key of refused) delete data[key];
+	for (const key of Object.keys(kept)) {
+		if (refused.includes(keyOf(key))) delete kept[key];
 	}
 	const rec = merge(existing, { ...incoming, data, clocks: kept });
+	for (const key of Object.keys(rec.clocks)) {
+		if (refused.includes(keyOf(key))) delete rec.clocks[key];
+	}
 	for (const key of refused) {
 		rec.data[key] = existing?.data[key] ?? null;
 		rec.clocks[key] = clock;
@@ -96,16 +93,21 @@ function guarded(writer: Writer, existing: Rec | undefined, incoming: Rec, refus
 /** A clock from the future would beat every later edit: it becomes the server's time. One the record already holds stays. */
 function bounded(writer: Writer, existing: Rec | undefined, incoming: Rec): Rec {
 	const limit = Date.now() + MAX_AHEAD_MS;
-	const late = moving(existing, incoming).filter((key) => {
-		const { wall } = parseClock(incoming.clocks[key]);
-		const held = existing?.clocks[key];
+	const late = Object.entries(incoming.clocks).filter(([key, sent]) => {
+		const { wall } = parseClock(sent);
+		const held = existing?.clocks[key] ?? existing?.clocks[keyOf(key)];
 		return wall > limit && (held === undefined || wall > parseClock(held).wall);
 	});
 	if (late.length === 0) return incoming;
-	const clock = clockOf(writer.actor.user).tick(latestClock(existing, late));
+	const clock = clockOf(writer.actor.user).tick(
+		latestClock(
+			existing,
+			late.map(([key]) => key)
+		)
+	);
 	return {
 		...incoming,
-		clocks: { ...incoming.clocks, ...Object.fromEntries(late.map((key) => [key, clock])) }
+		clocks: { ...incoming.clocks, ...Object.fromEntries(late.map(([key]) => [key, clock])) }
 	};
 }
 
@@ -122,12 +124,16 @@ export function mergeRecord(
 		return { rec: existing, moved: false, refused: [], created: false };
 	}
 
-	const keys = moving(existing, incoming);
+	const keys = movedKeys(existing, incoming);
 	// After a rollback a device sends back what a connector wrote: the server's own clocks tell it from the device's edits.
-	const ours = (key: string): boolean =>
-		actor.path === 'device' &&
-		key in pushed.clocks &&
-		parseClock(pushed.clocks[key]).node === SERVER_NODE;
+	const ours = (key: string): boolean => {
+		const sent = Object.entries(pushed.clocks).filter(([at]) => keyOf(at) === key);
+		return (
+			actor.path === 'device' &&
+			sent.length > 0 &&
+			sent.every(([, clock]) => parseClock(clock).node === SERVER_NODE)
+		);
+	};
 	const returned = existing === undefined && ours(CREATED);
 	const get: Lookup = (id) => (returned && id === incoming.id ? incoming : writer.get(id));
 	// A record it may not create is refused whole, one that carries no key included.

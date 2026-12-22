@@ -3,6 +3,7 @@ import { formatClock, parseClock } from './clock.ts';
 import { merge, sameRec } from './merge.ts';
 import type { Rec } from './model.ts';
 import { CREATED } from './model.ts';
+import { keyOf } from './parts.ts';
 import { MAX_SKEW_MS } from './protocol.ts';
 import type { Workspace } from './workspace.ts';
 
@@ -17,8 +18,9 @@ export function lacking(ws: Workspace, pushed: Rec[], received: Rec[]): string[]
 /** The server's answer to a push settles each key not edited since, even under an older clock than the one sent. */
 export function settled(current: Rec, pushed: Rec, answer: Rec): Rec {
 	const kept = { ...current.clocks };
-	for (const key of Object.keys(answer.clocks)) {
-		if (kept[key] === pushed.clocks[key]) delete kept[key];
+	const answered = new Set(Object.keys(answer.clocks).map(keyOf));
+	for (const key of Object.keys(kept)) {
+		if (answered.has(keyOf(key)) && kept[key] === pushed.clocks[key]) delete kept[key];
 	}
 	return merge({ ...current, clocks: kept }, answer);
 }
