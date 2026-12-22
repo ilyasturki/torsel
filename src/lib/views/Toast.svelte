@@ -9,9 +9,9 @@
 
 	let bar: HTMLElement | undefined = $state();
 
-	// A label too: a photo field holds no box, and its name is all that says which it is.
+	// A photo field holds no box: its label and its Add tile stand for it.
 	const FIELDS =
-		'label[for], input:not([type="checkbox"], [type="file"], [type="hidden"]), textarea, [aria-haspopup="listbox"], [role="slider"]';
+		'label[for], [data-add], input:not([type="checkbox"], [type="file"], [type="hidden"]), textarea, [aria-haspopup="listbox"], [role="slider"]';
 
 	/** Whether the toast lies over the field in use, or over any field of an open sheet. */
 	function covers(pill: Element): boolean {

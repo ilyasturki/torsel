@@ -207,7 +207,7 @@
 			}}
 		>
 			{#snippet trigger(props)}
-				<button {...props} type="button" class={asChip ? `${chip} ${chipOff}` : tile}>
+				<button {...props} data-add type="button" class={asChip ? `${chip} ${chipOff}` : tile}>
 					{#if asChip}{@render face()}{:else}<Icon name="plus" />{words.add}{/if}
 				</button>
 			{/snippet}
@@ -244,7 +244,7 @@
 			{/if}
 		</Menu>
 	{:else}
-		<button type="button" class={tile} onclick={() => picker?.click()}>
+		<button data-add type="button" class={tile} onclick={() => picker?.click()}>
 			<Icon name="plus" />{words.add}
 		</button>
 		{#if fetchesLinks()}

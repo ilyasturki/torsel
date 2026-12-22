@@ -967,10 +967,18 @@ test('the toast keeps off the name of a photo field', async ({ page, context, ac
 		.poll(async () => {
 			const bar = (await toast.boundingBox())!;
 			const covered: string[] = [];
-			for (const label of await sheet.locator('label[for]').all()) {
-				const box = (await label.boundingBox())!;
-				if (bar.y < box.y + box.height && bar.y + bar.height > box.y) {
-					covered.push((await label.textContent())!.trim());
+			const marks = sheet
+				.locator('label[for]')
+				.or(sheet.getByRole('button', { name: 'Add', exact: true }));
+			for (const mark of await marks.all()) {
+				const box = (await mark.boundingBox())!;
+				if (
+					bar.x < box.x + box.width &&
+					bar.x + bar.width > box.x &&
+					bar.y < box.y + box.height &&
+					bar.y + bar.height > box.y
+				) {
+					covered.push((await mark.textContent())!.trim());
 				}
 			}
 			return covered;
