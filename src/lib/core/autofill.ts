@@ -1,6 +1,7 @@
 import { CREATED } from './model.ts';
 import type { Change, FieldDef, FieldType, FillSpec, Rec, Value } from './model.ts';
 import { CHOICES_JOIN, coerce, currencyOf, ratingScale } from './values.ts';
+import { BY_GUEST } from './shared.ts';
 import type { Workspace } from './workspace.ts';
 
 export const FILLABLE: readonly FieldType[] = [
@@ -96,12 +97,13 @@ export function waitingRows(ws: Workspace, field: FieldDef, spec: FillSpec, rows
 	);
 }
 
-/** Rows made since the fill turned on whose cell nobody wrote after creating it: a fill undone or a cell emptied stays empty. */
+/** Rows made since the fill turned on whose cell nobody wrote after creating it: a fill undone or a cell emptied stays empty. A guest's are left out: each fill is on the owner's allowance. */
 export function newRows(field: FieldDef, spec: FillSpec, rows: Rec[]): Rec[] {
 	return rows.filter((row) => {
 		const at = row.data[CREATED];
 		const written = row.clocks[field.id];
 		return (
+			row.data[BY_GUEST] === undefined &&
 			(typeof at === 'number' ? at : 0) >= spec.since &&
 			(written === undefined || written === row.clocks[CREATED])
 		);

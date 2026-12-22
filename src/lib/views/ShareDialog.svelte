@@ -64,7 +64,7 @@
 	});
 
 	async function send(
-		method: 'PUT' | 'DELETE',
+		method: 'PUT' | 'POST' | 'PATCH' | 'DELETE',
 		body: Record<string, unknown>
 	): Promise<Answer | null> {
 		busy = true;
@@ -72,6 +72,7 @@
 		try {
 			const answer = await request<Answer>(path, { method, body });
 			people = answer.people;
+			void syncNow().catch(() => {});
 			return answer;
 		} catch (error) {
 			problem = reason(error);
@@ -102,25 +103,32 @@
 		else showToast(words.invited(to));
 	}
 
+	async function mailAgain({ email: to }: Person): Promise<void> {
+		if (busy) return;
+		const answer = await send('POST', { email: to });
+		if (answer?.mailed === true) showToast(words.invited(to));
+		else if (answer?.mailed === false) problem = words.notMailedAgain(to);
+	}
+
 	async function give(person: Person, next: Role): Promise<void> {
 		if (busy || next === person.role) return;
-		if ((await send('PUT', { email: person.email, role: next })) === null) return;
-		showToast(words.roleChanged(person.email, words.roles[next]), () => void back(person));
+		if ((await send('PATCH', { email: person.email, role: next })) === null) return;
+		showToast(words.roleChanged(person.email, words.roles[next]), () => void back('PATCH', person));
 	}
 
 	async function remove(person: Person): Promise<void> {
 		if (busy) return;
 		const at = people.indexOf(person);
 		if ((await send('DELETE', { email: person.email })) === null) return;
-		showToast(words.removed(person.email), () => void back(person));
+		showToast(words.removed(person.email), () => void back('PUT', person));
 		await tick();
 		const left = list?.querySelectorAll<HTMLElement>('[data-remove]') ?? [];
 		(left[Math.min(at, left.length - 1)] ?? address)?.focus();
 	}
 
 	/** Undoes a change, even once the dialog has closed. */
-	async function back(person: Person): Promise<void> {
-		if ((await send('PUT', { email: person.email, role: person.role, notify: false })) !== null) {
+	async function back(method: 'PUT' | 'PATCH', person: Person): Promise<void> {
+		if ((await send(method, { email: person.email, role: person.role, notify: false })) !== null) {
 			showToast(words.roleChanged(person.email, words.roles[person.role]));
 		} else if (!open && problem !== null) showToast(problem);
 	}
@@ -138,6 +146,15 @@
 							<span class="shrink-0 text-sm text-ink-3">{words.states[person.state]}</span>
 						{/if}
 					</span>
+					{#if person.state === 'pending'}
+						<Button
+							variant="ghost"
+							aria-label={words.resendTo(person.email)}
+							onclick={() => void mailAgain(person)}
+						>
+							{words.resend}
+						</Button>
+					{/if}
 					{#if asked}
 						<Select
 							class="max-sm:flex-1 sm:w-52"

@@ -17,8 +17,10 @@ import { MAX_IMAGE_BYTES } from '../../core/images.ts';
 import { deletedRows, restoreRows } from '../../core/deleted.ts';
 import { retypeField } from '../../core/retype.ts';
 import { Hlc } from '../../core/clock.ts';
-import type { Rec, Value } from '../../core/model.ts';
-import { deletedBy } from '../../core/shared.ts';
+import { newRows } from '../../core/autofill.ts';
+import type { FieldDef, FillSpec, Rec, Value } from '../../core/model.ts';
+import { CREATED } from '../../core/model.ts';
+import { BY_GUEST, deletedBy } from '../../core/shared.ts';
 import { issueToken } from '../auth/accounts.ts';
 import { resetRateLimits } from '../auth/rate-limit.ts';
 import type { Database } from '../db/client.ts';
@@ -474,6 +476,40 @@ describe('a push naming the owner’s images', () => {
 		expect(took).toBeLessThan(5_000);
 		console.warn(`1,000 rows of 20 images: ${Math.round(took)} ms`);
 		expect(storedRec(owner, rows.ids[1000])?.data[photo]).toHaveLength(20);
+	});
+});
+
+describe('the owner’s allowance', () => {
+	it('fills none of the rows an editor adds, by hand or by key, however they are written', async () => {
+		const fill = { prompt: `Weight of {{${exercise}}}`, web: false, auto: true, since: 0 };
+		owner.act(updateRecord(owner.ws, weight, { fill }));
+		await owner.sync();
+		await invite('editor');
+		await guest.sync();
+		const row = (id: string, data: Record<string, Value>): Rec =>
+			forged(guest.hlc, id, { [exercise]: 'Row', [CREATED]: Date.now(), ...data });
+		await guest.send({ push: [row('r_a', {}), row('r_b', { [BY_GUEST]: null })] });
+		await guest.send({ push: [row('r_a', { [BY_GUEST]: null })] });
+		const body = { rows: [{ Exercise: 'By key' }] };
+		expect(
+			(await call(guest.api, 'POST', `/api/v1/bases/${sharedBase}/tables/${table}/rows`, body))
+				.status
+		).toBeLessThan(300);
+
+		await owner.sync();
+		owner.act(insertRows(owner.ws, table, [{ [exercise]: 'Mine' }]).changes);
+
+		const field = owner.ws.field(weight) as FieldDef;
+		const all = owner.ws.rows(table);
+		expect(all.map((rec) => rec.data[exercise])).toEqual(
+			expect.arrayContaining(['Row', 'By key', 'Mine'])
+		);
+		const fresh = newRows(field, field.fill as FillSpec, all).map((rec) => rec.data[exercise]);
+		expect(fresh).toContain('Mine');
+		expect(fresh).not.toContain('Row');
+		expect(fresh).not.toContain('By key');
+		await guest.sync();
+		expect(JSON.stringify([...guest.ws.records.values()])).not.toContain(BY_GUEST);
 	});
 });
 

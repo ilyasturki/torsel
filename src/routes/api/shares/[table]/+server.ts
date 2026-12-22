@@ -1,6 +1,7 @@
 import { error, json } from '@sveltejs/kit';
 
 import { signInPath } from '#lib/core/return-path.ts';
+import type { Role } from '#lib/core/shared.ts';
 import { isRole } from '#lib/core/shared.ts';
 import { errors } from '#lib/i18n/errors.ts';
 import { share as words } from '#lib/i18n/share.ts';
@@ -13,7 +14,7 @@ import { deliver, shareMail } from '#lib/server/email.ts';
 import { readJsonBody, requiredString } from '#lib/server/http/body.ts';
 import { requireCredential } from '#lib/server/http/guards.ts';
 import { guestBase } from '#lib/server/shares/grants.ts';
-import { ownTable, peopleOf, share, unshare } from '#lib/server/shares/store.ts';
+import { giveRole, ownTable, peopleOf, share, unshare } from '#lib/server/shares/store.ts';
 
 import type { RequestHandler } from './$types';
 
@@ -25,22 +26,40 @@ function owned(user: User, table: string): string {
 	return name;
 }
 
+function roleIn(body: Record<string, unknown>): Role {
+	if (!isRole(body.role)) {
+		error(400, errors.required('role'));
+	}
+	return body.role;
+}
+
+/** Whether the invitation left by mail: a server with no mail service only logs it. */
+async function mailInvitation(
+	user: User,
+	to: { table: string; name: string; email: string; role: Role },
+	url: URL
+): Promise<boolean> {
+	if (!mayMail(user.id, to.email)) return false;
+	const origin = siteOrigin(url);
+	const invitation = `/app/invitation/${guestBase(user.id, to.table)}`;
+	const link = origin === null ? null : `${origin}${signInPath(invitation)}`;
+	const from = { owner: user.email, table: to.name, edits: to.role === 'editor' };
+	return (await deliver(shareMail(to.email, from, link))) === 'sent';
+}
+
 export const GET: RequestHandler = ({ locals, params }) => {
 	const { user } = requireCredential(locals);
 	owned(user, params.table);
 	return json({ people: peopleOf(getDatabase(), user.id, params.table) });
 };
 
-/** Invites `{email}` to the table as `{role}`, or changes that role. Whether the address has an account is never told. */
+/** Invites `{email}` to the table as `{role}`. Whether the address has an account is never told. */
 export const PUT: RequestHandler = async ({ locals, params, request, url }) => {
 	const { user } = requireCredential(locals);
 	const name = owned(user, params.table);
 	const body = await readJsonBody(request);
 	const email = normalizeEmail(requiredString(body, 'email'));
-	const { role } = body;
-	if (!isRole(role)) {
-		error(400, errors.required('role'));
-	}
+	const role = roleIn(body);
 	const problem = emailProblem(email);
 	if (problem !== undefined || email.length > 254) {
 		error(400, problem ?? errors.emailInvalid);
@@ -66,15 +85,36 @@ export const PUT: RequestHandler = async ({ locals, params, request, url }) => {
 		error(422, words.refused[shared.reason]);
 	}
 
-	let mailed = true;
-	if (!undo && shared.status === 'added') {
-		const origin = siteOrigin(url);
-		const invitation = `/app/invitation/${guestBase(user.id, params.table)}`;
-		const link = origin === null ? null : `${origin}${signInPath(invitation)}`;
-		const from = { owner: user.email, table: name, edits: role === 'editor' };
-		mailed = mayMail(user.id, email) && (await deliver(shareMail(email, from, link))) !== 'failed';
-	}
+	const mailed =
+		!undo && (await mailInvitation(user, { table: params.table, name, email, role }, url));
 	return json({ people: peopleOf(db, user.id, params.table), mailed });
+};
+
+/** Mails `{email}` its invitation again while it waits for an answer; `mailed` is left out once it no longer does. */
+export const POST: RequestHandler = async ({ locals, params, request, url }) => {
+	const { user } = requireCredential(locals);
+	const name = owned(user, params.table);
+	const email = normalizeEmail(requiredString(await readJsonBody(request), 'email'));
+	const people = peopleOf(getDatabase(), user.id, params.table);
+	const person = people.find((held) => held.email === email && held.state === 'pending');
+	if (person === undefined) {
+		return json({ people });
+	}
+	const { role } = person;
+	const mailed = await mailInvitation(user, { table: params.table, name, email, role }, url);
+	return json({ people, mailed });
+};
+
+/** Changes what `{email}` may do to `{role}`. */
+export const PATCH: RequestHandler = async ({ locals, params, request }) => {
+	const { user } = requireCredential(locals);
+	const body = await readJsonBody(request);
+	const role = roleIn(body);
+	const db = getDatabase();
+	if (!giveRole(db, user.id, params.table, requiredString(body, 'email'), role)) {
+		error(404, words.notListed);
+	}
+	return json({ people: peopleOf(db, user.id, params.table) });
 };
 
 /** Takes the table back from `{email}`. */

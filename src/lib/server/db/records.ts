@@ -18,7 +18,7 @@ import type {
 	SyncResponse
 } from '../../core/protocol.ts';
 import { MAX_GUEST_RECORD, MAX_RECORD, outgrown } from '../../core/protocol.ts';
-import { DELETED_BY, deletedBy, isSharedBase } from '../../core/shared.ts';
+import { BY_GUEST, DELETED_BY, deletedBy, isSharedBase } from '../../core/shared.ts';
 import { fitsCell, outgrows } from '../../core/shown.ts';
 import { MAX_CELL } from '../../core/values.ts';
 import { Workspace } from '../../core/workspace.ts';
@@ -35,7 +35,7 @@ import {
 	within
 } from '../shares/grants.ts';
 import { GuestImages } from '../shares/images.ts';
-import { invitationsOf } from '../shares/invitations.ts';
+import { invitationsOf, sharedOutBy } from '../shares/invitations.ts';
 import { track } from '../track.ts';
 import type { Database } from './client.ts';
 import { WRITER } from './client.ts';
@@ -275,6 +275,10 @@ function mergeShared(guest: Guest, pushed: Rec): Omit<Merged, 'rec'> & { rec: Re
 			),
 			clocks: Object.fromEntries(keys.map((key) => [key, pushed.clocks[key]]))
 		});
+		if (existing === undefined) {
+			incoming.data[BY_GUEST] = true;
+			incoming.clocks[BY_GUEST] = incoming.clocks[CREATED];
+		}
 		if (DELETED in incoming.data) {
 			const deleted = incoming.data[DELETED] === true;
 			incoming.data[DELETED] = deleted ? true : null;
@@ -495,6 +499,7 @@ export function syncExchange(db: Database, actor: Actor, request: RawSyncRequest
 		});
 
 		const invitations = invitationsOf(tx, actor.user);
+		const sharedOut = sharedOutBy(tx, actor.user);
 
 		return {
 			records: [...out.values()],
@@ -504,7 +509,8 @@ export function syncExchange(db: Database, actor: Actor, request: RawSyncRequest
 			rejected,
 			whole: followed ? null : { images: storedImages(tx, actor.user) },
 			...((shared.length > 0 || request.shares !== undefined) && { shared }),
-			...(invitations.length > 0 && { invitations })
+			...(invitations.length > 0 && { invitations }),
+			...(sharedOut.length > 0 && { sharedOut })
 		};
 	}, WRITER);
 	trackCreated(actor, created);

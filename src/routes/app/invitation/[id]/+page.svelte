@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 
-	import { ApiError, request, sentence } from '#lib/client/api.ts';
+	import { ApiError, request } from '#lib/client/api.ts';
 	import { answerInvitation } from '#lib/client/invitations.ts';
 	import { HOME, tableUrl } from '#lib/client/nav.ts';
 	import { me } from '#lib/client/session.svelte.ts';
@@ -14,13 +14,15 @@
 	import Button from '#lib/ui/Button.svelte';
 	import Empty from '#lib/ui/Empty.svelte';
 	import { invitationText } from '#lib/views/invitation.ts';
+	import SignOutButton from '#lib/views/SignOutButton.svelte';
 
 	type Found = { invitation: Invitation; state: ShareState; table: string };
 
 	const id = $derived(page.params.id ?? '');
 
 	let found = $state<Found | null>(null);
-	let missing = $state<string | null>(null);
+	let missing = $state(false);
+	let failed = $state(false);
 	let problem = $state<string | null>(null);
 	let busy = $state(false);
 
@@ -30,7 +32,8 @@
 	}
 
 	async function ask(of: string): Promise<void> {
-		missing = null;
+		missing = false;
+		failed = false;
 		try {
 			const answer = await request<Found>(`/api/invitations/${of}`);
 			if (of !== id) return;
@@ -38,8 +41,8 @@
 			else found = answer;
 		} catch (error) {
 			if (of !== id) return;
-			missing =
-				error instanceof ApiError && error.status === 404 ? sentence(error.message) : words.failed;
+			if (error instanceof ApiError && error.status === 404) missing = true;
+			else failed = true;
 		}
 	}
 
@@ -73,8 +76,15 @@
 			<p class="px-4" role="alert">{problem}</p>
 		{/if}
 	</div>
-{:else if missing !== null}
-	<Empty text={missing}>
+{:else if missing && me.account}
+	<div class="wrap-anywhere">
+		<Empty text={words.notYours(me.account.email)}>
+			<SignOutButton label={words.otherAddress} />
+			<Button onclick={() => void goto(HOME)}>{homeWords.backToTables}</Button>
+		</Empty>
+	</div>
+{:else if failed}
+	<Empty text={words.failed}>
 		<Button onclick={() => void goto(HOME)}>{homeWords.backToTables}</Button>
 	</Empty>
 {/if}

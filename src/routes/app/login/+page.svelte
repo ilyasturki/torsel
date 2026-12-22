@@ -16,11 +16,12 @@
 		signUp,
 		verifyCode
 	} from '#lib/client/auth.ts';
-	import { SETTINGS } from '#lib/client/nav.ts';
+	import { INVITATION, SETTINGS } from '#lib/client/nav.ts';
 	import { adoptSession } from '#lib/client/sync.svelte.ts';
 	import { returnPath, returnTarget } from '#lib/core/return-path.ts';
 	import Rich from '#lib/i18n/Rich.svelte';
 	import { login as words } from '#lib/i18n/login.ts';
+	import { share as shareWords } from '#lib/i18n/share.ts';
 	import Input from '#lib/ui/Input.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import CodeInput from '#lib/ui/CodeInput.svelte';
@@ -40,6 +41,7 @@
 	const rawTo = page.url.searchParams.get('to');
 	const to = returnPath(rawTo);
 	const target = returnTarget(rawTo);
+	const invited = target.startsWith(INVITATION);
 	const googleHref = `/api/auth/google${to === null ? '' : `?to=${encodeURIComponent(to)}`}`;
 	const emailLabel = inApp ? words.emailCode : words.emailLink;
 
@@ -223,6 +225,7 @@
 			<a class="text-ink-2 underline" href={target}>{words.keepOnPhone}</a>
 		{:else if step === 'email'}
 			<h1 class="text-lg font-semibold">{words.signInOrUp}</h1>
+			{#if invited}<p class="text-ink-2">{shareWords.signInFor}</p>{/if}
 			{#if inApp}
 				<p class="flex items-center gap-1 text-ink-2">
 					<span class="min-w-0 truncate">{words.server(base ?? '')}</span>

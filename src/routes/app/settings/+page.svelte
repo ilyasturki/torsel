@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { ApiError, DEFAULT_SERVER, apiBase } from '#lib/client/api.ts';
-	import { app } from '#lib/client/app.svelte.ts';
 	import { checkAvailability } from '#lib/client/assistant.svelte.ts';
 	import type { ConnectedApp, PublicToken } from '#lib/client/auth.ts';
 	import {
@@ -13,11 +12,10 @@
 		setPassword
 	} from '#lib/client/auth.ts';
 	import { formatDate, syncedLine } from '#lib/client/format.ts';
-	import { countOutbox, outbox } from '#lib/client/images.svelte.ts';
 	import { SETTINGS } from '#lib/client/nav.ts';
 	import { me } from '#lib/client/session.svelte.ts';
 	import { downloadBackup, shell } from '#lib/client/shell.svelte.ts';
-	import { eraseDevice, signOut, sync, syncNow } from '#lib/client/sync.svelte.ts';
+	import { eraseDevice, sync } from '#lib/client/sync.svelte.ts';
 	import { showToast } from '#lib/client/toast.svelte.ts';
 	import { signInPath } from '#lib/core/return-path.ts';
 	import { home as homeWords } from '#lib/i18n/home.ts';
@@ -31,6 +29,7 @@
 	import Select from '#lib/ui/Select.svelte';
 	import BaseSettings from '#lib/views/BaseSettings.svelte';
 	import LeaveDialog from '#lib/views/LeaveDialog.svelte';
+	import SignOutButton from '#lib/views/SignOutButton.svelte';
 	import RecentlyDeleted from '#lib/views/RecentlyDeleted.svelte';
 	import ServerForm from '#lib/views/ServerForm.svelte';
 
@@ -38,7 +37,6 @@
 	let newPassword = $state('');
 	let passwordProblem = $state('');
 	let erasing = $state(false);
-	let signingOut = $state(false);
 	let tokens = $state<PublicToken[]>([]);
 	let label = $state('Claude Code');
 	let access = $state<PublicToken['access']>('write');
@@ -97,19 +95,6 @@
 		} catch {
 			appProblem = words.appRevokeFailed;
 		}
-	}
-
-	async function askLeave(): Promise<void> {
-		// A sync that fails leaves the changes counted below: it must not block signing out.
-		await syncNow().catch((error: unknown) => console.warn('no sync before sign-out:', error));
-		await countOutbox();
-		if (app.pending + outbox.waiting > 0) signingOut = true;
-		else await leave();
-	}
-
-	async function leave(): Promise<void> {
-		signingOut = false;
-		showToast((await signOut()) ? words.signedOut : words.stillSignedIn);
 	}
 
 	async function savePassword(): Promise<void> {
@@ -215,7 +200,7 @@
 				{#if me.account}
 					<div class="flex items-center justify-between gap-3">
 						<span class="min-w-0 truncate">{me.account.email}</span>
-						<Button onclick={askLeave}>{words.signOut}</Button>
+						<SignOutButton />
 					</div>
 					<p class="text-sm text-ink-3">{syncedLine(sync.at)}</p>
 					<form
@@ -393,13 +378,6 @@
 		confirm={words.eraseForGood}
 		erases
 		onconfirm={() => void eraseDevice()}
-	/>
-	<LeaveDialog
-		bind:open={signingOut}
-		title={shellWords.signOutTitle}
-		confirm={words.signOut}
-		erases={false}
-		onconfirm={() => void leave()}
 	/>
 
 	<p class="text-sm text-ink-3 sm:py-6">Torsel {version}</p>

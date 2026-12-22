@@ -1,6 +1,16 @@
 import { plural } from './locale.ts';
 import { area } from './runtime.ts';
 
+const unsentEn = (count: number): string =>
+	count === 0
+		? ''
+		: ` ${plural('en', count, { one: '1 change', other: '# changes' })} made here couldn’t be sent.`;
+
+const unsentFr = (count: number): string =>
+	count === 0
+		? ''
+		: ` ${plural('fr', count, { one: '1 modification faite ici n’a pas pu être envoyée', other: '# modifications faites ici n’ont pas pu être envoyées' })}.`;
+
 const en = {
 	share: 'Share',
 	title: (table: string) => `Share “${table}”`,
@@ -10,10 +20,16 @@ const en = {
 	roles: { viewer: 'Can view', editor: 'Can edit rows' },
 	roleOf: (person: string) => `What ${person} can do`,
 	people: 'Shared with',
+	sharedOut: 'shared with others',
 	remove: (person: string) => `Remove ${person}`,
 	invited: (person: string) => `Invitation sent to ${person}`,
 	notMailed: (person: string) =>
 		`The email couldn’t be sent. ${person} will find the invitation in Torsel.`,
+	resend: 'Send again',
+	resendTo: (person: string) => `Send the invitation to ${person} again`,
+	notMailedAgain: (person: string) =>
+		`The email couldn’t be sent again. ${person} can find the invitation in Torsel.`,
+	notListed: 'This person is no longer on the list.',
 	states: { pending: 'waiting', refused: 'declined' },
 	roleChanged: (person: string, role: string) => `${person}: ${role.toLowerCase()}`,
 	removed: (person: string) => `No longer shared with ${person}`,
@@ -22,7 +38,13 @@ const en = {
 	failed: 'Couldn’t reach the server.',
 	sharedBy: (owner: string) => `Shared by ${owner}`,
 	gone: (table: string, unsent: number) =>
-		`“${table}” is no longer shared with you.${unsent === 0 ? '' : ` ${plural('en', unsent, { one: '1 change', other: `${unsent} changes` })} made here couldn’t be sent.`}`,
+		`“${table}” is no longer shared with you.${unsentEn(unsent)}`,
+	readOnly: (table: string, unsent: number) =>
+		`You can now only view “${table}”.${unsentEn(unsent)}`,
+	rowDeleted: (row: string) =>
+		`The row “${row}” was deleted in the meantime. Your change to it wasn’t kept.`,
+	rowsDeleted: (count: number) =>
+		`${count} rows you changed were deleted in the meantime. Your changes weren’t kept.`,
 	unshared: 'This table is no longer shared with you.',
 	leave: 'Leave table',
 	leaveTitle: (table: string) => `Leave “${table}”?`,
@@ -32,6 +54,7 @@ const en = {
 	notSynced: 'Not synced yet. Try again once you are online.',
 	refused: {
 		self: 'This is your own address.',
+		already: 'This person is already on the list.',
 		crossing: 'A table with link fields can’t be shared yet.',
 		many: 'A table can be shared with 50 people at most.',
 		waiting: 'This person hasn’t answered your other invitations yet.',
@@ -46,6 +69,10 @@ const en = {
 	moreInvitations: (count: number) =>
 		plural('en', count, { one: '1 more invitation', other: `${count} more invitations` }),
 	noInvitation: 'This invitation is gone, or was sent to another address.',
+	notYours: (account: string) =>
+		`There’s no invitation for ${account} here. If its email reached you at another address, sign in with that one. If not, ask to be invited again.`,
+	otherAddress: 'Use another address',
+	signInFor: 'To see the invitation, use the address that got its email.',
 	ownTwin: 'You already have this table: yours and this one can’t be open together.',
 	rival: (table: string, owner: string) =>
 		`This table can’t be open together with “${table}”, shared by ${owner}. Leave that one first.`,
@@ -61,9 +88,15 @@ const fr: typeof en = {
 	roles: { viewer: 'Peut voir', editor: 'Peut modifier les lignes' },
 	roleOf: (person) => `Ce que ${person} peut faire`,
 	people: 'Partagée avec',
+	sharedOut: 'partagée avec d’autres',
 	remove: (person) => `Retirer ${person}`,
 	invited: (person) => `Invitation envoyée à ${person}`,
 	notMailed: (person) => `L’email n’est pas parti. ${person} trouvera l’invitation dans Torsel.`,
+	resend: 'Renvoyer',
+	resendTo: (person) => `Renvoyer l’invitation à ${person}`,
+	notMailedAgain: (person) =>
+		`L’email n’est pas reparti. ${person} peut trouver l’invitation dans Torsel.`,
+	notListed: 'Cette personne n’est plus dans la liste.',
 	states: { pending: 'en attente', refused: 'refusée' },
 	roleChanged: (person, role) => `${person}\u00a0: ${role.toLowerCase()}`,
 	removed: (person) => `La table n’est plus partagée avec ${person}`,
@@ -72,7 +105,13 @@ const fr: typeof en = {
 	failed: 'Serveur injoignable.',
 	sharedBy: (owner) => `Partagé par ${owner}`,
 	gone: (table, unsent) =>
-		`«\u00a0${table}\u00a0» n’est plus partagée avec toi.${unsent === 0 ? '' : ` ${plural('fr', unsent, { one: '1 modification faite ici n’a pas pu être envoyée', other: `${unsent} modifications faites ici n’ont pas pu être envoyées` })}.`}`,
+		`«\u00a0${table}\u00a0» n’est plus partagée avec toi.${unsentFr(unsent)}`,
+	readOnly: (table, unsent) =>
+		`«\u00a0${table}\u00a0» est passée en lecture seule.${unsentFr(unsent)}`,
+	rowDeleted: (row) =>
+		`La ligne «\u00a0${row}\u00a0» a été supprimée entre-temps. Ta modification n’a pas été gardée.`,
+	rowsDeleted: (count) =>
+		`${count} lignes que tu avais modifiées ont été supprimées entre-temps. Tes modifications n’ont pas été gardées.`,
 	unshared: 'Cette table n’est plus partagée avec toi.',
 	leave: 'Quitter la table',
 	leaveTitle: (table) => `Quitter «\u00a0${table}\u00a0»\u00a0?`,
@@ -82,6 +121,7 @@ const fr: typeof en = {
 	notSynced: 'Pas encore synchronisée. Réessaie une fois en ligne.',
 	refused: {
 		self: 'C’est ta propre adresse.',
+		already: 'Cette personne est déjà dans la liste.',
 		crossing: 'Une table avec des champs lien ne peut pas encore être partagée.',
 		many: 'Une table se partage avec 50 personnes au plus.',
 		waiting: 'Cette personne n’a pas encore répondu à tes autres invitations.',
@@ -96,6 +136,10 @@ const fr: typeof en = {
 	moreInvitations: (count) =>
 		plural('fr', count, { one: '1 autre invitation', other: `${count} autres invitations` }),
 	noInvitation: 'Cette invitation n’existe plus, ou elle a été envoyée à une autre adresse.',
+	notYours: (account) =>
+		`Il n’y a pas d’invitation pour ${account} ici. Si tu as reçu son email à une autre adresse, connecte-toi avec celle-là. Sinon, demande qu’on t’invite de nouveau.`,
+	otherAddress: 'Changer d’adresse',
+	signInFor: 'Pour voir l’invitation, utilise l’adresse qui a reçu l’email.',
 	ownTwin:
 		'Tu as déjà cette table\u00a0: la tienne et celle-ci ne peuvent pas être ouvertes ensemble.',
 	rival: (table, owner) =>

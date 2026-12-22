@@ -1,4 +1,4 @@
-import { and, asc, count, eq, isNull } from 'drizzle-orm';
+import { and, asc, count, eq, isNotNull, isNull } from 'drizzle-orm';
 
 import type { Invitation, ShareState } from '../../core/shared.ts';
 import { plainName, sharedTableId } from '../../core/shared.ts';
@@ -59,6 +59,17 @@ export function waitingOf(tx: Executor, ownerId: string): number {
 		.all()
 		.filter(({ table }) => sharedHome(tx, ownerId, table) !== null)
 		.reduce((sum, { count: some }) => sum + some, 0);
+}
+
+/** The account's own tables that someone else can open. */
+export function sharedOutBy(tx: Executor, ownerId: string): string[] {
+	return tx
+		.selectDistinct({ table: shares.tableId })
+		.from(shares)
+		.where(and(eq(shares.ownerId, ownerId), isNotNull(shares.guestId)))
+		.orderBy(asc(shares.tableId))
+		.all()
+		.map(({ table }) => table);
 }
 
 function mine(tx: Executor, userId: string): User | undefined {

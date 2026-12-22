@@ -2,9 +2,9 @@ import { wallTime } from '../core/clock.ts';
 import { latestClock } from '../core/merge.ts';
 import type { Rec } from '../core/model.ts';
 import { pushBatch } from '../core/protocol.ts';
-import type { Cursor, SyncAnswer, SyncResponse } from '../core/protocol.ts';
+import type { Cursor, SyncAnswer } from '../core/protocol.ts';
 import { ApiError, NO_SERVER, OFFLINE, deviceToken, request } from './api.ts';
-import type { Gone } from './app.svelte.ts';
+import type { TakenBack, Unsent } from './app.svelte.ts';
 import { app } from './app.svelte.ts';
 import { countOutbox, flushOutbox, retryMissing } from './images.svelte.ts';
 import type { Account } from './auth.ts';
@@ -74,6 +74,9 @@ function accepted(push: Rec[], rejected: number[] = []): Rec[] {
 
 const TITLE_LENGTH = 40;
 
+const short = (title: string): string =>
+	title.length > TITLE_LENGTH ? `${title.slice(0, TITLE_LENGTH)}…` : title;
+
 /** The first record set aside, named as the person knows it, and how many more there are; null when all that is left is deleted. */
 export function asideText(): string | null {
 	const [first, ...others] = sync.aside.filter(({ id }) => app.ws.live(id) !== undefined);
@@ -82,9 +85,8 @@ export function asideText(): string | null {
 	const row = rec?.kind === 'row';
 	const table = row ? (app.ws.table(rec.parent)?.name ?? '') : null;
 	const title = row ? app.ws.rowTitle(first.id) : String(rec?.data.name ?? '');
-	const name = title.length > TITLE_LENGTH ? `${title.slice(0, TITLE_LENGTH)}…` : title;
 	return words.notSynced(
-		name || words.untitled,
+		short(title) || words.untitled,
 		table,
 		others.length,
 		[first, ...others].every(({ large }) => large)
@@ -109,28 +111,38 @@ async function readCursors(): Promise<void> {
 const cursors = (): Cursor & { shares?: Record<string, Cursor> } =>
 	Object.keys(shares).length === 0 ? cursor : { ...cursor, shares };
 
-/** Keeps an answer; the tables no longer shared with the account, and whether it took back a write to any other. */
-async function settle(
-	push: Rec[],
-	response: SyncResponse,
-	named: string[]
-): Promise<{ gone: Gone[]; refused: boolean }> {
-	const gone = await app.settle(accepted(push, response.rejected), response, named);
-	const bases = new Set(gone.map(({ base }) => base));
-	const lost = new Set(push.filter((rec) => bases.has(rec.base)).map((rec) => rec.id));
-	return { gone, refused: response.refused.some(({ id }) => !lost.has(id)) };
+/** One entry per table, a later round's count added to the earlier one's. */
+function added(before: Unsent[], more: Unsent[]): Unsent[] {
+	const all = new Map(before.map((item) => [item.base, item]));
+	for (const item of more) {
+		all.set(item.base, { ...item, unsent: item.unsent + (all.get(item.base)?.unsent ?? 0) });
+	}
+	return [...all.values()];
 }
 
-function tell(gone: Gone[], refused: boolean): void {
-	if (gone.length > 0) {
-		showToast(gone.map(({ name, unsent }) => shareWords.gone(name, unsent)).join(' '));
-	} else if (refused) showToast(words.syncedRefused);
+function tell({ gone, readOnly, deleted, refused }: TakenBack): void {
+	const left = new Set(gone.map(({ base }) => base));
+	const said = [
+		...gone.map(({ name, unsent }) => shareWords.gone(name, unsent)),
+		...readOnly
+			.filter(({ base }) => !left.has(base))
+			.map(({ name, unsent }) => shareWords.readOnly(name, unsent))
+	];
+	if (deleted.length > 1) said.push(shareWords.rowsDeleted(deleted.length));
+	else if (deleted.length > 0) {
+		said.push(shareWords.rowDeleted(short(deleted[0]) || words.untitled));
+	}
+	if (said.length === 0 && refused) said.push(words.syncedRefused);
+	if (said.length === 0) return;
+	const show = (): void => showToast(said.join(' '));
+	// Said to nobody, the loss of what they wrote would go unnoticed.
+	if (document.hidden) document.addEventListener('visibilitychange', show, { once: true });
+	else show();
 }
 
 async function exchange(): Promise<void> {
 	sync.aside = sync.aside.filter(({ id, clock }) => latestClock(app.ws.get(id)) === clock);
-	const gone: Gone[] = [];
-	let refused = false;
+	const taken: TakenBack = { gone: [], readOnly: [], deleted: [], refused: false };
 	let whole = false;
 	let found: string[] = [];
 	// Before the records, so another device seldom gets a ref ahead of its bytes.
@@ -167,11 +179,13 @@ async function exchange(): Promise<void> {
 			continue;
 		}
 
-		const settled = await settle(push, response, named);
+		const settled = await app.settle(accepted(push, response.rejected), response, named);
 		await readCursors();
 		whole ||= Boolean(response.whole);
-		refused ||= settled.refused;
-		gone.push(...settled.gone);
+		taken.gone.push(...settled.gone);
+		taken.readOnly = added(taken.readOnly, settled.readOnly);
+		taken.deleted.push(...settled.deleted);
+		taken.refused ||= settled.refused;
 		found = (response.shared ?? [])
 			.map(({ base }) => base.id)
 			.filter((base) => !named.includes(base));
@@ -180,8 +194,8 @@ async function exchange(): Promise<void> {
 			break;
 		}
 	}
-	if (whole || gone.length > 0) await sendImages();
-	tell(gone, refused);
+	if (whole || taken.gone.length + taken.readOnly.length > 0) await sendImages();
+	tell(taken);
 }
 
 /** The network left during an exchange whose answer still came through. */
@@ -260,7 +274,7 @@ export function sendOnLeaving(): void {
 				return;
 			}
 			sync.at = Date.now();
-			return settle(push, response, named).then(({ gone }) => tell(gone, false));
+			return app.settle(accepted(push, response.rejected), response, named).then(tell);
 		},
 		// Unsent, the records stay dirty for the next sync.
 		() => undefined

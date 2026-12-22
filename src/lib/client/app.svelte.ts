@@ -73,8 +73,16 @@ export type Stepped = Group & { done: 'all' | 'some' | 'none' };
 type Written =
 	{ ids: string[]; decided: Decision[]; replaced?: Rec[]; gone?: string[] } | 'restart';
 
-/** A table no longer shared with the account, and how many of the edits made here never left. */
-export type Gone = { base: string; name: string; unsent: number };
+/** A shared table, and how many of the edits made here never left. */
+export type Unsent = { base: string; name: string; unsent: number };
+
+/** What an answer took back: the tables no longer shared, those now only to read, the rows deleted under an edit made here, by title, and whether any other write was refused. */
+export type TakenBack = {
+	gone: Unsent[];
+	readOnly: Unsent[];
+	deleted: string[];
+	refused: boolean;
+};
 
 const HISTORY = 50;
 const HISTORY_KEY = 'history';
@@ -83,6 +91,7 @@ const TIME_KEY = 'time';
 
 // What waits for an answer, kept so the home opens with its line in place.
 const INVITATIONS_KEY = 'invitations';
+const SHARED_OUT_KEY = 'sharedOut';
 
 const SAVE_RETRY_MS = 5000;
 
@@ -125,6 +134,7 @@ class TorselApp {
 	public undone = $state.raw<Group[]>([]);
 	public saveFailed = $state(false);
 	public invitations = $state.raw<Invitation[]>([]);
+	public sharedOut = $state.raw<string[]>([]);
 	public onChange: (() => void) | null = null;
 	public onSynced: (() => void) | null = null;
 	public onUndo: ((group: Group) => void) | null = null;
@@ -208,6 +218,7 @@ class TorselApp {
 		}
 
 		this.invitations = (await readMeta<Invitation[]>(db, INVITATIONS_KEY)) ?? [];
+		this.sharedOut = (await readMeta<string[]>(db, SHARED_OUT_KEY)) ?? [];
 
 		this.newEngine = await loadEngine();
 		this.ready = true;
@@ -654,14 +665,14 @@ class TorselApp {
 	}
 
 	/** Drops a table the server no longer shares: its records, images, drafts and undo steps. */
-	private async leaveTable(base: string): Promise<Gone | null> {
+	private async leaveTable(base: string): Promise<Unsent | null> {
 		this.unsavedMeta.set(shareKey(base), undefined);
 		const table = sharedTableId(base);
 		if (table === null || this.ws.get(base) === undefined) return null;
 
 		const held = this.ws.baseRecords(base);
 		const rows = held.filter((rec) => rec.kind === 'row' && this.dirty.has(rec.id));
-		const name = this.ws.get(table)?.data.name;
+		const name = this.nameOf(table);
 		const ids = held.map((rec) => rec.id);
 		this.forget(ids);
 		for (const id of ids) this.gone.add(id);
@@ -686,11 +697,43 @@ class TorselApp {
 			base,
 			images.filter((id) => !kept.has(id))
 		);
-		return {
-			base,
-			name: typeof name === 'string' ? name : '',
-			unsent: Math.max(rows.length, unsentImages)
-		};
+		return { base, name, unsent: Math.max(rows.length, unsentImages) };
+	}
+
+	private nameOf(table: string): string {
+		const name = this.ws.get(table)?.data.name;
+		return typeof name === 'string' ? name : '';
+	}
+
+	/** Of what the server refused: what a table now only to read lost, and the rows deleted since, whose `titles` were read before the answer. */
+	private async takenBack(
+		{ refused, shared = [] }: SyncResponse,
+		sent: ReadonlyMap<string, Rec>,
+		editable: ReadonlySet<string>,
+		titles: ReadonlyMap<string, string>
+	): Promise<Omit<TakenBack, 'gone'>> {
+		const viewed = new Set(
+			shared.filter(({ base }) => roleOf(base) === 'viewer').map(({ base }) => base.id)
+		);
+		const lost = new Map([...viewed].filter((id) => editable.has(id)).map((id) => [id, 0]));
+		const deleted: string[] = [];
+		let other = false;
+		for (const { id } of refused) {
+			const base = sent.get(id)?.base;
+			// Gone with its table, which says so itself.
+			if (base === undefined || (isSharedBase(base) && this.ws.get(base) === undefined)) continue;
+			const title = titles.get(id);
+			if (viewed.has(base)) lost.set(base, (lost.get(base) ?? 0) + 1);
+			else if (title !== undefined && this.ws.live(id) === undefined) deleted.push(title);
+			else other = true;
+		}
+		const readOnly: Unsent[] = [];
+		for (const [base, rows] of lost) {
+			const images = await dropImages(this.db as LocalDb, base, []);
+			const name = this.nameOf(sharedTableId(base) ?? '');
+			readOnly.push({ base, name, unsent: Math.max(rows, images) });
+		}
+		return { readOnly, deleted, refused: other };
 	}
 
 	private settleShared(shared: SharedTable[], sent: ReadonlyMap<string, Rec>): boolean {
@@ -711,10 +754,20 @@ class TorselApp {
 	/** `named` are the shared bases the request told the server of: one the answer leaves out is gone. */
 	public async settle(
 		pushed: Rec[],
-		{ records: received, watermark, mark, whole, shared = [], invitations = [] }: SyncResponse,
+		response: SyncResponse,
 		named: string[] = []
-	): Promise<Gone[]> {
-		const gone: Gone[] = [];
+	): Promise<TakenBack> {
+		const { records: received, watermark, mark, whole } = response;
+		const { shared = [], invitations = [], sharedOut = [] } = response;
+		const editable = new Set(named.filter((base) => roleOf(this.ws.get(base)) === 'editor'));
+		const titles = new Map(
+			response.refused
+				.filter(
+					({ id }) => isSharedBase(this.ws.live(id)?.base) && this.ws.live(id)?.kind === 'row'
+				)
+				.map(({ id }) => [id, this.ws.rowTitle(id)])
+		);
+		const gone: Unsent[] = [];
 		for (const base of named) {
 			if (shared.some((item) => item.base.id === base)) continue;
 			const left = await this.leaveTable(base);
@@ -753,10 +806,15 @@ class TorselApp {
 		}
 
 		changed = this.settleShared(shared, sent) || changed;
+		const taken = await this.takenBack(response, sent, editable, titles);
 
 		if (JSON.stringify(invitations) !== JSON.stringify(this.invitations)) {
 			this.invitations = invitations;
 			this.unsavedMeta.set(INVITATIONS_KEY, invitations);
+		}
+		if (JSON.stringify(sharedOut) !== JSON.stringify(this.sharedOut)) {
+			this.sharedOut = sharedOut;
+			this.unsavedMeta.set(SHARED_OUT_KEY, sharedOut);
 		}
 
 		if (whole) {
@@ -779,7 +837,7 @@ class TorselApp {
 		this.version += changed ? 1 : 0;
 		this.pending = this.dirty.size;
 		await saved;
-		return gone;
+		return { gone, ...taken };
 	}
 
 	/** The device's store, once open; none behind the landing's sample tables. */

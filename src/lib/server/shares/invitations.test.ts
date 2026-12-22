@@ -57,6 +57,24 @@ async function hushTable(from: Person, name = 'Hush table', at?: string): Promis
 const invite = (from: Person, to: string, of: string, more = {}): Promise<Answer> =>
 	call(from.token, 'PUT', `/api/shares/${of}`, { email: to, role: 'editor', ...more });
 
+const role = (of: string, next: string): Promise<Answer> =>
+	call(owner.token, 'PATCH', `/api/shares/${table}`, { email: of, role: next });
+
+const mailAgain = (to: string): Promise<Answer> =>
+	call(owner.token, 'POST', `/api/shares/${table}`, { email: to });
+
+/** A mail service that takes what it is given, or not; what it was given. */
+function mailService(status = 201): string[] {
+	const texts: string[] = [];
+	vi.stubEnv('BREVO_API_KEY', 'key');
+	vi.stubEnv('TORSEL_EMAIL_FROM', 'no-reply@torsel.example');
+	vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+		texts.push(JSON.parse(init.body as string).textContent);
+		return new Response('{}', { status });
+	});
+	return texts;
+}
+
 const states = async (): Promise<unknown> =>
 	(await call(owner.token, 'GET', `/api/shares/${table}`)).body.people.map(
 		(one: { state: string }) => one.state
@@ -208,6 +226,7 @@ describe('how many wait', () => {
 	});
 
 	it('mails each sender’s own few, however many others one sender tries', async () => {
+		mailService();
 		const mailed: boolean[] = [];
 		for (let at = 0; at < MAX_WAITING.pair; at += 1) {
 			mailed.push((await invite(attacker, guest.email, await hushTable(attacker))).body.mailed);
@@ -220,6 +239,67 @@ describe('how many wait', () => {
 		for (let at = 0; at < 5; at += 1)
 			await invite(attacker, guest.email, await hushTable(attacker));
 		expect((await guest.sync()).shared).toBeUndefined();
+	});
+});
+
+describe('an address already on the list', () => {
+	it.each([false, true])('keeps its role when it is invited again (accepted: %s)', async (yes) => {
+		await invite(owner, guest.email, table, { role: 'viewer' });
+		if (yes) await guest.answer(id);
+		const again = await invite(owner, guest.email.toUpperCase(), table);
+		expect(again).toMatchObject({
+			status: 422,
+			body: { message: 'This person is already on the list.' }
+		});
+		const listed = await call(owner.token, 'GET', `/api/shares/${table}`);
+		expect(listed.body.people).toMatchObject([{ email: guest.email, role: 'viewer' }]);
+	});
+
+	it('gets another role from the list’s own control, for the owner alone', async () => {
+		await invite(owner, guest.email, table);
+		const changed = await role(guest.email, 'viewer');
+		expect(changed.body).toEqual({
+			people: [{ email: guest.email, role: 'viewer', state: 'pending' }]
+		});
+		const forged = { email: guest.email, role: 'editor' };
+		const path = `/api/shares/${table}`;
+		expect((await call(attacker.token, 'PATCH', path, forged)).status).toBe(404);
+		expect((await role(guest.email, 'admin')).status).toBe(400);
+		await call(owner.token, 'DELETE', path, { email: guest.email });
+		expect((await role(guest.email, 'editor')).status).toBe(404);
+		expect((await call(owner.token, 'GET', path)).body.people).toEqual([]);
+	});
+});
+
+describe('the mail of an invitation', () => {
+	it('goes again while the person has not answered, within the day’s few', async () => {
+		const texts = mailService();
+		await invite(owner, guest.email, table);
+		const mailed = [];
+		for (let at = 0; at < 3; at += 1) mailed.push((await mailAgain(guest.email)).body.mailed);
+		expect(mailed).toEqual([true, true, false]);
+		expect(texts).toHaveLength(3);
+		expect(new Set(texts).size).toBe(1);
+	});
+
+	it('is not sent again to someone who answered, nor to an address never invited', async () => {
+		const texts = mailService();
+		await invite(owner, guest.email, table);
+		await guest.answer(id, 'refuse');
+		expect((await mailAgain(guest.email)).body).toEqual({
+			people: [{ email: guest.email, role: 'editor', state: 'refused' }]
+		});
+		expect((await mailAgain('nobody@example.com')).body.mailed).toBeUndefined();
+		const path = `/api/shares/${table}`;
+		expect((await call(attacker.token, 'POST', path, { email: guest.email })).status).toBe(404);
+		expect(texts).toHaveLength(1);
+	});
+
+	it('is never said to have left when it has not', async () => {
+		expect((await invite(owner, guest.email, table)).body.mailed).toBe(false);
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		mailService(500);
+		expect((await mailAgain(guest.email)).body.mailed).toBe(false);
 	});
 });
 

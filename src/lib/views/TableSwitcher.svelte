@@ -20,7 +20,14 @@
 	// As in GridPicker: past this many tables a search earns the phone keyboard's space.
 	const NO_KEYBOARD = 12;
 
-	type Item = { key: string; label: string; count?: number; owner?: string; go: () => void };
+	type Item = {
+		key: string;
+		label: string;
+		count?: number;
+		owner?: string;
+		out?: boolean;
+		go: () => void;
+	};
 
 	let query = $state('');
 	let active = $state(0);
@@ -50,6 +57,7 @@
 				label: table.label,
 				count: table.count,
 				owner: table.owner,
+				out: app.sharedOut.includes(table.id),
 				go: () => void goto(tableUrl(table.id))
 			})),
 		{ key: 'all', label: shellWords.allTables, go: () => void goto(HOME) },
@@ -140,6 +148,10 @@
 					class="-mx-1.5 flex h-control min-w-0 items-center gap-1 rounded-box px-1.5 font-semibold transition-colors motion hover:bg-tint aria-expanded:bg-tint {focus}"
 				>
 					<span class="truncate">{name}</span>
+					{#if current !== null && app.sharedOut.includes(current)}
+						<Icon name="people" class="ml-0.5 size-3.5 shrink-0 text-ink-3" />
+						<span class="sr-only">{shareWords.sharedOut}</span>
+					{/if}
 					<Icon name="chevron-down" class="size-3 shrink-0 text-ink-3" />
 				</button>
 			{/snippet}
@@ -177,7 +189,9 @@
 				id="table-switcher-{index}"
 				role="option"
 				aria-label={item.owner === undefined
-					? item.label
+					? item.out
+						? `${item.label}, ${shareWords.sharedOut}`
+						: item.label
 					: `${item.label}, ${shareWords.sharedBy(item.owner)}`}
 				aria-selected={index === active}
 				tabindex="-1"
@@ -200,6 +214,7 @@
 				{#if item.owner !== undefined}
 					<span class="max-w-1/2 shrink-0 truncate text-sm text-ink-3">{item.owner}</span>
 				{:else if item.count !== undefined}
+					{#if item.out}<Icon name="people" class="size-3.5 shrink-0 text-ink-3" />{/if}
 					<span class="shrink-0 text-sm text-ink-3">{item.count}</span>
 				{/if}
 			</button>

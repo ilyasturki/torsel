@@ -14,7 +14,8 @@ import {
 	waitingRows
 } from './autofill.ts';
 import { Hlc } from './clock.ts';
-import type { Change, FieldDef } from './model.ts';
+import type { Change, FieldDef, FillSpec } from './model.ts';
+import { BY_GUEST } from './shared.ts';
 import { Workspace } from './workspace.ts';
 
 function movies() {
@@ -129,5 +130,20 @@ describe('fill rows', () => {
 		const later = insertRows(reloaded, table, [{ [title]: 'Heat', [year]: 1995, [imdb]: null }]);
 		for (const change of later.changes) reloaded.stamp(change, hlc.tick());
 		expect(auto(reloaded)).toEqual(later.ids);
+	});
+
+	it('leaves the rows someone else added to the owner’s own word', () => {
+		const { ws, hlc, table, title, year, imdb } = movies();
+		const fill = { prompt: 'Rating', web: false, auto: true, since: 0 };
+		for (const change of updateRecord(ws, imdb, { fill })) ws.stamp(change, hlc.tick());
+		const theirs = insertRows(ws, table, [{ [title]: 'Heat', [year]: 1995 }]);
+		for (const change of theirs.changes) {
+			ws.stamp({ ...change, set: { ...change.set, [BY_GUEST]: true } }, hlc.tick());
+		}
+		const field = ws.field(imdb) as FieldDef;
+		const spec = field.fill as FillSpec;
+		const [id] = theirs.ids;
+		expect(newRows(field, spec, ws.rows(table)).map((row) => row.id)).not.toContain(id);
+		expect(waitingRows(ws, field, spec, ws.rows(table)).map((row) => row.id)).toContain(id);
 	});
 });

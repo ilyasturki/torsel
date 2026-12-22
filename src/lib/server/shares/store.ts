@@ -19,8 +19,8 @@ export type Person = { email: string; role: Role; state: ShareState };
 const MAX_PEOPLE = 50;
 
 export type Shared =
-	| { status: 'added' | 'kept' }
-	| { status: 'refused'; reason: 'self' | 'crossing' | 'many' | 'waiting' | 'sent' };
+	| { status: 'added' }
+	| { status: 'refused'; reason: 'self' | 'already' | 'crossing' | 'many' | 'waiting' | 'sent' };
 
 const rowOf = (ownerId: string, table: string, email: string) =>
 	and(eq(shares.ownerId, ownerId), eq(shares.tableId, table), eq(shares.email, email));
@@ -68,7 +68,7 @@ export function peopleOf(db: Database, ownerId: string, table: string): Person[]
 		.map((share) => ({ email: share.email, role: share.role, state: stateOf(share) }));
 }
 
-/** Invites `email`, or changes what it may do. `undo` takes back a removal, with the answer they had given. */
+/** Invites `email`. `undo` takes back a removal, with the answer they had given. */
 export function share(
 	db: Database,
 	owner: User,
@@ -85,11 +85,7 @@ export function share(
 			.all();
 		const held = people.find((person) => person.email === email);
 		if (held !== undefined && !held.refused) {
-			tx.update(shares)
-				.set({ role })
-				.where(rowOf(owner.id, table, email))
-				.run();
-			return { status: 'kept' };
+			return { status: 'refused', reason: 'already' };
 		}
 		const home = sharedHome(tx, owner.id, table);
 		if (home === null || crossing(loadWorkspace(tx, owner.id, home), table) !== null) {
@@ -117,6 +113,25 @@ export function share(
 	}, WRITER);
 	if (shared.status === 'added') removed.delete(keyOf(owner.id, table, email));
 	return shared;
+}
+
+/** Changes what someone on the list may do; false when they are no longer on it. */
+export function giveRole(
+	db: Database,
+	ownerId: string,
+	table: string,
+	given: string,
+	role: Role
+): boolean {
+	const email = normalizeEmail(given);
+	return (
+		db
+			.update(shares)
+			.set({ role })
+			.where(rowOf(ownerId, table, email))
+			.returning({ email: shares.email })
+			.get() !== undefined
+	);
 }
 
 export function unshare(db: Database, ownerId: string, table: string, given: string): void {

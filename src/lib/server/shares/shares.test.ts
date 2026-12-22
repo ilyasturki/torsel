@@ -133,11 +133,22 @@ afterEach(() => {
 });
 
 describe('sharing a table', () => {
+	it('tells the owner’s devices which tables others can open, and only those', async () => {
+		expect(await owner.sync()).not.toHaveProperty('sharedOut');
+		await call(owner.token, 'PUT', `/api/shares/${table}`, { email: guest.email, role: 'viewer' });
+		expect(await owner.sync()).not.toHaveProperty('sharedOut');
+		await guest.answer(sharedBase);
+		expect((await owner.sync()).sharedOut).toEqual([table]);
+		expect(await guest.sync()).not.toHaveProperty('sharedOut');
+		await call(owner.token, 'DELETE', `/api/shares/${table}`, { email: guest.email });
+		expect(await owner.sync()).not.toHaveProperty('sharedOut');
+	});
+
 	it('tells the person by mail who shared what, with the link, once', async () => {
 		const added = await invite('editor');
 		expect(added).toMatchObject({
 			status: 200,
-			body: { people: [{ email: guest.email, role: 'editor', state: 'pending' }], mailed: true }
+			body: { people: [{ email: guest.email, role: 'editor', state: 'pending' }], mailed: false }
 		});
 		const sent = mails.filter((line) => line.includes(` to ${guest.email} `));
 		expect(sent).toHaveLength(1);
@@ -145,7 +156,10 @@ describe('sharing a table', () => {
 			`(link: https://torsel.test/app/login?to=${encodeURIComponent(`/app/invitation/${sharedBase}`)})`
 		);
 
-		const changed = await invite('viewer');
+		const changed = await call(owner.token, 'PATCH', `/api/shares/${table}`, {
+			email: guest.email,
+			role: 'viewer'
+		});
 		expect(changed.body.people).toMatchObject([{ email: guest.email, role: 'viewer' }]);
 		expect(mails.filter((line) => line.startsWith('[email]'))).toHaveLength(1);
 		const listed = await call(owner.token, 'GET', `/api/shares/${table}`);

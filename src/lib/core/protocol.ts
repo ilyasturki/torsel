@@ -42,6 +42,8 @@ export type SyncResponse = Cursor & {
 	shared?: SharedTable[];
 	// What waits for the account's answer; left out when nothing does.
 	invitations?: Invitation[];
+	// The account's own tables that someone else can open; left out when there is none.
+	sharedOut?: string[];
 };
 
 export const MAX_PUSH = 1000;
