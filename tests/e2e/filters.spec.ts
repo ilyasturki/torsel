@@ -82,6 +82,23 @@ function seedDays(request: APIRequestContext, config: (day: string) => ViewConfi
 	});
 }
 
+/** Whether the toast and a field share no pixel. */
+async function toastClear(page: Page, field: Locator): Promise<boolean> {
+	const toast = await page
+		.getByRole('status')
+		.getByText('Filter changed')
+		.locator('..')
+		.boundingBox();
+	const box = await field.boundingBox();
+	if (toast === null || box === null) return false;
+	return (
+		toast.y >= box.y + box.height ||
+		toast.y + toast.height <= box.y ||
+		toast.x >= box.x + box.width ||
+		toast.x + toast.width <= box.x
+	);
+}
+
 const panel = (page: Page): Locator => page.locator('aside[aria-label="Ask"]');
 const thread = (page: Page): Locator => page.getByTestId('thread');
 const isPhone = (): boolean => test.info().project.name === 'phone';
@@ -331,9 +348,15 @@ test('the header filters the grid by several typed conditions and colours its ro
 	let editor = await openRules(page, 'Filter');
 	await editor.getByRole('button', { name: 'Add condition' }).click();
 	const first = editor.locator('[data-condition]').first();
+	// A condition with no value is not the view's yet: nothing written, nothing said.
+	await expect(first).toBeVisible();
+	await expect(page.getByRole('status').getByRole('button', { name: 'Undo' })).toHaveCount(0);
 	await first.getByRole('textbox', { name: 'Value' }).fill('bench');
 	await first.getByRole('textbox', { name: 'Value' }).press('Enter');
 	await expect(page.getByText(/: 2 of 4$/u)).toBeVisible();
+	await expect
+		.poll(() => toastClear(page, first.getByRole('textbox', { name: 'Value' })))
+		.toBe(true);
 
 	await editor.getByRole('button', { name: 'Add condition' }).click();
 	const second = editor.locator('[data-condition]').nth(1);

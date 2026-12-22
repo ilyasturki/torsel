@@ -9,6 +9,48 @@
 
 	let bar: HTMLElement | undefined = $state();
 
+	const FIELDS =
+		'input:not([type="checkbox"], [type="file"], [type="hidden"]), textarea, [aria-haspopup="listbox"], [role="slider"]';
+
+	/** Whether the toast lies over the field in use, or over any field of an open sheet. */
+	function covers(pill: Element): boolean {
+		const box = pill.getBoundingClientRect();
+		const sheet = [...document.querySelectorAll('[role="dialog"]:not([data-state="closed"])')].at(
+			-1
+		);
+		const focused = document.activeElement;
+		const filling = sheet
+			? [...sheet.querySelectorAll(FIELDS)]
+			: focused?.matches(FIELDS)
+				? [focused]
+				: [];
+		return filling.some((field) => {
+			const rect = field.getBoundingClientRect();
+			return (
+				rect.top < box.bottom &&
+				rect.bottom > box.top &&
+				rect.left < box.right &&
+				rect.right > box.left
+			);
+		});
+	}
+
+	/** Goes to the top of the screen rather than lie over a field, and stays there. */
+	function dodge(node: HTMLElement): () => void {
+		const place = (): void => {
+			const pill = node.firstElementChild;
+			if (pill !== null && covers(pill)) node.classList.replace('bottom-toast', 'top-toast-high');
+		};
+		const frame = requestAnimationFrame(place);
+		addEventListener('focusin', place);
+		addEventListener('resize', place);
+		return () => {
+			cancelAnimationFrame(frame);
+			removeEventListener('focusin', place);
+			removeEventListener('resize', place);
+		};
+	}
+
 	/** Undo from the keyboard leaves focus on the Redo that replaces it. */
 	async function act(event: MouseEvent): Promise<void> {
 		const keyboard = (event.currentTarget as HTMLElement).matches(':focus-visible');
@@ -25,6 +67,7 @@
 			bind:this={bar}
 			class="pointer-events-none absolute inset-x-gutter bottom-toast z-60 flex enter justify-center"
 			role="status"
+			{@attach dodge}
 		>
 			<div
 				class="pointer-events-auto flex h-control max-w-full items-center gap-3 rounded-panel bg-fill pr-1 pl-3 text-on-fill shadow-float"

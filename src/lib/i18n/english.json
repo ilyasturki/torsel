@@ -395,6 +395,8 @@
 	"src/lib/views/ImageInput.svelte\tFiles",
 	"src/lib/views/ImportSheet.svelte\t[role=\"dialog\"]",
 	"src/lib/views/List.svelte\tminmax(0, 1fr)",
+	"src/lib/views/Toast.svelte\t[role=\"dialog\"]:not([data-state=\"closed\"])",
+	"src/lib/views/Toast.svelte\tinput:not([type=\"checkbox\"], [type=\"file\"], [type=\"hidden\"]), textarea, [aria-haspopup=\"listbox\"], [role=\"slider\"]",
 	"src/lib/views/ViewTabs.svelte\t[aria-current=\"page\"]",
 	"src/lib/views/ViewTabs.svelte\t[data-view=\"{view.id}\"]",
 	"src/lib/views/ViewTabs.svelte\ttranslateX({on.offsetLeft}px)",

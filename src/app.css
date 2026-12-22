@@ -372,6 +372,7 @@
 	--spacing-cta: var(--cta);
 	--spacing-gutter: var(--gutter);
 	--spacing-toast: calc(env(safe-area-inset-bottom) + var(--cta) + 1.25rem);
+	--spacing-toast-high: calc(env(safe-area-inset-top) + 0.5rem);
 
 	--color-canvas: var(--canvas);
 	--color-raised: var(--raised);

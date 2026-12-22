@@ -3,7 +3,7 @@
 	import { applyWithUndo } from '#lib/client/toast.svelte.ts';
 	import { updateRecord } from '#lib/core/actions.ts';
 	import type { ColorRule, Condition } from '#lib/core/conditions.ts';
-	import type { Value, ViewConfig } from '#lib/core/model.ts';
+	import type { Value } from '#lib/core/model.ts';
 	import { rules as words } from '#lib/i18n/rules.ts';
 
 	import ColorRules from './ColorRules.svelte';
@@ -16,10 +16,12 @@
 		return app.ws.view(viewId);
 	});
 
-	function save(patch: ViewConfig, label: string): void {
-		if (view === undefined) return;
-		const config = JSON.parse(JSON.stringify({ ...view.config, ...patch })) as Value;
-		if (JSON.stringify(config) === JSON.stringify(view.config)) return;
+	function save(key: 'filters' | 'colors', next: Condition[] | ColorRule[], label: string): void {
+		// No list and an empty one show the same view: nothing to write.
+		if (view === undefined || JSON.stringify(next) === JSON.stringify(view.config[key] ?? [])) {
+			return;
+		}
+		const config = JSON.parse(JSON.stringify({ ...view.config, [key]: next })) as Value;
 		applyWithUndo(updateRecord(app.ws, view.id, { config }), label);
 	}
 </script>
@@ -30,13 +32,17 @@
 			tableId={view.table}
 			filters={view.config.filters ?? []}
 			onchange={(filters: Condition[]) =>
-				save({ filters }, filters.length === 0 ? words.filtersCleared : words.filtersChanged)}
+				save(
+					'filters',
+					filters,
+					filters.length === 0 ? words.filtersCleared : words.filtersChanged
+				)}
 		/>
 	{:else}
 		<ColorRules
 			tableId={view.table}
 			rules={view.config.colors ?? []}
-			onchange={(colors: ColorRule[]) => save({ colors }, words.colorsChanged)}
+			onchange={(colors: ColorRule[]) => save('colors', colors, words.colorsChanged)}
 		/>
 	{/if}
 {/if}
