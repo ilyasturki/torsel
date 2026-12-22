@@ -17,7 +17,15 @@ import { lacking, nodeOf, redated, settled, takeShared } from '../core/replica.t
 import type { Invitation, Role } from '../core/shared.ts';
 import { isSharedBase, ownClock, roleOf, sharedTableId } from '../core/shared.ts';
 import type { FormulaProblems, SqlRow, SqlValue } from '../core/sql.ts';
-import { formulaProblem, formulaTables, formulaValues, materializeTable } from '../core/sql.ts';
+import {
+	SLOW_FOR,
+	errorText,
+	formulaProblem,
+	formulaTables,
+	formulaValues,
+	materializeTable,
+	withoutFormulas
+} from '../core/sql.ts';
 import { DELETED } from '../core/model.ts';
 import { staying, takeBack } from '../core/untouched.ts';
 import type { Step } from '../core/untouched.ts';
@@ -90,6 +98,16 @@ function randomNode(): string {
 	return [...bytes].map((byte) => (byte % 36).toString(36)).join('');
 }
 
+// A formula written by someone else runs on this page's own thread: past these it shows as an error.
+const TRIAL = { each: 500, total: 1_500, length: 200_000 };
+const LIMITS = { ms: 2_000, length: 1_000_000 };
+
+async function boundedEngine(): Promise<MemoryEngine> {
+	const engine = await openEngine();
+	engine.bound(LIMITS);
+	return engine;
+}
+
 function computedRows(
 	engine: MemoryEngine,
 	tableId: string,
@@ -141,6 +159,7 @@ class TorselApp {
 	private leaving = false;
 	private readonly built = new Map<string, number>();
 	private readonly problems = new Map<string, FormulaProblems>();
+	private readonly slow = new Map<string, number>();
 	// Formula values known before SQLite loads, good only while the table stays at that revision.
 	private readonly early = new Map<string, { revision: number; rows: Map<string, SqlRow> }>();
 	// Chart data known before SQLite loads, by table and config, on the same terms.
@@ -193,7 +212,7 @@ class TorselApp {
 
 		this.invitations = (await readMeta<Invitation[]>(db, INVITATIONS_KEY)) ?? [];
 
-		this.engine = await openEngine();
+		this.engine = await boundedEngine();
 		this.ready = true;
 		this.bump(false);
 	}
@@ -247,7 +266,7 @@ class TorselApp {
 			});
 			this.bump(false);
 			await engine;
-			this.engine = await openEngine();
+			this.engine = await boundedEngine();
 			this.ready = true;
 			this.bump(false);
 		})();
@@ -819,10 +838,43 @@ class TorselApp {
 			...[tableId, ...formulaTables(this.ws, tableId)].map((id) => this.ws.revision(id))
 		);
 		if (this.built.get(tableId) !== revision) {
-			this.problems.set(tableId, materializeTable(engine, this.ws, tableId));
 			this.built.set(tableId, revision);
+			try {
+				this.problems.set(tableId, this.materialized(this.ws, tableId));
+			} catch (error) {
+				this.problems.set(tableId, this.everyFormula(tableId, error));
+			}
 		}
 		return engine;
+	}
+
+	private materialized(ws: Workspace, tableId: string): FormulaProblems {
+		const trial = { ...TRIAL, slow: this.slow };
+		return materializeTable(this.engine as MemoryEngine, ws, tableId, trial);
+	}
+
+	private everyFormula(tableId: string, error: unknown): FormulaProblems {
+		const formulas = this.ws.fields(tableId).filter((field) => field.type === 'formula');
+		return new Map(formulas.map((field) => [field.id, errorText(error)]));
+	}
+
+	/** Reads the table's SQL copy; a formula that passed its trial and fails here takes every formula of the table out, and what can't be read is `none`. */
+	private read<T>(tableId: string, none: T, run: (engine: MemoryEngine) => T): T {
+		const engine = this.built_(tableId);
+		try {
+			return run(engine);
+		} catch (error) {
+			const problems = this.everyFormula(tableId, error);
+			if (problems.size === 0) return none;
+			this.problems.set(tableId, problems);
+			queueMicrotask(() => this.bump(false));
+		}
+		try {
+			withoutFormulas(engine, this.ws, tableId);
+			return run(engine);
+		} catch {
+			return none;
+		}
 	}
 
 	public formulaProblems(tableId: string): FormulaProblems {
@@ -844,7 +896,7 @@ class TorselApp {
 			return early?.revision === this.ws.revision(tableId) ? early.rows : new Map();
 		}
 
-		return computedRows(this.built_(tableId), tableId, formulas);
+		return this.read(tableId, new Map(), (engine) => computedRows(engine, tableId, formulas));
 	}
 
 	/** Shows these formula values until SQLite loads, unless the table changes first. */
@@ -861,9 +913,13 @@ class TorselApp {
 		}
 
 		const engine = this.engine as MemoryEngine;
-		materializeTable(engine, ws, tableId);
 		this.built.clear();
-		return computedRows(engine, tableId, formulas);
+		try {
+			this.materialized(ws, tableId);
+			return computedRows(engine, tableId, formulas);
+		} catch {
+			return new Map();
+		}
 	}
 
 	public chart(tableId: string, config: ChartConfig & FilterConfig): ChartData | null {
@@ -871,8 +927,8 @@ class TorselApp {
 			const early = this.earlyCharts.get(`${tableId} ${JSON.stringify(config)}`);
 			return early?.revision === this.ws.revision(tableId) ? early.data : null;
 		}
-		const engine = this.built_(tableId);
-		return chartData(engine, this.ws, tableId, config, this.kept(tableId, config));
+		const kept = this.kept(tableId, config);
+		return this.read(tableId, null, (engine) => chartData(engine, this.ws, tableId, config, kept));
 	}
 
 	/** The calculation of a chart over a range of days, null before SQLite loads. */
@@ -886,14 +942,16 @@ class TorselApp {
 			const early = this.earlyCharts.get(`${tableId} ${JSON.stringify(config)}`);
 			return early?.spans[`${from} ${to}`] ?? null;
 		}
-		const engine = this.built_(tableId);
-		return spanValue(engine, this.ws, tableId, config, from, to, this.kept(tableId, config));
+		const kept = this.kept(tableId, config);
+		return this.read(tableId, null, (engine) =>
+			spanValue(engine, this.ws, tableId, config, from, to, kept)
+		);
 	}
 
 	public chartRows(tableId: string, config: ChartConfig & FilterConfig, x: string): string[] {
 		if (!this.ready) return [];
-		const engine = this.built_(tableId);
-		return rowsAt(engine, this.ws, tableId, config, x, this.kept(tableId, config));
+		const kept = this.kept(tableId, config);
+		return this.read(tableId, [], (engine) => rowsAt(engine, this.ws, tableId, config, x, kept));
 	}
 
 	/** The ids the filters keep, null without any filter. */
@@ -928,7 +986,17 @@ class TorselApp {
 	}
 
 	public formulaPreview(tableId: string, stored: string): Map<string, SqlValue> {
-		return this.ready ? formulaValues(this.built_(tableId), this.ws, tableId, stored) : new Map();
+		const key = `${tableId} ${stored}`;
+		if (!this.ready || (this.slow.get(key) ?? 0) > Date.now()) return new Map();
+		const engine = this.built_(tableId);
+		try {
+			return engine.within({ ms: TRIAL.each, length: TRIAL.length }, () =>
+				formulaValues(engine, this.ws, tableId, stored)
+			);
+		} catch {
+			this.slow.set(key, Date.now() + SLOW_FOR);
+			return new Map();
+		}
 	}
 
 	public sql(tableId: string, sql: string): SqlRow[] {

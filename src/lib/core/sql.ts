@@ -1,7 +1,9 @@
 import type { Rollup } from './formula.ts';
-import { BARE_AGGREGATE, FormulaError, rollupsOf } from './formula.ts';
+import { BARE_AGGREGATE, FormulaError, isOneExpression, rollupsOf } from './formula.ts';
+import { isSqlName } from './ids.ts';
 import type { FieldDef, Rec, Value } from './model.ts';
 import { CREATED, isNumeric } from './model.ts';
+import { INTERRUPTED } from './patience.ts';
 import type { Workspace } from './workspace.ts';
 
 export type SqlValue = string | number | null;
@@ -13,6 +15,10 @@ export interface Engine {
 	all(sql: string, bind?: SqlValue[]): SqlRow[];
 	/** Steps through the rows until `take` returns false; the statement's column names. */
 	each(sql: string, take: (row: SqlValue[]) => boolean): string[];
+	/** Runs what isn't a stored text's doing, free of every limit. */
+	free<T>(run: () => T): T;
+	/** Runs statements that share these limits, in place of each having the engine's. */
+	within<T>(limits: { ms: number; length: number }, run: () => T): T;
 }
 
 export function quote(name: string): string {
@@ -52,6 +58,10 @@ function alias(depth: number): string {
 	return depth === 0 ? 't' : `x${depth}`;
 }
 
+// Formulas in one another double at each turn: past these, one is refused rather than written out.
+const MAX_SQL = 50_000;
+const MAX_TABLE_SQL = 500_000;
+
 /** Stored formulas as SQL: a lookup or a rollup becomes a subquery one alias deeper, formulas referring to formulas are inlined. */
 class Compiler {
 	public readonly tables = new Set<string>();
@@ -59,6 +69,8 @@ class Compiler {
 	private readonly memo = new Map<string, string>();
 
 	private readonly visiting = new Set<string>();
+
+	private written = 0;
 
 	public constructor(private readonly ws: Workspace) {}
 
@@ -84,7 +96,20 @@ class Compiler {
 		}
 	}
 
-	public expr(tableId: string, stored: string, depth: number): string {
+	/** A stored formula as one expression over the table's rows. */
+	public formula(tableId: string, stored: string): string {
+		const sql = this.expr(tableId, stored, 0);
+		if (!isOneExpression(sql)) throw new FormulaError('one-expression');
+		return sql;
+	}
+
+	private short(length: number): void {
+		this.written += length;
+		if (length > MAX_SQL || this.written > MAX_TABLE_SQL) throw new FormulaError('too-long');
+	}
+
+	private expr(tableId: string, stored: string, depth: number): string {
+		this.short(stored.length);
 		const found = rollupsOf(stored, (id) => this.ws.table(id) !== undefined);
 		if ('missing' in found) {
 			return 'NULL';
@@ -94,9 +119,12 @@ class Compiler {
 		for (const rollup of found) {
 			out += this.tokens(tableId, stored.slice(at, rollup.from), depth);
 			out += this.rollup(tableId, stored, rollup, depth);
+			this.short(out.length);
 			at = rollup.close + 1;
 		}
-		return out + this.tokens(tableId, stored.slice(at), depth);
+		out += this.tokens(tableId, stored.slice(at), depth);
+		this.short(out.length);
+		return out;
 	}
 
 	private rollup(tableId: string, stored: string, rollup: Rollup, depth: number): string {
@@ -121,44 +149,69 @@ class Compiler {
 		depth: number,
 		child?: { table: string; depth: number }
 	): string {
+		let length = 0;
 		return text.replace(PAIR, (_, first: string, second: string | undefined) => {
-			if (child !== undefined && first === child.table) {
-				if (second === undefined) return `${alias(child.depth)}.id`;
-				const field = this.ws.field(second);
-				return field?.table === child.table ? this.column(field, child.depth) : 'NULL';
-			}
-			const field = this.ws.field(first);
-			if (field === undefined || field.table !== tableId) return 'NULL';
-			if (second === undefined) return this.column(field, depth);
-
-			const target = this.ws.field(second);
-			if (field.type !== 'link' || field.target === null || target?.table !== field.target) {
-				return 'NULL';
-			}
-			this.tables.add(field.target);
-			const inner = alias(depth + 1);
-			return `(select ${this.column(target, depth + 1)} from ${field.target} ${inner} where ${inner}.id = ${alias(depth)}.${field.id})`;
+			const sql = this.token(tableId, depth, first, second, child);
+			length += sql.length;
+			if (length > MAX_SQL) throw new FormulaError('too-long');
+			return sql;
 		});
+	}
+
+	private token(
+		tableId: string,
+		depth: number,
+		first: string,
+		second: string | undefined,
+		child?: { table: string; depth: number }
+	): string {
+		if (child !== undefined && first === child.table) {
+			if (second === undefined) return `${alias(child.depth)}.id`;
+			const field = this.ws.field(second);
+			return field?.table === child.table ? this.column(field, child.depth) : 'NULL';
+		}
+		const field = this.ws.field(first);
+		if (field === undefined || field.table !== tableId) return 'NULL';
+		if (second === undefined) return this.column(field, depth);
+
+		const target = this.ws.field(second);
+		if (field.type !== 'link' || field.target === null || target?.table !== field.target) {
+			return 'NULL';
+		}
+		if (!isSqlName(field.target)) return 'NULL';
+		this.tables.add(field.target);
+		const inner = alias(depth + 1);
+		return `(select ${this.column(target, depth + 1)} from ${field.target} ${inner} where ${inner}.id = ${alias(depth)}.${field.id})`;
 	}
 }
 
-export function formulaColumns(
-	ws: Workspace,
-	tableId: string
-): { columns: Map<string, string>; tables: Set<string> } {
+export type FormulaProblems = Map<string, string>;
+
+type FormulaColumns = {
+	columns: Map<string, string>;
+	tables: Set<string>;
+	problems: FormulaProblems;
+};
+
+export function formulaColumns(ws: Workspace, tableId: string): FormulaColumns {
 	const compiler = new Compiler(ws);
 	const columns = new Map<string, string>();
+	const problems: FormulaProblems = new Map();
 	for (const field of ws.fields(tableId)) {
 		if (field.type === 'formula') {
 			try {
-				columns.set(field.id, compiler.column(field, 0).slice(1, -1));
-			} catch {
+				const sql = compiler.column(field, 0).slice(1, -1);
+				if (!isOneExpression(sql)) throw new FormulaError('one-expression');
+				columns.set(field.id, sql);
+			} catch (error) {
 				columns.set(field.id, 'NULL');
+				const problem = error instanceof FormulaError ? error.problem : errorText(error);
+				if (problem !== 'self-reference') problems.set(field.id, problem);
 			}
 		}
 	}
 	compiler.tables.delete(tableId);
-	return { columns, tables: compiler.tables };
+	return { columns, tables: compiler.tables, problems };
 }
 
 export function insertRowsSql(
@@ -184,8 +237,6 @@ export function insertRowsSql(
 	}
 }
 
-export type FormulaProblems = Map<string, string>;
-
 // An aggregate yields its one row even over no rows; a row formula or a window yields none.
 function isBareAggregate(engine: Engine, tableId: string, sql: string): boolean {
 	return engine.all(`select (${sql}) as v from ${tableId} t where 0`).length > 0;
@@ -196,7 +247,7 @@ function viewSql(tableId: string, formulas: Map<string, string>): string {
 	return `create view v_${tableId} as select ${['t.*', ...computed].join(', ')} from ${tableId} t`;
 }
 
-function errorText(error: unknown): string {
+export function errorText(error: unknown): string {
 	const message = error instanceof Error ? error.message : String(error);
 	return message.replace(/^.*?SQLITE_\w+: sqlite3 result code \d+: /u, '');
 }
@@ -244,50 +295,96 @@ export function formulaTables(ws: Workspace, tableId: string): Set<string> {
 	return formulaColumns(ws, tableId).tables;
 }
 
-/** Rebuilds one table, the tables its formulas read, and its `v_` view; a formula SQLite refuses evaluates to NULL. */
-export function materializeTable(engine: Engine, ws: Workspace, tableId: string): FormulaProblems {
-	const problems: FormulaProblems = new Map();
+// How long a formula that ran past its time is left out before it is tried again.
+export const SLOW_FOR = 60_000;
 
-	engine.exec(`drop view if exists v_${tableId}`);
-	const { columns: formulas, tables } = formulaColumns(ws, tableId);
-	for (const id of [tableId, ...tables]) {
-		loadTable(engine, ws, id);
-	}
+/** The time a table's formulas get over its rows, `each` and in `total`; `slow` keeps the ones past it, by their SQL. */
+export type Trial = {
+	each: number;
+	total: number;
+	length: number;
+	slow: Map<string, number>;
+};
 
-	for (const [id, sql] of formulas) {
-		try {
-			if (isBareAggregate(engine, tableId, sql)) {
-				problems.set(id, BARE_AGGREGATE);
-				formulas.set(id, 'NULL');
-			}
-		} catch {
-			// The view's own build below names what SQLite refuses.
-		}
-	}
+/** What is wrong with a formula, null for nothing: SQLite's word, a column total, or the time it takes over the rows. */
+function refusal(
+	engine: Engine,
+	tableId: string,
+	sql: string,
+	trial: Trial | undefined,
+	end: number
+): string | null {
+	const check = (): string | null =>
+		isBareAggregate(engine, tableId, sql) ? BARE_AGGREGATE : null;
+	const key = `${tableId} ${sql}`;
+	if ((trial?.slow.get(key) ?? 0) > Date.now()) return INTERRUPTED;
 
+	const ms = trial === undefined ? 0 : Math.min(trial.each, end - Date.now());
 	try {
-		engine.exec(viewSql(tableId, formulas));
-	} catch {
-		for (const [id, sql] of formulas) {
-			try {
-				engine.exec(`select (${sql}) from ${tableId} t limit 0`);
-			} catch (error) {
-				problems.set(id, errorText(error));
-				formulas.set(id, 'NULL');
+		if (trial === undefined) return check();
+		return engine.within({ ms, length: trial.length }, () => {
+			const bare = check();
+			if (bare === null) {
+				engine.all(`select count(v) from (select (${sql}) as v from ${tableId} t)`);
 			}
+			return bare;
+		});
+	} catch (error) {
+		const problem = errorText(error);
+		// One left with little time by those before it gets its turn at the next change.
+		if (trial !== undefined && problem === INTERRUPTED && ms > trial.each / 2) {
+			trial.slow.set(key, Date.now() + SLOW_FOR);
 		}
-		engine.exec(viewSql(tableId, formulas));
+		return problem;
+	}
+}
+
+/** Rebuilds one table, the tables its formulas read, and its `v_` view; a formula SQLite refuses, or one its `trial` stops, evaluates to NULL. */
+export function materializeTable(
+	engine: Engine,
+	ws: Workspace,
+	tableId: string,
+	trial?: Trial
+): FormulaProblems {
+	const { columns: formulas, tables, problems } = formulaColumns(ws, tableId);
+	engine.free(() => {
+		engine.exec(`drop view if exists v_${tableId}`);
+		for (const id of [tableId, ...tables]) {
+			loadTable(engine, ws, id);
+		}
+	});
+
+	const end = Date.now() + (trial?.total ?? 0);
+	for (const [id, sql] of formulas) {
+		if (sql === 'NULL') continue;
+		const problem = refusal(engine, tableId, sql, trial, end);
+		if (problem !== null) {
+			problems.set(id, problem);
+			formulas.set(id, 'NULL');
+		}
 	}
 
+	engine.exec(viewSql(tableId, formulas));
 	return problems;
+}
+
+/** The table's view with no formula left in it, for one that passed its trial and fails after all. */
+export function withoutFormulas(engine: Engine, ws: Workspace, tableId: string): void {
+	const formulas = ws.fields(tableId).filter((field) => field.type === 'formula');
+	engine.free(() => {
+		engine.exec(`drop view if exists v_${tableId}`);
+		engine.exec(viewSql(tableId, new Map(formulas.map((field) => [field.id, 'NULL']))));
+	});
 }
 
 function formulaSql(engine: Engine, ws: Workspace, tableId: string, stored: string): string {
 	const compiler = new Compiler(ws);
-	const sql = compiler.expr(tableId, stored, 0);
-	for (const id of [tableId, ...compiler.tables]) {
-		loadTable(engine, ws, id);
-	}
+	const sql = compiler.formula(tableId, stored);
+	engine.free(() => {
+		for (const id of [tableId, ...compiler.tables]) {
+			loadTable(engine, ws, id);
+		}
+	});
 	return sql;
 }
 
@@ -303,8 +400,8 @@ export function formulaValues(
 		const rows = engine.all(`select t.id as id, (${sql}) as v from ${tableId} t`);
 		return new Map(rows.map((row) => [String(row.id), row.v]));
 	} catch (error) {
-		if (errorText(error) === 'interrupted') {
-			throw new QueryError('interrupted');
+		if (errorText(error) === INTERRUPTED) {
+			throw new QueryError(INTERRUPTED);
 		}
 		return new Map();
 	}
@@ -357,7 +454,7 @@ export function formulaProblem(
 		engine.all(`select (${sql}) as v from ${tableId} t limit 1`);
 		return isBareAggregate(engine, tableId, sql) ? BARE_AGGREGATE : null;
 	} catch (error) {
-		return errorText(error);
+		return error instanceof FormulaError ? error.problem : errorText(error);
 	}
 }
 

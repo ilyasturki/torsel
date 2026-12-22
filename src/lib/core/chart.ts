@@ -16,6 +16,20 @@ export type ChartData = {
 	series: string[];
 };
 
+const AGGREGATES: readonly unknown[] = ['count', 'sum', 'avg', 'max', 'min'] satisfies Aggregate[];
+
+/** The calculation as SQL, null without the field it needs. */
+function valueSql(ws: Workspace, config: ChartConfig): string | null {
+	const agg = config.agg ?? 'count';
+	if (agg === 'count') return 'count(*)';
+	const y = config.y ? ws.field(config.y) : undefined;
+	return y === undefined || !AGGREGATES.includes(agg) ? null : `${agg}(t.${y.id})`;
+}
+
+/** `date()` turns a day no calendar has into another one, or into nothing. */
+const realDaySql = (field: FieldDef): string =>
+	`date(substr(t.${field.id}, 1, 10)) = substr(t.${field.id}, 1, 10)`;
+
 function bucketSql(field: FieldDef, bucket: ChartConfig['bucket']): string {
 	const column = `t.${field.id}`;
 
@@ -46,19 +60,18 @@ export function chartQuery(
 		return null;
 	}
 
-	const agg = config.agg ?? 'count';
-	const y = config.y ? ws.field(config.y) : undefined;
-	if (agg !== 'count' && y === undefined) {
+	const value = valueSql(ws, config);
+	if (value === null) {
 		return null;
 	}
 
 	const color = config.color ? ws.field(config.color) : undefined;
 	const xSql = bucketSql(x, config.bucket);
 	const series = color === undefined ? "''" : `coalesce(t.${color.id}, '')`;
-	const value = agg === 'count' ? 'count(*)' : `${agg}(t.${y?.id})`;
 
+	const placed = isDated(x.type) ? realDaySql(x) : `${xSql} is not null`;
 	const kept = only ? ' and t.id in (select value from json_each(?))' : '';
-	const grouped = `select ${xSql} as x, ${series} as series, ${value} as y from v_${tableId} t where ${xSql} is not null${kept} group by 1, 2`;
+	const grouped = `select ${xSql} as x, ${series} as series, ${value} as y from v_${tableId} t where ${placed}${kept} group by 1, 2`;
 
 	const rolling = config.rolling ?? null;
 	if (
@@ -314,12 +327,11 @@ export function spanValue(
 	only: readonly string[] | null = null
 ): number | null {
 	const x = config.x ? ws.field(config.x) : undefined;
-	if (x === undefined || !isDated(x.type)) return null;
-	const agg = config.agg ?? 'count';
-	const value = agg === 'count' ? 'count(*)' : `${agg}(t.${config.y})`;
+	const value = valueSql(ws, config);
+	if (x === undefined || !isDated(x.type) || value === null) return null;
 	const kept = only === null ? '' : ' and t.id in (select value from json_each(?))';
 	const [row] = engine.all(
-		`select ${value} as y, count(*) as n from v_${tableId} t where substr(t.${x.id}, 1, 10) between ? and ?${kept}`,
+		`select ${value} as y, count(*) as n from v_${tableId} t where ${realDaySql(x)} and substr(t.${x.id}, 1, 10) between ? and ?${kept}`,
 		only === null ? [from, to] : [from, to, JSON.stringify(only)]
 	);
 	return Number(row?.n) > 0 && typeof row.y === 'number' ? row.y : null;

@@ -1,4 +1,5 @@
 import { BARE_AGGREGATE, type FormulaError } from '../core/formula.ts';
+import { INTERRUPTED } from '../core/patience.ts';
 import type { ArgName } from '../core/functions.ts';
 import type { FieldType } from '../core/model.ts';
 import { plural } from './locale.ts';
@@ -105,6 +106,8 @@ const en = {
 	unclosedName: 'unclosed name',
 	unclosedText: 'unclosed text',
 	oneExpression: 'a formula is one expression, with no ";"',
+	formulaTooLong: 'the formula is too long',
+	formulaTooSlow: 'the formula takes too long',
 	emptyFormula: 'the formula is empty',
 	selfReference: (name: string) => `"${name}" depends on itself`,
 	sqliteRefused: (detail: string) => `SQLite refused the formula: ${detail}`,
@@ -268,6 +271,8 @@ const fr: typeof en = {
 	unclosedName: 'nom de champ non fermé',
 	unclosedText: 'texte non fermé',
 	oneExpression: 'une formule est une seule expression, sans « ; »',
+	formulaTooLong: 'la formule est trop longue',
+	formulaTooSlow: 'la formule prend trop de temps',
 	emptyFormula: 'la formule est vide',
 	selfReference: (name) => `« ${name} » dépend de lui-même`,
 	sqliteRefused: (detail) => `SQLite refuse la formule : ${detail}`,
@@ -330,8 +335,25 @@ export default { en, fr };
 
 export const fields = area({ en, fr });
 
+/** A stored formula's problem in words, SQLite's own message as it is. */
+export function problemText(words: typeof en, problem: string): string {
+	switch (problem) {
+		case BARE_AGGREGATE:
+			return words.columnTotal;
+		case INTERRUPTED:
+			return words.formulaTooSlow;
+		case 'one-expression':
+			return words.oneExpression;
+		case 'too-long':
+			return words.formulaTooLong;
+		default:
+			return problem;
+	}
+}
+
 export function refusalText(words: typeof en, problem: string): string {
-	return problem === BARE_AGGREGATE ? words.columnTotal : words.sqliteRefused(problem);
+	const text = problemText(words, problem);
+	return text === problem ? words.sqliteRefused(problem) : text;
 }
 
 /** A formula's problem in `words`' language. */
@@ -345,6 +367,8 @@ export function formulaProblem(words: typeof en, error: FormulaError): string {
 			return words.unclosedText;
 		case 'one-expression':
 			return words.oneExpression;
+		case 'too-long':
+			return words.formulaTooLong;
 		case 'empty':
 			return words.emptyFormula;
 		case 'self-reference':

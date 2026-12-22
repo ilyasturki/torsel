@@ -1,6 +1,7 @@
 import type init from '@sqlite.org/sqlite-wasm';
 
 import { registerFunctions } from './functions.ts';
+import { Interrupted, watch } from './patience.ts';
 import type { Engine, SqlRow, SqlValue } from './sql.ts';
 
 export type Sqlite3 = Awaited<ReturnType<typeof init>>;
@@ -11,61 +12,96 @@ export type MemoryEngine = Engine & {
 	readOnly(): void;
 	/** Every later statement stops after `ms`, and no string or blob grows past `length` bytes. */
 	bound(limits: EngineLimits): void;
+	/** Runs what isn't a stored text's doing, free of every limit. */
+	free<T>(run: () => T): T;
+	/** Runs statements that share these limits, in place of each having the engine's. */
+	within<T>(limits: EngineLimits, run: () => T): T;
 	close(): void;
 };
 
-const PROGRESS_STEPS = 1000;
+const PROGRESS_STEPS = 200;
+
+// SQLite gives up on a statement that needs more, rather than take the page or the server with it.
+const MAX_HEAP = 512 * 1024 * 1024;
 
 export function memoryEngine(sqlite3: Sqlite3): MemoryEngine {
 	const { capi } = sqlite3;
 	const db = new sqlite3.oo1.DB(':memory:');
 	registerFunctions(sqlite3, db);
+	db.exec(`pragma hard_heap_limit = ${MAX_HEAP}`);
 
-	let budget: number | null = null;
+	const pointer = db.pointer as number;
+	const longest = capi.sqlite3_limit(pointer, capi.SQLITE_LIMIT_LENGTH, -1);
+	let limits: EngineLimits = { ms: Infinity, length: longest };
+	let shared: number | null = null;
 	let deadline = Infinity;
-	const start = (): void => {
-		deadline = budget === null ? Infinity : Date.now() + budget;
-	};
+	const late = (): boolean => Date.now() > deadline;
+	capi.sqlite3_progress_handler(pointer, PROGRESS_STEPS, () => (late() ? 1 : 0), 0);
+
+	function timed<T>(run: () => T): T {
+		deadline = shared ?? Date.now() + limits.ms;
+		watch(late);
+		if (late()) throw new Interrupted();
+		try {
+			return run();
+		} catch (error) {
+			throw late() ? new Interrupted() : error;
+		}
+	}
+
+	function limited<T>(length: number, until: number, run: () => T): T {
+		const before = shared;
+		const was = capi.sqlite3_limit(pointer, capi.SQLITE_LIMIT_LENGTH, length);
+		shared = until;
+		try {
+			return run();
+		} finally {
+			shared = before;
+			capi.sqlite3_limit(pointer, capi.SQLITE_LIMIT_LENGTH, was);
+		}
+	}
 
 	return {
 		exec(sql: string, bind?: SqlValue[]): void {
-			start();
-			db.exec({ sql, bind: bind ?? [] });
+			timed(() => db.exec({ sql, bind: bind ?? [] }));
 		},
 		all(sql: string, bind?: SqlValue[]): SqlRow[] {
-			start();
-			return db.exec({
-				sql,
-				bind: bind ?? [],
-				rowMode: 'object',
-				returnValue: 'resultRows'
-			}) as SqlRow[];
+			return timed(
+				() =>
+					db.exec({
+						sql,
+						bind: bind ?? [],
+						rowMode: 'object',
+						returnValue: 'resultRows'
+					}) as SqlRow[]
+			);
 		},
 		each(sql: string, take: (row: SqlValue[]) => boolean): string[] {
-			start();
-			const statement = db.prepare(sql);
-			try {
-				const columns = statement.getColumnNames();
-				while (statement.step()) {
-					if (!take(statement.get([]) as SqlValue[])) break;
+			return timed(() => {
+				const statement = db.prepare(sql);
+				try {
+					const columns = statement.getColumnNames();
+					while (statement.step()) {
+						if (!take(statement.get([]) as SqlValue[])) break;
+					}
+					return columns;
+				} finally {
+					statement.finalize();
 				}
-				return columns;
-			} finally {
-				statement.finalize();
-			}
+			});
 		},
 		readOnly(): void {
 			db.exec('pragma query_only = on');
 		},
-		bound({ ms, length }: EngineLimits): void {
-			budget = ms;
-			capi.sqlite3_limit(db.pointer as number, capi.SQLITE_LIMIT_LENGTH, length);
-			capi.sqlite3_progress_handler(
-				db.pointer as number,
-				PROGRESS_STEPS,
-				() => (Date.now() > deadline ? 1 : 0),
-				0
-			);
+		bound(next: EngineLimits): void {
+			limits = next;
+			capi.sqlite3_limit(pointer, capi.SQLITE_LIMIT_LENGTH, next.length);
+		},
+		free(run) {
+			return limited(longest, Infinity, run);
+		},
+		within({ ms, length }, run) {
+			return limited(length, Date.now() + ms, run);
 		},
 		close(): void {
 			db.close();

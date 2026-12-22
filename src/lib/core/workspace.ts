@@ -1,5 +1,6 @@
 import { fillOf } from './autofill.ts';
 import type { Clock } from './clock.ts';
+import { isSqlName } from './ids.ts';
 import { lookupOf } from './lookup.ts';
 import { merge, sameRec } from './merge.ts';
 import { changedParts, compositeOf, withParts } from './parts.ts';
@@ -321,11 +322,17 @@ export class Workspace {
 	}
 
 	public tables(baseId: string): TableDef[] {
-		return this.liveChildren(baseId, 'table').map(tableDef).sort(byOrder);
+		return this.liveChildren(baseId, 'table')
+			.filter((rec) => isSqlName(rec.id))
+			.map(tableDef)
+			.sort(byOrder);
 	}
 
 	public fields(tableId: string): FieldDef[] {
-		return this.liveChildren(tableId, 'field').map(fieldDef).sort(byOrder);
+		return this.liveChildren(tableId, 'field')
+			.filter((rec) => isSqlName(rec.id))
+			.map(fieldDef)
+			.sort(byOrder);
 	}
 
 	public views(tableId: string): ViewDef[] {
@@ -344,12 +351,12 @@ export class Workspace {
 	}
 
 	public table(id: string): TableDef | undefined {
-		const rec = this.live(id);
+		const rec = isSqlName(id) ? this.live(id) : undefined;
 		return rec?.kind === 'table' && this.base(rec.base) !== undefined ? tableDef(rec) : undefined;
 	}
 
 	public field(id: string): FieldDef | undefined {
-		const rec = this.live(id);
+		const rec = isSqlName(id) ? this.live(id) : undefined;
 		return rec?.kind === 'field' ? fieldDef(rec) : undefined;
 	}
 

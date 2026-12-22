@@ -53,7 +53,7 @@ describe('what a step may put back', () => {
 });
 
 describe('taking back a change to the choices of a field', () => {
-	const field = { id: 'f', kind: 'field' as const, base: 'b', parent: 't' };
+	const field = { id: 'f_1', kind: 'field' as const, base: 'b', parent: 't' };
 	const listed = (...names: string[]) => names.map((name) => ({ name, color: null }));
 
 	function added(from: string[], names: string[], since: string[]) {
@@ -64,9 +64,9 @@ describe('taking back a change to the choices of a field', () => {
 		write(from);
 		const step: Step = { ...write(names), wrote: { choices: listed(...names) } };
 		write(since);
-		const { change, left } = takeBack(ws.records.get('f'), step);
+		const { change, left } = takeBack(ws.records.get('f_1'), step);
 		if (change !== null) ws.stamp(change, hlc.tick());
-		return { left, choices: ws.field('f')?.choices.map((choice) => choice.name) };
+		return { left, choices: ws.field('f_1')?.choices.map((choice) => choice.name) };
 	}
 
 	it('says nothing stays when another choice was added since', () => {
@@ -84,7 +84,7 @@ describe('taking back a change to the choices of a field', () => {
 			wrote: { choices: listed('A', 'B', 'C') }
 		};
 		write([...listed('A', 'B'), { name: 'C', color: 'red' }]);
-		expect(takeBack(ws.records.get('f'), step)).toMatchObject({
+		expect(takeBack(ws.records.get('f_1'), step)).toMatchObject({
 			left: true,
 			change: { parts: ['B'] }
 		});
@@ -110,7 +110,7 @@ describe('what a take-back leaves in place', () => {
 		const hlc = new Hlc('test');
 		const made = [
 			{ id: 't', kind: 'table' as const, base: 'b', parent: 'b' },
-			{ id: 'f', kind: 'field' as const, base: 'b', parent: 't' },
+			{ id: 'f_1', kind: 'field' as const, base: 'b', parent: 't' },
 			{ id: 'r1', kind: 'row' as const, base: 'b', parent: 't' },
 			{ id: 'r2', kind: 'row' as const, base: 'b', parent: 't' }
 		];
@@ -125,6 +125,6 @@ describe('what a take-back leaves in place', () => {
 
 		expect([...staying(get, steps)]).toEqual([]);
 		ws.stamp({ ...made[2], set: { name: 'edited' } }, hlc.tick());
-		expect([...staying(get, steps)].toSorted()).toEqual(['f', 'r1', 'r2', 't']);
+		expect([...staying(get, steps)].toSorted()).toEqual(['f_1', 'r1', 'r2', 't']);
 	});
 });

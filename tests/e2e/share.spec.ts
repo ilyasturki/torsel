@@ -3,7 +3,13 @@ import { join as pathOf } from 'node:path';
 
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 
-import { createBase, createTable, defaultViews, insertRows } from '../../src/lib/core/actions.ts';
+import {
+	addField,
+	createBase,
+	createTable,
+	defaultViews,
+	insertRows
+} from '../../src/lib/core/actions.ts';
 import names from '../../src/lib/i18n/names.ts';
 import type { Account } from './harness.ts';
 import {
@@ -473,4 +479,58 @@ test('an invitation is answered in French', async ({
 	await line.getByRole('button', { name: 'Refuser' }).click();
 	await expect(line).toHaveCount(0);
 	await guest.context.close();
+});
+
+test('a stranger’s formulas run out of time, and the guest’s app goes on', async ({
+	page,
+	context,
+	browser,
+	account,
+	pageErrors
+}) => {
+	const path = await seed(context.request, (ws, commit) => {
+		const base = createBase(ws, 'Gym');
+		commit(base.changes);
+		const fields = [
+			{ name: 'Exercise', type: 'text' as const },
+			{ name: 'Kg', type: 'number' as const }
+		];
+		const table = createTable(ws, base.id, 'Sets', fields, () => defaultViews(names.en));
+		commit(table.changes);
+		const [exercise, kg] = table.fieldIds;
+		const formulas = {
+			Double: `{{${kg}}} * 2`,
+			Endless:
+				'(with recursive c(n) as (select 1 union all select n + 1 from c) select count(*) from c)',
+			Backtrack: "REGEXMATCH(REPT('a', 40) || 'b', '^(a+)+$')",
+			Escape: `1) as x from ${table.id}; pragma query_only = on; select (1`
+		};
+		for (const [name, expr] of Object.entries(formulas)) {
+			commit(addField(ws, table.id, { name, type: 'formula', expr, result: 'number' }).changes);
+		}
+		commit(insertRows(ws, table.id, [{ [exercise]: 'Squat', [kg]: 100 }]).changes);
+		return tablePath(table.id);
+	});
+	const guest = await join(browser, pageErrors);
+	const own = await seedSets(guest.context);
+	await page.goto(path);
+	await invite(page, guest.account.email, 'Can view');
+
+	await accept(guest.page);
+	const reader = guest.page;
+	await reader
+		.getByRole('list', { name: `Shared by ${account.email}` })
+		.getByRole('link')
+		.click();
+	await expect(cell(reader, '200')).toBeVisible();
+	const problems = reader.getByRole('alert');
+	await expect(problems).toContainText("Endless can't be calculated: the formula takes too long");
+	await expect(problems).toContainText("Backtrack can't be calculated: the formula takes too long");
+	await expect(problems).toContainText("Escape can't be calculated: a formula is one expression");
+	await expect(problems).not.toContainText('Double');
+
+	await reader.goto(own);
+	await editCell(reader, '100', '105');
+	await expect(cell(reader, '105')).toBeVisible();
+	await expect(reader.getByRole('alert')).toHaveCount(0);
 });

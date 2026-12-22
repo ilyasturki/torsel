@@ -1,7 +1,11 @@
-import { now } from './zone.ts';
 import type { SqlValue } from '@sqlite.org/sqlite-wasm';
 
 import type { Sqlite3 } from './memory-engine.ts';
+import { check } from './patience.ts';
+import { Pattern } from './regex.ts';
+import type { Part } from './wild.ts';
+import { cut, fits, glob, indexIn, like } from './wild.ts';
+import { now } from './zone.ts';
 
 type In = SqlValue | boolean | undefined;
 type Out = string | number | null;
@@ -208,18 +212,30 @@ function isoWeek(date: Day): number {
 	return Math.ceil(((at.getTime() - yearStart) / 86_400_000 + 1) / 7);
 }
 
-function wildcard(pattern: string): RegExp {
-	let source = '';
-	for (let i = 0; i < pattern.length; i += 1) {
-		const char = pattern[i];
-		if (char === '~' && i + 1 < pattern.length) {
-			i += 1;
-			source += pattern[i].replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
-		} else if (char === '*') source += '.*';
-		else if (char === '?') source += '.';
-		else source += char.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+const LINE_END = /[\n\r\u2028\u2029]/u;
+const inLine = (char: string): boolean => !LINE_END.test(char);
+
+function folded(char: string): string {
+	const upper = char.toUpperCase();
+	return (upper.length === char.length ? upper : char).toLowerCase();
+}
+
+/** Whether `text` is what a Sheets criterion spells, `*` and `?` standing for anything on the line. */
+function spelled(pattern: string, text: string): boolean {
+	const parts: Part[] = [];
+	const wanted = chars(pattern);
+	for (let i = 0; i < wanted.length; i += 1) {
+		const escaped = wanted[i] === '~' && i + 1 < wanted.length;
+		if (escaped) i += 1;
+		const char = wanted[i];
+		if (!escaped && char === '*') parts.push('run');
+		else if (!escaped && char === '?') parts.push(inLine);
+		else {
+			const like = folded(char);
+			parts.push((one) => one === char || folded(one) === like);
+		}
 	}
-	return new RegExp(`^${source}$`, 'iu');
+	return fits(parts, chars(text), inLine);
 }
 
 export function meets(value: In, criterion: In): boolean {
@@ -254,41 +270,55 @@ export function meets(value: In, criterion: In): boolean {
 	}
 	const have = str(value) ?? '';
 	if (op === '=' || op === '<>') {
-		const same = wildcard(operand).test(have);
+		const same = spelled(operand, have);
 		return op === '=' ? same : !same;
 	}
 	const order = have.localeCompare(operand, undefined, { sensitivity: 'base' });
 	return op === '<' ? order < 0 : op === '<=' ? order <= 0 : op === '>' ? order > 0 : order >= 0;
 }
 
-function regex(pattern: In): RegExp | null {
+const MAX_PATTERNS = 50;
+const patterns = new Map<string, Pattern | null>();
+
+function regex(pattern: In): Pattern | null {
 	const source = str(pattern);
 	if (source === null) return null;
-	try {
-		return new RegExp(source, 'u');
-	} catch {
-		return null;
+	let read = patterns.get(source);
+	if (read === undefined) {
+		try {
+			read = new Pattern(source);
+		} catch {
+			read = null;
+		}
+		if (patterns.size >= MAX_PATTERNS) patterns.clear();
+		patterns.set(source, read);
 	}
+	return read;
 }
 
-function replaceCapped(text: string, pattern: RegExp, replacement: string): string | null {
-	let size = text.length;
-	const global = new RegExp(pattern.source, `${pattern.flags}g`);
-	try {
-		return text.replace(global, (...groups: unknown[]) => {
-			const matched = groups[0] as string;
-			const out = replacement.replace(/\$(\d+|&|\$)/gu, (_, ref: string) => {
-				if (ref === '$') return '$';
-				if (ref === '&') return matched;
-				const group = groups[Number(ref)];
-				return typeof group === 'string' ? group : '';
-			});
-			size += out.length - matched.length;
-			if (size > MAX_TEXT) throw new RangeError();
-			return out;
+function replaceCapped(text: string, pattern: Pattern, replacement: string): string | null {
+	const from = chars(text);
+	const out: string[] = [];
+	let size = 0;
+	const put = (part: string): boolean => {
+		out.push(part);
+		size += part.length;
+		return size <= MAX_TEXT;
+	};
+	let at = 0;
+	let next = 0;
+	for (;;) {
+		const found = next > from.length ? null : pattern.find(from, next);
+		if (found === null) return put(from.slice(at).join('')) ? out.join('') : null;
+		const matched = from.slice(found.start, found.end).join('');
+		const filled = replacement.replace(/\$(\d+|&|\$)/gu, (_, ref: string) => {
+			if (ref === '$') return '$';
+			if (ref === '&' || Number(ref) === 0) return matched;
+			return found.groups[Number(ref) - 1] ?? '';
 		});
-	} catch {
-		return null;
+		if (!put(from.slice(at, found.start).join('')) || !put(filled)) return null;
+		at = found.end;
+		next = found.end > found.start ? found.end : found.end + 1;
 	}
 }
 
@@ -466,7 +496,7 @@ const SCALARS: Scalar[] = [
 			const put = str(replacement);
 			if (text === null || find === null || put === null) return null;
 			if (find === '') return text;
-			const parts = text.split(find);
+			const parts = cut(text, find);
 			if (occurrence === undefined) {
 				const size = text.length + (parts.length - 1) * (put.length - find.length);
 				return size > MAX_TEXT ? null : parts.join(put);
@@ -513,7 +543,7 @@ const SCALARS: Scalar[] = [
 		run: ([value, pattern]) => {
 			const text = str(value);
 			const re = regex(pattern);
-			return text === null || re === null ? null : re.test(text);
+			return text === null || re === null ? null : re.find(chars(text)) !== null;
 		}
 	},
 	{
@@ -522,8 +552,12 @@ const SCALARS: Scalar[] = [
 		run: ([value, pattern]) => {
 			const text = str(value);
 			const re = regex(pattern);
-			const match = text === null || re === null ? null : re.exec(text);
-			return match === null ? null : (match[1] ?? match[0]);
+			if (text === null || re === null) return null;
+			const from = chars(text);
+			const found = re.find(from);
+			return found === null
+				? null
+				: (found.groups[0] ?? from.slice(found.start, found.end).join(''));
 		}
 	},
 	{
@@ -649,11 +683,11 @@ function position(search: In, value: In, start: In, fold: boolean): number | nul
 	const from = whole(start, 1);
 	if (needle === null || text === null || from === null || from < 1) return null;
 	const hay = chars(fold ? text.toLocaleLowerCase() : text);
-	const find = chars(fold ? needle.toLocaleLowerCase() : needle);
-	for (let i = from - 1; i + find.length <= hay.length; i += 1) {
-		if (find.every((char, k) => hay[i + k] === char)) return i + 1;
-	}
-	return null;
+	const find = fold ? needle.toLocaleLowerCase() : needle;
+	if (from > hay.length + 1) return null;
+	const before = hay.slice(0, from - 1).join('').length;
+	const at = indexIn(hay.join(''), find, before);
+	return at < 0 ? null : from + chars(hay.join('').slice(before, at)).length;
 }
 
 function counted(tally: Tally, key: string, sign: 1 | -1): void {
@@ -784,6 +818,102 @@ function out(value: Out | boolean | undefined): Out {
 	return value ?? null;
 }
 
+type Text = string | null;
+
+type Native = { name: string; arity: number; run: (texts: Text[]) => Out };
+
+const whenAll =
+	(run: (...texts: string[]) => Out): Native['run'] =>
+	(texts) =>
+		texts.includes(null) ? null : run(...(texts as string[]));
+
+function refused(name: string): Native['run'] {
+	return () => {
+		throw new Error(`${name} is not available`);
+	};
+}
+
+function trimmed(side: 'both' | 'left' | 'right'): Native['run'] {
+	return whenAll((text, set) => {
+		const taken = new Set(chars(set));
+		const from = chars(text);
+		let start = 0;
+		let end = from.length;
+		while (side !== 'right' && start < end && taken.has(from[start])) start += 1;
+		while (side !== 'left' && end > start && taken.has(from[end - 1])) end -= 1;
+		return from.slice(start, end).join('');
+	});
+}
+
+function matching(
+	fits: (pattern: string, text: string, escape: string | null) => boolean
+): Native['run'] {
+	return ([pattern, text, escape]) => {
+		if (escape === null || pattern === null || text === null) return null;
+		if (escape !== undefined && chars(escape).length !== 1) {
+			throw new Error('ESCAPE expression must be a single character');
+		}
+		return fits(pattern, text, escape ?? null) ? 1 : 0;
+	};
+}
+
+// SQLite's own take time that grows with the square of their text, and nothing can stop them midway.
+const NATIVES: Native[] = [
+	{
+		name: 'instr',
+		arity: 2,
+		run: whenAll((text, wanted) => {
+			const at = indexIn(text, wanted);
+			return at < 0 ? 0 : chars(text.slice(0, at)).length + 1;
+		})
+	},
+	{
+		name: 'replace',
+		arity: 3,
+		run: whenAll((text, wanted, put) => {
+			if (wanted === '') return text;
+			const parts = cut(text, wanted);
+			const size = text.length + (parts.length - 1) * (put.length - wanted.length);
+			if (size > MAX_TEXT) throw new Error('string or blob too big');
+			return parts.join(put);
+		})
+	},
+	{ name: 'like', arity: 2, run: matching(like) },
+	{ name: 'like', arity: 3, run: matching(like) },
+	{ name: 'glob', arity: 2, run: matching(glob) },
+	{ name: 'trim', arity: 2, run: trimmed('both') },
+	{ name: 'ltrim', arity: 2, run: trimmed('left') },
+	{ name: 'rtrim', arity: 2, run: trimmed('right') },
+	{ name: 'unhex', arity: 2, run: refused('unhex') },
+	{ name: 'json_patch', arity: 2, run: refused('json_patch') },
+	{ name: 'jsonb_patch', arity: 2, run: refused('jsonb_patch') }
+];
+
+const pointers = new WeakMap<Sqlite3, number[]>();
+
+/** The functions above as SQLite calls them, made once: their arguments come as SQLite's own text. */
+function nativePointers(sqlite3: Sqlite3): number[] {
+	const known = pointers.get(sqlite3);
+	if (known !== undefined) return known;
+	const { capi, wasm } = sqlite3;
+	const { size } = (wasm as unknown as { ptr: { size: number } }).ptr;
+	const made = NATIVES.map(({ run }) =>
+		wasm.installFunction('v(pip)', (ctx: number, count: number, argv: number) => {
+			try {
+				check();
+				const texts = Array.from({ length: count }, (_, index) =>
+					capi.sqlite3_value_text(wasm.peekPtr(argv + index * size) as number)
+				);
+				capi.sqlite3_result_js(ctx, run(texts as Text[]));
+			} catch (error) {
+				capi.sqlite3_result_error_js(ctx, error as Error);
+			}
+		})
+	) as number[];
+	pointers.set(sqlite3, made);
+	return made;
+}
+
 type Db = InstanceType<Sqlite3['oo1']['DB']>;
 
 export function registerFunctions(sqlite3: Sqlite3, db: Db): void {
@@ -794,12 +924,24 @@ export function registerFunctions(sqlite3: Sqlite3, db: Db): void {
 				arity,
 				deterministic: fn.volatile !== true,
 				innocuous: true,
-				xFunc: (_ctx: number, ...args: In[]) => out(fn.run(args))
+				xFunc: (_ctx: number, ...args: In[]) => {
+					check();
+					return out(fn.run(args));
+				}
 			});
 		}
 	}
 
 	const { capi } = sqlite3;
+	const flags = (capi.SQLITE_UTF8 |
+		capi.SQLITE_DETERMINISTIC |
+		capi.SQLITE_INNOCUOUS) as typeof capi.SQLITE_UTF8;
+	for (const [index, pointer] of nativePointers(sqlite3).entries()) {
+		const { name, arity } = NATIVES[index];
+		const at = db.pointer as number;
+		capi.sqlite3_create_function_v2(at, name, arity, flags, 0, pointer, 0, 0, 0);
+	}
+
 	const tallies = new Map<number, Tally>();
 	const tallyOf = (ctx: number, open: boolean): Tally | undefined => {
 		const at = capi.sqlite3_aggregate_context(ctx, open ? 1 : 0);
@@ -820,7 +962,10 @@ export function registerFunctions(sqlite3: Sqlite3, db: Db): void {
 				arity,
 				deterministic: true,
 				innocuous: true,
-				xStep: (ctx: number, ...args: In[]) => fn.step(tallyOf(ctx, true) as Tally, args, 1),
+				xStep: (ctx: number, ...args: In[]) => {
+					check();
+					fn.step(tallyOf(ctx, true) as Tally, args, 1);
+				},
 				xInverse: (ctx: number, ...args: In[]) => fn.step(tallyOf(ctx, true) as Tally, args, -1),
 				xValue: (ctx: number) => out(fn.result(tallyOf(ctx, false) ?? empty)),
 				xFinal: (ctx: number) => {

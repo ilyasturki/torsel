@@ -11,6 +11,7 @@ export type FormulaProblem =
 	| 'unclosed-name'
 	| 'unclosed-text'
 	| 'one-expression'
+	| 'too-long'
 	| 'empty'
 	| 'self-reference'
 	| 'not-a-link'
@@ -48,6 +49,25 @@ export type Scope = {
 	/** The fields a linking table links here through. */
 	links(tableId: string): Named[];
 };
+
+// Literals and quoted names: what is left between them is read as SQL.
+const QUOTED = /'[^']*'|"[^"]*"|`[^`]*`|\[[^\]]*\]/gu;
+
+// A quote left open, a second statement, a comment, a bound value.
+const BEYOND = /['"`[;?:@#$]|--|\/\*/u;
+
+/** Whether this SQL is one expression that ends where it began: put in parentheses, nothing of it gets out. */
+export function isOneExpression(sql: string): boolean {
+	if (sql.includes('\0')) return false;
+	const bare = sql.replace(QUOTED, ' ');
+	if (BEYOND.test(bare)) return false;
+	let depth = 0;
+	for (const [paren] of bare.matchAll(/[()]/gu)) {
+		depth += paren === '(' ? 1 : -1;
+		if (depth < 0) return false;
+	}
+	return depth === 0;
+}
 
 const TOKEN = /\{\{([a-z]_[0-9a-z]+)\}\}/gu;
 const PAIR = /\{\{([a-z]_[0-9a-z]+)\}\}(?:\.\{\{([a-z]_[0-9a-z]+)\}\})?/gu;

@@ -19,3 +19,10 @@ export function newId(prefix: IdPrefix, length = 12): string {
 export function isId(value: unknown): value is string {
 	return typeof value === 'string' && /^[btfvr]_[0-9a-z]{6,32}$/u.test(value);
 }
+
+const NAME = /^[a-z]_[0-9a-z]{1,64}$/u;
+
+/** Whether an id may name a table or a column: it goes into SQL as it is. */
+export function isSqlName(id: string): boolean {
+	return NAME.test(id);
+}
