@@ -1,0 +1,55 @@
+name: checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - id: install
+        run: bun install --frozen-lockfile
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: bun run format
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: bun run lint
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: bun run check
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: bun run test
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: bun run build:app
+      # Prettier skips android/, and aapt2 would be the first to parse these, at release.
+      - name: Parse the Android resource XML
+        if: ${{ !cancelled() }}
+        run: |
+          python3 - <<'PY'
+          import pathlib, sys, xml.dom.minidom
+
+          broken = []
+          for path in sorted(pathlib.Path('android/app/src').rglob('*.xml')):
+              try:
+                  xml.dom.minidom.parse(str(path))
+              except Exception as error:
+                  broken.append(f'::error file={path}::{error}')
+
+          print('\n'.join(broken))
+          sys.exit(1 if broken else 0)
+          PY

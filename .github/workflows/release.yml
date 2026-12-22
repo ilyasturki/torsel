@@ -1,0 +1,61 @@
+name: release
+
+# A deploy follows `release`: only a commit of main green on every workflow gets there.
+# Never force-pushes: an older green commit finishing late loses to the newer one already there.
+
+on:
+  workflow_run:
+    workflows: [checks, e2e, nix-build]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: write
+  actions: read
+
+# Per commit: a shared group keeps one run waiting and would drop another commit's.
+concurrency:
+  group: release-${{ github.event.workflow_run.head_sha }}
+
+jobs:
+  advance:
+    if: >-
+      github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - name: Require every workflow green, then fast-forward release
+        run: |
+          set -euo pipefail
+          for wf in checks e2e nix-build; do
+              # Reruns append, so the newest run for the workflow decides;
+              # nix-build's nightly and dispatched runs never gate.
+              state=$(gh run list -R "$GITHUB_REPOSITORY" --workflow "$wf.yml" \
+                  --commit "$SHA" --branch main --event push --limit 1 \
+                  --json status,conclusion --jq '.[0] | "\(.status) \(.conclusion)"')
+              case "$state" in
+                  'completed success') ;;
+                  'completed cancelled') echo "$wf was cancelled on $SHA"; exit 0 ;;
+                  completed*) echo "::error::$wf is $state on $SHA"; exit 1 ;;
+                  *) echo "$wf is $state on $SHA: the run that finishes it will push"; exit 0 ;;
+              esac
+          done
+
+          if [ -z "$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/heads/release" --jq '.[] | select(.ref == "refs/heads/release")')" ]; then
+              gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref=refs/heads/release -f sha="$SHA"
+              echo "release created at $SHA"
+              exit 0
+          fi
+
+          case $(gh api "repos/$GITHUB_REPOSITORY/compare/release...$SHA" --jq .status) in
+              behind | identical) echo "release already at or past $SHA" ;;
+              ahead)
+                  gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/release" -f sha="$SHA" -F force=false
+                  echo "release -> $SHA"
+                  ;;
+              *) echo "::error::release is not an ancestor of $SHA; refusing to force"; exit 1 ;;
+          esac
