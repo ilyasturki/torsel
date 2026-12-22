@@ -12,7 +12,8 @@ import { GifReader } from 'omggif';
 import * as codecs from 'virtual:image-codecs';
 
 import type { ImageJob, ImageReply } from './normalize.ts';
-import { orientationOf } from './orientation.ts';
+import { orientationOf, webpChunk } from './orientation.ts';
+import { withProfile } from './profile.ts';
 
 // The codecs hand pixels over as the browser's ImageData, which Node lacks.
 globalThis.ImageData ??= class {
@@ -29,6 +30,27 @@ const embedded = (bytes: Buffer<ArrayBuffer>) => ({
 	locateFile: (file: string) => file
 });
 
+function chunkHead(name: string, size: number): Buffer {
+	const head = Buffer.alloc(8);
+	head.write(name, 'latin1');
+	head.writeUInt32LE(size, 4);
+	return head;
+}
+
+// The decoder reads no animation: its first frame is kept, as the app's canvas does.
+function still(bytes: Buffer): Buffer {
+	const frame = webpChunk(bytes, 'ANMF');
+	if (frame === null) return bytes;
+	const chunks = frame.subarray(16);
+	// An `ALPH` chunk is only read behind a `VP8X` header: its alpha flag, then the frame's size.
+	const header =
+		chunks.toString('latin1', 0, 4) === 'ALPH'
+			? [chunkHead('VP8X', 10), Buffer.from([0x10, 0, 0, 0]), frame.subarray(6, 12)]
+			: [];
+	const body = Buffer.concat([Buffer.from('WEBP'), ...header, chunks]);
+	return Buffer.concat([chunkHead('RIFF', body.length), body]);
+}
+
 async function decode(type: ImageJob['type'], bytes: Buffer): Promise<ImageData> {
 	const data = new Uint8Array(bytes).buffer;
 	if (type === 'image/jpeg') {
@@ -41,7 +63,7 @@ async function decode(type: ImageJob['type'], bytes: Buffer): Promise<ImageData>
 	}
 	if (type === 'image/webp') {
 		await initWebp(embedded(codecs.webpDecoder));
-		return decodeWebp(data);
+		return decodeWebp(new Uint8Array(still(bytes)).buffer);
 	}
 	if (type === 'image/avif') {
 		await initAvif(embedded(codecs.avifDecoder));
@@ -55,7 +77,6 @@ async function decode(type: ImageJob['type'], bytes: Buffer): Promise<ImageData>
 	return new ImageData(pixels, gif.width, gif.height);
 }
 
-/** The pixels as EXIF orientation says they are seen. */
 function upright(image: ImageData, orientation: number): ImageData {
 	if (orientation === 1) return image;
 	const { width: w, height: h } = image;
@@ -139,7 +160,7 @@ async function run(job: ImageJob): Promise<Extract<ImageReply, { ok: true }>> {
 	return {
 		ok: true,
 		type: png ? 'image/png' : 'image/jpeg',
-		bytes: new Uint8Array(out),
+		bytes: new Uint8Array(withProfile(Buffer.from(out), bytes)),
 		w: image.width,
 		h: image.height
 	};

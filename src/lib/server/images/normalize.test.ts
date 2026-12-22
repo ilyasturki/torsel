@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { deflateSync } from 'node:zlib';
 
 import decodePng, { init as initPng } from '@jsquash/png/decode.js';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -11,6 +12,24 @@ import { sniffImage } from './sniff.ts';
 
 const TOP_LEFT_GREEN = (x: number, y: number): [number, number, number] =>
 	x < 10 && y < 10 ? [0, 255, 0] : [255, 0, 0];
+
+// 40×20 with a green top left corner, turned a quarter clockwise by its `irot` box.
+const TURNED_AVIF = Buffer.from(
+	'AAAAHGZ0eXBhdmlmAAAAAG1pZjFhdmlmbWlhZgAAAXttZXRhAAAAAAAAACFoZGxyAAAAAAAAAABwaWN0AAAAAAAAAAAAAAAAAAAAADRpbG9jAAAAAERAAAIAAQAAAAABnwABAAAAAAAAADkAAgAAAAAB2AABAAAAAAAAABcAAAA4aWluZgAAAAAAAgAAABVpbmZlAgAAAAABAABhdjAxAAAAABVpbmZlAgAAAAACAABhdjAxAAAAAA5waXRtAAAAAAABAAAAumlwcnAAAACTaXBjbwAAAAxhdjFDgQAMAAAAABRpc3BlAAAAAAAAACgAAAAUAAAAEHBpeGkAAAAAAwgICAAAAAlpcm90AwAAAAxhdjFDgQAcAAAAAA5waXhpAAAAAAEIAAAAOGF1eEMAAAAAdXJuOm1wZWc6bXBlZ0I6Y2ljcDpzeXN0ZW1zOmF1eGlsaWFyeTphbHBoYQAAAAAfaXBtYQAAAAAAAAACAAEEgQIDhAACBYUCBoeEAAAAGmlyZWYAAAAAAAAADmF1eGwAAgABAAEAAABYbWRhdBIACgkYFSebRAQ0GhAyKkZR4eGIYeeeeaAAIO/6/G41iAtbklJMvMt4ZgW7J48EcBL8aW+x/kmgwBIACgYYFSebCoAyCxgAKKEAtTuZhqBA',
+	'base64'
+);
+// Two 40×20 frames, opaque then half transparent.
+const MOVING_WEBP = [
+	'UklGRuIAAABXRUJQVlA4WAoAAAACAAAAJwAAEwAAQU5JTQYAAAD/////AABBTk1GWgAAAAAAAAAAACcAABMAAGQAAAJWUDggQgAAAFADAJ0BKigAFAA+kUaeSyWjoqGlaACwEglnAM7egAAr98NwAP7upj//Ys5bAvH//ucD/ucD/ucD+NsH7b1qgAAAAEFOTUZUAAAAAAAAAAAAJwAAEwAAZAAAAFZQOCA8AAAAtAIAnQEqKAAUAD6RRp5LAlaAAAEglnANAYDzE27wAP71WL//3OB//s4H/+zgfx1/zbkWmWXGJFbX4AAA',
+	'UklGRgoBAABXRUJQVlA4WAoAAAASAAAAJwAAEwAAQU5JTQYAAAD/////AABBTk1GbAAAAAAAAAAAACcAABMAAGQAAAJBTFBICgAAAAEHUMCICERE/wNWUDggQgAAAFADAJ0BKigAFAA+kUaeSyWjoqGlaACwEglnAM7egAAr98NwAP7upj//Ys5bAvH//ucD/ucD/ucD+NsH7b1qgAAAAEFOTUZqAAAAAAAAAAAAJwAAEwAAZAAAAkFMUEgKAAAAAQdQwIgIRET/A1ZQOCBAAAAAMAMAnQEqKAAUAD6RRp5LJaOioaVoALASCWcA0BgPMTbvAAD+9Vi//9zgf/7OB//s4H8df825FpllxiRW1+AAAA=='
+].map((base) => Buffer.from(base, 'base64'));
+
+/** A profile's header as far as the colour space it names. */
+function profile(space: string): Buffer {
+	const header = Buffer.alloc(128);
+	header.write(space, 16, 'latin1');
+	return header;
+}
 
 async function jpegOf(bytes: Buffer): Promise<Buffer> {
 	return (await shownImage(bytes, Number.MAX_SAFE_INTEGER)).data;
@@ -64,6 +83,45 @@ describe('normalizeImage', { timeout: 60_000 }, () => {
 		expect([...data.subarray((width - 1) * 4, width * 4)]).toEqual([0, 255, 0, 255]);
 		expect([...data.subarray(0, 4)]).toEqual([255, 0, 0, 255]);
 		expect(out.includes('eXIf')).toBe(false);
+	});
+
+	it('turns an AVIF the way its boxes say', async () => {
+		const out = await normalizeImage(TURNED_AVIF);
+		expect(sniffImage(out)).toEqual({ type: 'image/jpeg', w: 20, h: 40 });
+	});
+
+	it('keeps the first frame of an animated WebP, with or without alpha', async () => {
+		const [opaque, translucent] = await Promise.all(MOVING_WEBP.map(normalizeImage));
+		expect(sniffImage(opaque)).toEqual({ type: 'image/jpeg', w: 40, h: 20 });
+		expect(sniffImage(translucent)).toEqual({ type: 'image/png', w: 40, h: 20 });
+	});
+
+	it('keeps the RGB colour profile of a JPEG or a PNG, and no other', async () => {
+		const icc = (space: string) =>
+			chunk(
+				'iCCP',
+				Buffer.concat([Buffer.from('TEST\0\0', 'latin1'), deflateSync(profile(space))])
+			);
+		const kept = await normalizeImage(png(40, 20, undefined, [icc('RGB ')]));
+		expect(kept.includes(icc('RGB '))).toBe(true);
+		await expect(decodePng(new Uint8Array(kept).buffer)).resolves.toMatchObject({ width: 40 });
+
+		const segment = (space: string) => {
+			const payload = Buffer.concat([
+				Buffer.from('ICC_PROFILE\0\x01\x01', 'latin1'),
+				profile(space)
+			]);
+			const head = Buffer.from([0xff, 0xe2, 0, 0]);
+			head.writeUInt16BE(payload.length + 2, 2);
+			return Buffer.concat([head, payload]);
+		};
+		const plain = await jpegOf(png(40, 20));
+		const given = (space: string) =>
+			Buffer.concat([plain.subarray(0, 2), segment(space), plain.subarray(2)]);
+		const out = await normalizeImage(given('RGB '));
+		expect(out.includes(segment('RGB '))).toBe(true);
+		expect(sniffImage(out)).toEqual({ type: 'image/jpeg', w: 40, h: 20 });
+		expect((await normalizeImage(given('CMYK'))).includes('ICC_PROFILE')).toBe(false);
 	});
 
 	it('leaves a GIF as it is, so it still moves', async () => {
