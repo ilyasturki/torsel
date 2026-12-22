@@ -7,7 +7,6 @@ import {
 	cell,
 	expect,
 	expectListed,
-	homeMenu,
 	mint,
 	openAsk,
 	rpc,
@@ -135,33 +134,18 @@ test("a tool's deletion is undone from its conversation, itself deleted then res
 test('the last base offers no Delete', async ({ page, context, account }) => {
 	void account;
 	await seedLifts(context.request);
-	await page.goto('/app');
-	const remove =
-		test.info().project.name === 'phone'
-			? page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true })
-			: page.getByRole('menuitem', { name: 'Delete', exact: true });
-	const rename = page.getByRole(test.info().project.name === 'phone' ? 'button' : 'menuitem', {
-		name: 'Rename',
-		exact: true
-	});
-	const openBase = async (): Promise<void> => {
-		await page.getByRole('banner').getByRole('button', { name: 'More' }).click();
-		if (test.info().project.name !== 'phone') {
-			await page.getByRole('menuitem', { name: 'Gym' }).click();
-		}
-		await expect(rename.first()).toBeVisible();
-	};
-	await openBase();
+	await page.goto('/app/settings');
+	const gym = page.getByRole('group', { name: 'Gym', exact: true });
+	const remove = gym.getByRole('button', { name: 'Delete', exact: true });
+	await expect(gym.getByRole('button', { name: 'Rename', exact: true })).toBeVisible();
 	await expect(remove).toHaveCount(0);
-	await page.goto('/app');
 
-	await homeMenu(page, 'New base');
+	await page.getByRole('button', { name: 'New base' }).click();
 	const dialog = page.getByRole('dialog', { name: 'New base' });
 	await dialog.getByRole('textbox').fill('Money');
 	await dialog.getByRole('textbox').press('Enter');
 	await expect(dialog).toBeHidden();
-	await openBase();
-	await expect(remove.first()).toBeVisible();
+	await expect(remove).toBeVisible();
 });
 
 test.describe('in fr-FR', () => {
