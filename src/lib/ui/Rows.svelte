@@ -14,6 +14,7 @@
 		onpick,
 		lit,
 		ruled = false,
+		wrap = false,
 		class: extra = ''
 	}: {
 		rows: readonly Row[];
@@ -30,10 +31,13 @@
 		onpick?: (row: Row) => void;
 		lit?: (row: Row) => boolean;
 		ruled?: boolean;
+		/** A picked list's long values take a second line rather than being cut. */
+		wrap?: boolean;
 		class?: string;
 	} = $props();
 
 	const columns = $derived(Array.from({ length: count }, (_, at) => at));
+	const fit = $derived(wrap ? 'min-w-0 wrap-break-word' : 'truncate');
 
 	const headCell = $derived(
 		ruled ? 'border-b border-rule px-2 py-1.5 whitespace-nowrap' : 'py-0.5 pr-3'
@@ -47,11 +51,11 @@
 	<div class="flex shrink-0 flex-col {extra}">
 		{#if head && rows.length > 0}
 			<div
-				class="sticky top-0 z-10 grid h-8 shrink-0 items-center gap-2 border-b border-rule bg-band px-4 text-sm font-medium text-ink-3"
+				class="sticky top-0 z-10 grid min-h-8 shrink-0 items-center gap-2 border-b border-rule bg-band px-4 py-1 text-sm font-medium text-ink-3"
 				style:grid-template-columns={template}
 			>
 				{#each columns as column (column)}
-					<span class="truncate">{@render head(column)}</span>
+					<span class={fit}>{@render head(column)}</span>
 				{/each}
 			</div>
 		{/if}
@@ -69,7 +73,7 @@
 						onclick={() => onpick(row)}
 					>
 						{#each columns as column (column)}
-							<span class="truncate">{@render cell(row, column, at)}</span>
+							<span class={fit}>{@render cell(row, column, at)}</span>
 						{/each}
 					</button>
 				</li>

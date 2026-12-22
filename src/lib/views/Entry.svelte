@@ -759,11 +759,18 @@
 
 	const wordy = (field: FieldDef): boolean => !isNumeric(field.type) && field.type !== 'rating';
 
+	// Beside the form there is room to share: numbers grow with it, long values wrap.
 	const listed = $derived(
 		[
 			'4.5rem',
-			...(lead === undefined ? [] : ['1.5fr']),
-			...columns.map((field) => (wordy(field) || lead === undefined ? '1fr' : '4.5rem'))
+			...(lead === undefined ? [] : ['minmax(0, 1.5fr)']),
+			...columns.map((field) =>
+				wordy(field) || lead === undefined
+					? 'minmax(0, 1fr)'
+					: roomy.current
+						? 'minmax(4.5rem, 1fr)'
+						: '4.5rem'
+			)
 		].join(' ')
 	);
 
@@ -978,7 +985,7 @@
 	{#if field.type === 'rating'}
 		{blank(row.data[field.id]) ? '' : formatValue(field, row.data[field.id])}
 	{:else}
-		<CellValue {field} value={row.data[field.id]} />
+		<CellValue {field} value={row.data[field.id]} wrap={roomy.current} />
 	{/if}
 {/snippet}
 
@@ -1335,12 +1342,15 @@
 					count={dated.length}
 					id={(row) => row.id}
 					template={listed}
+					wrap={roomy.current}
 					lit={(row) => row.id === flashed}
 					onpick={open}
 				>
 					{#snippet head(at)}
 						{@const field = at === 0 ? dateField : dated[at]}
-						<span class="block truncate {numbered(at) ? 'text-right' : ''}">
+						<span
+							class="block {roomy.current ? '' : 'truncate'} {numbered(at) ? 'text-right' : ''}"
+						>
 							{field?.name ?? ''}
 						</span>
 					{/snippet}
@@ -1351,7 +1361,11 @@
 								{line > 0 && dayOf(history[line - 1]) === dayOf(row) ? '' : listedDay(dayOf(row))}
 							</span>
 						{:else}
-							<span class="block truncate tabular-nums {numbered(at) ? 'text-right' : ''}">
+							<span
+								class="block tabular-nums {roomy.current ? '' : 'truncate'} {numbered(at)
+									? 'text-right'
+									: ''}"
+							>
 								{@render valued(field, row)}
 							</span>
 						{/if}
