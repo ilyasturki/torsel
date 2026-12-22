@@ -3,8 +3,12 @@ export type Clock = string;
 
 const WALL_WIDTH = 9;
 const COUNT_WIDTH = 4;
+const COUNTS = 36 ** COUNT_WIDTH;
 
-export function formatClock(wall: number, count: number, node: string): Clock {
+/** A full count carries into the time: one digit more would sort before it. */
+export function formatClock(at: number, counted: number, node: string): Clock {
+	const wall = at + Math.floor(counted / COUNTS);
+	const count = counted % COUNTS;
 	return `${wall.toString(36).padStart(WALL_WIDTH, '0')}.${count.toString(36).padStart(COUNT_WIDTH, '0')}.${node}`;
 }
 
@@ -58,6 +62,8 @@ export class Hlc {
 			this.count = 0;
 		} else {
 			this.count += 1;
+			this.wall += Math.floor(this.count / COUNTS);
+			this.count %= COUNTS;
 		}
 
 		const next = this.last();

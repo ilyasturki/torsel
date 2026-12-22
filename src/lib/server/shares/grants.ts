@@ -8,6 +8,7 @@ import type { Kind, Rec, Value } from '../../core/model.ts';
 import { CREATED, DELETED, isDeleted } from '../../core/model.ts';
 import type { Role } from '../../core/shared.ts';
 import { readsElsewhere, sharedBase, sharedBaseId, sharedTableId } from '../../core/shared.ts';
+import { compositeOf } from '../../core/parts.ts';
 import { markValue } from '../../core/source.ts';
 import { records, shares, users } from '../db/schema.ts';
 import type { Executor } from '../db/seq.ts';
@@ -16,6 +17,7 @@ import type { Executor } from '../db/seq.ts';
 export type Grant = {
 	ownerId: string;
 	owner: string;
+	guestId: string;
 	guest: string;
 	role: Role;
 	table: string;
@@ -41,6 +43,11 @@ export function sharedHome(tx: Executor, ownerId: string, table: string): string
 	return base?.kind === 'base' && !isDeleted(base) ? base.id : null;
 }
 
+/** The base a guest of this owner knows the table by. */
+export function guestBase(ownerId: string, table: string): string | null {
+	return sharedBaseId(table, createHash('sha256').update(ownerId).digest('hex').slice(0, 12));
+}
+
 function grants(tx: Executor, userId: string, table?: string): Grant[] {
 	const me = tx
 		.select({ email: users.email })
@@ -64,12 +71,13 @@ function grants(tx: Executor, userId: string, table?: string): Grant[] {
 		.all();
 	const out = new Map<string, Grant>();
 	for (const share of found) {
-		const base = sharedBaseId(share.table);
+		const base = guestBase(share.ownerId, share.table);
 		if (share.ownerId === userId || base === null || out.has(share.table)) continue;
 		// Ids are the owner's to choose: one naming a record of the guest's would slip rows under it.
 		if (storedRecord(tx, userId, share.table) !== undefined) continue;
 		const home = sharedHome(tx, share.ownerId, share.table);
-		if (home !== null) out.set(share.table, { ...share, guest: me.email, base, home });
+		if (home !== null)
+			out.set(share.table, { ...share, guestId: userId, guest: me.email, base, home });
 	}
 	return [...out.values()];
 }
@@ -82,7 +90,12 @@ export function grantsOf(tx: Executor, userId: string): Grant[] {
 /** The grant behind a shared base, null once it is gone. */
 export function grantOf(tx: Executor, userId: string, base: string): Grant | null {
 	const table = sharedTableId(base);
-	return table === null ? null : (grants(tx, userId, table)[0] ?? null);
+	const grant = table === null ? null : grantFor(tx, userId, table);
+	return grant?.base === base ? grant : null;
+}
+
+export function grantFor(tx: Executor, userId: string, table: string): Grant | null {
+	return grants(tx, userId, table)[0] ?? null;
 }
 
 /** The records of the shared table and nothing else of its base. */
@@ -157,6 +170,27 @@ export class Shown {
 			.slice(0, 16);
 	}
 
+	private foreign(item: Value): boolean {
+		const field =
+			typeof item === 'object' && item !== null && 'field' in item ? item.field : undefined;
+		return (
+			(typeof field === 'string' && !this.fields.has(field)) ||
+			readsElsewhere(JSON.stringify(item), new Set(this.fields.keys()))
+		);
+	}
+
+	/** Without the filters, sorts and rules that read what the guest doesn't get. */
+	private view(rec: Rec): Rec {
+		const key = compositeOf('view') as string;
+		const config = rec.data[key];
+		if (typeof config !== 'object' || config === null || Array.isArray(config)) return rec;
+		const kept = Object.entries(config).map(([name, value]) => [
+			name,
+			Array.isArray(value) ? value.filter((item) => !this.foreign(item as Value)) : value
+		]);
+		return { ...rec, data: { ...rec.data, [key]: Object.fromEntries(kept) } };
+	}
+
 	/** Null for a record that isn't the table's. */
 	of(rec: Rec): Rec | null {
 		const { table, base } = this.grant;
@@ -173,10 +207,14 @@ export class Shown {
 		if (isDeleted(rec) || (rec.kind === 'field' && !this.fields.has(rec.id))) {
 			return tombstone(mine);
 		}
-		if (rec.kind === 'field' && hasPath(rec)) {
-			return { ...mine, data: { ...rec.data, [PATH]: '*' } };
+		if (rec.kind === 'field') {
+			// What the field was before may still name another table.
+			const { target: _, expr, ...data } = rec.data;
+			if (data.type === 'formula' && expr !== undefined) data.expr = expr;
+			if (hasPath(rec)) data[PATH] = '*';
+			return only(mine, data);
 		}
-		if (rec.kind !== 'row') return mine;
+		if (rec.kind === 'view') return this.view(mine);
 		return only(
 			mine,
 			Object.fromEntries(

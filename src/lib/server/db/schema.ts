@@ -213,6 +213,22 @@ export const shares = sqliteTable(
 	]
 );
 
+// What a guest has shown they hold: an image of the owner's is theirs to name in a row only then.
+export const guestImages = sqliteTable(
+	'guest_images',
+	{
+		ownerId: text('owner_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		baseId: text('base_id').notNull(),
+		imageId: text('image_id').notNull(),
+		guestId: text('guest_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' })
+	},
+	(table) => [primaryKey({ columns: [table.ownerId, table.baseId, table.imageId, table.guestId] })]
+);
+
 export const threads = sqliteTable(
 	'threads',
 	{

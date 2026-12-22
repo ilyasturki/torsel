@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "0f9cf9e1-8b48-4d23-a45a-c1330f60f506",
+  "id": "92f8487d-f631-4d4e-a867-39199da79ec1",
   "prevIds": [
     "f68c2530-9dc5-45aa-9793-d06a2cf41cd2"
   ],
@@ -24,6 +24,10 @@
     },
     {
       "name": "email_tokens",
+      "entityType": "tables"
+    },
+    {
+      "name": "guest_images",
       "entityType": "tables"
     },
     {
@@ -479,6 +483,46 @@
       "name": "used_at",
       "entityType": "columns",
       "table": "email_tokens"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "owner_id",
+      "entityType": "columns",
+      "table": "guest_images"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "base_id",
+      "entityType": "columns",
+      "table": "guest_images"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "image_id",
+      "entityType": "columns",
+      "table": "guest_images"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "guest_id",
+      "entityType": "columns",
+      "table": "guest_images"
     },
     {
       "type": "text",
@@ -1722,6 +1766,36 @@
     },
     {
       "columns": [
+        "owner_id"
+      ],
+      "tableTo": "users",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "nameExplicit": false,
+      "name": "fk_guest_images_owner_id_users_id_fk",
+      "entityType": "fks",
+      "table": "guest_images"
+    },
+    {
+      "columns": [
+        "guest_id"
+      ],
+      "tableTo": "users",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "nameExplicit": false,
+      "name": "fk_guest_images_guest_id_users_id_fk",
+      "entityType": "fks",
+      "table": "guest_images"
+    },
+    {
+      "columns": [
         "user_id"
       ],
       "tableTo": "users",
@@ -1984,6 +2058,18 @@
       "name": "email_tokens_pk",
       "entityType": "pks",
       "table": "email_tokens"
+    },
+    {
+      "columns": [
+        "owner_id",
+        "base_id",
+        "image_id",
+        "guest_id"
+      ],
+      "nameExplicit": false,
+      "name": "guest_images_pk",
+      "entityType": "pks",
+      "table": "guest_images"
     },
     {
       "columns": [

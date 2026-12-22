@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { and, eq, gt } from 'drizzle-orm';
+import { and, eq, gt, max } from 'drizzle-orm';
 
 import type { Actor, Lookup } from '../../core/access.ts';
 import { canWrite, lockedKeys } from '../../core/access.ts';
@@ -27,12 +27,14 @@ import {
 	recordsIn,
 	shownIn,
 	storedRecord as stored,
-	tombstone
+	tombstone,
+	within
 } from '../shares/grants.ts';
+import { guestCell } from '../shares/images.ts';
 import { track } from '../track.ts';
 import type { Database } from './client.ts';
 import { WRITER } from './client.ts';
-import { blobs, records, syncCounters, syncMarks } from './schema.ts';
+import { blobs, records, syncMarks } from './schema.ts';
 import type { Executor } from './seq.ts';
 import { claimSeq } from './seq.ts';
 
@@ -215,7 +217,12 @@ function mergeShared(guest: Guest, pushed: Rec): Omit<Merged, 'rec'> & { rec: Re
 	}
 
 	const locked = new Set(lockedKeys(get, writer.actor, pushed, sent));
-	const refused = sent.filter(
+	const gone = existing !== undefined && isDeleted(existing);
+	const moved = sent.filter(
+		// Deleted again, the row would forget who deleted it first.
+		(key) => !(gone && key === DELETED && pushed.data[key] === true)
+	);
+	const refused = moved.filter(
 		(key) =>
 			locked.has(key) ||
 			pushed.clocks[key] === undefined ||
@@ -224,24 +231,33 @@ function mergeShared(guest: Guest, pushed: Rec): Omit<Merged, 'rec'> & { rec: Re
 				? typeof pushed.data[key] !== 'number'
 				: !fitsCell(get(key)?.data.type, pushed.data[key]))
 	);
-	const kept = sent.filter((key) => !refused.includes(key));
+	const kept = moved.filter((key) => !refused.includes(key));
 	// A new row states when it was made: without that, nothing it carries makes one.
 	if (kept.length === 0 || (existing === undefined && !kept.includes(CREATED))) {
 		return { rec: held, refused: existing === undefined ? sent : refused, created: false };
 	}
 
+	const latest = Date.now() + MAX_AHEAD_MS;
 	const incoming = bounded(writer, existing, {
 		id: pushed.id,
 		kind: 'row',
 		base: grant.home,
 		parent: grant.table,
-		data: Object.fromEntries(kept.map((key) => [key, pushed.data[key]])),
+		data: Object.fromEntries(
+			kept.map((key) => {
+				const value = pushed.data[key];
+				if (key === CREATED) return [key, Math.min(Math.max(Number(value), 0), latest)];
+				return get(key)?.data.type === 'image'
+					? [key, guestCell(writer.tx, grant, value, existing?.data[key])]
+					: [key, value];
+			})
+		),
 		clocks: Object.fromEntries(kept.map((key) => [key, pushed.clocks[key]]))
 	});
 	if (DELETED in incoming.data) {
 		const deleted = incoming.data[DELETED] === true;
 		incoming.data[DELETED] = deleted ? true : null;
-		if (deleted && !(existing !== undefined && isDeleted(existing))) {
+		if (deleted) {
 			incoming.data[DELETED_BY] = grant.guest;
 			incoming.clocks[DELETED_BY] = incoming.clocks[DELETED];
 		}
@@ -344,12 +360,13 @@ function sharedChanges(
 	const [mark, held] = (cursor.mark ?? '').split(':');
 	const whole =
 		cursor.watermark === 0 || held !== print || markOf(tx, ownerId, cursor.watermark) !== mark;
-	const next = tx
-		.select({ next: syncCounters.nextSeq })
-		.from(syncCounters)
-		.where(eq(syncCounters.userId, ownerId))
-		.get()?.next;
-	const watermark = (next ?? 1) - 1;
+	// The table's last write, not the account's: a guest can't count what is written elsewhere.
+	const last = tx
+		.select({ seq: max(records.seq) })
+		.from(records)
+		.where(within(grant))
+		.get()?.seq;
+	const watermark = last ?? 0;
 	const found = whole
 		? recordsIn(tx, grant)
 		: tx
@@ -429,7 +446,7 @@ export function syncExchange(db: Database, actor: Actor, request: RawSyncRequest
 		}
 
 		const shared = grantsOf(tx, actor.user).flatMap((grant): SharedTable[] => {
-			const cursor = request.shares?.[grant.table];
+			const cursor = request.shares?.[grant.base];
 			const guest = cursor === undefined ? null : router.guest(grant.base);
 			return [
 				{

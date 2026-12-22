@@ -7,7 +7,7 @@ export type Cursor = { watermark: number; mark?: string };
 export type SyncRequest = Cursor & {
 	push: Rec[];
 	now?: number;
-	// How far this device has seen each table shared with the account; left out when it holds none.
+	// By shared base, how far this device has seen each; left out when it holds none.
 	shares?: Record<string, Cursor>;
 };
 

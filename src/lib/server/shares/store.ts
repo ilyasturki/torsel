@@ -9,7 +9,7 @@ import { WRITER } from '../db/client.ts';
 import { loadWorkspace } from '../db/records.ts';
 import type { User } from '../db/schema.ts';
 import { shares } from '../db/schema.ts';
-import { sharedHome, storedRecord } from './grants.ts';
+import { grantFor, sharedHome, storedRecord } from './grants.ts';
 
 export type Person = { email: string; role: Role };
 
@@ -75,4 +75,10 @@ export function unshare(db: Database, ownerId: string, table: string, email: str
 	db.delete(shares)
 		.where(rowOf(ownerId, table, normalizeEmail(email)))
 		.run();
+}
+
+/** Drops the share that gives an account the table, whoever owns it. */
+export function leave(db: Database, guest: User, table: string): void {
+	const grant = grantFor(db, guest.id, table);
+	if (grant !== null) unshare(db, grant.ownerId, table, grant.guest);
 }

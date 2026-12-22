@@ -3,7 +3,7 @@ import type { StoredFile } from '../agent/threads.ts';
 import { storageLimit } from '../config.ts';
 import type { Database } from '../db/client.ts';
 import type { Home } from '../shares/images.ts';
-import { readingFrom, storingIn } from '../shares/images.ts';
+import { keptFor, readingFrom, storingIn } from '../shares/images.ts';
 import { IngestFailed, ingestImage, storeImage } from './ingest.ts';
 import { imageInfo, readImage } from './store.ts';
 
@@ -28,7 +28,8 @@ export function imageHost(
 	return {
 		async fromUrl(baseId, url) {
 			const home = storing(baseId);
-			return ingestImage(db, home.userId, home.baseId, url, { asker: userId });
+			const ref = await ingestImage(db, home.userId, home.baseId, url, { asker: userId });
+			return keptFor(db, home, ref);
 		},
 		fromFile(baseId, ref) {
 			const all = files();
@@ -36,7 +37,7 @@ export function imageHost(
 			if (file === undefined) return null;
 			const home = storing(baseId);
 			return {
-				...storeImage(db, home.userId, home.baseId, file.data, storageLimit()),
+				...keptFor(db, home, storeImage(db, home.userId, home.baseId, file.data, storageLimit())),
 				name: file.name
 			};
 		},

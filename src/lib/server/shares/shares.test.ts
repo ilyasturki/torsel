@@ -18,7 +18,7 @@ import { IMAGE_TYPES } from '../../core/images.ts';
 import type { Change, Rec, Value } from '../../core/model.ts';
 import { isDeleted } from '../../core/model.ts';
 import type { SyncRequest, SyncResponse } from '../../core/protocol.ts';
-import { deletedBy, sharedBaseId } from '../../core/shared.ts';
+import { deletedBy } from '../../core/shared.ts';
 import { Workspace } from '../../core/workspace.ts';
 import { createUser, deleteUser, insertUser, issueToken } from '../auth/accounts.ts';
 import { resetRateLimits } from '../auth/rate-limit.ts';
@@ -28,6 +28,7 @@ import { runMigrations } from '../db/migrate.ts';
 import { loadWorkspace, writeChanges } from '../db/records.ts';
 import { blobs, records, users } from '../db/schema.ts';
 import { createHandle } from '../http/handle.ts';
+import { guestBase } from './grants.ts';
 
 const shared = vi.hoisted(() => ({ db: undefined as unknown }));
 
@@ -158,18 +159,18 @@ class Person {
 		this.watermark = answer.watermark;
 		this.mark = answer.mark;
 		let fresh = false;
-		for (const { table, base, changes } of answer.shared ?? []) {
+		for (const { base, changes } of answer.shared ?? []) {
 			this.ws.replace(base);
 			for (const rec of changes?.records ?? []) this.ws.replace(rec);
 			if (changes !== undefined) {
-				this.cursors.set(table, { watermark: changes.watermark, mark: changes.mark });
+				this.cursors.set(base.id, { watermark: changes.watermark, mark: changes.mark });
 			} else {
-				this.cursors.set(table, { watermark: 0 });
+				this.cursors.set(base.id, { watermark: 0 });
 				fresh = true;
 			}
 		}
-		for (const table of this.cursors.keys()) {
-			if (!answer.shared?.some((held) => held.table === table)) this.cursors.delete(table);
+		for (const base of this.cursors.keys()) {
+			if (!answer.shared?.some((held) => held.base.id === base)) this.cursors.delete(base);
 		}
 		return fresh ? this.sync() : answer;
 	}
@@ -281,7 +282,7 @@ beforeEach(async () => {
 	owner.act(hidden.changes);
 	secret = { table: money.id, field: money.fieldIds[0], row: hidden.ids[0] };
 	await owner.sync();
-	sharedBase = sharedBaseId(table) as string;
+	sharedBase = guestBase(owner.id, table) as string;
 });
 
 afterEach(() => {
@@ -298,7 +299,9 @@ describe('sharing a table', () => {
 		});
 		const sent = mails.filter((line) => line.includes(` to ${guest.email} `));
 		expect(sent).toHaveLength(1);
-		expect(sent[0]).toContain(`(link: https://torsel.test/app/t/${table})`);
+		expect(sent[0]).toContain(
+			`(link: https://torsel.test/app/login?to=${encodeURIComponent(`/app/t/${table}`)})`
+		);
 
 		const changed = await invite('viewer');
 		expect(changed.body.people).toEqual([{ email: guest.email, role: 'viewer' }]);
@@ -335,10 +338,28 @@ describe('sharing a table', () => {
 			expect((await call(other.token, 'GET', path)).status).toBe(404);
 			const mine = { email: stranger.email, role: 'editor' };
 			expect((await call(other.token, 'PUT', path, mine)).status).toBe(404);
-			await call(other.token, 'DELETE', path, { email: guest.email });
+			await call(other.token, 'DELETE', path, { email: owner.email });
 		}
+		await call(guest.token, 'DELETE', `/api/shares/${table}`, { email: stranger.email });
+		await call(stranger.token, 'DELETE', `/api/shares/${table}`, { email: guest.email });
 		const listed = await call(owner.token, 'GET', `/api/shares/${table}`);
 		expect(listed.body.people).toEqual([{ email: guest.email, role: 'editor' }]);
+	});
+
+	it('is left by a guest for themselves alone, without learning who else has it', async () => {
+		await invite('editor');
+		await invite('viewer', stranger.email);
+		await guest.sync();
+
+		const left = await call(guest.token, 'DELETE', `/api/shares/${table}`, {
+			email: guest.email
+		});
+
+		expect(left).toEqual({ status: 200, body: { people: [] } });
+		expect((await guest.sync()).shared).toEqual([]);
+		const listed = await call(owner.token, 'GET', `/api/shares/${table}`);
+		expect(listed.body.people).toEqual([{ email: stranger.email, role: 'viewer' }]);
+		expect(storedRec(owner, row)?.data[exercise]).toBe('Squat');
 	});
 
 	it('waits for an address without an account until it signs up and is verified', async () => {
@@ -657,15 +678,17 @@ describe('images', () => {
 
 	it('count on the owner, and are read by a guest only once a row shows them', async () => {
 		await invite('editor');
+		const friend = await person('friend@example.com');
+		await invite('viewer', friend.email);
 		await guest.sync();
 		const { body } = await put(guest, sharedBase);
 		expect(IMAGE_TYPES).toContain(body.ref.type);
 		expect(db.select().from(blobs).all()).toMatchObject([{ userId: owner.id, baseId: base }]);
-		expect((await get(guest, sharedBase, body.ref.id)).status).toBe(404);
+		expect((await get(friend, sharedBase, body.ref.id)).status).toBe(404);
 
 		guest.act(updateRecord(guest.ws, row, { [photo]: [body.ref] }));
 		expect((await guest.sync()).refused).toEqual([]);
-		expect((await get(guest, sharedBase, body.ref.id)).status).toBe(200);
+		expect((await get(friend, sharedBase, body.ref.id)).status).toBe(200);
 		expect((await get(owner, base, body.ref.id)).status).toBe(200);
 		expect((await get(guest, base, body.ref.id)).status).toBe(404);
 		expect((await get(stranger, sharedBase, body.ref.id)).status).toBe(404);

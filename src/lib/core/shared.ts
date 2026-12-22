@@ -18,12 +18,12 @@ export const isRole = (value: unknown): value is Role =>
 export const DELETED_BY = '_by';
 
 const TABLE = /^t_([0-9a-z]{1,32})$/u;
-const SHARED = /^s_([0-9a-z]{1,32})$/u;
+const SHARED = /^s_([0-9a-z]{1,32})_[0-9a-f]{12}$/u;
 
-/** A guest holds each table shared with them in a base of its own, which exists for them alone. */
-export function sharedBaseId(table: string): string | null {
+/** A guest holds each table shared with them in a base of its own, which exists for them alone. Two owners may use one table id: `owner` is a print of the account it comes from. */
+export function sharedBaseId(table: string, owner: string): string | null {
 	const match = TABLE.exec(table);
-	return match === null ? null : `s_${match[1]}`;
+	return match === null ? null : `s_${match[1]}_${owner}`;
 }
 
 export function sharedTableId(base: string): string | null {

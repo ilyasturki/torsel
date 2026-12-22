@@ -8,6 +8,7 @@ import type { Database } from '../db/client.ts';
 import { WRITER } from '../db/client.ts';
 import { blobUploads, blobs } from '../db/schema.ts';
 import type { Executor } from '../db/seq.ts';
+import { brought, broughtBy } from '../shares/images.ts';
 import { sniffImage } from './sniff.ts';
 
 // An upload left unfinished this long is dropped, and stops counting against the account.
@@ -20,6 +21,8 @@ export type Part = {
 	size: number;
 	offset: number;
 	bytes: Buffer;
+	/** Set when another account stores it in this one: what is already here is not told. */
+	guest?: string;
 };
 
 export type Refusal = 'out-of-order' | 'full' | 'damaged' | 'not-an-image' | 'too-many-pixels';
@@ -63,7 +66,7 @@ const uploadOf = (part: Part) =>
 export function receiveImagePart(db: Database, part: Part, limit: number): Received {
 	return db.transaction((tx) => {
 		const existing = find(tx, part);
-		if (existing !== undefined) {
+		if (existing !== undefined && broughtBy(tx, part, part.id)) {
 			tx.delete(blobUploads).where(uploadOf(part)).run();
 			// Added again, possibly ahead of the row that names it: the sweep's 30 days start over.
 			tx.update(blobs)
@@ -132,6 +135,7 @@ export function receiveImagePart(db: Database, part: Part, limit: number): Recei
 			return { status: 'refused', reason: 'too-many-pixels' };
 		}
 		const ref: ImageRef = { id: part.id, ...sniffed, size: data.length };
+		brought(tx, part, part.id);
 		tx.insert(blobs)
 			.values({
 				userId: part.userId,
@@ -139,6 +143,10 @@ export function receiveImagePart(db: Database, part: Part, limit: number): Recei
 				...ref,
 				data,
 				createdAt: new Date()
+			})
+			.onConflictDoUpdate({
+				target: [blobs.userId, blobs.baseId, blobs.id],
+				set: { unnamedSince: null }
 			})
 			.run();
 		return { status: 'stored', ref };

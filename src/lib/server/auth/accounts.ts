@@ -12,7 +12,11 @@ export function normalizeEmail(email: string): string {
 }
 
 export function emailProblem(email: string): string | undefined {
-	if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(normalizeEmail(email))) {
+	if (
+		!/^[^\s@<>,;:"()[\]\\]+@[^\s@<>,;:"()[\]\\/]+\.[^\s@<>,;:"()[\]\\/]+$/u.test(
+			normalizeEmail(email)
+		)
+	) {
 		return errors.emailInvalid;
 	}
 

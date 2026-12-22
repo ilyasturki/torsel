@@ -7,7 +7,7 @@ import { IngestFailed, storePhoto } from '#lib/server/images/ingest.ts';
 import { sniffImage } from '#lib/server/images/sniff.ts';
 import { redeemTicket } from '#lib/server/images/tickets.ts';
 
-import { storingIn } from '#lib/server/shares/images.ts';
+import { keptFor, storingIn } from '#lib/server/shares/images.ts';
 
 import type { RequestHandler } from './$types';
 
@@ -33,7 +33,11 @@ export const PUT: RequestHandler = async ({ url, request }) => {
 		error(404, 'the table this photo was for is no longer shared with you');
 	}
 	try {
-		const ref = await storePhoto(db, home.userId, home.baseId, bytes, storageLimit());
+		const ref = keptFor(
+			db,
+			home,
+			await storePhoto(db, home.userId, home.baseId, bytes, storageLimit())
+		);
 		return json({ id: ref.id, w: ref.w, h: ref.h, size: ref.size });
 	} catch (thrown) {
 		if (!(thrown instanceof IngestFailed)) throw thrown;

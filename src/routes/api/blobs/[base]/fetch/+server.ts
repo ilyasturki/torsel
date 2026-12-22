@@ -6,7 +6,7 @@ import { requireCredential } from '#lib/server/http/guards.ts';
 import type { IngestProblem } from '#lib/server/images/ingest.ts';
 import { IngestFailed, ingestImage } from '#lib/server/images/ingest.ts';
 
-import { storingIn } from '#lib/server/shares/images.ts';
+import { keptFor, storingIn } from '#lib/server/shares/images.ts';
 
 import type { RequestHandler } from './$types';
 
@@ -38,7 +38,8 @@ export const POST: RequestHandler = async ({ locals, params, request }) => {
 		error(400, 'expected {url}');
 	}
 	try {
-		return json({ ref: await ingestImage(db, home.userId, home.baseId, url, { asker: user.id }) });
+		const ref = await ingestImage(db, home.userId, home.baseId, url, { asker: user.id });
+		return json({ ref: keptFor(db, home, ref) });
 	} catch (failure) {
 		if (!(failure instanceof IngestFailed)) throw failure;
 		const [status, message] = REFUSED[failure.problem];
