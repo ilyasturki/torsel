@@ -164,6 +164,37 @@ describe('table figure', () => {
 		expect(await figureOf(at.ws, log.id)).toMatchObject({ total: 1000, goal: 2200 });
 	});
 
+	it('reads no goal against today on data that stopped long ago', async () => {
+		const at = workspace();
+		const log = table(at, 'Meals', meals, [
+			['2026-08-01', 'Soup', 400],
+			['2026-08-02', 'Rice', 600]
+		]);
+		chart(at, log.id, { agg: 'sum', y: log.fieldIds[2], goal: 2200 });
+
+		expect(await figureOf(at.ws, log.id)).toMatchObject({
+			day: '2026-08-02',
+			total: 600,
+			goal: null
+		});
+	});
+
+	it('reads a goal by the grouping it was set for, as its chart does', async () => {
+		const at = workspace();
+		const log = table(at, 'Meals', meals, [
+			['2026-10-28', 'Eggs', 300],
+			['2026-10-28', 'Pasta', 700]
+		]);
+		const [date, , kcal] = log.fieldIds;
+		const goalBy = { x: date, agg: 'sum' as const, y: kcal };
+		chart(at, log.id, { agg: 'sum', y: kcal, goal: 9000, goalBy: { ...goalBy, bucket: 'week' } });
+
+		expect(await figureOf(at.ws, log.id)).not.toMatchObject({ goal: expect.any(Number) });
+
+		chart(at, log.id, { goal: 2200, goalBy: { ...goalBy, bucket: 'day' } });
+		expect(await figureOf(at.ws, log.id)).toMatchObject({ total: 1000, goal: 2200 });
+	});
+
 	it('reads the last day logged when its chart sums by day with no goal', async () => {
 		const at = workspace();
 		const log = table(at, 'Meals', meals, [

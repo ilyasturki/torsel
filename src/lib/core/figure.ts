@@ -1,5 +1,5 @@
-import { doneRows } from './actions.ts';
-import type { ChartData } from './chart.ts';
+import { chartSetup, doneRows } from './actions.ts';
+import { type ChartData, stale } from './chart.ts';
 import type { ChartConfig, FieldDef, FilterConfig, Rec, TableDef, Value } from './model.ts';
 import { isDated } from './model.ts';
 import { pad } from './values.ts';
@@ -84,7 +84,10 @@ export function tableFigure(ws: Workspace, tableId: string, read: Read): Figure 
 	const charts = ws
 		.views(tableId)
 		.filter((view) => view.type === 'chart')
-		.map((view) => view.config);
+		.map((view) => {
+			const setup = chartSetup(fields, view.config, rows);
+			return setup.goal === undefined ? { ...view.config, goal: undefined } : setup;
+		});
 	const config =
 		charts.find(
 			(each) => each.goal !== undefined && each.agg === 'sum' && (each.bucket ?? 'day') === 'day'
@@ -164,7 +167,7 @@ export function tableFigure(ws: Workspace, tableId: string, read: Read): Figure 
 	};
 
 	if (goal !== null && daily && adds && set === 'sum') {
-		return dayFigure(goal);
+		if (!stale(chart('sum', 'day'), 'day', read.today)) return dayFigure(goal);
 	}
 
 	const rating = fields.find((field) => field.type === 'rating');
