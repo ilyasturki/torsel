@@ -1,7 +1,4 @@
-/**
- * JavaScript's regular expressions under the `u` flag, run one step at a time: the native engine
- * can't be stopped, and a stored pattern such as `(a+)+$` would hold the page for good.
- */
+// The native engine can't be stopped: a stored pattern such as `(a+)+$` would hold the page for good.
 import { spend } from './patience.ts';
 
 type Test = (char: string) => boolean;

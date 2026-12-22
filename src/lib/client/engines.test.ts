@@ -64,3 +64,18 @@ describe('a formula of a table someone shares', () => {
 		expect(row?.f_through).toBeNull();
 	});
 });
+
+describe('a read that fails for no formula’s doing', () => {
+	it('redraws once, not for ever', async () => {
+		const read = (): unknown =>
+			app['read']('t_theirs', 'none', () => {
+				throw new Error('integer overflow');
+			});
+		const before = app.version;
+		expect(read()).toBe('none');
+		await Promise.resolve();
+		expect(read()).toBe('none');
+		await Promise.resolve();
+		expect(app.version).toBe(before + 1);
+	});
+});

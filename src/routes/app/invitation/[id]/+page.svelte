@@ -27,7 +27,7 @@
 	let busy = $state(false);
 
 	async function open(table: string): Promise<void> {
-		await syncNow();
+		await syncNow().catch(() => {});
 		await goto(tableUrl(table), { replaceState: true });
 	}
 

@@ -118,6 +118,15 @@ describe('a formula written to harm', () => {
 		expect(Date.now() - started).toBeLessThan(100);
 	});
 
+	it('lets an app’s own list of ids run past the length a formula may write', () => {
+		engine.bound({ ms: 2_000, length: 1_000 });
+		const ids = JSON.stringify(Array.from({ length: 200 }, (_, at) => `r_${at}`));
+		const [row] = engine.all('select count(*) as n from json_each(?)', [ids]);
+		expect(row.n).toBe(200);
+		expect(() => engine.all(`select REPT('a', 2000)`)).toThrow();
+		engine.bound({ ms: Infinity, length: 1_000_000 });
+	});
+
 	it('takes a bounded time however many there are', () => {
 		const many = Array.from({ length: 40 }, (_, at) => [`f_h${at}`, `${COUNT_FOREVER} + ${at}`]);
 		const started = Date.now();

@@ -252,6 +252,15 @@ describe('sharing a table', () => {
 		deleteUser(db, owner.email);
 		expect((await stranger.sync()).shared).toBeUndefined();
 	});
+
+	it('takes back a removal of an account deleted since as a new invitation', async () => {
+		await invite('editor');
+		await call(owner.token, 'DELETE', `/api/shares/${table}`, { email: guest.email });
+		deleteUser(db, guest.email);
+		const undo = { email: guest.email, role: 'editor', notify: false };
+		const answer = await call(owner.token, 'PUT', `/api/shares/${table}`, undo);
+		expect(answer.body.people).toMatchObject([{ email: guest.email, state: 'pending' }]);
+	});
 });
 
 describe('two people in one table', () => {

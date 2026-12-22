@@ -8,7 +8,7 @@ import type { Database } from '../db/client.ts';
 import { WRITER } from '../db/client.ts';
 import { loadWorkspace } from '../db/records.ts';
 import type { User } from '../db/schema.ts';
-import { shares } from '../db/schema.ts';
+import { shares, users } from '../db/schema.ts';
 import type { Executor } from '../db/seq.ts';
 import { dropUploads } from '../images/store.ts';
 import { guestBase, rivalOf, sharedHome, storedRecord } from './grants.ts';
@@ -44,9 +44,11 @@ function answered(tx: Executor, ownerId: string, table: string, email: string): 
 	if (held === undefined || Date.now() - held.at > UNDO_MS)
 		return { guestId: null, refused: false };
 	const { guestId, refused } = held;
-	return guestId !== null && rivalOf(tx, guestId, ownerId, table) !== null
-		? { guestId: null, refused: false }
-		: { guestId, refused };
+	const lost =
+		guestId !== null &&
+		(tx.select().from(users).where(eq(users.id, guestId)).get() === undefined ||
+			rivalOf(tx, guestId, ownerId, table) !== null);
+	return lost ? { guestId: null, refused: false } : { guestId, refused };
 }
 
 /** The table's name while the account owns it and may share it, undefined for any other. */

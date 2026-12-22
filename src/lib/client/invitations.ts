@@ -14,7 +14,7 @@ async function send(id: string, answer: Answer): Promise<string | null> {
 			: words.failed;
 	}
 	// The table, or the line gone, comes with it.
-	await syncNow();
+	await syncNow().catch(() => {});
 	return null;
 }
 

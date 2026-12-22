@@ -165,7 +165,10 @@ class TorselApp {
 	private retry: ReturnType<typeof setTimeout> | undefined;
 	// The store was just emptied and the reload hasn't taken this page yet: any write would land in it.
 	private leaving = false;
-	private readonly built = new Map<string, { engine: MemoryEngine; revision: number }>();
+	private readonly built = new Map<
+		string,
+		{ engine: MemoryEngine; revision: number; stripped?: boolean }
+	>();
 	private readonly problems = new Map<string, FormulaProblems>();
 	private readonly slow = new Map<string, number>();
 	// Formula values known before SQLite loads, good only while the table stays at that revision.
@@ -939,8 +942,13 @@ class TorselApp {
 		} catch (error) {
 			const problems = this.everyFormula(tableId, error);
 			if (problems.size === 0) return none;
-			this.problems.set(tableId, problems);
-			queueMicrotask(() => this.bump(false));
+			const built = this.built.get(tableId);
+			// Once per build: a failure no formula caused would redraw, and fail, for ever.
+			if (built !== undefined && !built.stripped) {
+				built.stripped = true;
+				this.problems.set(tableId, problems);
+				queueMicrotask(() => this.bump(false));
+			}
 		}
 		try {
 			withoutFormulas(engine, this.ws, tableId);

@@ -49,6 +49,18 @@ export function memoryEngine(sqlite3: Sqlite3): MemoryEngine {
 		}
 	}
 
+	/** SQLite holds a bound string to the same length as a computed one, in bytes. */
+	function fitting<T>(bind: SqlValue[], run: () => T): T {
+		const sizes = bind.map((value) => (typeof value === 'string' ? value.length * 3 : 0));
+		const was = capi.sqlite3_limit(pointer, capi.SQLITE_LIMIT_LENGTH, -1);
+		capi.sqlite3_limit(pointer, capi.SQLITE_LIMIT_LENGTH, Math.max(was, ...sizes));
+		try {
+			return run();
+		} finally {
+			capi.sqlite3_limit(pointer, capi.SQLITE_LIMIT_LENGTH, was);
+		}
+	}
+
 	function limited<T>(length: number, until: number, run: () => T): T {
 		const before = shared;
 		const was = capi.sqlite3_limit(pointer, capi.SQLITE_LIMIT_LENGTH, length);
@@ -66,14 +78,16 @@ export function memoryEngine(sqlite3: Sqlite3): MemoryEngine {
 			timed(() => db.exec({ sql, bind: bind ?? [] }));
 		},
 		all(sql: string, bind?: SqlValue[]): SqlRow[] {
-			return timed(
-				() =>
-					db.exec({
-						sql,
-						bind: bind ?? [],
-						rowMode: 'object',
-						returnValue: 'resultRows'
-					}) as SqlRow[]
+			return fitting(bind ?? [], () =>
+				timed(
+					() =>
+						db.exec({
+							sql,
+							bind: bind ?? [],
+							rowMode: 'object',
+							returnValue: 'resultRows'
+						}) as SqlRow[]
+				)
 			);
 		},
 		each(sql: string, take: (row: SqlValue[]) => boolean): string[] {
