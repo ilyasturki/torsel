@@ -147,11 +147,9 @@ test('two accounts edit one table, and it leaves the guest once taken back', asy
 	await expect(dialog(page).getByRole('list')).toHaveCount(0);
 	await guest.context.setOffline(false);
 	await expect(
-		guest.page
-			.getByRole('status')
-			.filter({
-				hasText: '“Sets” is no longer shared with you. 1 change made here couldn’t be sent.'
-			})
+		guest.page.getByRole('status').filter({
+			hasText: '“Sets” is no longer shared with you. 1 change made here couldn’t be sent.'
+		})
 	).toBeVisible();
 	await expect(guest.page.getByText('This table is no longer shared with you.')).toBeVisible();
 	await guest.page.reload();
