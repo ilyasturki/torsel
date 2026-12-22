@@ -156,7 +156,8 @@ const SCALARS: Record<string, Case[]> = {
 		["REGEXREPLACE('a1b22', '\\d+', '#')", 'a#b#'],
 		["REGEXREPLACE('2026-11-16', '(\\d+)-(\\d+)-(\\d+)', '$3/$2/$1')", '16/11/2026'],
 		["REGEXREPLACE('abc', '(?<one>b)|(x)', '[$0$1$2$3$9$$]')", 'a[bb$]c'],
-		["REGEXREPLACE('x' || REPT('a', 999999), '(x)|a', '$1$1')", 'xx']
+		["REGEXREPLACE('x' || REPT('a', 999999), '(x)|a', '$1$1')", 'xx'],
+		["REGEXREPLACE(REPT('a', 1000000), '.+', REPT('$&', 500000))", null]
 	],
 	TODAY: [['TODAY()', today]],
 	YEAR: [

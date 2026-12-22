@@ -1,7 +1,7 @@
 import type { SqlValue } from '@sqlite.org/sqlite-wasm';
 
 import type { Sqlite3 } from './memory-engine.ts';
-import { check } from './patience.ts';
+import { Interrupted, check } from './patience.ts';
 import { Pattern } from './regex.ts';
 import type { Part } from './wild.ts';
 import { cut, fits, glob, indexIn, like } from './wild.ts';
@@ -337,7 +337,7 @@ function regex(pattern: In, { regex: read }: Reading): Matcher | null {
 
 function replaceCapped(text: string, pattern: Matcher, replacement: string): string | null {
 	let size = 0;
-	const out = pattern[Symbol.replace](text, (...found: unknown[]) => {
+	const fill = (...found: unknown[]): string => {
 		if (size > MAX_TEXT) return '';
 		// The match and its groups, then the offset it was found at.
 		const end = found.findIndex((one) => typeof one === 'number');
@@ -348,8 +348,15 @@ function replaceCapped(text: string, pattern: Matcher, replacement: string): str
 		);
 		size += put.length;
 		return put;
-	});
-	return size > MAX_TEXT || out.length > MAX_TEXT ? null : out;
+	};
+	try {
+		const out = pattern[Symbol.replace](text, fill);
+		return size > MAX_TEXT || out.length > MAX_TEXT ? null : out;
+	} catch (error) {
+		if (error instanceof Interrupted) throw error;
+		// Past the longest string JavaScript holds: one cell's doing, not the column's.
+		return null;
+	}
 }
 
 function roundTo(value: In, places: In, mode: (n: number) => number): number | null {
