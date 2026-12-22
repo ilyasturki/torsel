@@ -36,6 +36,7 @@
 	import MenuSub from '#lib/ui/MenuSub.svelte';
 	import PasswordInput from '#lib/ui/PasswordInput.svelte';
 	import Popover from '#lib/ui/Popover.svelte';
+	import Disclosure from '#lib/ui/Disclosure.svelte';
 	import Rating from '#lib/ui/Rating.svelte';
 	import Rows from '#lib/ui/Rows.svelte';
 	import Segmented from '#lib/ui/Segmented.svelte';
@@ -86,6 +87,7 @@
 				'Field icons',
 				'Fields',
 				'Popover',
+				'Disclosure',
 				'Rows',
 				'Textarea',
 				'AffixInput',
@@ -684,6 +686,14 @@
 			</Specimen>
 		</Section>
 
+		<Section name="Disclosure" from="ui/Disclosure.svelte">
+			<Specimen label="what is used less often, one level under">
+				<Disclosure>
+					<Checkbox>Compact rows</Checkbox>
+				</Disclosure>
+			</Specimen>
+		</Section>
+
 		<Section name="Rows" from="ui/Rows.svelte">
 			<Specimen label="a table to read">
 				<Rows rows={lifts} count={2} id={(row) => row.name}>
@@ -754,7 +764,12 @@
 		<Section name="Select" from="ui/Select.svelte">
 			<div class="grid w-full gap-6 sm:grid-cols-3">
 				<Specimen label="grouped, as the field types" wide>
-					<Select aria-label="Type" options={typeOptions()} bind:value={fieldType} />
+					<Select
+						aria-label="Type"
+						options={typeOptions()}
+						more="More types"
+						bind:value={fieldType}
+					/>
 				</Specimen>
 				<Specimen label="a few options, with icons" wide>
 					<Select

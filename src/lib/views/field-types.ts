@@ -12,6 +12,8 @@ const TYPE_GROUPS: { group: keyof typeof words.groups; types: FieldType[] }[] = 
 	{ group: 'files', types: ['image'] }
 ];
 
+const RARE: FieldType[] = ['email', 'phone', 'percent', 'duration', 'datetime', 'choices'];
+
 export function typeLabel(type: FieldType): string {
 	return words.types[type];
 }
@@ -22,6 +24,7 @@ export function typeOptions(keep: (type: FieldType) => boolean = () => true): Op
 			value,
 			label: typeLabel(value),
 			icon: fieldIcon(value),
+			rare: RARE.includes(value),
 			group: words.groups[group]
 		}))
 	);

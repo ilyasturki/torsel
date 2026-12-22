@@ -127,7 +127,13 @@
 		<p class="px-1 text-sm text-ink-2" role="alert">{words.nameTaken(taken.name)}</p>
 	{/if}
 	<div class="flex gap-2">
-		<Select class="flex-1" aria-label={words.fieldType} options={TYPES} bind:value={type} />
+		<Select
+			class="flex-1"
+			aria-label={words.fieldType}
+			options={TYPES}
+			more={words.moreTypes}
+			bind:value={type}
+		/>
 		<Button variant="primary" disabled={name.trim() === '' || taken !== undefined} onclick={add}>
 			{common.add}
 		</Button>

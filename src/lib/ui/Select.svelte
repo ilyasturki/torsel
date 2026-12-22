@@ -7,6 +7,8 @@
 		icon?: IconName;
 		/** A data colour, drawn as the choice's swatch. */
 		color?: string | null;
+		/** Listed once asked for with `more`, or found by typing. */
+		rare?: boolean;
 		/** Options sharing a group sit under its name, in the order they come. */
 		group?: string;
 	};
@@ -27,6 +29,7 @@
 		options,
 		onchange,
 		placeholder,
+		more,
 		disabled = false,
 		id,
 		'aria-label': ariaLabel,
@@ -36,6 +39,8 @@
 		options: Option<T>[];
 		onchange?: (value: T) => void;
 		placeholder?: string;
+		/** What the button listing the rare options says. */
+		more?: string;
 		disabled?: boolean;
 		id?: string;
 		'aria-label'?: string;
@@ -47,6 +52,7 @@
 	let open = $state(false);
 	let query = $state<string | null>(null);
 	let field: HTMLInputElement | null = $state(null);
+	let everything = $state(false);
 
 	// bits-ui reads "" as nothing picked, and "" is a value here ("None", "Automatic").
 	const key = (option: T): string => `=${option}`;
@@ -56,7 +62,7 @@
 	const shown = $derived.by(() => {
 		const needle = query?.trim().toLocaleLowerCase() ?? '';
 		return needle === ''
-			? options
+			? options.filter((option) => everything || !option.rare || option.value === value)
 			: options.filter((option) => option.label.toLocaleLowerCase().includes(needle));
 	});
 	const groups = $derived.by(() => {
@@ -73,7 +79,10 @@
 	);
 
 	$effect(() => {
-		if (!open) query = null;
+		if (!open) {
+			query = null;
+			everything = false;
+		}
 	});
 
 	function pick(next: string): void {
@@ -170,6 +179,17 @@
 				{:else}
 					<p class="flex h-control items-center px-2 text-ink-3">{words.noMatch}</p>
 				{/each}
+				{#if more !== undefined && (query ?? '') === '' && shown.length < options.length}
+					<button
+						type="button"
+						tabindex={-1}
+						class="{menuItem} w-full text-ink-2 hover:bg-tint-2"
+						onpointerdown={(event) => event.preventDefault()}
+						onclick={() => (everything = true)}
+					>
+						<Icon name="chevron-down" class="size-4" />{more}
+					</button>
+				{/if}
 			</Combobox.Viewport>
 		</Combobox.Content>
 	</Combobox.Portal>

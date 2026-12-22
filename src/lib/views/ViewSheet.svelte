@@ -13,8 +13,8 @@
 		listLayout,
 		updateRecord
 	} from '#lib/core/actions.ts';
-	import type { FieldDef, SortKey, Value, ViewConfig, ViewType } from '#lib/core/model.ts';
-	import { isDated, isNumeric, sortsOf } from '#lib/core/model.ts';
+	import type { FieldDef, Value, ViewConfig, ViewType } from '#lib/core/model.ts';
+	import { isDated, isNumeric } from '#lib/core/model.ts';
 	import { common } from '#lib/i18n/common.ts';
 	import { viewName } from '#lib/i18n/names.ts';
 	import { views as words } from '#lib/i18n/views.ts';
@@ -22,10 +22,10 @@
 	import Input from '#lib/ui/Input.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
+	import Disclosure from '#lib/ui/Disclosure.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import { fieldIcon } from '#lib/ui/field-icons.ts';
 	import Icon from '#lib/ui/Icon.svelte';
-	import IconButton from '#lib/ui/IconButton.svelte';
 	import Select, { type Option } from '#lib/ui/Select.svelte';
 	import { focus, legend } from '#lib/ui/styles.ts';
 
@@ -52,6 +52,11 @@
 	const config = $derived<ViewConfig>(existing?.config ?? {});
 
 	let draft = $state<string | null>(null);
+	let more = $state(false);
+
+	$effect(() => {
+		if (!open) more = false;
+	});
 
 	function commit(set: { name?: string; type?: ViewType; config?: ViewConfig }): void {
 		if (existing === undefined) return;
@@ -125,18 +130,6 @@
 	const fieldOptions = (list: FieldDef[]): Option[] =>
 		list.map((field) => ({ value: field.id, label: field.name, icon: fieldIcon(field.type) }));
 
-	const sortKeys = $derived(sortsOf(config));
-
-	/** Sets, adds (at the end) or removes (with null) the sort key at `at`. */
-	function setSort(at: number, key: SortKey | null): void {
-		const keys = [...sortKeys];
-		if (key === null) keys.splice(at, 1);
-		else keys[at] = key;
-		edit((next) => {
-			next.sort = keys.length === 0 ? null : keys;
-		});
-	}
-
 	function setGroup(value: string): void {
 		edit((next) => {
 			if (value === 'auto') delete next.group;
@@ -188,70 +181,6 @@
 		</div>
 
 		{#if type === 'grid'}
-			<fieldset class="flex flex-col gap-2">
-				<legend class={legend}>{words.sortBy}</legend>
-				{#each sortKeys as key, at (key.field)}
-					<div class="flex gap-2">
-						<Select
-							class="flex-1"
-							aria-label={words.sortField(at + 1)}
-							options={fieldOptions(
-								fields.filter(
-									(field) =>
-										field.id === key.field || !sortKeys.some((other) => other.field === field.id)
-								)
-							)}
-							value={key.field}
-							onchange={(field) => setSort(at, { field, dir: key.dir })}
-						/>
-						<Select
-							class="w-40 max-sm:w-32"
-							aria-label={words.order}
-							options={[
-								{ value: 'asc', label: words.ascending, icon: 'arrow-up' },
-								{ value: 'desc', label: words.descending, icon: 'arrow-down' }
-							]}
-							value={key.dir}
-							onchange={(dir) => setSort(at, { field: key.field, dir })}
-						/>
-						<IconButton icon="x" label={words.removeSort} onclick={() => setSort(at, null)} />
-					</div>
-				{/each}
-				{#if sortKeys.length < fields.length}
-					{#key sortKeys.length}
-						<Select
-							aria-label={words.addSort}
-							placeholder={sortKeys.length === 0 ? words.unsorted : words.thenBy}
-							options={fieldOptions(
-								fields.filter((field) => !sortKeys.some((key) => key.field === field.id))
-							)}
-							value=""
-							onchange={(field) => setSort(sortKeys.length, { field, dir: 'asc' })}
-						/>
-					{/key}
-				{/if}
-			</fieldset>
-			<Field label={words.groupBy}>
-				<Select
-					options={[{ value: '', label: words.nothing }, ...fieldOptions(shown)]}
-					value={typeof config.group === 'string' ? config.group : ''}
-					onchange={(group) => edit((next) => (next.group = group || null))}
-				/>
-			</Field>
-			<Field label={words.rowHeight}>
-				<Select
-					options={[
-						{ value: 'normal', label: words.rowsNormal },
-						{ value: 'tall', label: words.rowsTall }
-					]}
-					value={config.tall === true ? 'tall' : 'normal'}
-					onchange={(height) =>
-						edit((next) => {
-							if (height === 'tall') next.tall = true;
-							else delete next.tall;
-						})}
-				/>
-			</Field>
 			{#if (config.filters ?? []).length > 0}
 				<div class="flex items-center gap-2">
 					<span class="min-w-0 flex-1 truncate">
@@ -274,6 +203,22 @@
 					</label>
 				{/each}
 			</fieldset>
+			<Disclosure bind:open={more}>
+				<Field label={words.rowHeight}>
+					<Select
+						options={[
+							{ value: 'normal', label: words.rowsNormal },
+							{ value: 'tall', label: words.rowsTall }
+						]}
+						value={config.tall === true ? 'tall' : 'normal'}
+						onchange={(height) =>
+							edit((next) => {
+								if (height === 'tall') next.tall = true;
+								else delete next.tall;
+							})}
+					/>
+				</Field>
+			</Disclosure>
 		{:else if type === 'entry'}
 			<fieldset class="flex flex-col gap-1">
 				<legend class={legend}>{words.fieldsToFill}</legend>

@@ -28,6 +28,7 @@
 	import { readXlsx } from '#lib/core/xlsx.ts';
 	import type { Rec } from '#lib/core/model.ts';
 	import { common } from '#lib/i18n/common.ts';
+	import { fields as fieldWords } from '#lib/i18n/fields.ts';
 	import { importing as words } from '#lib/i18n/importing.ts';
 	import { table as tableWords } from '#lib/i18n/table.ts';
 	import Input from '#lib/ui/Input.svelte';
@@ -339,6 +340,7 @@
 								/>
 								<Select
 									options={TYPES}
+									more={fieldWords.moreTypes}
 									bind:value={column.type}
 									aria-label={words.typeOf(column.name)}
 								/>

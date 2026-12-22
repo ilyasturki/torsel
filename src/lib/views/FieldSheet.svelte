@@ -463,7 +463,7 @@
 
 		{#if retypable}
 			<Field label={words.type} hint={retypeHint}>
-				<Select options={TYPES} value={type} onchange={pickType} />
+				<Select options={TYPES} more={words.moreTypes} value={type} onchange={pickType} />
 			</Field>
 		{/if}
 

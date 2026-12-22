@@ -30,7 +30,7 @@ const en = {
 	empty: 'This table is empty.',
 	addField: 'Add a field',
 	importFile: 'Import a file',
-	noView: 'This table has no view yet. Add one with the plus above.'
+	noView: 'This table has no view yet. Add one from “…”, above.'
 };
 
 const fr: typeof en = {
@@ -63,7 +63,7 @@ const fr: typeof en = {
 	empty: 'Cette table est vide.',
 	addField: 'Ajouter un champ',
 	importFile: 'Importer un fichier',
-	noView: 'Cette table n’a pas encore de vue. Ajoutes-en une avec le +, en haut.'
+	noView: 'Cette table n’a pas encore de vue. Ajoutes-en une depuis «\u00a0…\u00a0», en haut.'
 };
 
 export default { en, fr };

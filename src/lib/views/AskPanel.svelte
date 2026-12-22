@@ -64,6 +64,8 @@
 	import type { IconName } from '#lib/ui/Icon.svelte';
 	import IconButton from '#lib/ui/IconButton.svelte';
 	import { keys } from '#lib/ui/keys.ts';
+	import Menu from '#lib/ui/Menu.svelte';
+	import MenuItem from '#lib/ui/MenuItem.svelte';
 	import Markdown from '#lib/ui/Markdown.svelte';
 	import { fieldFill, fieldFocusWithin, focus, secondary } from '#lib/ui/styles.ts';
 	import Textarea from '#lib/ui/Textarea.svelte';
@@ -612,12 +614,26 @@
 						{#if whereChanged(at)}<p class="self-start text-sm text-ink-3">{item.where}</p>{/if}
 						<div class="flex max-w-full items-start gap-1">
 							{#if item.seq !== 0 && assistant.kind !== 'tool'}
-								<IconButton
-									icon="bookmark"
-									label={words.savePrompt}
-									class="opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 max-lg:opacity-100"
-									onclick={() => startSaving(item.key, item.text)}
-								/>
+								<Menu
+									align="end"
+									onCloseAutoFocus={(event) => {
+										if (saving !== item.key) return;
+										event.preventDefault();
+										nameField?.select();
+									}}
+								>
+									{#snippet trigger(props)}
+										<IconButton
+											{...props}
+											icon="more"
+											label={common.more}
+											class="opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 max-lg:opacity-100"
+										/>
+									{/snippet}
+									<MenuItem icon="bookmark" onSelect={() => startSaving(item.key, item.text)}>
+										{words.savePrompt}
+									</MenuItem>
+								</Menu>
 							{/if}
 							{#if !assistant.busy && asked?.seq === item.seq && item.seq !== 0}
 								<IconButton

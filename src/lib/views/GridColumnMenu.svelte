@@ -17,7 +17,7 @@
 	import { canFill } from '#lib/core/autofill.ts';
 	import type { Total } from '#lib/core/conditions.ts';
 	import { totalsFor } from '#lib/core/conditions.ts';
-	import type { FieldDef, FieldType } from '#lib/core/model.ts';
+	import type { FieldDef } from '#lib/core/model.ts';
 	import { rules as ruleWords } from '#lib/i18n/rules.ts';
 	import Input from '#lib/ui/Input.svelte';
 	import Select from '#lib/ui/Select.svelte';
@@ -26,6 +26,7 @@
 	import { grid as words } from '#lib/i18n/grid.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
+	import Disclosure from '#lib/ui/Disclosure.svelte';
 	import { fieldIcon } from '#lib/ui/field-icons.ts';
 	import type { IconName } from '#lib/ui/Icon.svelte';
 	import { wide } from '#lib/ui/media.svelte.ts';
@@ -34,8 +35,6 @@
 	import MenuSeparator from '#lib/ui/MenuSeparator.svelte';
 	import MenuSub from '#lib/ui/MenuSub.svelte';
 	import { keys } from '#lib/ui/keys.ts';
-
-	import { typeOptions } from './field-types.ts';
 
 	let {
 		open = $bindable(false),
@@ -53,8 +52,6 @@
 		onsort,
 		onaddsort,
 		onfilter,
-		retypable = true,
-		onretype,
 		onaction,
 		onCloseAutoFocus
 	}: {
@@ -75,38 +72,32 @@
 		onsort: (dir: 'asc' | 'desc' | null) => void;
 		onaddsort: () => void;
 		onfilter: (text: string) => void;
-		retypable?: boolean;
-		onretype: (type: FieldType) => void;
 		onaction: (action: ColumnAction) => void;
 		onCloseAutoFocus?: (event: Event) => void;
 	} = $props();
 
-	// Link and formula ask for a table or an expression first, in the field sheet.
-	const TYPES = typeOptions().map((option) => ({
-		...option,
-		label: option.value === 'link' || option.value === 'formula' ? `${option.label}…` : option.label
-	}));
+	type Entry = { action: ColumnAction; label: string; icon: IconName; shortcut?: string };
 
-	type Entry = { action: ColumnAction; label: string; icon: IconName; shortcut?: string } | 'gap';
-
-	const entries = $derived.by((): Entry[] => [
+	// What a column is done to now and then, one level under the rest.
+	const rare = $derived.by((): Entry[] => [
 		...(field?.type === 'formula'
 			? [{ action: 'formula', label: words.editFormula, icon: 'formula' } as const]
 			: []),
 		{ action: 'insert-left', label: words.insertLeft, icon: 'arrow-left' },
 		{ action: 'insert-right', label: words.insertRight, icon: 'arrow-right' },
-		{ action: 'duplicate', label: words.duplicate, icon: 'plus' },
-		'gap',
-		{ action: 'hide', label: words.hide, icon: 'eye-off' },
-		{ action: 'fit', label: words.fitAll, icon: 'fit' },
-		{ action: 'find', label: words.findReplace, icon: 'search', shortcut: keys('mod', 'h') },
+		{ action: 'duplicate', label: words.duplicate, icon: 'copy' },
 		...(field !== undefined && field.fill !== null && canFill(field.type)
 			? [{ action: 'fill', label: assistantWords.fillEmpty, icon: 'spark' } as const]
 			: []),
-		{ action: 'settings', label: words.fieldSettings, icon: 'settings' },
-		'gap',
-		{ action: 'delete', label: common.delete, icon: 'x' }
+		{ action: 'find', label: words.findReplace, icon: 'search', shortcut: keys('mod', 'h') },
+		{ action: 'fit', label: words.fitAll, icon: 'fit' }
 	]);
+
+	let more = $state(false);
+
+	$effect(() => {
+		if (!open) more = false;
+	});
 
 	function run(action: () => void): void {
 		open = false;
@@ -131,6 +122,10 @@
 		oninput={(event) => onfilter(event.currentTarget.value)}
 		onkeydown={onfilterkeydown}
 	/>
+{/snippet}
+
+{#snippet item(label: string, action: () => void)}
+	<Button variant="ghost" class="justify-start" onclick={() => run(action)}>{label}</Button>
 {/snippet}
 
 {#if field && wide.current}
@@ -165,41 +160,11 @@
 		{/if}
 		<MenuSeparator />
 		<MenuItem icon="pencil" onSelect={() => onaction('rename')}>{common.rename}</MenuItem>
-		{#if retypable}
-			<MenuSub label={words.type} icon={fieldIcon(field.type)}>
-				{#each TYPES as option, at (option.value)}
-					{#if at > 0 && TYPES[at - 1].group !== option.group}<MenuSeparator />{/if}
-					<MenuItem
-						icon={option.icon}
-						checked={option.value === field.type}
-						onSelect={() => {
-							if (option.value !== field.type) onretype(option.value);
-						}}
-					>
-						{option.label}
-					</MenuItem>
-				{/each}
-			</MenuSub>
-		{/if}
-		{#if hidden.length > 0}
-			<MenuSub label={words.hiddenFields(hidden.length)} icon="eye">
-				{#each hidden as other (other.id)}
-					<MenuItem icon={fieldIcon(other.type)} onSelect={() => onshow([other.id])}>
-						{other.name}
-					</MenuItem>
-				{/each}
-				{#if hidden.length > 1}
-					<MenuSeparator />
-					<MenuItem icon="eye" onSelect={() => onshow(hidden.map((other) => other.id))}>
-						{words.showAll}
-					</MenuItem>
-				{/if}
-			</MenuSub>
-		{/if}
-		{#each entries as entry, index (index)}
-			{#if entry === 'gap'}
-				<MenuSeparator />
-			{:else}
+		<MenuItem icon="settings" onSelect={() => onaction('settings')}>{words.editField}</MenuItem>
+		<MenuItem icon="eye-off" onSelect={() => onaction('hide')}>{words.hide}</MenuItem>
+		<MenuSeparator />
+		<MenuSub icon="more" label={common.more}>
+			{#each rare as entry (entry.action)}
 				<MenuItem
 					icon={entry.icon}
 					shortcut={entry.shortcut}
@@ -207,8 +172,22 @@
 				>
 					{entry.label}
 				</MenuItem>
+			{/each}
+			{#if hidden.length > 0}
+				<MenuSeparator />
+				{#each hidden as other (other.id)}
+					<MenuItem icon="eye" onSelect={() => onshow([other.id])}>
+						{words.showField(other.name)}
+					</MenuItem>
+				{/each}
+				{#if hidden.length > 1}
+					<MenuItem icon="eye" onSelect={() => onshow(hidden.map((other) => other.id))}>
+						{words.showAll}
+					</MenuItem>
+				{/if}
 			{/if}
-		{/each}
+		</MenuSub>
+		<MenuItem icon="x" onSelect={() => onaction('delete')}>{common.delete}</MenuItem>
 	</Menu>
 {:else if field}
 	<Dialog bind:open title={field.name} typeOnOpen={false} {onCloseAutoFocus}>
@@ -250,25 +229,20 @@
 					{grouped ? words.ungroup : words.groupRows}
 				</Button>
 			{/if}
-			<Button variant="ghost" class="justify-start" onclick={() => run(() => onaction('rename'))}>
-				{common.rename}
-			</Button>
-			{#each hidden as other (other.id)}
-				<Button variant="ghost" class="justify-start" onclick={() => run(() => onshow([other.id]))}>
-					{words.showField(other.name)}
-				</Button>
-			{/each}
-			{#each entries as entry, index (index)}
-				{#if entry !== 'gap'}
-					<Button
-						variant="ghost"
-						class="justify-start"
-						onclick={() => run(() => onaction(entry.action))}
-					>
-						{entry.label}
-					</Button>
-				{/if}
-			{/each}
+			{@render item(common.rename, () => onaction('rename'))}
+			{@render item(words.editField, () => onaction('settings'))}
+			{@render item(words.hide, () => onaction('hide'))}
+			<Disclosure bind:open={more}>
+				<div class="flex flex-col items-stretch pl-3">
+					{#each rare as entry (entry.action)}
+						{@render item(entry.label, () => onaction(entry.action))}
+					{/each}
+					{#each hidden as other (other.id)}
+						{@render item(words.showField(other.name), () => onshow([other.id]))}
+					{/each}
+				</div>
+			</Disclosure>
+			{@render item(common.delete, () => onaction('delete'))}
 		</div>
 	</Dialog>
 {/if}

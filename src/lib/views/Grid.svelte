@@ -47,7 +47,6 @@
 	import { duplicateField, duplicateRows } from '#lib/core/duplicate.ts';
 	import { MAX_IMAGES, imageLinks, imagesOf, imagesValue } from '#lib/core/images.ts';
 	import { nameTaken, numberedName } from '#lib/core/names.ts';
-	import { retypeField } from '#lib/core/retype.ts';
 	import { MAX_CELL, currencyOf, freshValue, ratingScale } from '#lib/core/values.ts';
 	import { fields as fieldWords } from '#lib/i18n/fields.ts';
 	import { images as imageWords } from '#lib/i18n/images.ts';
@@ -1585,32 +1584,6 @@
 		}
 	}
 
-	function retype(type: FieldType): void {
-		const field = menuFieldDef;
-		if (field === undefined) return;
-		if (type === 'link' || type === 'formula') {
-			afterMenu = () => {
-				fieldId = field.id;
-				preset = { name: field.name, type };
-				fieldOpen = true;
-			};
-			return;
-		}
-		const { changes, lost } = retypeField(
-			app.ws,
-			field.id,
-			{
-				type,
-				currency: type === 'currency' ? currencyFor(app.ws, tableId) : undefined,
-				checkWords: { yes: fieldWords.yes, no: fieldWords.no }
-			},
-			field.type === 'formula' ? computed : undefined
-		);
-		const label = fieldWords.retyped(field.name);
-		const group = app.apply(changes, label);
-		showToast(lost === 0 ? label : fieldWords.retypedLosing(field.name, lost), group?.id ?? null);
-	}
-
 	function renameField(field: FieldDef): void {
 		const name = renameDraft.trim();
 		renaming = null;
@@ -1764,13 +1737,6 @@
 	}
 
 	const menuFieldDef = $derived(fields.find((field) => field.id === menuField));
-	const retypable = $derived.by(() => {
-		void app.version;
-		return (
-			menuFieldDef !== undefined &&
-			app.canWrite({ id: menuFieldDef.id, kind: 'field', parent: tableId }, ['type'])
-		);
-	});
 
 	function backToTop(): void {
 		if (scroller !== undefined) scroller.scrollTop = 0;
@@ -2677,8 +2643,6 @@
 		if (menuFieldDef) sortBy(menuFieldDef, dir);
 	}}
 	onfilter={(text) => (liveFilter = text)}
-	{retypable}
-	onretype={retype}
 	onaction={columnAction}
 	onCloseAutoFocus={onmenuclosed}
 />

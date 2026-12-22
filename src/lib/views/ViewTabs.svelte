@@ -16,8 +16,6 @@
 	import { publish as publishWords } from '#lib/i18n/publish.ts';
 	import { views as words } from '#lib/i18n/views.ts';
 	import ContextMenu from '#lib/ui/ContextMenu.svelte';
-	import IconButton from '#lib/ui/IconButton.svelte';
-	import Menu from '#lib/ui/Menu.svelte';
 	import MenuItem from '#lib/ui/MenuItem.svelte';
 	import MenuSeparator from '#lib/ui/MenuSeparator.svelte';
 	import { keys, mac } from '#lib/ui/keys.ts';
@@ -25,7 +23,7 @@
 	import Tooltip from '#lib/ui/Tooltip.svelte';
 
 	import PublishDialog from './PublishDialog.svelte';
-	import { VIEW_TYPES, addView, moveView, viewLabel } from './views.ts';
+	import { moveView } from './views.ts';
 
 	let {
 		table,
@@ -282,18 +280,6 @@
 			</Tooltip>
 		{/each}
 	</div>
-	<span class="max-sm:hidden">
-		<Menu label={words.newView}>
-			{#snippet trigger(props)}
-				<IconButton {...props} icon="plus" label={words.newView} tooltip={false} />
-			{/snippet}
-			{#each VIEW_TYPES as option (option.id)}
-				<MenuItem icon={option.icon} onSelect={() => addView(table.id, option.id)}>
-					{viewLabel(option.id)}
-				</MenuItem>
-			{/each}
-		</Menu>
-	</span>
 </div>
 
 {#if publishing !== null}

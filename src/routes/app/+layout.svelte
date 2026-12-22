@@ -31,7 +31,8 @@
 	import IconButton from '#lib/ui/IconButton.svelte';
 	import { keys } from '#lib/ui/keys.ts';
 	import Logo from '#lib/ui/Logo.svelte';
-	import { roomy } from '#lib/ui/media.svelte.ts';
+	import { roomy, wide } from '#lib/ui/media.svelte.ts';
+	import Popover from '#lib/ui/Popover.svelte';
 	import Menu from '#lib/ui/Menu.svelte';
 	import MenuItem from '#lib/ui/MenuItem.svelte';
 	import { focus, secondary } from '#lib/ui/styles.ts';
@@ -199,6 +200,7 @@
 	let menuAnchor = $state<HTMLElement | null>(null);
 	let viewSettings = $state(false);
 	let rulesSheet = $state<'filter' | 'colors' | null>(null);
+	let rulesPanel = $state<HTMLElement | null>(null);
 	let settingsView = $state<string | null>(null);
 
 	function openViewSettings(viewId: string | null): void {
@@ -300,13 +302,18 @@
 	<div class="relative flex h-dvh flex-col overflow-clip pt-safe">
 		<header class="flex shrink-0 flex-col px-gutter max-sm:pr-2">
 			<div class="flex min-h-13 items-center gap-x-3 py-2.5 max-sm:gap-x-1">
-				<a
-					href={HOME}
-					class="shrink-0 rounded-box text-ink transition-colors motion hover:text-ink-2 max-sm:mr-1"
-					aria-label={words.allTables}
-				>
-					<Logo class="size-4" />
-				</a>
+				<Tooltip text={words.allTables}>
+					{#snippet children(props)}
+						<a
+							{...props}
+							href={HOME}
+							class="shrink-0 rounded-box text-ink transition-colors motion hover:text-ink-2 max-sm:mr-1 {focus}"
+							aria-label={words.allTables}
+						>
+							<Logo class="size-4" />
+						</a>
+					{/snippet}
+				</Tooltip>
 				<div class="flex min-w-0 shrink items-center gap-2 lg:shrink-0">
 					{#if table !== undefined}
 						<TableTitle {table} rows={rowCount} />
@@ -351,16 +358,9 @@
 					{#if table !== undefined}
 						{#if view !== undefined && view.type !== 'entry'}
 							<div class="flex items-center gap-1 max-sm:hidden">
-								<RulesButton {view} kind="filter" />
-								{#if view.type === 'grid'}<RulesButton {view} kind="colors" />{/if}
+								<RulesButton {view} />
 							</div>
 						{/if}
-						<IconButton
-							icon="settings"
-							label={viewWords.viewSettings}
-							class="max-sm:hidden"
-							onclick={() => openViewSettings(view?.id ?? null)}
-						/>
 						<IconButton
 							icon="more"
 							label={common.more}
@@ -423,23 +423,25 @@
 								{/snippet}
 							</Tooltip>
 						{/if}
-						<a
-							href={onSettings ? beforeSettings : SETTINGS}
-							class="inline-grid h-control items-center rounded-box px-3 font-medium transition-colors motion {secondary} {focus} {onSettings
-								? ''
-								: 'max-sm:hidden'}"
-							onclick={(event) => {
-								// The second click of a double-click lands here once Settings has opened.
-								if (onSettings && event.detail > 1) event.preventDefault();
-							}}
-						>
-							<span class="col-start-1 row-start-1 {onSettings ? 'invisible' : ''}">
-								{words.settings}
-							</span>
-							<span class="col-start-1 row-start-1 {onSettings ? '' : 'invisible'}">
-								{common.back}
-							</span>
-						</a>
+						{#if table === undefined}
+							<a
+								href={onSettings ? beforeSettings : SETTINGS}
+								class="inline-grid h-control items-center rounded-box px-3 font-medium transition-colors motion {secondary} {focus} {onSettings
+									? ''
+									: 'max-sm:hidden'}"
+								onclick={(event) => {
+									// The second click of a double-click lands here once Settings has opened.
+									if (onSettings && event.detail > 1) event.preventDefault();
+								}}
+							>
+								<span class="col-start-1 row-start-1 {onSettings ? 'invisible' : ''}">
+									{words.settings}
+								</span>
+								<span class="col-start-1 row-start-1 {onSettings ? '' : 'invisible'}">
+									{common.back}
+								</span>
+							</a>
+						{/if}
 					</div>
 				</div>
 			</div>
@@ -478,7 +480,36 @@
 				? undefined
 				: (kind) => (rulesSheet = kind)}
 		/>
-		{#if view !== undefined}
+		{#if view !== undefined && wide.current}
+			<!-- From "…", which it hangs from: the header keeps no button for colours. -->
+			<Popover
+				bind:open={
+					() => rulesSheet !== null,
+					(open) => {
+						if (!open) rulesSheet = null;
+					}
+				}
+				bind:ref={rulesPanel}
+				anchor={menuAnchor}
+				side="bottom"
+				align="end"
+				role="dialog"
+				aria-label={ruleWords.colors}
+				tabindex={-1}
+				onOpenAutoFocus={(event) => {
+					event.preventDefault();
+					rulesPanel?.focus();
+				}}
+				onCloseAutoFocus={(event) => {
+					event.preventDefault();
+					menuAnchor?.focus();
+				}}
+				class="z-40 flex w-xl max-w-full flex-col gap-2 p-3"
+			>
+				<span class="text-sm font-medium text-ink-2">{ruleWords.colors}</span>
+				{#if rulesSheet !== null}<RulesEditor viewId={view.id} kind={rulesSheet} />{/if}
+			</Popover>
+		{:else if view !== undefined}
 			<Drawer
 				open={rulesSheet !== null}
 				title={rulesSheet === 'colors' ? ruleWords.colors : ruleWords.filter}
