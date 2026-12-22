@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { hasPath, SOURCE } from '../../core/access.ts';
 import type { Change, Rec, Value } from '../../core/model.ts';
 import { DELETED } from '../../core/model.ts';
+import { compositeOf, partsMoved, partsWritten } from '../../core/parts.ts';
 import type { Workspace } from '../../core/workspace.ts';
 
 /** A change that still stands, as its caller's history holds it. */
@@ -36,6 +37,14 @@ export function revert(ws: Workspace, action: Undoable): { changes: Change[]; ke
 		written.set(change.id, { ...written.get(change.id), ...change.set });
 	}
 
+	/** What changed since in the choices or settings the action wrote. */
+	const moved = (id: string, key: string): string[] =>
+		partsMoved(
+			ws.get(id)?.data[key],
+			written.get(id)?.[key] ?? null,
+			partsWritten(action.before, id, key)
+		);
+
 	const touchedIn = (id: string): string[] => {
 		const rec = ws.get(id);
 		const data = written.get(id) ?? {};
@@ -43,7 +52,11 @@ export function revert(ws: Workspace, action: Undoable): { changes: Change[]; ke
 		const table = rec?.kind === 'field' ? ws.get(rec.parent) : rec;
 		const synced = table?.data[SOURCE] != null ? [SOURCE, 'choices'] : [];
 		return Object.keys(data).filter(
-			(key) => !synced.includes(key) && !same(rec?.data[key], data[key])
+			(key) =>
+				!synced.includes(key) &&
+				(rec !== undefined && key === compositeOf(rec.kind)
+					? moved(id, key).length > 0
+					: !same(rec?.data[key], data[key]))
 		);
 	};
 	// A linked table's changes write `deleted: null` on the records they create.
@@ -88,11 +101,18 @@ export function revert(ws: Workspace, action: Undoable): { changes: Change[]; ke
 			continue;
 		}
 		if (made.has(change.id)) continue;
+		const composite = compositeOf(change.kind);
+		const since = composite !== undefined && change.parts ? moved(change.id, composite) : [];
+		const parts = change.parts?.filter((part) => !since.includes(part));
 		const set = Object.fromEntries(
-			Object.entries(change.set).filter(([key]) => key in data && !touched.includes(key))
+			Object.entries(change.set).filter(
+				([key]) =>
+					key in data &&
+					(!touched.includes(key) || (key === composite && parts !== undefined && parts.length > 0))
+			)
 		);
 		if (touched.length > 0) kept.add(named(ws, change.id, touched));
-		if (Object.keys(set).length > 0) changes.push({ ...change, set });
+		if (Object.keys(set).length > 0) changes.push({ ...change, set, ...(parts && { parts }) });
 	}
 	return { changes, kept: [...kept] };
 }

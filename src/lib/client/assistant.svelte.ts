@@ -4,7 +4,8 @@ import { goto } from '$app/navigation';
 
 import type { Change, Value } from '../core/model.ts';
 import { DELETED } from '../core/model.ts';
-import { untouched } from '../core/untouched.ts';
+import { compositeOf, partsMoved, partsWritten } from '../core/parts.ts';
+import { takeBack } from '../core/untouched.ts';
 import type { Step } from '../core/untouched.ts';
 import type {
 	Attachment,
@@ -207,12 +208,16 @@ export function markFresh(action: ThreadAction): void {
 function alreadyApplied(action: ThreadAction): boolean {
 	return action.changes.every((change) => {
 		const rec = app.ws.get(change.id);
+		const composite = compositeOf(change.kind);
 		return (
 			rec !== undefined &&
 			Object.entries(change.set).every(
 				([key, value]) =>
 					!app.canWrite(change, [key]) ||
-					JSON.stringify(rec.data[key] ?? null) === JSON.stringify(value)
+					(key === composite
+						? partsMoved(rec.data[key], value, partsWritten(action.before, change.id, key))
+								.length === 0
+						: JSON.stringify(rec.data[key] ?? null) === JSON.stringify(value))
 			)
 		);
 	});
@@ -229,8 +234,18 @@ function applyAction(action: ThreadAction): void {
 	applyAs(action);
 }
 
+/** An action's changes, each touching only the choices or settings it wrote. */
+function made(action: ThreadAction): Change[] {
+	return plain(action.changes).map((change) => {
+		const key = compositeOf(change.kind);
+		if (key === undefined || !(key in change.set)) return change;
+		const parts = partsWritten(plain(action.before), change.id, key);
+		return parts === undefined ? change : { ...change, parts };
+	});
+}
+
 /** Applies an action as a step of the history; a decision of its own when the write gate left nothing to apply. */
-function applyAs(action: ThreadAction, changes = plain(action.changes)): void {
+function applyAs(action: ThreadAction, changes = made(action)): void {
 	const group = app.apply(changes, inLocale(action.summary), 'ai', {
 		thread: assistant.id as string,
 		id: action.id
@@ -275,9 +290,7 @@ function undoOne(action: ThreadAction): void {
 	}));
 	const left = before.some(
 		(change) =>
-			Object.keys(
-				untouched(app.ws.records.get(change.id), { ...change, wrote: latest.get(change.id) })
-			).length < Object.keys(change.set).length
+			takeBack(app.ws.records.get(change.id), { ...change, wrote: latest.get(change.id) }).left
 	);
 	if (app.apply(before, words.undoSummary(inLocale(action.summary))) === null) {
 		showToast(left ? shellWords.leftAlone : shellWords.syncedRefused);
@@ -304,7 +317,7 @@ function redone(action: ThreadAction): Change[] {
 	const revived = new Set(
 		action.before.filter((change) => change.set[DELETED] === true).map((change) => change.id)
 	);
-	return plain(action.changes).map((change) =>
+	return made(action).map((change) =>
 		revived.has(change.id) && !(DELETED in change.set)
 			? { ...change, set: { ...change.set, [DELETED]: null } }
 			: change

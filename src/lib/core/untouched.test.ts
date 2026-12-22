@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { Hlc } from './clock.ts';
 import { DELETED } from './model.ts';
-import { staying, untouched } from './untouched.ts';
+import { staying, takeBack, untouched } from './untouched.ts';
 import type { Step } from './untouched.ts';
 import { Workspace } from './workspace.ts';
 
@@ -49,6 +49,45 @@ describe('what a step may put back', () => {
 		expect(left(redo)).toEqual({ [DELETED]: true });
 		elsewhere({ a: '9' });
 		expect(left(redo)).toEqual({});
+	});
+});
+
+describe('taking back a change to the choices of a field', () => {
+	const field = { id: 'f', kind: 'field' as const, base: 'b', parent: 't' };
+	const listed = (...names: string[]) => names.map((name) => ({ name, color: null }));
+
+	function added(from: string[], names: string[], since: string[]) {
+		const ws = new Workspace();
+		const hlc = new Hlc('test');
+		const write = (list: string[]) =>
+			ws.stamp({ ...field, set: { choices: listed(...list) } }, hlc.tick()).inverse;
+		write(from);
+		const step: Step = { ...write(names), wrote: { choices: listed(...names) } };
+		write(since);
+		const { change, left } = takeBack(ws.records.get('f'), step);
+		if (change !== null) ws.stamp(change, hlc.tick());
+		return { left, choices: ws.field('f')?.choices.map((choice) => choice.name) };
+	}
+
+	it('says nothing stays when another choice was added since', () => {
+		expect(added(['A'], ['A', 'B'], ['A', 'B', 'C'])).toEqual({ left: false, choices: ['A', 'C'] });
+	});
+
+	it('leaves the choice changed since, takes back the other, and says so', () => {
+		const ws = new Workspace();
+		const hlc = new Hlc('test');
+		const write = (choices: { name: string; color: string | null }[]) =>
+			ws.stamp({ ...field, set: { choices } }, hlc.tick()).inverse;
+		write(listed('A'));
+		const step: Step = {
+			...write(listed('A', 'B', 'C')),
+			wrote: { choices: listed('A', 'B', 'C') }
+		};
+		write([...listed('A', 'B'), { name: 'C', color: 'red' }]);
+		expect(takeBack(ws.records.get('f'), step)).toMatchObject({
+			left: true,
+			change: { parts: ['B'] }
+		});
 	});
 });
 

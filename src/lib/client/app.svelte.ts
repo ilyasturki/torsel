@@ -17,7 +17,7 @@ import { lacking, nodeOf, redated, settled } from '../core/replica.ts';
 import type { FormulaProblems, SqlRow, SqlValue } from '../core/sql.ts';
 import { formulaProblem, formulaTables, formulaValues, materializeTable } from '../core/sql.ts';
 import { DELETED } from '../core/model.ts';
-import { staying, untouched } from '../core/untouched.ts';
+import { staying, takeBack } from '../core/untouched.ts';
 import type { Step } from '../core/untouched.ts';
 import { Workspace } from '../core/workspace.ts';
 import { filteredRows } from '../views/grid.ts';
@@ -298,14 +298,12 @@ class TorselApp {
 				left = true;
 				continue;
 			}
-			const set = untouched(this.ws.records.get(kept.id), { ...kept, wrote: change.wrote });
-			const count = Object.keys(set).length;
-			if (count < Object.keys(kept.set).length) {
-				left = true;
-				if (count === 0) continue;
-			}
+			const back = takeBack(this.ws.records.get(kept.id), { ...kept, wrote: change.wrote });
+			left ||= back.left;
+			if (back.change === null) continue;
+			const { set } = back.change;
 			const seen = latestClock(this.ws.get(kept.id), Object.keys(set));
-			const stamped = this.ws.stamp({ ...kept, set }, this.hlc.tick(seen));
+			const stamped = this.ws.stamp(back.change, this.hlc.tick(seen));
 			// A record brought back is taken away again only if nothing of it has changed since.
 			const wrote = set[DELETED] === null ? stamped.rec.data : set;
 			inverse.unshift({ ...stamped.inverse, wrote: { ...wrote } });

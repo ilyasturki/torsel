@@ -138,19 +138,22 @@ export function lastToolChange(
 	userId: string,
 	source: string
 ): (ThreadAction & { thread: string }) | undefined {
-	return db
-		.select({ ...ACTION_COLUMNS, thread: threadActions.threadId })
-		.from(threadActions)
-		.innerJoin(threads, eq(threads.id, threadActions.threadId))
-		.where(
-			and(
-				eq(threads.userId, userId),
-				eq(threads.source, source),
-				eq(threadActions.status, 'applied')
+	return (
+		db
+			.select({ ...ACTION_COLUMNS, thread: threadActions.threadId })
+			.from(threadActions)
+			.innerJoin(threads, eq(threads.id, threadActions.threadId))
+			.where(
+				and(
+					eq(threads.userId, userId),
+					eq(threads.source, source),
+					eq(threadActions.status, 'applied')
+				)
 			)
-		)
-		.orderBy(desc(threadActions.seq))
-		.get();
+			// `seq` starts over in each thread, and a deleted thread leaves the tool with a second one.
+			.orderBy(desc(sql`thread_actions.rowid`))
+			.get()
+	);
 }
 
 export function listThreads(db: Database, userId: string): ThreadSummary[] {

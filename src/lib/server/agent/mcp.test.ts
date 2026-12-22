@@ -252,6 +252,55 @@ describe('mcp', () => {
 		]);
 	});
 
+	it('takes back the choice it added and leaves the one added since', async () => {
+		const { db, userId, caller } = await account();
+		const add = (genre: string) =>
+			serveMcp(
+				db,
+				caller,
+				call('add_rows', {
+					base: 'Films',
+					table: 'Movies',
+					rows: [{ Title: genre, Genre: genre }]
+				}),
+				'test'
+			).then(result);
+		await add('crime');
+		await add('drama');
+		const ws = loadWorkspace(db, userId);
+		const table = ws.tables(ws.bases()[0].id)[0].id;
+		const genre = ws.fields(table).find((field) => field.name === 'Genre');
+		const choices = [...(genre?.choices ?? []), { name: 'western', color: null }];
+		writeChanges(
+			db,
+			{ user: userId, path: 'mcp' },
+			ws,
+			updateRecord(ws, String(genre?.id), { choices })
+		);
+
+		const undone = await serveMcp(db, caller, call('undo', {}), 'test').then(result);
+		expect(JSON.parse(undone.text)).not.toHaveProperty('kept');
+		const after = loadWorkspace(db, userId).field(String(genre?.id))?.choices;
+		expect(after?.map((choice) => choice.name)).toEqual(['crime', 'western']);
+	});
+
+	it('takes back the last change of all, whichever conversation holds it', async () => {
+		const { db, userId, caller } = await account();
+		const run = (name: string, args: unknown) =>
+			serveMcp(db, caller, call(name, args), 'test').then(result);
+		const add = (title: string) =>
+			run('add_rows', { base: 'Films', table: 'Movies', rows: [{ Title: title }] });
+		await add('Heat');
+		await add('Ran');
+		deleteThread(db, listThreads(db, userId)[0].id);
+		await add('Dune');
+
+		await run('undo', {});
+		const ws = loadWorkspace(db, userId);
+		const table = ws.tables(ws.bases()[0].id)[0].id;
+		expect(ws.rows(table).map((row) => ws.rowTitle(row.id))).toEqual(['Heat', 'Ran']);
+	});
+
 	it('keeps a table it made once that table holds rows of someone else', async () => {
 		const { db, userId, caller } = await account();
 		const run = async (name: string, args: Record<string, unknown>) => {

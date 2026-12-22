@@ -1,5 +1,5 @@
 import type { Clock } from './clock.ts';
-import type { Kind, Rec, Value } from './model.ts';
+import type { Change, Kind, Rec, Value } from './model.ts';
 
 /** The part of a record several devices may change at once, and the prefix of its parts' clocks. */
 const COMPOSITE: Partial<Record<Kind, string>> = { field: 'choices', view: 'config' };
@@ -104,6 +104,25 @@ export function withParts(
 		else parts.set(name, value);
 	}
 	return whole(key, parts);
+}
+
+/** The parts of `key` an action changed on a record, from its before-values; undefined when it wrote the key whole. */
+export function partsWritten(before: Change[], id: string, key: string): string[] | undefined {
+	const taken = before.filter((change) => change.id === id && key in change.set);
+	return taken.length > 0 && taken.every((change) => change.parts !== undefined)
+		? taken.flatMap((change) => change.parts ?? [])
+		: undefined;
+}
+
+/** The parts, or those named, that `now` no longer holds as `written` has them, a choice's rank aside. */
+export function partsMoved(now: Value | undefined, written: Value, names?: string[]): string[] {
+	const ranks = Array.isArray(written) || Array.isArray(now);
+	const bare = (part: Value | undefined): Value | undefined =>
+		ranks && part !== undefined ? { ...(part as Item), at: 0 } : part;
+	const [current, wrote] = [partsOf(now), partsOf(written)];
+	return [...new Set(names ?? [...current.keys(), ...wrote.keys()])].filter(
+		(name) => !same(bare(current.get(name)), bare(wrote.get(name)))
+	);
 }
 
 /** What a write of the key changes, part by part; null when it writes the key whole. */
