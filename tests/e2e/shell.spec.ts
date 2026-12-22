@@ -473,6 +473,8 @@ test('settings opens from the home and a table, and its slot turns into Back in 
 		return;
 	}
 	const settings = header.getByRole('link', { name: 'Settings' });
+	await expect(settings).toBeVisible();
+	await page.evaluate(() => document.fonts.ready.then(() => undefined));
 	const slot = await settings.boundingBox();
 	const asked = (await ask.count()) > 0 ? await ask.boundingBox() : null;
 	await settings.dblclick();

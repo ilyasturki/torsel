@@ -91,7 +91,9 @@ test('a screen with nothing to offer leaves the thread blank, and a new thread a
 	const key = await script(context.request, [], undefined, []);
 	const table = await seedSets(context.request, key);
 	await page.goto(tablePath(table));
+	const answered = page.waitForResponse('**/api/ai/suggestions');
 	await openAsk(page);
+	await answered;
 	await expect(page.locator('#ask-input')).toBeVisible();
 	await expect(page.getByRole('list', { name: 'Suggestions' })).toHaveCount(0);
 	await page.getByRole('button', { name: 'New', exact: true }).click();
