@@ -7,6 +7,8 @@
 	import { fresh } from '#lib/client/assistant.svelte.ts';
 	import { dropDraft, readDraft, writeDraft } from '#lib/client/drafts.ts';
 	import { beforeLeaving } from '#lib/client/leaving.ts';
+	import { dropOffer, holdOffer, offerOf, offersHeld } from '#lib/client/offers.svelte.ts';
+	import { caughtUp } from '#lib/client/sync.svelte.ts';
 	import {
 		affixes,
 		bareText,
@@ -44,6 +46,7 @@
 	import { wallTime } from '#lib/core/clock.ts';
 	import type { Condition, Paint, Total } from '#lib/core/conditions.ts';
 	import { colorTest, totalsFor } from '#lib/core/conditions.ts';
+	import { sameValue } from '#lib/core/entry.ts';
 	import { CREATED, hasChoices, isDated, isNumeric, sortsOf } from '#lib/core/model.ts';
 	import { duplicateField, duplicateRows } from '#lib/core/duplicate.ts';
 	import { MAX_IMAGES, imageLinks, imagesOf, imagesValue } from '#lib/core/images.ts';
@@ -120,6 +123,7 @@
 	import { stampOf, stampText } from './stamp.ts';
 	import type { Suggestion } from './Suggest.svelte';
 	import SuggestList from './SuggestList.svelte';
+	import CellOffer from './CellOffer.svelte';
 
 	let { tableId, view }: { tableId: string; view: ViewDef } = $props();
 
@@ -141,7 +145,17 @@
 	const BLANK = '';
 
 	type Pos = { row: string; field: string; r: number };
-	type Editing = { row: string; field: string; initial: string; typed: boolean; touch: boolean };
+	type Editing = {
+		row: string;
+		field: string;
+		initial: string;
+		typed: boolean;
+		touch: boolean;
+		/** What the cell held when the typing started. */
+		over: Value;
+		/** The text a page that died left, as it came back. */
+		restored?: string;
+	};
 
 	let scroller = $state<HTMLElement>();
 	let table = $state<HTMLTableElement>();
@@ -802,7 +816,7 @@
 		if (editing === null) dropDraft(draftKey);
 	}
 
-	type CellDraft = { row: string; field: string; text: string };
+	type CellDraft = { row: string; field: string; text: string; over?: Value };
 
 	const draftKey = $derived(`grid.${tableId}`);
 	let heldDraft: string | null = null;
@@ -812,33 +826,138 @@
 		const text = target === null ? '' : picking(target) ? query : draft;
 		if (target !== null && text !== (picking(target) ? '' : target.initial)) {
 			heldDraft = draftKey;
-			writeDraft(draftKey, { row: target.row, field: target.field, text } satisfies CellDraft);
+			const { row, field, over } = target;
+			writeDraft(draftKey, { row, field, text, over } satisfies CellDraft);
 		} else if (heldDraft !== null) {
 			dropDraft(heldDraft);
 			heldDraft = null;
 		}
 	});
 
+	// A draft left by a page that died, not yet back on screen.
+	let pending = true;
+
+	const heldIn = (row: string, field: string): Value => app.ws.live(row)?.data[field] ?? null;
+
+	function movedSince(target: Editing): boolean {
+		if (target.row === BLANK || app.ws.live(target.row) === undefined) return false;
+		return !sameValue(heldIn(target.row, target.field), target.over);
+	}
+
+	/** Typed text the cell no longer takes by itself waits beside it, unless the cell already says it. */
+	function setAside(row: string, fieldId: string, text: string): void {
+		const field = app.ws.field(fieldId);
+		const record = app.ws.live(row);
+		if (field === undefined || record === undefined || text === initialDraft(field, record)) return;
+		holdOffer(row, fieldId, { text });
+	}
+
 	/** The cell that was being typed into when the page went comes back in its editor. */
 	function restoreDraft(): void {
 		const stored = readDraft<CellDraft>(draftKey);
-		if (stored === null) return;
+		if (!pending || stored === null) return;
 		const r = stored.row === BLANK ? (adds ? rows.length : undefined) : rowIndex.get(stored.row);
 		const c = fieldIndex.get(stored.field);
 		if (r === undefined || c === undefined) return;
+		pending = false;
 		select(r, c);
 		flushSync();
+		const over = stored.over ?? null;
+		// A picker writes nothing until something in it is picked.
+		const typed = !PICKED.has(fields[c].type);
+		if (typed && stored.row !== BLANK && !sameValue(heldIn(stored.row, stored.field), over)) {
+			setAside(stored.row, stored.field, stored.text);
+			dropDraft(draftKey);
+			return;
+		}
 		beginEdit(stored.text);
 		if (editing === null) return;
 		// The cell already holds it: nothing would ever drop the draft.
 		if (editing.initial === stored.text) dropDraft(draftKey);
-		editing = { ...editing, typed: false };
+		editing = { ...editing, typed: false, ...(typed && { restored: stored.text, over }) };
 	}
 
-	onMount(() => {
-		void tick().then(restoreDraft);
-		return beforeLeaving(commitForLeaving);
+	/** A new edit takes the draft's place: what the old one held is offered instead. */
+	function parkDraft(): void {
+		if (!pending) return;
+		pending = false;
+		const stored = readDraft<CellDraft>(draftKey);
+		if (stored !== null && stored.row !== BLANK) setAside(stored.row, stored.field, stored.text);
+	}
+
+	// Not before the server has been asked: the cell may have changed on another device.
+	$effect(() => {
+		if (!pending || !app.ready) return;
+		if (readDraft<CellDraft>(draftKey)?.row !== BLANK && !caughtUp()) return;
+		untrack(() => void tick().then(restoreDraft));
 	});
+
+	// A newer value that arrives under a restored editor nothing was typed in takes the cell back.
+	$effect(() => {
+		void app.version;
+		untrack(() => {
+			const target = editing;
+			if (target?.restored === undefined || draft !== target.restored || !movedSince(target))
+				return;
+			editing = null;
+			setAside(target.row, target.field, target.restored);
+		});
+	});
+
+	function takeOffer(row: string, field: FieldDef): void {
+		const offer = offerOf(row, field.id);
+		const record = app.ws.live(row);
+		if (offer === null || record === undefined || !writable(record, field)) return;
+		let value = offer.value;
+		if (value === undefined && !PICKED.has(field.type)) {
+			const foreign = field.type === 'currency' && otherCurrency(offer.text, currencyOf(field));
+			value = foreign ? undefined : cellReader(app.ws)(field, offer.text);
+		}
+		dropOffer(row, field.id);
+		if (value === undefined) {
+			const r = rowIndex.get(row);
+			const c = fieldIndex.get(field.id);
+			if (r === undefined || c === undefined) return;
+			select(r, c);
+			flushSync();
+			beginEdit(offer.text);
+			return;
+		}
+		applyWithUndo(
+			[...newChoiceChanges(field, value), ...updateRow(app.ws, row, { [field.id]: value })],
+			words.cellChanged(field.name)
+		);
+		table?.focus({ preventScroll: true });
+	}
+
+	// One offer on screen: the selected cell's, else the first.
+	const offerAt = $derived.by(() => {
+		void app.version;
+		if (readOnly) return undefined;
+		const waiting = offersHeld().filter(
+			({ scope, field }) => rowIndex.has(scope) && fieldIndex.has(field)
+		);
+		const selected = waiting.find(
+			({ scope, field }) => rowIndex.get(scope) === headRow && fieldIndex.get(field) === headCol
+		);
+		return selected ?? waiting[0];
+	});
+
+	// Back puts the offer away until the selection moves.
+	let shelvedAt = $state.raw<Pos | null | undefined>(undefined);
+
+	const covered = $derived(
+		editing !== null ||
+			shelvedAt === head ||
+			rowOpen ||
+			fieldOpen ||
+			menuOpen ||
+			rowMenuOpen ||
+			formulaEdit !== null ||
+			imageCell !== null
+	);
+
+	onMount(() => beforeLeaving(commitForLeaving));
 
 	function commitDraft({
 		down = 0,
@@ -854,6 +973,11 @@
 		}
 		if (draft === target.initial && (target.row !== BLANK || leaving)) {
 			settle(target, undefined, down, across, leaving);
+			return;
+		}
+		if (target.restored !== undefined && movedSince(target)) {
+			editing = null;
+			setAside(target.row, target.field, draft);
 			return;
 		}
 		if (field.type === 'currency' && otherCurrency(draft, currencyOf(field))) {
@@ -921,6 +1045,7 @@
 			return;
 		}
 		if (!writable(row, field)) return;
+		parkDraft();
 		if (field.type === 'check') {
 			toggleCheck(key, field);
 			return;
@@ -947,7 +1072,8 @@
 				field: field.id,
 				initial,
 				typed: typed !== undefined,
-				touch
+				touch,
+				over: row?.data[field.id] ?? null
 			};
 		});
 	}
@@ -2126,6 +2252,18 @@
 				<CellValue {field} {value} wrap={tall} stars />
 			{/if}
 		</div>
+		{#if row !== null && !covered && offerAt?.scope === key && offerAt.field === field.id}
+			{@const offer = offerOf(key, field.id)}
+			{#if offer !== null && offer.text !== initialDraft(field, row)}
+				<CellOffer
+					label={field.name}
+					text={offer.text}
+					onback={() => (shelvedAt = head)}
+					onreplace={() => takeOffer(key, field)}
+					ondismiss={() => dropOffer(key, field.id)}
+				/>
+			{/if}
+		{/if}
 		{#if isEditing && editing !== null}
 			{#if field.type === 'choice' || field.type === 'choices' || field.type === 'link'}
 				{@const target = editing}

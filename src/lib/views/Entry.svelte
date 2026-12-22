@@ -11,6 +11,7 @@
 		readValue
 	} from '#lib/client/format.ts';
 	import { fetchPicked, fillRow } from '#lib/client/lookup.svelte.ts';
+	import { dropOffer, holdOffer, offerOf } from '#lib/client/offers.svelte.ts';
 	import { choiceChanges, pickedValues } from '#lib/client/picked.ts';
 	import { loggedThrough } from '#lib/client/place.ts';
 	import { showToast } from '#lib/client/toast.svelte.ts';
@@ -64,6 +65,7 @@
 	import RowSheet from './RowSheet.svelte';
 	import Suggest from './Suggest.svelte';
 	import type { Source, Suggestion } from './Suggest.svelte';
+	import TypedOffer from './TypedOffer.svelte';
 
 	let { tableId, view }: { tableId: string; view: ViewDef } = $props();
 
@@ -80,6 +82,8 @@
 		filled: Record<string, Value>;
 		opened: string[];
 		chosen: string | null;
+		/** What a plan showed in each field before it was typed over. */
+		over?: Record<string, Value>;
 	};
 
 	const all = $derived.by(() => {
@@ -140,6 +144,9 @@
 	let rowId = $state<string | null>(null);
 	let restored = $state(false);
 	let form = $state<HTMLElement>();
+	let over: Record<string, Value> = {};
+	// The fields a page that died left typed, until they are typed in again.
+	let kept = $state<string[]>([]);
 
 	$effect(() => {
 		if (restored || !app.ready) return;
@@ -147,6 +154,9 @@
 			const draft = readDraft<Draft>(`entry.${view.id}`);
 			if (draft !== null) {
 				({ edits, texts, filled, opened, chosen } = draft);
+				over = draft.over ?? {};
+				const typed = new Set([...Object.keys(edits), ...Object.keys(texts)]);
+				kept = others.filter((field) => typed.has(field.id)).map((field) => field.id);
 			}
 			restored = true;
 		});
@@ -158,9 +168,44 @@
 			Object.keys(edits).length > 0 ||
 			Object.keys(texts).length > 0 ||
 			Object.keys(filled).length > 0;
-		if (typed) writeDraft(`entry.${view.id}`, { edits, texts, filled, opened, chosen });
+		if (typed) writeDraft(`entry.${view.id}`, { edits, texts, filled, opened, chosen, over });
 		else dropDraft(`entry.${view.id}`);
 	});
+
+	/** Where the planned value moved under a restored one, it shows and the typed one waits beside it. */
+	$effect(() => {
+		for (const id of kept) {
+			const field = others.find((other) => other.id === id);
+			if (field === undefined || sameValue(carried(field), over[id])) continue;
+			untrack(() => setAside(field));
+		}
+	});
+
+	function setAside(field: FieldDef): void {
+		const value = edits[field.id] ?? null;
+		const text = textOf(field);
+		if (!sameValue(value, carried(field)) || unreadable(field)) {
+			holdOffer(view.id, field.id, { text, value: unreadable(field) ? undefined : value });
+		}
+		delete edits[field.id];
+		delete texts[field.id];
+		delete over[field.id];
+		kept = kept.filter((id) => id !== field.id);
+	}
+
+	/** The field is this screen's own from here: `over` is what it showed before. */
+	function typing(field: FieldDef): void {
+		if (!(field.id in edits) && !(field.id in texts)) over[field.id] = carried(field);
+		if (kept.includes(field.id)) kept = kept.filter((id) => id !== field.id);
+	}
+
+	function takeOffer(field: FieldDef): void {
+		const offer = offerOf(view.id, field.id);
+		if (offer === null) return;
+		dropOffer(view.id, field.id);
+		if (offer.value === undefined) type(field, offer.text);
+		else set(field, offer.value);
+	}
 
 	// The session a plan repeats: the one key chosen for you, since the plan carries it over.
 	const latestGroup = $derived.by(() => {
@@ -272,7 +317,11 @@
 		return steady(rest, ordered, keys, dayOf);
 	});
 	const unfoldedOnly = (field: FieldDef): boolean =>
-		unfolded || !folded.has(field.id) || field.id in edits || field.id in texts;
+		unfolded ||
+		!folded.has(field.id) ||
+		field.id in edits ||
+		field.id in texts ||
+		offerOf(view.id, field.id) !== null;
 	const offered = $derived(others.filter(unfoldedOnly));
 
 	const choicesCarried = $derived(
@@ -340,6 +389,7 @@
 	const invalid = $derived(others.filter(unreadable));
 
 	function type(field: FieldDef, text: string): void {
+		typing(field);
 		texts[field.id] = text;
 		edits[field.id] = readValue(field, text) ?? null;
 		left[field.id] = false;
@@ -347,6 +397,7 @@
 	}
 
 	function set(field: FieldDef, value: Value): void {
+		typing(field);
 		edits[field.id] = value;
 		delete texts[field.id];
 	}
@@ -509,6 +560,8 @@
 		filled = {};
 		left = {};
 		opened = [];
+		kept = [];
+		over = {};
 		if (chosen !== FREE) chosen = null;
 
 		flashed = ids[0] ?? null;
@@ -538,6 +591,7 @@
 		if (field.id !== grouping?.id) return;
 		chosen = null;
 		sticky = {};
+		kept = [];
 		for (const item of items) delete edits[item.id];
 	}
 
@@ -550,10 +604,13 @@
 			edits = grouping !== undefined && grouping.id in edits ? { [grouping.id]: groupValue } : {};
 			if (dateField !== undefined && date !== undefined) edits[dateField.id] = date;
 			texts = {};
+			kept = [];
+			over = {};
 		}
 	}
 
 	function another(): void {
+		kept = [];
 		sticky = Object.fromEntries(items.map((field) => [field.id, keyValue(field)]));
 		chosen = FREE;
 	}
@@ -718,6 +775,18 @@
 	/>
 {/snippet}
 
+{#snippet waiting(field: FieldDef, named: string)}
+	{@const offer = offerOf(view.id, field.id)}
+	{#if offer !== null && offer.text !== textOf(field)}
+		<TypedOffer
+			label={named}
+			text={offer.text}
+			onreplace={() => takeOffer(field)}
+			ondismiss={() => dropOffer(view.id, field.id)}
+		/>
+	{/if}
+{/snippet}
+
 {#snippet control(field: FieldDef)}
 	{@const value = shown(field)}
 	<div class="flex min-w-0 flex-col gap-1">
@@ -804,6 +873,7 @@
 			/>
 		{/if}
 		{@render problem(field)}
+		{@render waiting(field, '')}
 	</div>
 {/snippet}
 
@@ -1005,6 +1075,10 @@
 							{/if}
 						</div>
 					{/if}
+
+					{#each others.filter((field) => !inputs.includes(field)) as field (field.id)}
+						{@render waiting(field, field.name)}
+					{/each}
 
 					{#each notes as field (field.id)}
 						{#if opened.includes(field.id) || !blank(shown(field))}

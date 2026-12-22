@@ -3,8 +3,9 @@
 
 	import { app } from '#lib/client/app.svelte.ts';
 	import { dropDraft, readDraft, writeDraft } from '#lib/client/drafts.ts';
-	import { formatValue, readValue } from '#lib/client/format.ts';
+	import { editText, formatValue, readValue } from '#lib/client/format.ts';
 	import { beforeLeaving } from '#lib/client/leaving.ts';
+	import { dropOffer, holdOffer, offerOf } from '#lib/client/offers.svelte.ts';
 	import { fetchPicked, fillRow } from '#lib/client/lookup.svelte.ts';
 	import { choiceChanges, pickedValues } from '#lib/client/picked.ts';
 	import { applyWithUndo, showToast } from '#lib/client/toast.svelte.ts';
@@ -29,6 +30,7 @@
 	import CellValue from './CellValue.svelte';
 	import FieldInput from './FieldInput.svelte';
 	import { invalidText } from './invalid.ts';
+	import TypedOffer from './TypedOffer.svelte';
 
 	let {
 		open = $bindable(false),
@@ -51,6 +53,12 @@
 	let menu = $state(false);
 	/** What is typed in each field, which its value does not hold while it does not read. */
 	let texts = $state<Record<string, string>>({});
+	/** For each field with text not yet in the row, what the row held when it was typed. */
+	let over: Record<string, Value> = {};
+	// The fields a page that died left typed, until they are typed in again.
+	let restored: Record<string, string> = {};
+	// Bumped to redraw a field whose input still holds what was set aside.
+	let redrawn = $state<Record<string, number>>({});
 	// A new row's pick whose values are still on their way.
 	let picking: { field: FieldDef; found: Found } | null = null;
 
@@ -110,17 +118,27 @@
 		return current === null || !same(value, stored?.data[field.id]);
 	}
 
-	type RowDraft = { values: Record<string, Value>; texts: Record<string, string> };
+	type RowDraft = {
+		values: Record<string, Value>;
+		texts: Record<string, string>;
+		over?: Record<string, Value>;
+	};
 
 	const draftKey = (row: string | null): string => `row.${tableId}.${row ?? ''}`;
 
 	/** What the row does not hold yet, for a page that dies with the sheet open. */
 	function remember(): void {
 		if (!open) return;
-		const draft: RowDraft = { values: {}, texts: {} };
+		const draft: RowDraft = { values: {}, texts: {}, over: {} };
 		for (const field of fields) {
 			if (unreadable(field)) draft.texts[field.id] = texts[field.id];
 			else if (changed(field)) draft.values[field.id] = values[field.id];
+			else {
+				delete over[field.id];
+				continue;
+			}
+			if (!(field.id in over)) over[field.id] = untrack(() => original[field.id]);
+			draft.over![field.id] = over[field.id];
 		}
 		if (Object.keys(draft.values).length + Object.keys(draft.texts).length > 0) {
 			writeDraft(draftKey(current), draft);
@@ -155,8 +173,64 @@
 		values = { ...start, ...draft?.values };
 		original = start;
 		texts = { ...draft?.texts };
-		if (draft !== null) void retype();
+		over = {};
+		restored = {};
+		if (draft !== null) {
+			for (const field of app.ws.fields(tableId)) {
+				const value = draft.values[field.id];
+				const text = draft.texts[field.id] ?? (value === undefined ? null : editText(field, value));
+				if (text === null) continue;
+				const base = draft.over?.[field.id] ?? null;
+				over[field.id] = id === null ? start[field.id] : base;
+				if (id === null) continue;
+				restored[field.id] = text;
+				if (!same(start[field.id], base)) setAside(field, id, start[field.id]);
+			}
+			void retype();
+		}
 	}
+
+	/** The row's newer value stays in the field, and what was typed waits beside it. */
+	function setAside(field: FieldDef, row: string, now: Value): void {
+		const value = same(values[field.id], original[field.id]) ? undefined : values[field.id];
+		const text = restored[field.id];
+		if (!same(value, now) && text !== editText(field, now)) {
+			holdOffer(row, field.id, { text, value });
+		}
+		values[field.id] = now;
+		delete texts[field.id];
+		delete over[field.id];
+		delete restored[field.id];
+		redrawn[field.id] = (redrawn[field.id] ?? 0) + 1;
+	}
+
+	function takeOffer(field: FieldDef): void {
+		const offer = current === null ? null : offerOf(current, field.id);
+		if (current === null || offer === null) return;
+		dropOffer(current, field.id);
+		const read = (text: string): Value | undefined => {
+			if (!isContact(field.type)) return readValue(field, text);
+			return coerce(field, text) === null ? undefined : text;
+		};
+		const value = offer.value !== undefined ? offer.value : read(offer.text);
+		if (value === undefined) {
+			texts[field.id] = offer.text;
+			void retype();
+			return;
+		}
+		values[field.id] = value;
+		delete texts[field.id];
+		redrawn[field.id] = (redrawn[field.id] ?? 0) + 1;
+		keep(field);
+	}
+
+	/** Text not yet in the row that the sheet's own value may be older than. */
+	const offerFor = (field: FieldDef): string | null => {
+		if (current === null || PICKED.has(field.type)) return null;
+		const offer = offerOf(current, field.id);
+		if (offer === null || offer.text === editText(field, stored?.data[field.id])) return null;
+		return offer.text;
+	};
 
 	function reject(field: FieldDef): void {
 		showToast(invalidText(field, texts[field.id]));
@@ -196,7 +270,8 @@
 			for (const field of app.ws.fields(tableId)) {
 				const now = row.data[field.id] ?? null;
 				if (same(original[field.id], now)) continue;
-				if (same(values[field.id], original[field.id])) values[field.id] = now;
+				if (field.id in restored && !same(now, over[field.id])) setAside(field, row.id, now);
+				else if (same(values[field.id], original[field.id])) values[field.id] = now;
 				original[field.id] = now;
 			}
 		});
@@ -259,6 +334,7 @@
 	}
 
 	function set(field: FieldDef, value: Value): void {
+		if (!same(values[field.id], value)) delete restored[field.id];
 		values[field.id] = value;
 		if (PICKED.has(field.type)) keep(field);
 	}
@@ -361,8 +437,9 @@
 	{/snippet}
 
 	<div class="flex flex-col gap-2">
-		{#each fields as field (`${current}-${field.id}`)}
+		{#each fields as field (`${current}-${field.id}-${redrawn[field.id] ?? 0}`)}
 			{@const row = current}
+			{@const typed = offerFor(field)}
 			<div
 				class="grid items-center gap-1 sm:grid-cols-props sm:gap-2"
 				onfocusout={(event) => leave(field, event)}
@@ -372,6 +449,8 @@
 						event.target instanceof HTMLTextAreaElement
 					) {
 						texts[field.id] = event.target.value;
+						// Typed in again, it is this sheet's own.
+						if (event.isTrusted) delete restored[field.id];
 					}
 				}}
 			>
@@ -407,6 +486,15 @@
 							bind:value={() => values[field.id], (next) => set(field, next ?? null)}
 							onimages={(added, shown) => addImagesTo(row, field, added, shown)}
 							onfound={(found) => void pick(field, found)}
+						/>
+					</div>
+				{/if}
+				{#if typed !== null && row !== null}
+					<div class="sm:col-start-2">
+						<TypedOffer
+							text={typed}
+							onreplace={() => takeOffer(field)}
+							ondismiss={() => dropOffer(row, field.id)}
 						/>
 					</div>
 				{/if}

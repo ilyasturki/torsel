@@ -136,9 +136,12 @@
 	let resumed = $state<string | null>(null);
 	let resuming = $state(false);
 
+	// Not before the server has been asked: the row may have changed on another device.
+	const askable = $derived(caughtUp());
+
 	$effect(() => {
 		const id = shownTable;
-		if (id !== undefined) untrack(() => resume(id));
+		if (id !== undefined && askable) untrack(() => resume(id));
 	});
 
 	function resume(id: string): void {
