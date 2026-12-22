@@ -6,6 +6,7 @@
 	import { editText, formatValue, readValue } from '#lib/client/format.ts';
 	import { beforeLeaving } from '#lib/client/leaving.ts';
 	import { dropOffer, holdOffer, offerOf } from '#lib/client/offers.svelte.ts';
+	import { shell } from '#lib/client/shell.svelte.ts';
 	import { fetchPicked, fillRow } from '#lib/client/lookup.svelte.ts';
 	import { choiceChanges, pickedValues } from '#lib/client/picked.ts';
 	import { applyWithUndo, showToast } from '#lib/client/toast.svelte.ts';
@@ -155,6 +156,15 @@
 	}
 
 	$effect(remember);
+
+	$effect(() => {
+		if (!open) return;
+		const key = draftKey(current);
+		untrack(() => shell.rowSheets.push(key));
+		return () => {
+			shell.rowSheets.splice(shell.rowSheets.indexOf(key), 1);
+		};
+	});
 
 	/** An input takes text its value cannot hold only as typed. */
 	async function retype(): Promise<void> {

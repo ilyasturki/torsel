@@ -15,6 +15,8 @@ export type ImportStart = { file?: File; text?: string; into: string | null };
 
 export const shell = $state({
 	newRow: false,
+	/** The draft each row sheet on screen writes to. */
+	rowSheets: [] as string[],
 	/** The table the home opens a row dialog for, when that table has no entry view. */
 	addingTo: null as string | null,
 	importing: null as ImportStart | null,

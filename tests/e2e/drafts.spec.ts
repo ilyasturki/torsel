@@ -142,6 +142,99 @@ for (const [name, leave] of Object.entries(LEAVES)) {
 	});
 }
 
+/** Reloads with the first sync held; `answer` lets it through, with a value changed elsewhere, and waits for it. */
+async function reloadBeforeSync(
+	page: Page,
+	request: APIRequestContext
+): Promise<() => Promise<void>> {
+	const freed = Promise.withResolvers<void>();
+	await page.route('**/api/sync', async (route) => {
+		await freed.promise;
+		await route.continue();
+	});
+	await page.reload();
+	await expect(cell(page, 'Squat')).toBeVisible();
+	return async () => {
+		await writtenElsewhere(request, 100, 82);
+		freed.resolve();
+		await expect(
+			page.getByRole('gridcell', { name: '82', exact: true, includeHidden: true })
+		).toHaveCount(1);
+	};
+}
+
+const sheets = (page: Page) => page.getByRole('dialog', { includeHidden: true });
+
+test('a new row typed before the first sync answer keeps its one dialog, and is added once', async ({
+	page,
+	context
+}) => {
+	const answer = await reloadBeforeSync(page, context.request);
+	await addRow(page).click();
+	await dialog(page).getByLabel('Exercise').fill('Deadlift');
+	await answer();
+	await expect(sheets(page)).toHaveCount(1);
+	await dialog(page).getByRole('button', { name: 'Add', exact: true }).click();
+	await expect(cell(page, 'Deadlift')).toHaveCount(1);
+	await expect(sheets(page)).toHaveCount(0);
+});
+
+test('a row edited before the first sync answer keeps its one dialog', async ({
+	page,
+	context
+}) => {
+	const answer = await reloadBeforeSync(page, context.request);
+	await openRow(page);
+	await dialog(page).getByLabel('Exercise').fill('Bench');
+	await answer();
+	await expect(sheets(page)).toHaveCount(1);
+	await expect(dialog(page).getByLabel('Exercise')).toHaveValue('Bench');
+	await page.keyboard.press('Escape');
+	await expect(cell(page, 'Bench')).toBeVisible();
+	await expect(sheets(page)).toHaveCount(0);
+});
+
+test('a new row and an edited one left typed come back one after the other', async ({
+	page,
+	pageErrors
+}) => {
+	await openRow(page);
+	await dialog(page).getByLabel('Exercise').fill('Bench');
+	const kept = await page.evaluate(() => ({ ...localStorage }));
+	await page.keyboard.press('Escape');
+	await addRow(page).click();
+	await dialog(page).getByLabel('Exercise').fill('Deadlift');
+	const gone = await LEAVES['a killed app'](page);
+	watchErrors(gone, pageErrors);
+	await gone.addInitScript((drafts) => {
+		if (sessionStorage.getItem('put back') !== null) return;
+		sessionStorage.setItem('put back', 'yes');
+		for (const [key, text] of Object.entries(drafts)) {
+			if (key.startsWith('torsel.draft.row.')) localStorage.setItem(key, text);
+		}
+	}, kept);
+	await gone.goto(path);
+
+	await expect(dialog(gone)).toBeVisible();
+	await gone.waitForTimeout(500);
+	await expect(sheets(gone)).toHaveCount(1);
+	for (const done of [1, 2]) {
+		if (await dialog(gone).getByRole('button', { name: 'Add', exact: true }).isVisible()) {
+			await expect(dialog(gone).getByLabel('Exercise')).toHaveValue('Deadlift');
+			await dialog(gone).getByRole('button', { name: 'Add', exact: true }).click();
+			await expect(
+				gone.getByRole('gridcell', { name: 'Deadlift', includeHidden: true })
+			).toHaveCount(1);
+		} else {
+			await expect(dialog(gone).getByLabel('Exercise')).toHaveValue('Bench');
+			await gone.keyboard.press('Escape');
+		}
+		await expect(sheets(gone)).toHaveCount(done === 1 ? 1 : 0);
+	}
+	await expect(cell(gone, 'Bench')).toBeVisible();
+	await expect(cell(gone, 'Deadlift')).toBeVisible();
+});
+
 test('text a number field cannot read never erases the number in the row dialog', async ({
 	page
 }) => {

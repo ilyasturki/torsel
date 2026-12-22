@@ -9,7 +9,7 @@
 	import { app } from '#lib/client/app.svelte.ts';
 	import { assistant, checkAvailability, resumeThread } from '#lib/client/assistant.svelte.ts';
 	import { watchNewRows } from '#lib/client/autofill.svelte.ts';
-	import { draftKeys, dropDraft } from '#lib/client/drafts.ts';
+	import { draftKeys, dropDraft, readDraft } from '#lib/client/drafts.ts';
 	import { tableBySlug, viewBySlug } from '#lib/client/directory.svelte.ts';
 	import { gridJump } from '#lib/client/grid.svelte.ts';
 	import { watchLeaving } from '#lib/client/leaving.ts';
@@ -155,23 +155,31 @@
 	// Not before the server has been asked: the row may have changed on another device.
 	const askable = $derived(caughtUp());
 
+	let waiting = $state<string[]>([]);
+
 	$effect(() => {
 		const id = shownTable;
-		if (id !== undefined && askable) untrack(() => resume(id));
+		if (id === undefined || !askable) return;
+		waiting = untrack(() =>
+			draftKeys(`row.${id}.`).filter((key) => !shell.rowSheets.includes(key))
+		);
 	});
 
-	function resume(id: string): void {
-		const prefix = `row.${id}.`;
-		for (const key of draftKeys(prefix)) {
-			const row = key.slice(prefix.length);
-			if (row === '') shell.newRow = true;
-			else if (app.ws.live(row) === undefined) dropDraft(key);
-			else {
-				resumed = row;
-				resuming = true;
-			}
+	// One sheet at a time: the next comes back once the one on screen has closed.
+	$effect(() => {
+		if (shownTable === undefined || waiting.length === 0) return;
+		if (shell.rowSheets.length > 0 || shell.newRow || resuming) return;
+		const [key, ...rest] = waiting;
+		waiting = rest;
+		if (readDraft(key) === null) return;
+		const row = key.slice(`row.${shownTable}.`.length);
+		if (row === '') shell.newRow = true;
+		else if (app.ws.live(row) === undefined) dropDraft(key);
+		else {
+			resumed = row;
+			resuming = true;
 		}
-	}
+	});
 
 	const adds = $derived.by(() => {
 		void app.version;
