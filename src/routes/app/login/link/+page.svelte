@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 
-	import { goto } from '$app/navigation';
+	import { goto, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
 
 	import { verifyLink } from '#lib/client/auth.ts';
@@ -19,6 +19,8 @@
 
 	async function signedIn(droppedPassword: boolean): Promise<void> {
 		try {
+			// Adopting reloads a browser that held another account, and the spent link would read as expired.
+			await replaceState(returnTarget(to), {});
 			await adoptSession();
 			if (droppedPassword) {
 				outcome = 'dropped';

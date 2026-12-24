@@ -302,6 +302,27 @@ test.describe('sign-in', () => {
 		await expect(page.getByRole('button', { name: 'Change password' })).toBeVisible();
 	});
 
+	test('by link, in a browser that held another account', async ({ page }) => {
+		const [before, account] = [newAccount(), newAccount()];
+		await signIn(page.context(), before);
+		await seedLifts(page);
+		await page.goto('/app');
+		await expect(page.getByText('Lifts').first()).toBeVisible();
+
+		await page.context().request.post('/api/auth/login-link', {
+			...RETRY_RESET,
+			data: { email: account.email, client: 'web', to: '/app/settings' }
+		});
+		const { link } = await mailTo(account.email);
+		await page.goto(link ?? '');
+
+		await expect(page).toHaveURL(/\/app\/settings$/u);
+		await expect(page.getByText(account.email)).toBeVisible();
+		await page.goto('/app');
+		await expect(page.getByRole('button', { name: 'New table' }).first()).toBeVisible();
+		await expect(page.getByText('Lifts')).toHaveCount(0);
+	});
+
 	test('an expired link says so and leads back with its destination', async ({ page }) => {
 		const account = newAccount();
 		await page.goto('/app/login?to=%2Fapp%2Fsettings');
