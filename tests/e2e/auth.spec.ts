@@ -17,6 +17,7 @@ import {
 	signIn,
 	tablePath,
 	test,
+	untilReloaded,
 	watchErrors,
 	newRowButton,
 	nameTable,
@@ -144,12 +145,11 @@ test.describe('no account', () => {
 
 		await expect(page.getByText('Leaving this browser for good?')).toBeVisible();
 		await page.getByRole('button', { name: 'Erase this device' }).click();
-		await page.getByRole('button', { name: 'Erase for good' }).click();
+		await untilReloaded(page, () => page.getByRole('button', { name: 'Erase for good' }).click());
 
-		await expect(async () => {
-			await page.goto('/app');
-			await expect(page.getByRole('link', { name: 'Table 1' })).toHaveCount(0);
-		}).toPass();
+		await page.goto('/app');
+		await expect(page.getByRole('button', { name: 'New table' }).first()).toBeVisible();
+		await expect(page.getByRole('link', { name: 'Table 1' })).toHaveCount(0);
 	});
 });
 

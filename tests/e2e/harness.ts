@@ -50,6 +50,13 @@ export function newAccount(database: string = base.info().project.metadata.datab
 	return account;
 }
 
+/** Runs what ends in the app reloading itself, and waits for that reload: a navigation begun meanwhile can hang. */
+export async function untilReloaded(page: Page, act: () => Promise<void>): Promise<void> {
+	const reloaded = page.waitForEvent('load');
+	await act();
+	await reloaded;
+}
+
 /** `context.request` shares its cookies with the context's pages. */
 export async function signIn(context: BrowserContext, account: Account): Promise<void> {
 	const response = await context.request.post('/api/auth/login', {

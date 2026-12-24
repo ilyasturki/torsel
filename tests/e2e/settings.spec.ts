@@ -12,7 +12,8 @@ import {
 	seed,
 	signIn,
 	tablePath,
-	test
+	test,
+	untilReloaded
 } from './harness.ts';
 
 function seedRow(request: APIRequestContext) {
@@ -223,13 +224,11 @@ test('another account’s unsynced data can be erased', async ({ page, context, 
 	const download = page.waitForEvent('download');
 	await confirm.getByRole('button', { name: 'Export' }).click();
 	expect((await download).suggestedFilename()).toMatch(/^torsel-.*\.json$/u);
-	await confirm.getByRole('button', { name: 'Erase for good' }).click();
+	await untilReloaded(page, () => confirm.getByRole('button', { name: 'Erase for good' }).click());
 	await expect(page.getByRole('status')).toHaveCount(0);
-	// The erase ends in the app's own reload, which can interrupt this navigation.
-	await expect(async () => {
-		await page.goto('/app');
-		await expect(page.getByText('Lifts')).toHaveCount(0);
-	}).toPass();
+	await page.goto('/app');
+	await expect(page.getByRole('button', { name: 'New table' }).first()).toBeVisible();
+	await expect(page.getByText('Lifts')).toHaveCount(0);
 });
 
 test('token errors are shown, and a token can be minted and revoked', async ({ page, account }) => {
