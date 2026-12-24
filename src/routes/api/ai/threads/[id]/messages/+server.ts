@@ -106,6 +106,10 @@ export const POST: RequestHandler = async ({ request, locals, params }) => {
 
 	const previous = activeTurn(thread.id);
 	if (previous !== undefined) {
+		// Its closed connection can be seen after the message sent right behind the stop.
+		if (previous.id !== null && previous.id === body.stopped) {
+			previous.abort.abort();
+		}
 		if (!previous.abort.signal.aborted) {
 			error(409, words.alreadyAnswering);
 		}
@@ -172,7 +176,7 @@ export const POST: RequestHandler = async ({ request, locals, params }) => {
 				})
 				.finally(() => emit({ type: 'done' }));
 
-			trackTurn(thread.id, abort, done);
+			trackTurn(thread.id, { id: optional(body.turn), abort, done });
 			void done
 				.then(() => Promise.allSettled(beside))
 				.finally(() => {

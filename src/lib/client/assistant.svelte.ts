@@ -153,6 +153,8 @@ const THREAD_META = 'thread';
 
 let controller: AbortController | null = null;
 
+let stopped: string | null = null;
+
 let flushing: Promise<void> = Promise.resolve();
 
 async function deliver(thread: string, decisions: Decision[]): Promise<void> {
@@ -507,6 +509,8 @@ async function run(mode: Mode, message: Message | null): Promise<void> {
 	const mine = new AbortController();
 	controller = mine;
 	const { signal } = mine;
+	// Not randomUUID: a server on plain http has none.
+	const turn = Math.random().toString(36).slice(2);
 	// Past `done` the stream stays open only for the title: the next message needn't wait for it.
 	const settled = (): void => {
 		if (controller === mine) {
@@ -539,6 +543,8 @@ async function run(mode: Mode, message: Message | null): Promise<void> {
 			{
 				body: {
 					mode,
+					turn,
+					stopped,
 					...(message === null
 						? {}
 						: {
@@ -566,8 +572,10 @@ async function run(mode: Mode, message: Message | null): Promise<void> {
 	} catch (error) {
 		// A stream that breaks while it waits for the title has already answered.
 		if (!answered) {
-			if (signal.aborted) pushEvent('stopped', words.stopped);
-			else pushEvent('error', problemOf(error));
+			if (signal.aborted) {
+				stopped = turn;
+				pushEvent('stopped', words.stopped);
+			} else pushEvent('error', problemOf(error));
 		}
 	} finally {
 		settled();

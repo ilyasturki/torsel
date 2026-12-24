@@ -170,6 +170,38 @@ test('a search stopped while paused leaves nothing half done in the next request
 	}
 });
 
+test('a message sent right after Stop is answered, even before the server sees the stop', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const key = await script(context.request, [
+		{ blocks: [{ type: 'text', text: 'Rated' }], holdAfter: 'Rated' },
+		{ blocks: [{ type: 'text', text: 'Fine.' }] }
+	]);
+	const table = await seedFilms(context.request);
+	await page.goto(tablePath(table));
+	// Through Playwright, the server's side of the first request stays open once the page drops it.
+	await page.route(
+		'**/api/ai/threads/*/messages',
+		(route) => void route.fetch().catch(() => undefined),
+		{ times: 1 }
+	);
+	await ask(page, `${key} what is Dune rated`);
+	await expect
+		.poll(async () => {
+			const seen = await context.request.get(`${FAKE}/__seen?key=${key}`);
+			return ((await seen.json()) as Seen).requests.length;
+		})
+		.toBe(1);
+	await page.getByRole('button', { name: 'Stop' }).click();
+	await expect(page.getByTestId('thread').getByText('Stopped.')).toBeVisible();
+
+	await ask(page, 'and Alien?');
+	await expect(page.getByTestId('thread').getByText('Fine.')).toBeVisible();
+});
+
 test.describe('fr-FR', () => {
 	test.use({ locale: 'fr-FR' });
 

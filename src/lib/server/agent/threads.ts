@@ -542,7 +542,7 @@ export function readFiles(db: Database, threadId: string): Map<string, StoredFil
 	);
 }
 
-type Running = { abort: AbortController; done: Promise<void> };
+type Running = { id: string | null; abort: AbortController; done: Promise<void> };
 
 // One turn per thread: this process is the only server, and a second one would interleave its rows.
 const running = new Map<string, Running>();
@@ -551,10 +551,9 @@ export function activeTurn(threadId: string): Running | undefined {
 	return running.get(threadId);
 }
 
-export function trackTurn(threadId: string, abort: AbortController, done: Promise<void>): void {
-	const entry = { abort, done };
+export function trackTurn(threadId: string, entry: Running): void {
 	running.set(threadId, entry);
-	void done.finally(() => {
+	void entry.done.finally(() => {
 		if (running.get(threadId) === entry) {
 			running.delete(threadId);
 		}
