@@ -170,6 +170,14 @@ describe('time on the axis', () => {
 		}
 	});
 
+	it('puts every day from Monday to Sunday in the week of that Monday', () => {
+		const days = ['21', '22', '23', '24', '25', '26', '27', '28'];
+		expect(days.map((day) => bucketAt(bucketIndex(`2026-12-${day}`, 'week'), 'week'))).toEqual([
+			...Array.from({ length: 7 }, () => '2026-12-21'),
+			'2026-12-28'
+		]);
+	});
+
 	it('keeps the last months, counted back from today', () => {
 		const points = data([
 			['2026-08-28', 1],

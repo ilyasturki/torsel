@@ -416,6 +416,8 @@ test('a published chart shows its goal and its change', async ({ page, browser, 
 
 	const errors: string[] = [];
 	const guest = await visitor(browser, errors);
+	// A week one day old is compared with nothing: a Monday is read from where it is already Tuesday.
+	if (new Date().getUTCDay() === 1) await guest.page.clock.setFixedTime(Date.parse(ago(-1)));
 	await guest.page.goto(link);
 	await expect(guest.page.getByText('Goal 2200')).toBeVisible();
 	await expect(guest.page.getByTestId('chart-change')).toContainText('last week');

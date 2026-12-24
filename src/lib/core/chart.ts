@@ -132,12 +132,15 @@ const DAY_MS = 86_400_000;
 type Bucket = ChartConfig['bucket'];
 
 const dayNumber = (iso: string): number => Math.round(Date.parse(iso.slice(0, 10)) / DAY_MS);
+// Weeks are named by their Monday, and day 4 of the epoch was one.
+const MONDAY = 4;
+
 const isoDay = (day: number): string => new Date(day * DAY_MS).toISOString().slice(0, 10);
 
 /** Where a date bucket stands on a time axis: buckets that follow each other differ by one. */
 export function bucketIndex(x: string, bucket: Bucket): number {
 	if (bucket === 'month') return Number(x.slice(0, 4)) * 12 + Number(x.slice(5, 7)) - 1;
-	return bucket === 'week' ? Math.floor(dayNumber(x) / 7) : dayNumber(x);
+	return bucket === 'week' ? Math.floor((dayNumber(x) - MONDAY) / 7) : dayNumber(x);
 }
 
 export function bucketAt(index: number, bucket: Bucket): string {
@@ -145,8 +148,7 @@ export function bucketAt(index: number, bucket: Bucket): string {
 		const month = String((index % 12) + 1).padStart(2, '0');
 		return `${Math.floor(index / 12)}-${month}`;
 	}
-	// Weeks are named by their Monday, and day 4 of the epoch was one.
-	return isoDay(bucket === 'week' ? index * 7 + 4 : index);
+	return isoDay(bucket === 'week' ? index * 7 + MONDAY : index);
 }
 
 /** The first and last day of a bucket. */
