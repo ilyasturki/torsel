@@ -2,7 +2,16 @@
 
 ```sh
 bun install
-bun run account:create dev@torsel.local
+bun run dev
+```
+
+It takes a free port, fills a throwaway database with sample data and prints a link that signs you in. `--port` and `--host` pass through.
+
+To work on a database of your own, name it on the command; it opens as it is, `.env`'s `DATABASE_PATH` being for the other commands:
+
+```sh
+export DATABASE_PATH=.data/torsel.db
+bun run account:create you@example.com
 bun run dev
 ```
 

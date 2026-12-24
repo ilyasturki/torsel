@@ -1,0 +1,57 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { parseArgs } from 'node:util';
+
+import { createServer } from 'vite';
+
+import { account, seed } from './sample.ts';
+
+const { values } = parseArgs({
+	options: {
+		host: { type: 'string' },
+		port: { type: 'string' },
+		strictPort: { type: 'boolean' }
+	}
+});
+
+// Before anything loads `.env`: only a DATABASE_PATH given to this command counts.
+const own = (process.env.DATABASE_PATH ?? '') !== '';
+
+if (!own) {
+	const work = mkdtempSync(join(tmpdir(), 'torsel-dev-'));
+	process.env.DATABASE_PATH = join(work, 'torsel.db');
+	process.on('exit', () => rmSync(work, { recursive: true, force: true }));
+	process.on('SIGINT', () => process.exit(130));
+	process.on('SIGHUP', () => process.exit(129));
+}
+
+const server = await createServer({
+	server: {
+		host: values.host,
+		port: values.port === undefined ? undefined : Number(values.port),
+		strictPort: values.strictPort
+	}
+});
+await server.listen();
+server.printUrls();
+
+if (!own) {
+	const { createUser } = await import('../src/lib/server/auth/accounts.ts');
+	const { issueEmailToken } = await import('../src/lib/server/auth/email-tokens.ts');
+	const { getDatabase } = await import('../src/lib/server/db/client.ts');
+	const { runMigrations } = await import('../src/lib/server/db/migrate.ts');
+
+	const db = getDatabase();
+	runMigrations(db);
+	const user = await createUser(db, account.email, account.password);
+	const origin = server.resolvedUrls!.local[0]!.replace(/\/$/u, '');
+	await seed(origin);
+
+	const { token } = issueEmailToken(db, user.id, 'login');
+	console.log(`
+  Sample data, gone when this stops.
+  Signed in, once:  ${origin}/app/login/link?token=${token}
+  Then:             ${account.email} / ${account.password}
+`);
+}

@@ -8,7 +8,7 @@
 		"#lib/*": "./src/lib/*"
 	},
 	"scripts": {
-		"dev": "vite dev",
+		"dev": "node scripts/dev.ts",
 		"dev:app": "BUILD_TARGET=app vite dev --port 5173 --strictPort",
 		"build:server": "vite build",
 		"build:app": "BUILD_TARGET=app vite build",
