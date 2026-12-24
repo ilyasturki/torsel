@@ -378,6 +378,8 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
 
 export function startFake(): Promise<{ url: string; close(): void }> {
 	const server = createServer((request, response) => void handle(request, response));
+	// By default Node drops a connection idle for 5s, and a spec's request can reuse it just then.
+	server.keepAliveTimeout = 0;
 	return new Promise((resolve) => {
 		server.listen(0, '127.0.0.1', () => {
 			const address = server.address();

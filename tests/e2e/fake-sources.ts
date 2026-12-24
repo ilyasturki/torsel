@@ -78,6 +78,7 @@ export function startSources(): Promise<{ url: string; close(): void }> {
 			response.end(answer.bytes === undefined ? answer.body : Buffer.from(answer.bytes, 'base64'));
 		})();
 	});
+	server.keepAliveTimeout = 0;
 	return new Promise((resolve) => {
 		server.listen(0, '127.0.0.1', () => {
 			resolve({

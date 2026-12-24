@@ -100,6 +100,7 @@ async function startGoogleStub(): Promise<{ url: string; close: () => void }> {
 			answer(404, {});
 		}
 	});
+	stub.keepAliveTimeout = 0;
 	stub.listen(0, '127.0.0.1');
 	await once(stub, 'listening');
 	return {
@@ -162,6 +163,8 @@ function bootBuiltServer(name: string, port: number, env: Record<string, string>
 		// A spec sets its own address, or the limiters' windows would span the whole suite.
 		ADDRESS_HEADER: 'x-forwarded-for',
 		XFF_DEPTH: '1',
+		// In seconds, longer than a run: at 5, a request can reuse a connection the server is dropping.
+		KEEP_ALIVE_TIMEOUT: '3600',
 		BODY_SIZE_LIMIT: '4M',
 		...env
 	});

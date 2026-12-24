@@ -32,6 +32,7 @@ export function startUmami(): Promise<{ url: string; close(): void }> {
 		response.writeHead(404);
 		response.end();
 	});
+	server.keepAliveTimeout = 0;
 	return new Promise((resolve) => {
 		server.listen(0, '127.0.0.1', () => {
 			resolve({
