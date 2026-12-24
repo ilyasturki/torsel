@@ -20,7 +20,9 @@
 		<Icon name="chevron" class="size-3 text-ink-3" />
 	</DropdownMenu.SubTrigger>
 	<DropdownMenu.Portal>
+		<!-- Opened by keyboard, it takes focus above the page before it is placed: an absolute one scrolls the page up there. -->
 		<DropdownMenu.SubContent
+			strategy="fixed"
 			sideOffset={4}
 			collisionPadding={8}
 			class="{popup} flex min-w-48 enter flex-col"

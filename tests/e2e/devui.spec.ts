@@ -132,7 +132,10 @@ test('a menu opens from its button with a submenu, and from a right-click', asyn
 		'true'
 	);
 	await page.getByRole('menuitem', { name: 'Move to' }).focus();
+	const scrolled = await page.evaluate(() => window.scrollY);
 	await page.keyboard.press('ArrowRight');
+	await expect(page.getByRole('menuitem', { name: 'Gym' })).toBeFocused();
+	expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
 	await page.getByRole('menuitem', { name: 'Gym' }).click();
 	await expect(choice).toHaveText('Moved to Gym');
 	await expect(page.getByRole('menu')).toHaveCount(0);
