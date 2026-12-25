@@ -21,7 +21,9 @@ import {
 	toastButton,
 	undo,
 	writtenElsewhere,
-	newRowButton
+	newRowButton,
+	gridOnly,
+	openRowButtons
 } from './harness.ts';
 
 type Expenses = {
@@ -72,6 +74,7 @@ async function stored(page: Page, table: string): Promise<Rec['data'] | undefine
 }
 
 function at(page: Page, column: number): Locator {
+	gridOnly();
 	return page.locator(`td[data-r="0"][data-c="${column}"]`);
 }
 
@@ -343,7 +346,7 @@ const wordsOf = (locale: string): Words => {
 const calendar = (page: Page): Locator => page.locator('[data-calendar]');
 
 async function openRow(page: Page, words = wordsOf('en-US')): Promise<Locator> {
-	await page.getByRole('button', { name: words.open }).first().click();
+	await openRowButtons(page, words.open).first().click();
 	const sheet = page.getByRole('dialog', { name: 'Coffee' });
 	await expect(sheet).toBeVisible();
 	return sheet;
@@ -491,15 +494,13 @@ test.describe('the drawer', () => {
 		void account;
 		const { path, table, paid } = await seedExpenses(context.request);
 		await page.goto(path);
-		const drawer = page.getByRole('dialog', { name: 'Paid on' });
+		const sheet = await openRow(page);
 
-		await at(page, 3).tap();
-		await expect(drawer).toBeVisible();
+		const drawer = await openDate(page, sheet, 'Paid on');
 		await page.touchscreen.tap(195, 40);
 		await expect(drawer).toHaveCount(0);
 
-		await at(page, 3).tap();
-		await expect(drawer).toBeVisible();
+		await openDate(page, sheet, 'Paid on');
 		const handle = await drawer.locator('[data-drawer-handle]').boundingBox();
 		expect(handle).not.toBeNull();
 		const x = handle!.x + handle!.width / 2;
@@ -612,25 +613,23 @@ test.describe('a duration', () => {
 		}
 	});
 
-	test('left open on a phone, the drawer does not write over a newer value', async ({
+	test('left open on a phone, the sheet does not write over a newer value', async ({
 		page,
 		context,
 		account
 	}) => {
-		test.skip(!onPhone(), 'the drawer is for touch');
+		test.skip(!onPhone(), 'a phone edits in the sheet');
 		void account;
 		const { path, table, time } = await seedExpenses(context.request);
 		await page.goto(path);
-		await at(page, 6).scrollIntoViewIfNeeded();
-		await at(page, 6).tap();
-		await expect(page.getByRole('dialog', { name: 'Time' })).toBeVisible();
+		const sheet = await openRow(page);
+		const field = sheet.getByLabel('Time', { exact: true });
+		await expect(field).toHaveValue('1:30');
 
 		await writtenElsewhere(context.request, 5400, 7200);
 		await page.evaluate(() => window.dispatchEvent(new Event('online')));
-		await expect(at(page, 6)).toContainText('2:00');
-		await page.reload();
-
-		await expect(at(page, 6)).toContainText('2:00');
+		await expect(field).toHaveValue('2:00');
+		await closeRow(sheet);
 		expect((await stored(page, table))?.[time]).toBe(7200);
 	});
 

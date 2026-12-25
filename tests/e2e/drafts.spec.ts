@@ -11,6 +11,8 @@ import {
 import {
 	cell,
 	expect,
+	gridOnly,
+	openRowButtons,
 	RETRY_RESET,
 	newRowButton,
 	seed,
@@ -58,7 +60,7 @@ const grid = (page: Page) => page.getByRole('gridcell').getByRole('textbox');
 const dialog = (page: Page) => page.getByRole('dialog');
 // The header's "New row" goes to the grid's blank row: the dialog opens from that row.
 const addRow = (page: Page) => newRowButton(page);
-const openRow = (page: Page) => page.getByRole('button', { name: 'Open row' }).click();
+const openRow = (page: Page) => openRowButtons(page).click();
 
 let path: string;
 
@@ -78,6 +80,7 @@ async function left(page: Page, leave: Leave, errors: string[], to: string = pat
 
 for (const [name, leave] of Object.entries(LEAVES)) {
 	test(`a cell typed and not validated survives ${name}`, async ({ page, context, pageErrors }) => {
+		gridOnly();
 		await cell(page, 'Squat').dblclick();
 		await grid(page).fill('Bench');
 
@@ -98,6 +101,7 @@ for (const [name, leave] of Object.entries(LEAVES)) {
 		context,
 		pageErrors
 	}) => {
+		gridOnly();
 		await cell(page, '100').dblclick();
 		await grid(page).fill('12abc');
 
@@ -159,7 +163,9 @@ async function reloadBeforeSync(
 		await writtenElsewhere(request, 100, 82);
 		freed.resolve();
 		await expect(
-			page.getByRole('gridcell', { name: '82', exact: true, includeHidden: true })
+			page
+				.getByRole('gridcell', { name: '82', exact: true, includeHidden: true })
+				.or(page.locator('[data-row]').getByText('82', { exact: true }))
 		).toHaveCount(1);
 	};
 }
@@ -224,7 +230,9 @@ test('a new row and an edited one left typed come back one after the other', asy
 			await expect(dialog(gone).getByLabel('Exercise')).toHaveValue('Deadlift');
 			await dialog(gone).getByRole('button', { name: 'Add', exact: true }).click();
 			await expect(
-				gone.getByRole('gridcell', { name: 'Deadlift', includeHidden: true })
+				gone
+					.getByRole('gridcell', { name: 'Deadlift', includeHidden: true })
+					.or(gone.locator('[data-row]').getByText('Deadlift', { exact: true }))
 			).toHaveCount(1);
 		} else {
 			await expect(dialog(gone).getByLabel('Exercise')).toHaveValue('Bench');
@@ -318,6 +326,7 @@ test('a cell changed elsewhere keeps the newer value and offers the typed one', 
 	context,
 	pageErrors
 }) => {
+	gridOnly();
 	await cell(page, '100').dblclick();
 	await grid(page).fill('95');
 	const gone = await LEAVES['a killed app'](page);
@@ -430,6 +439,7 @@ test.describe('in fr-FR', () => {
 		context,
 		pageErrors
 	}) => {
+		gridOnly();
 		await cell(page, '100').dblclick();
 		await grid(page).fill('95');
 		const gone = await LEAVES['a killed app'](page);

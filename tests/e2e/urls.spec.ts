@@ -9,6 +9,7 @@ import {
 	insertRows
 } from '../../src/lib/core/actions.ts';
 import {
+	cell,
 	expect,
 	newView,
 	passwordSignIn,
@@ -62,7 +63,7 @@ test('a table and its views are addressed by their names', async ({ page, contex
 	await expect(page).toHaveURL(at('/app/t/series'));
 	await page.goto('/app/t/series/grid');
 	await expect(page).toHaveURL(at('/app/t/series'));
-	await expect(page.getByRole('gridcell', { name: 'Severance' })).toBeVisible();
+	await expect(cell(page, 'Severance')).toBeVisible();
 });
 
 test('a rename moves the address, and the old one still leads there', async ({
@@ -128,7 +129,12 @@ test('two tables with one name each get their own address', async ({ page, conte
 		await expect(page).toHaveURL(at(href));
 		await showRows(page);
 		shown.push(
-			(await page.getByRole('gridcell', { name: /^(Squat|Boulder)$/u }).innerText()).trim()
+			(
+				await page
+					.getByRole('gridcell', { name: /^(Squat|Boulder)$/u })
+					.or(page.locator('[data-row]').getByText(/^(Squat|Boulder)$/u))
+					.innerText()
+			).trim()
 		);
 	}
 	expect(shown.toSorted()).toEqual(['Boulder', 'Squat']);
