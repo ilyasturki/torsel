@@ -508,8 +508,10 @@ export async function remove(call: Client, { record }: Pick<Options, 'record'>):
 		save();
 	}
 	for (const [base, entry] of Object.entries(ledger)) {
-		// Another account's token sees none of this entry's space.
-		if (!own.some(({ id }) => id === base)) continue;
+		// Another account's token sees none of this entry's space, nor of its tables.
+		const seen =
+			own.some(({ id }) => id === base) || Object.keys(entry.tables).some((id) => there.has(id));
+		if (!seen) continue;
 		for (const id of Object.keys(entry.tables)) if (!there.has(id)) delete entry.tables[id];
 		const removedSome = !entry.done || gone.length > 0 || entry.removing !== undefined;
 		if (removedSome && kept.some((item) => item.table.id in entry.tables)) {
