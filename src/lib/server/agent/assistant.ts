@@ -539,9 +539,12 @@ export async function runTurn(turn: Turn): Promise<void> {
 	const ctx: ToolContext = {
 		ws,
 		actor: { user: userId, path: 'assistant' },
-		mayReach: reachFor(db, userId, () =>
-			rows.flatMap((row) => (row.role === 'user' && row.meta !== null ? [row.meta.prompt] : []))
-		),
+		mayReach: reachFor(db, userId, () => {
+			const dropped = droppedSeqs(rows);
+			return rows.flatMap((row) =>
+				row.role === 'user' && row.meta !== null && !dropped(row.seq) ? [row.meta.prompt] : []
+			);
+		}),
 		sources: sources.host,
 		connectors: connectorHost(db, userId),
 		pages: pageHost(userId, (url) => foundBy([...messages, ...arrived])(url)),

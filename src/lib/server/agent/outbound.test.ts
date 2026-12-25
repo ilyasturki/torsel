@@ -328,6 +328,15 @@ describe('an address the person gave', () => {
 		expect(cards()).toEqual([]);
 	});
 
+	it('no longer counts once they edited it out of their message', async () => {
+		const url = `${site}/movies.csv`;
+		const read = tool('read_source', { url });
+		await assistant.say(`read ${url}`, [read]);
+		const [edited] = await assistant.say('never mind', [read], assistant.thread(), 'edit');
+		expect(edited.isError).toBe(true);
+		expect(hits).toHaveLength(1);
+	});
+
 	it('is called by a script of their own without asking', async () => {
 		const { outcome } = await execute(
 			db,

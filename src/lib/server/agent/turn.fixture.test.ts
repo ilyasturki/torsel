@@ -11,7 +11,12 @@ export type Results = Extract<TurnEvent, { type: 'result' }>[];
 
 export type Assistant = {
 	/** One message of the person and the turn it starts, the model playing `steps`; its tool results. */
-	say(prompt: string, steps: FakeStep['blocks'][], thread?: string): Promise<Results>;
+	say(
+		prompt: string,
+		steps: FakeStep['blocks'][],
+		thread?: string,
+		kind?: 'send' | 'edit'
+	): Promise<Results>;
 	thread(): string;
 	/** What the last message's requests sent the model. */
 	sent(): Promise<{ tools: { name: string }[]; messages: unknown[] }[]>;
@@ -35,7 +40,7 @@ export async function assistantFor(db: () => Database, user: () => string): Prom
 			};
 			return requests.map(({ body }) => body);
 		},
-		async say(prompt, steps, thread) {
+		async say(prompt, steps, thread, kind = 'send') {
 			last = thread ?? createThread(db(), user(), prompt).id;
 			const key = keys.get(last) ?? randomUUID();
 			keys.set(last, key);
@@ -55,7 +60,7 @@ export async function assistantFor(db: () => Database, user: () => string): Prom
 				userId: user(),
 				threadId: last,
 				ask: {
-					kind: 'send',
+					kind,
 					prompt: `${prompt} (${key})`,
 					context: { screen: 'home', base: null, table: null, view: null, rows: [], fields: [] },
 					meta: { prompt: `${prompt} (${key})`, where: '' }
