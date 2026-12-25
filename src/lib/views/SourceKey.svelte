@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { refusedOffline } from '#lib/client/events.ts';
 	import { ApiError } from '#lib/client/api.ts';
 	import { reach } from '#lib/client/reach.ts';
 	import { changeLinked, readLinked } from '#lib/client/sources.ts';
@@ -53,6 +54,7 @@
 			key = '';
 			if (ran.outcome !== null && !ran.outcome.ok) problem = problemText(ran.outcome.problem);
 		} catch (error) {
+			refusedOffline('source', error);
 			problem = error instanceof ApiError ? error.message : '';
 		} finally {
 			busy = false;

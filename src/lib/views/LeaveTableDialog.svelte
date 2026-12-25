@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { refusedOffline } from '#lib/client/events.ts';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 
@@ -56,6 +57,7 @@
 			await syncNow();
 		} catch (error) {
 			leaving.delete(base);
+			refusedOffline('share', error);
 			const said =
 				error instanceof ApiError && error.status >= 400 && error.status < 500
 					? sentence(error.message)

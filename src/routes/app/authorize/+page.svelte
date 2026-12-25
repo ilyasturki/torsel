@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { refusedOffline } from '#lib/client/events.ts';
 	import { onMount } from 'svelte';
 
 	import { goto } from '$app/navigation';
@@ -62,7 +63,8 @@
 				} else {
 					shown = { kind: 'gone', title: words.failed, hint: words.startAgain };
 				}
-			}
+			},
+			'sign_in'
 		);
 	});
 
@@ -73,6 +75,7 @@
 		try {
 			location.assign(await answerAuthorization(id, allow, readOnly ? 'read' : 'write'));
 		} catch (error) {
+			refusedOffline('sign_in', error);
 			busy = false;
 			if (error instanceof ApiError && error.status === 404) {
 				shown = refused(null);

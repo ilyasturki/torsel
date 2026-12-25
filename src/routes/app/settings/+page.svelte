@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { refusedOffline } from '#lib/client/events.ts';
 	import { ApiError, DEFAULT_SERVER, apiBase } from '#lib/client/api.ts';
 	import { checkAvailability } from '#lib/client/assistant.svelte.ts';
 	import type { ConnectedApp, PublicToken } from '#lib/client/auth.ts';
@@ -105,7 +106,8 @@
 			},
 			(lost) => {
 				offline = lost;
-			}
+			},
+			'sign_in'
 		);
 	});
 
@@ -114,7 +116,8 @@
 		try {
 			await disconnectApp(id);
 			await refreshApps();
-		} catch {
+		} catch (error) {
+			refusedOffline('sign_in', error);
 			appProblem = words.appRevokeFailed;
 		}
 	}
@@ -128,6 +131,7 @@
 			await Promise.all([refreshTokens(), refreshApps()]);
 			showToast(words.passwordSaved);
 		} catch (error) {
+			refusedOffline('sign_in', error);
 			passwordProblem = error instanceof ApiError ? error.message : words.passwordFailed;
 		}
 	}
@@ -142,7 +146,8 @@
 			);
 			minted = token;
 			await refreshTokens();
-		} catch {
+		} catch (error) {
+			refusedOffline('sign_in', error);
 			tokenProblem = words.tokenFailed;
 		}
 	}
@@ -152,7 +157,8 @@
 		try {
 			await revokeToken(id);
 			await refreshTokens();
-		} catch {
+		} catch (error) {
+			refusedOffline('sign_in', error);
 			tokenProblem = words.revokeFailed;
 		}
 	}

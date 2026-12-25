@@ -3,6 +3,7 @@ import { SvelteSet } from 'svelte/reactivity';
 import type { PresetId } from '../core/presets.ts';
 import type { Column, Every, Missing } from '../core/source.ts';
 import { ApiError } from './api.ts';
+import { refusedOffline } from './events.ts';
 import type { LinkAuth, LinkPreview } from './sources.ts';
 import { createLinked, previewLink, unlink } from './sources.ts';
 
@@ -71,6 +72,7 @@ export class LinkImport {
 			this.missing = preview.suggested.missing;
 			return true;
 		} catch (error) {
+			refusedOffline('source', error);
 			const code = problemOf(error);
 			if (code === 'auth') {
 				// A key typed and refused stays on screen to be corrected.
@@ -111,6 +113,7 @@ export class LinkImport {
 			if (this.refresh === 'never') await unlink(made.table);
 			return { table: made.table, added: made.outcome?.ok === true ? made.outcome.added : 0 };
 		} catch (error) {
+			refusedOffline('source', error);
 			this.problem = messageOf(error);
 			return null;
 		} finally {

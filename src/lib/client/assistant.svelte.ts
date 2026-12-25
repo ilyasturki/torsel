@@ -25,7 +25,7 @@ import { MAX_FILE_BYTES, UPLOAD_PART, droppedSeqs } from '../core/thread.ts';
 import { assistant as words } from '../i18n/assistant.ts';
 import { inLocale } from './summaries.ts';
 import { shell as shellWords } from '../i18n/shell.ts';
-import { reasonOf, record } from './events.ts';
+import { reasonOf, record, refusedOffline } from './events.ts';
 import { ApiError, NO_SERVER, OFFLINE, apiBase, request, streamLines } from './api.ts';
 import { isOffline } from './reach.ts';
 import type { Group } from './app.svelte.ts';
@@ -130,7 +130,7 @@ export async function savePrompt(name: string, text: string): Promise<void> {
 		saved.list = sortSaved([...(saved.list ?? []), made]);
 		showToast(words.promptSaved);
 	} catch (error) {
-		showToast(problemOf(error));
+		toastProblem(error);
 	}
 }
 
@@ -141,7 +141,7 @@ export async function deleteSaved(prompt: SavedPrompt): Promise<void> {
 		showToast(words.savedDeleted, () => void savePrompt(prompt.name, prompt.text));
 	} catch (error) {
 		saved.list = sortSaved([...(saved.list ?? []), prompt]);
-		showToast(problemOf(error));
+		toastProblem(error);
 	}
 }
 
@@ -486,7 +486,12 @@ function onEvent(event: TurnEvent): void {
 	}
 }
 
-export function problemOf(error: unknown): string {
+export function toastProblem(error: unknown): void {
+	refusedOffline('assistant', error);
+	showToast(problemOf(error));
+}
+
+function problemOf(error: unknown): string {
 	if (error instanceof ApiError) {
 		const limit = error.status === 429 ? limitOf(error.payload) : null;
 		if (limit !== null) {
@@ -785,7 +790,7 @@ export function deleteThread(id: string): void {
 		() => true,
 		(error: unknown) => {
 			putBack();
-			showToast(problemOf(error));
+			toastProblem(error);
 			return false;
 		}
 	);
@@ -800,7 +805,7 @@ export function deleteThread(id: string): void {
 					assistant.listing = true;
 				}
 			} catch (error) {
-				showToast(problemOf(error));
+				toastProblem(error);
 			}
 		});
 	});

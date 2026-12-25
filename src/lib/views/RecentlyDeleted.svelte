@@ -4,7 +4,7 @@
 	import { app } from '#lib/client/app.svelte.ts';
 	import {
 		deletedThreads,
-		problemOf,
+		toastProblem,
 		removeThread,
 		restoreThread
 	} from '#lib/client/assistant.svelte.ts';
@@ -97,10 +97,10 @@
 			await restoreThread(thread.id);
 			threads = threads.filter((other) => other.id !== thread.id);
 			showToast(words.restored(thread.title), () => {
-				removeThread(thread.id).then(loadThreads, (error: unknown) => showToast(problemOf(error)));
+				removeThread(thread.id).then(loadThreads, toastProblem);
 			});
 		} catch (error) {
-			showToast(problemOf(error));
+			toastProblem(error);
 		}
 	}
 

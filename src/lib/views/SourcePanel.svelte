@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { refusedOffline } from '#lib/client/events.ts';
 	import { ApiError } from '#lib/client/api.ts';
 	import { timeFrom } from '#lib/client/format.ts';
 	import { reach } from '#lib/client/reach.ts';
@@ -42,7 +43,8 @@
 			},
 			(offline, error) => {
 				problem = offline ? common.offline : error instanceof ApiError ? error.message : '';
-			}
+			},
+			'source'
 		);
 	});
 
@@ -57,6 +59,7 @@
 			const done = await work();
 			if (done !== undefined && done.source !== null) source = done.source;
 		} catch (error) {
+			refusedOffline('source', error);
 			problem = error instanceof ApiError ? error.message : '';
 		}
 	}

@@ -13,7 +13,7 @@ import type {
 	Screen
 } from '../core/events.ts';
 import { ERROR_KINDS } from '../core/events.ts';
-import { ApiError, apiBase, deviceToken, watchRequests } from './api.ts';
+import { ApiError, OFFLINE, apiBase, deviceToken, watchRequests } from './api.ts';
 import { me } from './session.svelte.ts';
 
 const KEY = 'torsel.events';
@@ -217,6 +217,11 @@ export const dismissedPicker = (picker: Picker): void => record('picker_closed',
 
 export function refused(action: Action, reason: Reason): void {
 	record('action_refused', { action, reason });
+}
+
+/** A dead network counts only where the screen says so: the request alone may be work that syncs later. */
+export function refusedOffline(action: Action, error: unknown): void {
+	if (error instanceof ApiError && error.status === OFFLINE) refused(action, 'offline');
 }
 
 export function took(action: Action, ms: number): void {

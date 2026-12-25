@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { refusedOffline } from '#lib/client/events.ts';
 	import { tick, untrack } from 'svelte';
 
 	import { ApiError, request, sentence } from '#lib/client/api.ts';
@@ -62,7 +63,8 @@
 				// A table made a moment ago isn't on the server yet: nobody has it.
 				if (offline) problem = common.offline;
 				else if (!(error instanceof ApiError && error.status === 404)) problem = reason(error);
-			}
+			},
+			'share'
 		);
 		return () => {
 			stop();
@@ -88,6 +90,7 @@
 			void syncNow().catch(() => {});
 			return answer;
 		} catch (error) {
+			refusedOffline('share', error);
 			tell(of, reason(error));
 			return null;
 		} finally {

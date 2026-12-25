@@ -1,5 +1,6 @@
 import { share as words } from '../i18n/share.ts';
 import { ApiError, request, sentence } from './api.ts';
+import { refusedOffline } from './events.ts';
 import { syncNow } from './sync.svelte.ts';
 import { showToast } from './toast.svelte.ts';
 
@@ -13,6 +14,7 @@ async function send(id: string, answer: Answer): Promise<Refusal | null> {
 	try {
 		await request(`/api/invitations/${id}`, { method: 'POST', body: { answer } });
 	} catch (error) {
+		refusedOffline('share', error);
 		const told = error instanceof ApiError && error.status >= 400 && error.status < 500;
 		refusal = {
 			text: told ? sentence(error.message) : words.failed,

@@ -53,7 +53,8 @@
 			(offline, error) => {
 				if (error instanceof ApiError && error.status === 404) missing = true;
 				else failed = offline ? common.offline : words.failed;
-			}
+			},
+			'share'
 		);
 	});
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { refusedOffline } from '#lib/client/events.ts';
 	import { backLayer } from '#lib/client/back.ts';
 	import { tick, untrack } from 'svelte';
 
@@ -17,7 +18,7 @@
 		newThread,
 		offer,
 		openThread,
-		problemOf,
+		toastProblem,
 		redoTurn,
 		renameThread,
 		retry,
@@ -247,7 +248,8 @@
 				assistant.threads = threads;
 				unlisted = false;
 			},
-			(offline) => (unlisted = offline)
+			(offline) => (unlisted = offline),
+			'assistant'
 		);
 	});
 
@@ -404,6 +406,7 @@
 				const found = item();
 				if (found) found.file = done;
 			} catch (error) {
+				refusedOffline('assistant', error);
 				const found = item();
 				if (found) found.error = error instanceof Error ? error.message : words.uploadFailed;
 			}
@@ -614,7 +617,7 @@
 							type="button"
 							class="flex min-w-0 flex-1 items-baseline gap-2 px-2 py-1.5 text-left"
 							onclick={() =>
-								void openThread(thread.id).catch((error: unknown) => showToast(problemOf(error)))}
+								void openThread(thread.id).catch((error: unknown) => toastProblem(error))}
 						>
 							<span class="min-w-0 flex-1 truncate">{thread.title}</span>
 							<span class="shrink-0 text-sm text-ink-3">{when(thread.updatedAt)}</span>

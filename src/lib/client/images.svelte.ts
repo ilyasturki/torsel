@@ -11,6 +11,7 @@ import {
 import { UPLOAD_PART } from '../core/thread.ts';
 import { images as words } from '../i18n/images.ts';
 import { ApiError, OFFLINE, apiBase, request, requestBlob, sentence } from './api.ts';
+import { refusedOffline } from './events.ts';
 import { app } from './app.svelte.ts';
 import { me } from './session.svelte.ts';
 import type { LocalDb, Outgoing } from './local.ts';
@@ -223,6 +224,7 @@ export async function fetchLinks(
 				return answer.ref;
 			} catch (error) {
 				if (!(error instanceof ApiError)) throw error;
+				refusedOffline('image', error);
 				if (error.status !== 429) return sentence(error.message);
 				await new Promise((settle) => setTimeout(settle, 5_000));
 			}

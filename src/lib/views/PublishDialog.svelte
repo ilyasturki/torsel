@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { refusedOffline } from '#lib/client/events.ts';
 	import { ApiError, apiBase, request } from '#lib/client/api.ts';
 	import { app } from '#lib/client/app.svelte.ts';
 	import { reach } from '#lib/client/reach.ts';
@@ -46,7 +47,8 @@
 			},
 			(offline) => {
 				problem = offline ? common.offline : words.failed;
-			}
+			},
+			'publish'
 		);
 		return () => {
 			stop();
@@ -60,6 +62,7 @@
 		try {
 			await action();
 		} catch (error) {
+			refusedOffline('publish', error);
 			const said =
 				error instanceof ApiError && error.status === 404 ? words.notSynced : words.failed;
 			if (shown === id) problem = said;
