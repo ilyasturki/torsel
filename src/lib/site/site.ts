@@ -10,13 +10,17 @@ export const REPOSITORY = 'https://github.com/ilyasturki/torsel';
 export const STUDIO = 'https://t2d.studio';
 export const LEGAL_NAME = 'Ilyas Turki EI';
 export const LEGAL_REGISTRATION = 'SIREN 939 590 527';
-/** `publisher.test.ts` fails while one is empty: the law asks for each on the legal notice. */
 export const PUBLISHER = {
-	address: '',
-	phone: '',
-	register: '',
-	vat: ''
+	address: '33 rue du Rossignol, 95800 Courdimanche, France',
+	phone: '+33 7 69 18 39 33',
+	email: 'contact@t2d.studio',
+	siret: 'SIRET 939 590 527 000 15',
+	vat: {
+		en: 'VAT not applicable, article 293 B of the French General Tax Code (CGI)',
+		fr: 'TVA non applicable, article 293 B du CGI'
+	}
 };
+export const HOST_PHONE = '+49 9831 505-0';
 export const CONTACT = 'me@ilyasturki.com';
 export const LEGAL_UPDATED = '2026-12-25';
 
@@ -54,4 +58,8 @@ export function pathLocale(path: string): SiteLocale {
 
 export function canonical(path: string): string {
 	return new URL(path, SITE_ORIGIN).href;
+}
+
+export function telephone(number: string): string {
+	return `tel:${number.replace(/[^+\d]/gu, '')}`;
 }

@@ -99,6 +99,6 @@ test.describe('in french', () => {
 		await page.getByRole('contentinfo').getByRole('link', { name: 'Mentions légales' }).click();
 		await expect(page).toHaveURL(/\/fr\/legal$/u);
 		await expect(page.getByRole('heading', { name: 'Mentions légales', level: 1 })).toBeVisible();
-		await expect(page.getByText('SIREN 939 590 527').first()).toBeVisible();
+		await expect(page.getByText('SIRET 939 590 527 000 15')).toBeVisible();
 	});
 });

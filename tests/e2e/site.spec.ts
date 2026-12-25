@@ -148,3 +148,28 @@ test('keeps an unknown app address inside the app', async ({ page, account }) =>
 	await page.getByRole('link', { name: 'Back to your tables' }).click();
 	await expect(page).toHaveURL(/\/app$/u);
 });
+
+for (const [path, vat] of [
+	['/legal', 'VAT not applicable, article 293 B'],
+	['/fr/legal', 'TVA non applicable, article 293 B']
+] as const) {
+	test(`${path} says who publishes the site and how to reach them`, async ({ page }) => {
+		await page.goto(path);
+		const notice = page.getByRole('article');
+		await expect(notice).toContainText('33 rue du Rossignol, 95800 Courdimanche');
+		await expect(notice).toContainText('SIRET 939 590 527 000 15');
+		await expect(notice).toContainText(vat);
+		await expect(notice.getByRole('link', { name: '+33 7 69 18 39 33' })).toHaveAttribute(
+			'href',
+			'tel:+33769183933'
+		);
+		await expect(notice.getByRole('link', { name: 'contact@t2d.studio' })).toHaveAttribute(
+			'href',
+			'mailto:contact@t2d.studio'
+		);
+		await expect(notice.getByRole('link', { name: '+49 9831 505-0' })).toHaveAttribute(
+			'href',
+			'tel:+4998315050'
+		);
+	});
+}

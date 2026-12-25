@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { CONTACT, LEGAL_NAME, LEGAL_REGISTRATION, PUBLISHER } from '../site.ts';
+	import { HOST_PHONE, LEGAL_NAME, PUBLISHER, telephone } from '../site.ts';
 	import LegalSection from './LegalSection.svelte';
 
 	const link = 'text-ink underline underline-offset-2';
@@ -9,17 +9,16 @@
 	<p>
 		{LEGAL_NAME}, sole trader<br />
 		{PUBLISHER.address}<br />
-		{LEGAL_REGISTRATION}<br />
-		{PUBLISHER.register}<br />
-		{PUBLISHER.vat}
+		{PUBLISHER.siret}<br />
+		{PUBLISHER.vat.en}
 	</p>
 	<p>
-		<a class={link} href="mailto:{CONTACT}">{CONTACT}</a><br />
-		{PUBLISHER.phone}
+		<a class={link} href="mailto:{PUBLISHER.email}">{PUBLISHER.email}</a><br />
+		<a class={link} href={telephone(PUBLISHER.phone)}>{PUBLISHER.phone}</a>
 	</p>
 </LegalSection>
 
-<LegalSection title="Editor in chief">
+<LegalSection title="Publication director">
 	<p>Ilyas Turki</p>
 </LegalSection>
 
@@ -27,7 +26,6 @@
 	<p>
 		Hetzner Online GmbH<br />
 		Industriestr. 25, 91710 Gunzenhausen, Germany<br />
-		+49 (0)9831 505-0<br />
-		<a class={link} href="https://www.hetzner.com">hetzner.com</a>
+		<a class={link} href={telephone(HOST_PHONE)}>{HOST_PHONE}</a>
 	</p>
 </LegalSection>
