@@ -23,7 +23,7 @@ import fieldCatalog, {
 import { names } from '../../i18n/names.ts';
 
 import type { Actor } from '../../core/access.ts';
-import { PATH, allowed, hasPath, lockedKeys } from '../../core/access.ts';
+import { PATH, SOURCE as MARK, allowed, hasPath, lockedKeys } from '../../core/access.ts';
 import type { FieldSpec } from '../../core/actions.ts';
 import {
 	addField,
@@ -2643,7 +2643,16 @@ const ALL: Tool[] = [
 			name: z.string().min(1).optional().describe('the new table, when not appending')
 		}),
 		output: z.strictObject({
-			restored: z.number().optional(),
+			restored: z
+				.number()
+				.optional()
+				.describe('records of the backup that changed something: 0 when all was already so'),
+			kept: z
+				.number()
+				.optional()
+				.describe(
+					'records left, in whole or in part, as they are now, for only the source of their linked table writes them: tell the person'
+				),
 			added: z.number().optional(),
 			unread: z.number().optional(),
 			tooLong: z.number().optional().describe(`values over ${MAX_CELL} characters, left out`),
@@ -2661,11 +2670,15 @@ const ALL: Tool[] = [
 			}
 			if (sheet.kind === 'backup') {
 				// As the import screen does: a linked table comes back as a table of the person's own.
-				const changes = restoreChanges(ctx.ws, sheet.records).flatMap(
-					(change) => allowed((id) => ctx.ws.get(id), ctx.actor, change) ?? []
-				);
-				ctx.commit({ summary: words.restore(sheet.name), changes });
-				return { restored: sheet.records.length };
+				const get = (id: string): Rec | undefined => ctx.ws.get(id);
+				let kept = 0;
+				const changes = restoreChanges(ctx.ws, sheet.records).flatMap((change) => {
+					const refused = lockedKeys(get, ctx.actor, change, Object.keys(change.set));
+					if (refused.some((key) => key !== MARK && key !== PATH)) kept += 1;
+					return allowed(get, ctx.actor, change) ?? [];
+				});
+				if (changes.length > 0) ctx.commit({ summary: words.restore(sheet.name), changes });
+				return { restored: changes.length, ...(kept === 0 ? {} : { kept }) };
 			}
 			const columns = guessColumns(sheet.rows, names);
 			if (input.table !== undefined) {

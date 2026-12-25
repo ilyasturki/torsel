@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { PATH, SOURCE } from '../../core/access.ts';
 import { updateRecord } from '../../core/actions.ts';
 import { Hlc } from '../../core/clock.ts';
+import { CREATED } from '../../core/model.ts';
 import { sourceMark } from '../../core/source.ts';
 import { Workspace } from '../../core/workspace.ts';
 import type { Effect } from '../../core/thread.ts';
@@ -1185,6 +1186,32 @@ describe('assistant tools', () => {
 		expect(
 			await call('add_rows', { base: 'Gym', table: 'Movies', rows: [{ Title: 'Heat' }] })
 		).not.toHaveProperty('error');
+	});
+
+	it('counts what a restore changed, and what a table still linked kept', async () => {
+		const g = await gym();
+		const linked = g.link('Movies');
+		const [title] = g.ctx.ws.fields(linked);
+		const row = { id: 'r_alien0000000', kind: 'row' as const, base: g.base, parent: linked };
+		const set = { [CREATED]: 1, [title.id]: 'Alien' };
+		g.ctx.ws.stamp({ ...row, set }, new Hlc('sync').tick());
+		const reps = g.ctx.ws.fields(g.sets).find((field) => field.name === 'Reps')!.id;
+		const records = [...g.ctx.ws.records.values()].map((rec) => ({
+			...rec,
+			data: {
+				...rec.data,
+				...(rec.id === row.id ? { [title.id]: 'Heat' } : {}),
+				...(rec.id === g.row ? { [reps]: 12 } : {})
+			}
+		}));
+		g.ctx.sheet = () => ({ kind: 'backup', name: 'torsel.json', records });
+
+		const before = g.actions.length;
+		expect(await g.call('import_file', { file: 'backup' })).toEqual({ restored: 1, kept: 1 });
+		expect(g.ctx.ws.get(row.id)?.data[title.id]).toBe('Alien');
+		expect(g.ctx.ws.get(g.row)?.data[reps]).toBe(12);
+		expect(await g.call('import_file', { file: 'backup' })).toEqual({ restored: 0, kept: 1 });
+		expect(g.actions).toHaveLength(before + 1);
 	});
 
 	it('refuses a value longer than a cell takes, without repeating it', async () => {
