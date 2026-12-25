@@ -10,6 +10,7 @@
 		icon,
 		chosen = false,
 		disabled = false,
+		chevron = true,
 		onclick,
 		children,
 		end
@@ -21,6 +22,8 @@
 		icon?: IconName;
 		chosen?: boolean;
 		disabled?: boolean;
+		/** Off where the line says it leads somewhere without one. */
+		chevron?: boolean;
 		onclick?: (event: MouseEvent) => void;
 		children: Snippet;
 		end?: Snippet;
@@ -36,7 +39,7 @@
 	<span class="min-w-0 flex-1 truncate">{@render children()}</span>
 	{#if value}<span class="max-w-1/2 shrink-0 truncate text-ink-3">{value}</span>{/if}
 	{@render end?.()}
-	{#if href !== undefined}<Icon name="chevron" class="size-4 text-ink-3" />{/if}
+	{#if href !== undefined && chevron}<Icon name="chevron" class="size-4 text-ink-3" />{/if}
 {/snippet}
 
 {#if href !== undefined}

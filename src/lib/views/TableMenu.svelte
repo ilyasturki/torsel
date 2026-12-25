@@ -40,7 +40,9 @@
 	type Item = {
 		label: string;
 		icon: IconName;
-		act: () => void;
+		act?: () => void;
+		/** A screen of the table: a link, followed by the browser. */
+		href?: string;
 		/** How many are set, in grey after the name. */
 		count?: number;
 		current?: boolean;
@@ -102,7 +104,7 @@
 			icon: viewIcon(other.type),
 			current: other.id === view?.id,
 			shortcut: at < 9 ? keys('alt', String(at + 1)) : undefined,
-			act: () => void goto(tableUrl(table.id, other.id))
+			href: tableUrl(table.id, other.id)
 		}));
 	});
 
@@ -204,7 +206,12 @@
 	function run(item: Item): void {
 		handed = item.hands === true;
 		open = false;
-		item.act();
+		item.act?.();
+	}
+
+	/** A click for a new tab or window leaves the sheet as it is. */
+	function follow(event: MouseEvent): void {
+		if (!event.metaKey && !event.ctrlKey && !event.shiftKey) open = false;
 	}
 
 	function keepHandedFocus(event: Event): void {
@@ -233,10 +240,11 @@
 {#snippet lines(items: Item[])}
 	{#each items as item (item.label + item.icon)}
 		<MenuItem
+			href={item.href}
 			icon={item.icon}
 			shortcut={item.shortcut}
 			checked={item.current}
-			onSelect={() => run(item)}
+			onSelect={item.href === undefined ? () => run(item) : undefined}
 		>
 			<span class="flex gap-2">
 				<span class="max-w-80 flex-1 truncate">{item.label}</span>
@@ -249,10 +257,12 @@
 {#snippet taps(items: Item[])}
 	{#each items as item (item.label + item.icon)}
 		<Row
+			href={item.href}
+			chevron={false}
 			icon={item.icon}
 			chosen={item.current}
 			value={item.count ? String(item.count) : undefined}
-			onclick={() => run(item)}
+			onclick={item.href === undefined ? () => run(item) : follow}
 		>
 			{item.label}
 		</Row>
