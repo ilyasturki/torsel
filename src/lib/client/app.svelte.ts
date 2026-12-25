@@ -41,6 +41,8 @@ import { Workspace } from '../core/workspace.ts';
 import { filteredRows } from '../views/grid.ts';
 import { formulaHits } from '../views/rules.ts';
 import { draftKeys, dropDraft, dropDrafts } from './drafts.ts';
+import { tableBySlug } from './directory.svelte.ts';
+import { HOME } from './paths.ts';
 import { beforeChange, took, undidStep } from './events.ts';
 import type { Decision, LocalDb } from './local.ts';
 import {
@@ -906,9 +908,13 @@ class TorselApp {
 
 	private leave(): void {
 		this.leaving = true;
+		const slug = /^\/app\/t\/([^/]+)/u.exec(location.pathname)?.[1];
+		const emptied = slug !== undefined && tableBySlug(decodeURIComponent(slug)) !== undefined;
 		this.ws.records.clear();
 		dropDrafts();
-		window.location.reload();
+		// A table just emptied out of this device is not one to come back to.
+		if (emptied) window.location.replace(HOME);
+		else window.location.reload();
 	}
 
 	/** The engine for formulas on this table that read `tables` besides. */
