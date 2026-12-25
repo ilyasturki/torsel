@@ -591,10 +591,11 @@
 
 /* The page wipes away as the tool comes, along one edge: each box slides, its content slides back, so neither seems to move. */
 @keyframes landing-note {
-	0% {
+	0%,
+	0.9% {
 		opacity: 0;
 	}
-	1.4% {
+	2% {
 		opacity: 1;
 	}
 	8.889% {

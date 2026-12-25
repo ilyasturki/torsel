@@ -193,7 +193,7 @@ const fr: typeof en = {
 		ask: 'mes habitudes, à cocher chaque jour',
 		result:
 			'Sept jours d’habitudes, cochés\u00a0: lire 86\u00a0%, marcher 100\u00a0%, sport 43\u00a0%, au lit avant minuit 71\u00a0%.',
-		noted: ['lire', 'marcher', 'sport', 'lit'],
+		noted: ['lire', 'marche', 'sport', 'lit'],
 		name: 'Habitudes',
 		day: 'Jour',
 		columns: ['Lire', 'Marcher', 'Sport', 'Au lit avant minuit'],
