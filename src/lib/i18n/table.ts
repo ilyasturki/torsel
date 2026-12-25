@@ -44,7 +44,7 @@ const fr: typeof en = {
 	importHere: 'Importer dans cette table',
 	exportCsv: 'Exporter en CSV',
 	deleteTable: 'Supprimer la table',
-	deleteAsk: (name) => `Supprimer « ${name} » ?`,
+	deleteAsk: (name) => `Supprimer «\u00a0${name}\u00a0»\u00a0?`,
 	deleteMeans: (rows) =>
 		rows === 0
 			? 'Elle n’a aucune ligne.'
