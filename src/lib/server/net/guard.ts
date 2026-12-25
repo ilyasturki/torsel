@@ -263,9 +263,16 @@ function once(
 						})
 				);
 				body.on('error', (error) => fail(refusal(error)));
+				// `pipe` leaves the connection's own errors behind.
+				response.on('error', (error) => fail(refusal(error)));
 			}
 		);
 		request.on('error', (error) => fail(refusal(error)));
+		// Unheard, a 101 closes the connection without an error.
+		request.on('upgrade', (_, socket) => {
+			socket.destroy();
+			fail(new FetchRefused('network', 'the answer switches protocols'));
+		});
 		request.end();
 	});
 }

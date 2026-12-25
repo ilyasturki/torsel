@@ -57,6 +57,13 @@ beforeAll(async () => {
 		} else if (pathname === '/zipped') {
 			response.writeHead(200, { 'content-encoding': 'gzip' });
 			response.end(gzipSync('{"ok":true}'));
+		} else if (pathname === '/cut') {
+			response.writeHead(200, { 'content-encoding': 'gzip' });
+			response.write(gzipSync('{"ok":true}').subarray(0, 12), () => response.destroy());
+		} else if (pathname === '/switch') {
+			request.socket.end(
+				'HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: x\r\n\r\n'
+			);
 		} else if (pathname === '/away') {
 			response.writeHead(302, { location: `${other.base}/landed` });
 			response.end();
@@ -161,6 +168,16 @@ describe('guardedFetch', () => {
 	it('stops at the time budget', async () => {
 		const open = { ...BUDGET, allowPrivate: true, timeoutMs: 200 };
 		expect(await refusal(guardedFetch(`${local.base}/hang`, open))).toBe('timeout');
+	});
+
+	it('fails when a compressed answer is cut on the way', async () => {
+		const open = { ...BUDGET, allowPrivate: true };
+		expect(await refusal(guardedFetch(`${local.base}/cut`, open))).toBe('network');
+	});
+
+	it('fails when the answer switches protocols', async () => {
+		const open = { ...BUDGET, allowPrivate: true };
+		expect(await refusal(guardedFetch(`${local.base}/switch`, open))).toBe('network');
 	});
 
 	it('hands a redirect back unless told to follow it', async () => {
