@@ -2,6 +2,7 @@ import type { RequestEvent } from '@sveltejs/kit';
 import { json } from '@sveltejs/kit';
 import { z } from 'zod';
 
+import { promptToDisplay } from '../../core/autofill.ts';
 import type { Rec } from '../../core/model.ts';
 import type { Workspace } from '../../core/workspace.ts';
 import { perMinute } from '../auth/rate-limit.ts';
@@ -70,6 +71,44 @@ const QUERY = tool('query');
 const ADD_ROWS = tool('add_rows');
 const UPDATE_ROWS = tool('update_rows');
 const DELETE_ROWS = tool('delete_rows');
+
+const FILL = z
+	.strictObject({
+		prompt: z.string().describe('what to write for each row, other fields named in braces'),
+		web: z.boolean(),
+		new_rows: z.boolean().describe('rows added from now on are filled on their own')
+	})
+	.optional()
+	.describe('a model fills this field per row from the prompt');
+
+const SCHEMA_TABLES = (DESCRIBE_BASE.output as z.ZodObject).shape.tables as z.ZodArray<z.ZodObject>;
+const SCHEMA_FIELDS = SCHEMA_TABLES.element.shape.fields as z.ZodArray<z.ZodObject>;
+const BASE_SCHEMA = (DESCRIBE_BASE.output as z.ZodObject).extend({
+	tables: z.array(
+		SCHEMA_TABLES.element.extend({
+			fields: z.array(SCHEMA_FIELDS.element.extend({ fill: FILL }))
+		})
+	)
+});
+
+function withFills(ws: Workspace, result: ToolResult): ToolResult {
+	const { tables } = result as {
+		tables: { id: string; fields: { id: string; fill?: unknown }[] }[];
+	};
+	for (const table of tables) {
+		const fields = ws.fields(table.id);
+		for (const out of table.fields) {
+			const fill = ws.field(out.id)?.fill;
+			if (fill == null) continue;
+			out.fill = {
+				prompt: promptToDisplay(fill.prompt, fields),
+				web: fill.web,
+				new_rows: fill.auto
+			};
+		}
+	}
+	return result;
+}
 
 type Place = { ws: Workspace; base: string; table: string };
 
@@ -144,10 +183,11 @@ export const OPERATIONS: Operation[] = [
 		description: DESCRIBE_BASE.description,
 		access: 'read',
 		status: 200,
-		response: DESCRIBE_BASE.output,
+		response: BASE_SCHEMA,
 		run: async (ctx) => {
 			const { base } = place(ctx);
-			return (await run(ctx, DESCRIBE_BASE, { base })).result;
+			const { result, ws } = await run(ctx, DESCRIBE_BASE, { base });
+			return withFills(ws, result);
 		}
 	},
 	{

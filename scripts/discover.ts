@@ -8,7 +8,12 @@ import { make, remove } from './discover/make.ts';
 const USAGE = `TORSEL_TOKEN=ts_… bun run discover <server address> [--lang fr] [--remove]
 
 The token is a read and write one, from Settings, Agents (MCP). What it makes is remembered
-in the record file: --remove needs it.`;
+in the record file: --remove needs it.
+
+--remove keeps what you added to or changed, and what anything of yours reads. It does not
+look at sharing or published views: a table you only shared, or published a view of, is
+removed, and that access with it. A removed table can be restored in Torsel. A removal
+that stopped half way is finished by running it again.`;
 
 const { values, positionals } = parseArgs({
 	allowPositionals: true,
@@ -28,13 +33,14 @@ const state = process.env.XDG_STATE_HOME || join(homedir(), '.local/state');
 const record = join(state, 'torsel/discover.json');
 
 if (values.remove) {
-	const { removed, kept, emptied, connected } = await remove(call, { record });
+	const { removed, kept, emptied, renamed, connected } = await remove(call, { record });
 	if (removed.length > 0) console.log(`Removed: ${removed.join(', ')}`);
 	else if (kept.length === 0) console.log(`Nothing to remove, going by ${record}.`);
 	if (kept.length > 0) {
 		console.log(`Left, as yours or changed by you, or read by one that is: ${kept.join(', ')}`);
 	}
 	if (emptied) console.log('The space stays, empty: it is your only one.');
+	if (renamed !== null) console.log(`The ${renamed} space stays: you renamed it.`);
 	if (connected !== null) console.log(`Remove the ${connected} connection in Torsel, Settings.`);
 } else {
 	try {

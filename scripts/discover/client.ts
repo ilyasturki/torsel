@@ -19,8 +19,35 @@ export async function post(url: string, data: unknown, token?: string): Promise<
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-export function mcp(origin: string, token: string): Call {
-	return async (name, args) => {
+export type Fill = { prompt: string; web: boolean; new_rows: boolean };
+
+export type Client = Call & {
+	/** The fill instructions of a space, by field id: the tools don't say them, the REST API does. */
+	filled: (base: string) => Promise<Map<string, Fill>>;
+};
+
+export function mcp(origin: string, token: string): Client {
+	const filled = async (base: string) => {
+		for (;;) {
+			const answer = await fetch(`${origin}/api/v1/bases/${base}`, {
+				headers: { authorization: `Bearer ${token}` }
+			});
+			if (answer.status === 429) {
+				await wait(10_000);
+				continue;
+			}
+			if (!answer.ok) throw new Error(`reading ${base}: ${answer.status} ${await answer.text()}`);
+			const { tables } = (await answer.json()) as {
+				tables: { fields: { id: string; fill?: Fill }[] }[];
+			};
+			return new Map(
+				tables
+					.flatMap((table) => table.fields)
+					.flatMap((field) => (field.fill === undefined ? [] : [[field.id, field.fill] as const]))
+			);
+		}
+	};
+	const call: Call = async (name, args) => {
 		for (;;) {
 			const answer = await post(
 				`${origin}/api/mcp`,
@@ -43,4 +70,5 @@ export function mcp(origin: string, token: string): Call {
 			await wait(10_000);
 		}
 	};
+	return Object.assign(call, { filled });
 }

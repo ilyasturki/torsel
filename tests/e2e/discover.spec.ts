@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { APIRequestContext, BrowserContext } from '@playwright/test';
 
 import { mcp } from '../../scripts/discover/client.ts';
-import type { Call } from '../../scripts/discover/client.ts';
+import type { Call, Client } from '../../scripts/discover/client.ts';
 import { make, remove } from '../../scripts/discover/make.ts';
 
 import type { Account } from './harness.ts';
@@ -14,7 +14,7 @@ const LINKS = process.env.TORSEL_TEST_SOURCES ?? '';
 type Table = { id: string; name: string; rows: number };
 type Listed = { id: string; name: string; tables: Table[] };
 
-async function token(request: APIRequestContext, base: string): Promise<Call> {
+async function token(request: APIRequestContext, base: string): Promise<Client> {
 	const response = await request.post('/api/auth/tokens', {
 		data: { label: 'Discover', access: 'write', expiresInDays: 1 }
 	});
@@ -60,6 +60,17 @@ const ALL = [
 	'Électricité',
 	'Jours fériés'
 ];
+
+/** The network gone just after the server did the `deletes`th deletion: its answer is lost. */
+function cutAfter(call: Client, deletes: number): Client {
+	let seen = 0;
+	const cut: Call = async (name, args) => {
+		const result = await call(name, args);
+		if (name === 'delete' && ++seen === deletes) throw new Error('TEST the network cut');
+		return result;
+	};
+	return Object.assign(cut, { filled: call.filled });
+}
 
 test.beforeEach(({ viewport: _viewport }, info) => {
 	test.skip(info.project.name !== 'desktop', 'no screen in it');
@@ -194,4 +205,95 @@ test('when it is the only space, its tables go and it stays', async ({
 
 	expect(await make(call, 'fr', options)).toMatchObject({ already: false, problems: [] });
 	expect((await spaces(call)).map((space) => space.tables.length)).toEqual([ALL.length]);
+});
+
+test('what the person reads from elsewhere stays, by a link or by choices', async ({
+	context,
+	account,
+	baseURL
+}, info) => {
+	const { call, options } = await setUp(context, account, baseURL!, info.outputPath('made.json'));
+	await make(call, 'fr', options);
+	await call('create_base', { name: 'TEST own' });
+	const name = { name: 'Name', type: 'text' };
+	await call('create_table', {
+		base: 'TEST own',
+		name: 'TEST link',
+		fields: [name, { name: 'TEST who', type: 'link', target: 'Artisans' }]
+	});
+	// Choices come from a table of the same space, so this one is made there and taken out.
+	await call('create_table', { base: 'Découvrir', name: 'TEST pick', fields: [name] });
+	await call('create_view', {
+		base: 'Découvrir',
+		table: 'TEST pick',
+		name: 'TEST entry',
+		type: 'entry',
+		config: { source: { field: 'Name', table: 'Plantes', name: 'Nom' } }
+	});
+	await call('move', { base: 'Découvrir', table: 'TEST pick', to: 'TEST own' });
+	const theirs = await contents(call, 'TEST own');
+
+	const { removed, kept } = await remove(call, options);
+	expect(kept).toEqual(expect.arrayContaining(['Artisans', 'Plantes']));
+	expect(removed).toEqual(expect.arrayContaining(['Électricité', 'Jours fériés']));
+	expect(await contents(call, 'TEST own')).toEqual(theirs);
+});
+
+test('an instruction to the assistant rewritten is a change', async ({
+	context,
+	account,
+	baseURL
+}, info) => {
+	const { call, options } = await setUp(context, account, baseURL!, info.outputPath('made.json'));
+	await make(call, 'fr', options);
+	await call('update_field', {
+		base: 'Découvrir',
+		table: 'Plantes',
+		field: 'Conseil',
+		fill: { prompt: 'TEST one line about {Nom}', new_rows: false }
+	});
+
+	expect((await remove(call, options)).kept).toContain('Plantes');
+});
+
+test('a space the person renamed stays', async ({ context, account, baseURL }, info) => {
+	const { call, options } = await setUp(context, account, baseURL!, info.outputPath('made.json'));
+	await call('create_base', { name: 'TEST own' });
+	await make(call, 'fr', options);
+	const space = await named(call, 'Découvrir');
+	await call('rename', { base: space.id, id: space.id, name: 'TEST maison' });
+
+	expect(await remove(call, options)).toMatchObject({ removed: ALL, kept: [] });
+	expect((await named(call, 'TEST maison')).tables).toEqual([]);
+});
+
+test('a removal cut half way is finished by running it again', async ({
+	context,
+	account,
+	baseURL
+}, info) => {
+	const { call, options } = await setUp(context, account, baseURL!, info.outputPath('made.json'));
+	await call('create_base', { name: 'TEST own' });
+	const before = await spaces(call);
+	await make(call, 'fr', options);
+	const space = await named(call, 'Découvrir');
+	await call('delete', { base: space.id, id: space.tables.at(-1)!.id });
+	await expect(make(call, 'fr', options)).rejects.toThrow(/missing.*--remove/u);
+
+	await expect(remove(cutAfter(call, 3), options)).rejects.toThrow('TEST the network cut');
+	await expect(make(call, 'fr', options)).rejects.toThrow(/--remove/u);
+	// Written to between the two runs: the person's by now.
+	await call('add_rows', {
+		base: 'Découvrir',
+		table: 'Électricité',
+		rows: [{ Date: '2026-01-01' }]
+	});
+
+	const { removed, kept } = await remove(call, options);
+	expect(kept).toEqual(['Électricité']);
+	expect(removed).toEqual(['Travaux', 'Tâches', 'Ménage', 'Plantes']);
+	expect((await named(call, 'Découvrir')).tables.map((table) => table.name)).toEqual(kept);
+
+	await call('delete', { id: space.id });
+	expect(await spaces(call)).toEqual(before);
 });

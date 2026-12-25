@@ -1,10 +1,18 @@
 import { readFileSync } from 'node:fs';
 
-import type { Call } from './client.ts';
+import type { Call, Client, Fill } from './client.ts';
 import type { Lang, Table } from './data.ts';
 import { SPACE, discover } from './data.ts';
-import type { Described, Entry, Ledger } from './ledger.ts';
-import { describeTables, readLedger, stateOf, writeLedger } from './ledger.ts';
+import type { Described, Entry, Ledger, Snapshot } from './ledger.ts';
+import {
+	changedOnlyByRemoval,
+	describeTables,
+	hashOf,
+	readLedger,
+	snapshotOf,
+	stateOf,
+	writeLedger
+} from './ledger.ts';
 
 type ListedTable = {
 	id: string;
@@ -66,9 +74,19 @@ export async function make(call: Call, lang: Lang, options: Options): Promise<Ma
 				`"${spec.space}" was left half made by a run that stopped: delete that space in Torsel, then run again`
 			);
 		}
+		if (earlier.removing !== undefined) {
+			throw new Error(
+				`the removal of "${spec.space}" stopped half way: run again with --remove to finish it`
+			);
+		}
 		if (earlier.partlyRemoved) {
 			throw new Error(
 				`part of "${spec.space}" was removed and the rest kept: delete the tables it left in Torsel, then run again`
+			);
+		}
+		if (Object.keys(earlier.tables).some((id) => !there.has(id))) {
+			throw new Error(
+				`some tables of "${spec.space}" are missing: restore them in Torsel, or run with --remove and delete what it leaves, then run again`
 			);
 		}
 		return { already: true, waiting: null, problems: [] };
@@ -264,31 +282,78 @@ export type Removed = {
 	kept: string[];
 	/** The space stays, empty, as an account keeps at least one. */
 	emptied: boolean;
+	/** The space stays, under the name the person gave it. */
+	renamed: string | null;
 	connected: string | null;
 };
 
-/** Takes out what `make` made and the person has left as it was, deciding it all before writing. */
-export async function remove(call: Call, { record }: Pick<Options, 'record'>): Promise<Removed> {
+/** What a kept table links to, computes from, filters by or takes choices from stays with it. */
+function reads({ fields, views }: Described, name: string): boolean {
+	const quoted = `"${name.replaceAll('"', '""')}"`;
+	const names = (formula: unknown) => typeof formula === 'string' && formula.includes(quoted);
+	return (
+		fields.some((field) => field.target === name || names(field.formula)) ||
+		views.some(
+			({ config }) =>
+				config.source?.table === name ||
+				[...(config.filters ?? []), ...(config.colors ?? []).map((rule) => rule.when)].some(
+					(condition) => condition?.op === 'formula' && names(condition.value)
+				)
+		)
+	);
+}
+
+/** The instructions `make` gave the assistant are on the fields it gave them to, and no others. */
+function filledAsMade(table: Described, filled: Map<string, Fill>, lang: Lang): boolean {
+	const { assistant } = discover(lang);
+	return table.fields.every((field) => {
+		const fill = filled.get(field.id);
+		if (table.name !== assistant.table || field.name !== assistant.field) return fill === undefined;
+		return fill?.prompt === assistant.prompt && !fill.web && !fill.new_rows;
+	});
+}
+
+/**
+ * Takes out what `make` made and the person has left as it was, deciding it all before writing.
+ * Sharing and published views are not looked at: a token can't list them.
+ */
+export async function remove(call: Client, { record }: Pick<Options, 'record'>): Promise<Removed> {
 	const ledger = readLedger(record);
 	const own = ownOf(await listBases(call));
 	const states = new Map(Object.values(ledger).flatMap((entry) => Object.entries(entry.tables)));
-	const spaces = own.filter(
-		(base) => ledger[base.id] !== undefined || base.tables.some((table) => states.has(table.id))
+	const interrupted = new Map(
+		Object.values(ledger).flatMap((entry) => Object.entries(entry.removing ?? {}))
 	);
 
-	const found: { base: string; table: Described; keep: boolean }[] = [];
-	for (const base of spaces) {
-		for (const table of await describeTables(call, base.id)) {
-			// A table moved to another space is one the person put to use.
-			const asMade =
-				ledger[base.id] !== undefined &&
-				states.get(table.id) === (await stateOf(call, base.id, table));
-			found.push({ base: base.id, table, keep: !asMade });
-		}
+	// Every space: what reads a table of ours may be anywhere.
+	const described: { base: string; table: Described }[] = [];
+	for (const { id } of own) {
+		for (const table of await describeTables(call, id)) described.push({ base: id, table });
 	}
-	// What a kept table links to or computes from stays with it.
-	const reads = ({ fields }: Described, name: string) =>
-		fields.some((field) => field.target === name || field.formula?.includes(`"${name}"`));
+	const there = new Set(described.map((item) => item.table.id));
+	const gonesBefore = new Set(
+		[...interrupted].filter(([id]) => !there.has(id)).map(([, was]) => was.settings.name)
+	);
+
+	const fills = new Map<string, Map<string, Fill>>();
+	const found: { base: string; table: Described; keep: boolean; was?: Snapshot }[] = [];
+	for (const { base, table } of described) {
+		const entry = ledger[base];
+		// A table moved to another space is one the person put to use.
+		if (entry === undefined || !states.has(table.id)) {
+			found.push({ base, table, keep: true });
+			continue;
+		}
+		const now = await snapshotOf(call, base, table);
+		const before = interrupted.get(table.id);
+		if (!fills.has(base)) fills.set(base, await call.filled(base));
+		const asMade =
+			(states.get(table.id) === hashOf(now) ||
+				(before !== undefined && changedOnlyByRemoval(before, now, gonesBefore))) &&
+			filledAsMade(table, fills.get(base)!, entry.lang);
+		// A second interruption compares with the first judgement: what was gone then still is.
+		found.push({ base, table, keep: !asMade, was: before ?? now });
+	}
 	for (let grew = true; grew;) {
 		grew = false;
 		for (const item of found) {
@@ -304,20 +369,41 @@ export async function remove(call: Call, { record }: Pick<Options, 'record'>): P
 		(item) => item.keep && (ledger[item.base] !== undefined || states.has(item.table.id))
 	);
 	const services = Object.values(ledger).map((entry) => entry.service);
-	let emptied = false;
-	let count = own.length;
+	const save = () => writeLedger(record, ledger);
 
+	// Written before the first deletion, so that a run cut short can be finished.
+	for (const [base, entry] of Object.entries(ledger)) {
+		const mine = gone.filter((item) => item.base === base);
+		if (mine.length === 0) continue;
+		entry.removing = {
+			...entry.removing,
+			...Object.fromEntries(mine.map((item) => [item.table.id, item.was!]))
+		};
+	}
+	save();
 	for (const { base, table } of gone) {
 		await call('delete', { base, id: table.id });
 		for (const entry of Object.values(ledger)) delete entry.tables[table.id];
+		save();
 	}
 	for (const entry of Object.values(ledger)) {
-		if (gone.length > 0 && kept.some((item) => item.table.id in entry.tables)) {
+		for (const id of Object.keys(entry.tables)) if (!there.has(id)) delete entry.tables[id];
+		const removedSome = gone.length > 0 || entry.removing !== undefined;
+		if (removedSome && kept.some((item) => item.table.id in entry.tables)) {
 			entry.partlyRemoved = true;
 		}
+		delete entry.removing;
 	}
-	for (const base of spaces) {
-		if (ledger[base.id] === undefined || found.some((item) => item.base === base.id && item.keep)) {
+	save();
+
+	let emptied = false;
+	let renamed: string | null = null;
+	let count = own.length;
+	for (const base of own) {
+		const entry = ledger[base.id];
+		if (entry === undefined || found.some((item) => item.base === base.id && item.keep)) continue;
+		if (base.name !== SPACE[entry.lang]) {
+			renamed = base.name;
 			continue;
 		}
 		if (count === 1) {
@@ -326,9 +412,9 @@ export async function remove(call: Call, { record }: Pick<Options, 'record'>): P
 		}
 		await call('delete', { id: base.id });
 		delete ledger[base.id];
+		save();
 		count -= 1;
 	}
-	writeLedger(record, ledger);
 
 	// A token can't remove a connected service, only ask: the person does it in Settings.
 	const used = new Set(
@@ -343,6 +429,7 @@ export async function remove(call: Call, { record }: Pick<Options, 'record'>): P
 		removed: gone.map((item) => item.table.name),
 		kept: kept.map((item) => item.table.name),
 		emptied,
+		renamed,
 		connected: connected?.name ?? null
 	};
 }
