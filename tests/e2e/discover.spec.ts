@@ -52,7 +52,17 @@ test('the showcase space is made once by a token, and removed without touching t
 	});
 	const own = (await spaces(call))[0]!;
 
+	const real = globalThis.fetch;
+	globalThis.fetch = (url, init) =>
+		init?.method === 'PUT' ? Promise.resolve(new Response('', { status: 500 })) : real(url, init);
+	await expect(make(call, 'fr', outside)).rejects.toThrow(/picture/u);
+	globalThis.fetch = real;
 	expect(await make(call, 'fr', outside)).toMatchObject({ already: false, problems: [] });
+	const bare = await call('query', {
+		base: 'Découvrir',
+		sql: 'select count(*) from "Pièces" where "Photo" is null'
+	});
+	expect(bare.rows).toEqual([[0]]);
 	const made = await spaces(call);
 	const space = made.find((one) => one.name === 'Découvrir')!;
 	expect(space.tables.map((table) => [table.name, table.rows > 0])).toEqual(
