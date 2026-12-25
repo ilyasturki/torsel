@@ -163,7 +163,7 @@
 {#snippet lines(tables: ReturnType<typeof listed>, mine: boolean)}
 	{#each tables as table (table.id)}
 		<li
-			class={over === table.id ? 'bg-tint-2' : ''}
+			class="border-b border-rule {over === table.id ? 'bg-tint-2' : ''}"
 			ondragover={(event) => {
 				if (!mine || !dragged(event)) return;
 				event.preventDefault();

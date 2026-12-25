@@ -71,6 +71,22 @@ async function count(request: APIRequestContext, space: string, table: string): 
 	return answer.content[0].text;
 }
 
+test('a line closes every row of the home', async ({ page, context, account }) => {
+	void account;
+	await seedSpaces(context.request);
+	await page.goto('/app');
+	await expect(rows(page)).toHaveCount(SPACES.Sport.length);
+
+	const lines = await rows(page).evaluateAll((found) =>
+		found.map((link) =>
+			[link, link.closest('li') ?? link].some(
+				(box) => getComputedStyle(box).borderBottomWidth !== '0px'
+			)
+		)
+	);
+	expect(lines).toEqual(SPACES.Sport.map(() => true));
+});
+
 test('spaces are tabs over their own tables, and the last one is remembered', async ({
 	page,
 	context,
