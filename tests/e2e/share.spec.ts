@@ -131,6 +131,7 @@ test('two accounts edit one table, and it leaves the guest once taken back', asy
 	expect(Object.keys((await alone).postDataJSON()).sort()).toEqual([
 		'mark',
 		'now',
+		'owner',
 		'push',
 		'watermark'
 	]);
