@@ -160,7 +160,7 @@ const fr: typeof en = {
 				})) +
 		(large ? ' : trop volumineux' : ''),
 	otherAccount: 'Cet appareil contient les données d’un autre compte, <erase>les effacer</erase>',
-	otherUnsent: 'Tout n’est pas envoyé : déconnecte-toi, puis connecte-toi avec ce compte.',
+	otherUnsent: 'Tout n’est pas envoyé : déconnecte-toi, puis connecte-toi avec ce compte.',
 	eraseTitle: 'Effacer cet appareil ?',
 	eraseOtherTitle: 'Effacer les données de l’autre compte ?',
 	signOutTitle: 'Se déconnecter ?',
