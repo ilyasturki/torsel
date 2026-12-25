@@ -449,6 +449,43 @@ test.describe('tables from a link', () => {
 		await expect(stop).toContainText('Syncing stopped');
 		await expect(cell(page, 'Alien')).not.toHaveAttribute('aria-readonly', 'true');
 	});
+
+	test('a new link on another site says its key goes, before the yes', async ({
+		page,
+		context,
+		account
+	}) => {
+		void account;
+		const links = await serve(context.request, {
+			'/private.csv': { body: MOVIES, need: { header: 'authorization', value: 'Bearer tok-9' } }
+		});
+		const made = await link(context.request, links.url('/private.csv'), {
+			auth: { kind: 'bearer', name: null },
+			secret: 'tok-9'
+		});
+		const url = links.url('/private.csv').replace('127.0.0.1', 'localhost');
+		const key = await script(context.request, [
+			{
+				blocks: [
+					{
+						type: 'tool',
+						id: 'toolu_site',
+						name: 'update_source',
+						input: { table: made.table, url }
+					}
+				]
+			},
+			{ blocks: [{ type: 'text', text: 'It waits for you.' }] }
+		]);
+		await openTable(page, made.table);
+		await openAsk(page);
+		await page.getByPlaceholder('Ask about your tables').fill(`${key} change the link`);
+		await page.getByRole('button', { name: 'Send', exact: true }).click();
+
+		const ask = page.getByTestId('source-ask');
+		await expect(ask).toContainText('the key is erased, type it again');
+		await expect(ask.getByRole('button', { name: 'Approve' })).toBeVisible();
+	});
 });
 
 test.describe('importing from a link', () => {

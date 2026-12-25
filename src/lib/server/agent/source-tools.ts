@@ -56,7 +56,7 @@ export type SourceHost = {
 	/** The settings it replaced. */
 	update(table: string, patch: { every?: Every; missing?: Missing }): Promise<Settings>;
 	/** Checks a new link without reading or saving it: only the person's yes does. */
-	relink(table: string, url: string): { url: string; was: string };
+	relink(table: string, url: string): { url: string; was: string; losesKey?: true };
 };
 
 /** A failure the host reports by its code: what the model is told it means. */

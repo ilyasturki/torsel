@@ -39,9 +39,10 @@ export type ThreadAction = {
 /** What the card asks the person before anything is done: `id` is a connected service. */
 export type ConnectionAsk = { id: string; ask: 'approve' | 'remove' };
 
-/** `id` is a linked table: read `url` instead of `was`, or stop syncing. */
+/** `id` is a linked table: read `url` instead of `was`, on another site that its key is not for, or stop syncing. */
 export type SourceAsk =
-	{ id: string; ask: 'link'; url: string; was: string } | { id: string; ask: 'stop' };
+	| { id: string; ask: 'link'; url: string; was: string; losesKey?: true }
+	| { id: string; ask: 'stop' };
 
 /** Addresses the model chose, which the server calls only once the person approved them. */
 export type ReachAsk = { ask: 'reach'; urls: string[]; approved?: true };

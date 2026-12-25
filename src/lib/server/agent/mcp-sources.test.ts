@@ -192,6 +192,18 @@ describe('update_source', () => {
 		expect(readSource(db, userId, movieTable())?.url).toBe(link);
 	});
 
+	it('says on the card when the new site means typing the key again', async () => {
+		await linked();
+		const id = movieTable();
+		updateSource(db, userId, id, { auth: 'bearer', secret: 'sealed', hint: 'ed' });
+		await within(tool('update_source', { table: 'Movies', url: `${link}?v=2` }));
+		await within(tool('update_source', { table: 'Movies', url: 'https://other.example/m.csv' }));
+		expect(asked()).toEqual([
+			{ ask: 'link', id, url: `${link}?v=2`, was: link },
+			{ ask: 'link', id, url: 'https://other.example/m.csv', was: link, losesKey: true }
+		]);
+	});
+
 	it('leaves a stop on a card, and the table linked before the yes', async () => {
 		await linked();
 		const answer = await within(tool('update_source', { table: 'Movies', stop: true }));

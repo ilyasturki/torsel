@@ -2,7 +2,14 @@ import { DELETED } from '../../core/model.ts';
 import type { RunResult, SourceHost } from '../agent/source-tools.ts';
 import { SourceFailure } from '../agent/source-tools.ts';
 import type { Database } from '../db/client.ts';
-import { SourceRefused, createSource, patchSource, previewSource, splitKey } from './connect.ts';
+import {
+	SourceRefused,
+	createSource,
+	movesSite,
+	patchSource,
+	previewSource,
+	splitKey
+} from './connect.ts';
 import { PullFailed } from './fetch.ts';
 import { authOf, runSource } from './run.ts';
 import type { Limited } from './limits.ts';
@@ -76,7 +83,8 @@ export function sourceHost(db: Database, userId: string): SourceHost {
 				// A key only ever comes from the person, typed in the table's source, never from a conversation.
 				if (link.secret !== null) throw new SourceFailure('inline');
 				if (link.url === source.url) throw new SourceFailure('unchanged');
-				return { url: link.url, was: source.url };
+				const losesKey = source.secret !== null && movesSite(source.url, link.url);
+				return { url: link.url, was: source.url, ...(losesKey ? { losesKey } : {}) };
 			} catch (error) {
 				throw codeOf(error);
 			}

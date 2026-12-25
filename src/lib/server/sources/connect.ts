@@ -253,6 +253,11 @@ export async function patchSource(
 	return serially(userId, async () => patched(db, userId, tableId, patch));
 }
 
+/** A key is given to one site: pointed elsewhere, it is asked for again rather than sent there. */
+export function movesSite(from: string, to: string): boolean {
+	return new URL(from).origin !== new URL(to).origin;
+}
+
 function patched(db: Database, userId: string, tableId: string, patch: SourcePatch): Source {
 	const source = readSource(db, userId, tableId);
 	if (source === undefined) throw new SourceRefused('gone');
@@ -274,8 +279,7 @@ function patched(db: Database, userId: string, tableId: string, patch: SourcePat
 		if (moved.secret !== null && source.auth === 'query') {
 			set.secret = seal(moved.secret, bound(source));
 			set.hint = hintOf(moved.secret);
-		} else if (new URL(moved.url).origin !== new URL(source.url).origin) {
-			// A key is given to one site: pointed elsewhere, it is asked for again rather than sent there.
+		} else if (movesSite(source.url, moved.url)) {
 			set.secret = null;
 			set.hint = null;
 		}

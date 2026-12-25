@@ -60,6 +60,9 @@
 				<span class="text-ink-3">→</span>
 				<span class="rounded-box bg-added px-1 text-added-ink">{ask.url}</span>
 			</p>
+			{#if ask.losesKey && source !== null && (source.url !== ask.url || !source.hasKey)}
+				<p class="text-sm text-ink-3">{words.losesKey}</p>
+			{/if}
 		{/if}
 		{#if source === null}
 			<p class="text-sm text-ink-3">{words.stopped}</p>

@@ -47,6 +47,7 @@ const en = {
 	stop: 'Stop syncing',
 	stopSure: 'Stop syncing for good',
 	stopped: 'Syncing stopped',
+	losesKey: 'Another site: the key is erased, type it again in the table’s source',
 	authKind: 'Sign in with',
 	authKinds: { bearer: 'Bearer token', header: 'Header key', query: 'Query key', basic: 'Basic' },
 	authName: { header: 'Header name', query: 'Parameter name' },
@@ -119,6 +120,7 @@ const fr: typeof en = {
 	stop: 'Arrêter la synchro',
 	stopSure: 'Arrêter pour de bon',
 	stopped: 'Synchro arrêtée',
+	losesKey: 'Autre site : la clé est effacée, retape-la dans la source de la table',
 	authKind: 'Connexion par',
 	authKinds: {
 		bearer: 'Jeton Bearer',
