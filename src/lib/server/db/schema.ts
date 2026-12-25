@@ -460,7 +460,9 @@ export const connectors = sqliteTable(
 		// Null until the person approved it: nothing is searched on it before.
 		approvedAt: integer('approved_at', { mode: 'timestamp_ms' }),
 		version: integer('version').notNull().default(1),
-		createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull()
+		createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+		// Set while its removal can still be undone: hidden from everything but that undo.
+		removedAt: integer('removed_at', { mode: 'timestamp_ms' })
 	},
 	(table) => [primaryKey({ columns: [table.userId, table.id] })]
 );

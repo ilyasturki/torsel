@@ -63,6 +63,15 @@
 		return () => (active = undefined);
 	});
 
+	function pick(option: Suggestion): void {
+		if (option.act === undefined) {
+			onpick(option);
+			return;
+		}
+		onclose();
+		option.act();
+	}
+
 	/** The box's keys that belong to the list; true when this one did. */
 	export function onkeydown(event: KeyboardEvent): boolean {
 		if (event.isComposing) return false;
@@ -76,7 +85,7 @@
 				document.getElementById(`${id}-${next}`)?.scrollIntoView({ block: 'nearest' })
 			);
 		} else if (event.key === 'Enter' && at >= 0) {
-			onpick(flat[at]);
+			pick(flat[at]);
 		} else if (event.key === 'Escape') {
 			event.stopPropagation();
 			onclose();
@@ -120,7 +129,7 @@
 						tabindex="-1"
 						aria-selected={index === at}
 						class="flex min-h-control cursor-default flex-col justify-center rounded-box px-2 py-1 transition-colors motion select-none hover:bg-tint-2 aria-selected:bg-tint-2"
-						onclick={() => onpick(option)}
+						onclick={() => pick(option)}
 					>
 						<span class="truncate">{option.label}</span>
 						{#if option.detail}

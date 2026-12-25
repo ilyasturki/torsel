@@ -55,6 +55,8 @@ const SAVE = z.strictObject({
 
 const APPROVE = z.strictObject({ approve: z.number().int().positive(), secret: SECRET });
 
+const RESTORE = z.strictObject({ restore: z.literal(true) });
+
 const TRY = z.strictObject({
 	spec: SPEC,
 	id: z.string().max(40).optional(),
@@ -78,9 +80,14 @@ export function saveBody(body: unknown) {
 }
 
 export function patchBody(body: unknown) {
-	return typeof body === 'object' && body !== null && 'approve' in body
-		? { approval: parsed(APPROVE, body), saved: null }
-		: { approval: null, saved: saveBody(body) };
+	if (typeof body === 'object' && body !== null) {
+		if ('approve' in body) return { approval: parsed(APPROVE, body), saved: null };
+		if ('restore' in body) {
+			parsed(RESTORE, body);
+			return { approval: null, saved: null };
+		}
+	}
+	return { approval: null, saved: saveBody(body) };
 }
 
 export function tryBody(body: unknown) {

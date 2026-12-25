@@ -188,6 +188,64 @@ describe('private and local addresses', () => {
 	});
 });
 
+describe('removing a connection', () => {
+	const remove = (by: Person, id: string) => call(by.token, 'DELETE', `/api/connectors/${id}`);
+	const restore = (by: Person, id: string) =>
+		call(by.token, 'PATCH', `/api/connectors/${id}`, { restore: true });
+	const listed = async () => (await call(owner.token, 'GET', '/api/connectors')).body.connectors;
+	const keys = () => db.$client.prepare('select secret from connectors').all();
+
+	it('takes it out of use at once, and back with its key within the undo', async () => {
+		const { id } = await connect(owner);
+
+		expect((await remove(owner, id)).status).toBe(204);
+		expect(await listed()).toEqual([]);
+		expect((await lookup(owner, id)).status).toBe(400);
+		expect((await remove(owner, id)).status).toBe(404);
+		expect(fetched).not.toHaveBeenCalled();
+
+		const back = await restore(owner, id);
+		expect(back.status).toBe(200);
+		expect(back.body.connector).toMatchObject({ id, approved: true, hint: KEY.slice(-4) });
+		expect(JSON.stringify(back.body)).not.toContain(KEY);
+		await lookup(owner, id);
+		expect(sent()).toContain(KEY);
+	});
+
+	it('drops the key once the undo has passed, and nothing brings it back', async () => {
+		const { id } = await connect(owner);
+		vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] });
+
+		await remove(owner, id);
+		vi.advanceTimersByTime(20_000);
+		expect(keys()).toHaveLength(1);
+		vi.advanceTimersByTime(20_000);
+
+		expect(keys()).toEqual([]);
+		expect((await restore(owner, id)).status).toBe(404);
+		vi.useRealTimers();
+	});
+
+	it('refuses a late undo even before anything swept the row', async () => {
+		const { id } = await connect(owner);
+		vi.useFakeTimers({ toFake: ['Date'] });
+		await remove(owner, id);
+		vi.setSystemTime(Date.now() + 60_000);
+
+		expect((await restore(owner, id)).status).toBe(404);
+		expect(keys()).toEqual([]);
+		vi.useRealTimers();
+	});
+
+	it('lets no other account take back or see a removal', async () => {
+		const { id } = await connect(owner);
+		await remove(owner, id);
+
+		expect((await restore(other, id)).status).toBe(404);
+		expect(await listed()).toEqual([]);
+	});
+});
+
 describe('words no URL can carry', () => {
 	it('sends half of a surrogate pair as a replacement character', async () => {
 		const answer = await call(owner.token, 'POST', '/api/connectors/try', {

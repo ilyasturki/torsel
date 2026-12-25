@@ -48,6 +48,17 @@ class Connectors {
 		await request(`/api/connectors/${id}`, { method: 'DELETE' });
 		this.list = (this.list ?? []).filter((one) => one.id !== id);
 	}
+
+	/** Takes back a removal; the server drops the key once it no longer can be. */
+	public async restore(id: string): Promise<void> {
+		await request(`/api/connectors/${id}`, { method: 'PATCH', body: { restore: true } });
+		await this.load();
+	}
+
+	/** Whether the server's own list no longer has it. */
+	public removed(id: string): boolean {
+		return this.list !== null && this.find(id) === undefined;
+	}
 }
 
 export function trySpec(

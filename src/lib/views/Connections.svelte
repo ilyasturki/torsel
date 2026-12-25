@@ -16,15 +16,21 @@
 
 	$effect(() => void connectors.load());
 
-	async function remove(id: string): Promise<void> {
+	async function attempt(act: () => Promise<void>): Promise<boolean> {
 		problem = '';
 		try {
-			await connectors.remove(id);
-			showToast(words.removed);
+			await act();
+			return true;
 		} catch (error) {
 			refusedOffline('lookup', error);
 			problem = error instanceof ApiError ? error.message : '';
+			return false;
 		}
+	}
+
+	async function remove(id: string): Promise<void> {
+		if (!(await attempt(() => connectors.remove(id)))) return;
+		showToast(words.removed, () => void attempt(() => connectors.restore(id)));
 	}
 </script>
 

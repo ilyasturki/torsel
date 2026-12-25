@@ -17,6 +17,7 @@
 	import type { Change, FieldDef, FieldType, Value } from '#lib/core/model.ts';
 	import { numberedName } from '#lib/core/names.ts';
 	import { nearby } from '#lib/core/implied.ts';
+	import { connections as connectionWords } from '#lib/i18n/connections.ts';
 	import { fields as fieldWords } from '#lib/i18n/fields.ts';
 	import { lookup as words } from '#lib/i18n/lookup.ts';
 	import Field from '#lib/ui/Field.svelte';
@@ -43,6 +44,15 @@
 		app.guest(field.table) === null
 			? (connectors.list ?? []).filter((one) => one.approved || one.id === spec?.provider)
 			: []
+	);
+
+	const gone = $derived(
+		app.guest(field.table) === null &&
+			spec !== null &&
+			isConnector(spec.provider) &&
+			connectors.removed(spec.provider)
+			? spec.provider
+			: null
 	);
 
 	type Output = { key: string; label: string; type: FieldType };
@@ -136,7 +146,8 @@
 			options={[
 				{ value: '', label: words.none },
 				...LOOKUP_PROVIDERS.map((value) => ({ value, label: words.providers[value] })),
-				...services.map((one) => ({ value: one.id, label: one.name }))
+				...services.map((one) => ({ value: one.id, label: one.name })),
+				...(gone === null ? [] : [{ value: gone, label: connectionWords.refused.gone }])
 			]}
 			value={spec?.provider ?? ''}
 			onchange={choose}

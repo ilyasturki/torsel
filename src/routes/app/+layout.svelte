@@ -51,6 +51,7 @@
 	import NameSheet from '#lib/views/NameSheet.svelte';
 	import ImportSheet from '#lib/views/ImportSheet.svelte';
 	import { shownView } from '#lib/views/pin.svelte.ts';
+	import Reconnect from '#lib/views/Reconnect.svelte';
 	import RowSheet from '#lib/views/RowSheet.svelte';
 	import SyncStatus from '#lib/views/SyncStatus.svelte';
 	import TableMenu, { type Rules } from '#lib/views/TableMenu.svelte';
@@ -715,6 +716,8 @@
 		{/if}
 	{/if}
 {/if}
+
+<Reconnect />
 
 <NameSheet
 	bind:open={

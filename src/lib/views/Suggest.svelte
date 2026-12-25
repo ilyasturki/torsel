@@ -1,7 +1,14 @@
 <script lang="ts" module>
 	import type { Found } from '#lib/core/lookup.ts';
 
-	export type Suggestion = { key: string; label: string; detail?: string; found?: Found };
+	export type Suggestion = {
+		key: string;
+		label: string;
+		detail?: string;
+		found?: Found;
+		/** Runs instead of filling the box: an offer, not a value. */
+		act?: () => void;
+	};
 
 	/** Where a run of suggestions comes from, named over it. */
 	export type Source = { name: string; options: Suggestion[] };

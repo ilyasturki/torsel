@@ -4,14 +4,17 @@ import { isConnector, tableLanguage } from '../core/lookup.ts';
 import type { Found, Item } from '../core/lookup.ts';
 import type { FieldDef } from '../core/model.ts';
 import { createdAt } from '../core/workspace.ts';
+import { connections as connectionWords } from '../i18n/connections.ts';
 import { lookup as words } from '../i18n/lookup.ts';
 import { views as viewWords } from '../i18n/views.ts';
 import type { Source } from '../views/Suggest.svelte';
 import { request } from './api.ts';
 import { app } from './app.svelte.ts';
 import type { Group } from './app.svelte.ts';
+import { connectors } from './connectors.svelte.ts';
 import { choiceChanges, pickedValues } from './picked.ts';
 import type { Picked } from './picked.ts';
+import { reconnect } from './reconnect.svelte.ts';
 
 const WAIT_MS = 300;
 const SHORTEST = 3;
@@ -23,6 +26,20 @@ function query(field: FieldDef, provider: string, params: Record<string, string>
 		...params,
 		...(language === null ? {} : { language })
 	}).toString();
+}
+
+/** Said in place of the suggestions of a connection that was removed. */
+function goneSource(field: FieldDef): Source {
+	return {
+		name: connectionWords.refused.gone,
+		options: [
+			{
+				key: 'reconnect',
+				label: connectionWords.chooseAgain,
+				act: () => (reconnect.field = field.id)
+			}
+		]
+	};
 }
 
 /** The outside suggestions of one box; none offline or while there is no answer. */
@@ -38,20 +55,34 @@ export class Outside {
 		const q = text.trim();
 		const asked = (this.asked += 1);
 		clearTimeout(this.timer);
-		if (spec === null || q.length < SHORTEST || !navigator.onLine) {
+		const service = spec !== null && !area && isConnector(spec.provider) ? spec.provider : null;
+		// A connected service answers its owner alone.
+		const refused = service !== null && app.guest(field.table) !== null;
+		if (spec === null || refused || q.length < SHORTEST || !navigator.onLine) {
 			this.source = null;
 			return;
 		}
 		this.timer = setTimeout(async () => {
+			if (service !== null && connectors.find(service) === undefined) await connectors.load();
 			const near: Record<string, string> = area
 				? { scope: 'area' }
 				: spec.near === null
 					? {}
 					: { near: spec.near };
-			const answer = await request<{ items: Found[]; attribution: string[]; name?: string }>(
-				`/api/lookup?${query(field, area ? 'places' : spec.provider, { q, ...near })}`
-			).catch(() => null);
+			const gone = (): boolean => service !== null && connectors.removed(service);
+			const answer = gone()
+				? null
+				: await request<{ items: Found[]; attribution: string[]; name?: string }>(
+						`/api/lookup?${query(field, area ? 'places' : spec.provider, { q, ...near })}`
+					).catch(() => null);
+			// Refused may mean it was removed from another device since the list was read.
+			if (answer === null && service !== null) await connectors.load();
 			if (asked !== this.asked) return;
+			if (gone()) {
+				this.credit = '';
+				this.source = goneSource(field);
+				return;
+			}
 			this.credit = answer?.attribution.join(', ') ?? '';
 			this.source =
 				answer === null || answer.items.length === 0

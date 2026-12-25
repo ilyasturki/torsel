@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, lte, sql } from 'drizzle-orm';
 
 import { MAX_CONNECTORS } from '../../core/connector.ts';
 import type { Connector, ConnectorSpec, Sample } from '../../core/connector.ts';
@@ -11,8 +11,13 @@ import { search, sealedFor, specOf } from '../lookup/connector.ts';
 import { hintOf, open, seal } from '../sources/secrets.ts';
 import { ConnectorRefused } from './spec.ts';
 
-const own = (userId: string, id: string) =>
+// Longer than the toast that offers the undo, with room for a slow network.
+export const UNDO_MS = 30_000;
+
+const stored = (userId: string, id: string) =>
 	and(eq(connectors.userId, userId), eq(connectors.id, id));
+
+const own = (userId: string, id: string) => and(stored(userId, id), isNull(connectors.removedAt));
 
 export function readConnector(db: Database, userId: string, id: string): ConnectorRow | undefined {
 	return db.select().from(connectors).where(own(userId, id)).get();
@@ -32,7 +37,7 @@ export function listConnectors(db: Database, userId: string): ConnectorRow[] {
 	return db
 		.select()
 		.from(connectors)
-		.where(eq(connectors.userId, userId))
+		.where(and(eq(connectors.userId, userId), isNull(connectors.removedAt)))
 		.orderBy(asc(connectors.createdAt), sql`rowid`)
 		.all();
 }
@@ -151,8 +156,29 @@ export function approveConnector(
 	}, WRITER);
 }
 
+/** Drops, key included, what can no longer be undone. */
+export function purgeConnectors(db: Database): number {
+	const due = lte(connectors.removedAt, new Date(Date.now() - UNDO_MS));
+	return Number(db.delete(connectors).where(due).run().changes);
+}
+
 export function removeConnector(db: Database, userId: string, id: string): boolean {
-	return db.delete(connectors).where(own(userId, id)).run().changes > 0;
+	const removed = db
+		.update(connectors)
+		.set({ removedAt: new Date() })
+		.where(own(userId, id))
+		.run().changes;
+	if (removed === 0) return false;
+	setTimeout(() => purgeConnectors(db), UNDO_MS).unref();
+	return true;
+}
+
+export function restoreConnector(db: Database, userId: string, id: string): ConnectorRow {
+	purgeConnectors(db);
+	db.update(connectors).set({ removedAt: null }).where(stored(userId, id)).run();
+	const row = readConnector(db, userId, id);
+	if (row === undefined) throw new ConnectorRefused('gone');
+	return row;
 }
 
 /** The stored key goes along only when `spec` would send it where the person already did. */

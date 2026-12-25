@@ -1,11 +1,28 @@
 import type { BrowserContext, Locator, Page } from '@playwright/test';
 
 import type { ConnectorSpec } from '../../src/lib/core/connector.ts';
-import { createBase, createTable, defaultViews } from '../../src/lib/core/actions.ts';
+import {
+	createBase,
+	createTable,
+	defaultViews,
+	insertRows,
+	updateRecord
+} from '../../src/lib/core/actions.ts';
+import type { Value } from '../../src/lib/core/model.ts';
 import names from '../../src/lib/i18n/names.ts';
 import { saveConnector } from '../../src/lib/server/connectors/store.ts';
 import { createDatabase } from '../../src/lib/server/db/client.ts';
-import { expect, openAsk, script, seed, tablePath, test } from './harness.ts';
+import {
+	expect,
+	openAsk,
+	pick,
+	script,
+	seed,
+	showRows,
+	tablePath,
+	test,
+	toastButton
+} from './harness.ts';
 import type { Account } from './harness.ts';
 
 const press = (target: Locator): Promise<void> =>
@@ -98,6 +115,10 @@ test('a connection is tried, saved, renamed and removed by hand', async ({
 	await press(row.getByRole('button', { name: 'Remove' }));
 	await expect(row).toHaveCount(0);
 	expect(await listed(context)).toEqual([]);
+
+	await press(toastButton(page, 'Undo'));
+	await expect(row).toContainText('My Shelves');
+	expect((await listed(context)).map(({ name }) => name)).toEqual(['My Shelves']);
 });
 
 test('a proposal shows what it would send and works only once approved', async ({
@@ -146,6 +167,53 @@ test('a key tried on a proposal is tried again once the proposal is revised', as
 	await expect(card.getByRole('button', { name: 'Try' })).toBeVisible();
 	await expect(card.getByText('Dune', { exact: true })).toHaveCount(0);
 	expect((await listed(context))[0].approved).toBe(false);
+});
+
+test('a field whose connection was removed says so and offers to choose again', async ({
+	page,
+	context,
+	account
+}) => {
+	propose(account);
+	const [waiting] = await listed(context);
+	await context.request.patch(`/api/connectors/${waiting.id}`, {
+		data: { approve: waiting.version }
+	});
+	const table = await seed(context.request, (ws, commit) => {
+		const base = createBase(ws, 'Reading');
+		commit(base.changes);
+		const made = createTable(ws, base.id, 'Books', [{ name: 'Title', type: 'text' }], () =>
+			defaultViews(names.en)
+		);
+		commit(made.changes);
+		const lookup = { provider: waiting.id, near: null, map: {} };
+		commit(updateRecord(ws, made.fieldIds[0], { lookup: lookup as unknown as Value }));
+		commit(insertRows(ws, made.id, [{ [made.fieldIds[0]]: 'Emma' }]).changes);
+		return made.id;
+	});
+	expect((await context.request.delete(`/api/connectors/${waiting.id}`)).status()).toBe(204);
+	const refused: number[] = [];
+	page.on('response', (response) => {
+		if (response.url().includes('/api/lookup') && !response.ok()) refused.push(response.status());
+	});
+
+	await page.goto(tablePath(table));
+	await showRows(page);
+	const emma = page.getByRole('gridcell', { name: 'Emma', exact: true });
+	await (test.info().project.name === 'phone' ? emma.tap() : emma.dblclick());
+	await page.getByRole('combobox', { name: 'Title' }).fill('Dune');
+	const list = page.getByRole('listbox', { name: 'Title' });
+	await expect(list.getByRole('group', { name: 'This connection is gone' })).toBeVisible();
+	await page.screenshot({ path: test.info().outputPath('gone-typing.png') });
+	await press(list.getByRole('option', { name: 'Choose again' }));
+
+	const sheet = page.getByRole('dialog', { name: 'Title' });
+	const choice = sheet.getByRole('combobox', { name: 'Suggestions' });
+	await expect(choice).toHaveValue('This connection is gone');
+	await page.screenshot({ path: test.info().outputPath('gone-settings.png') });
+	await pick(choice, 'Addresses');
+	await expect(choice).toHaveValue('Addresses');
+	expect(refused).toEqual([]);
 });
 
 test('a change card names the connected service after a reload', async ({

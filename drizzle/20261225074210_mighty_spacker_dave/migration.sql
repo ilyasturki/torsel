@@ -1,0 +1,1 @@
+ALTER TABLE `connectors` ADD `removed_at` integer;
