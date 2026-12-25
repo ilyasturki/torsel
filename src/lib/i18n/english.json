@@ -330,6 +330,8 @@
 	"src/lib/server/db/migrate.ts\tselect name from sqlite_master where type = 'table' and name = '__drizzle_migrations'",
 	"src/lib/server/db/records.ts\tjson_extract({records.record}, '$.kind')",
 	"src/lib/server/db/records.ts\tjson_extract({records.record}, '$.parent')",
+	"src/lib/server/db/records.ts\t{kind} <> 'row'",
+	"src/lib/server/db/schema.ts\tjson_extract({table.record}, '$.kind') <> 'row'",
 	"src/lib/server/db/schema.ts\tset null",
 	"src/lib/server/email.ts\t&amp;",
 	"src/lib/server/email.ts\t&gt;",
