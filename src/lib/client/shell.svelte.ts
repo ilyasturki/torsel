@@ -6,6 +6,7 @@ import { toCsv } from '../core/csv.ts';
 import { names } from '../i18n/names.ts';
 import { shell as words } from '../i18n/shell.ts';
 import { app } from './app.svelte.ts';
+import { shownSpace } from './space.svelte.ts';
 import { tableUrl } from './nav.ts';
 import { applyWithUndo } from './toast.svelte.ts';
 import { viewCells } from '../views/grid.ts';
@@ -17,8 +18,6 @@ export const shell = $state({
 	newRow: false,
 	/** The draft each row sheet on screen writes to. */
 	rowSheets: [] as string[],
-	/** The table the home opens a row dialog for, when that table has no entry view. */
-	addingTo: null as string | null,
 	importing: null as ImportStart | null,
 	/** A table asked for and not yet named: nothing is created until it is. */
 	askingTable: null as { base?: string } | null,
@@ -60,21 +59,10 @@ export function startTable(baseId?: string): void {
 }
 
 export function createTable(name: string, baseId?: string): void {
-	const made = blankTable(app.ws, names, baseId, name);
+	const made = blankTable(app.ws, names, baseId ?? shownSpace(), name);
 	applyWithUndo(made.changes, words.tableCreated(made.name));
 	shell.addingField = true;
 	void goto(tableUrl(made.id, made.viewIds[0]));
-}
-
-/** A table's entry form: its entry view, else a new row's dialog where you stand. */
-export function logTo(tableId: string): void {
-	const entry = app.ws.views(tableId).find((view) => view.type === 'entry');
-	if (entry !== undefined) {
-		void goto(tableUrl(tableId, entry.id));
-		return;
-	}
-	shell.addingTo = tableId;
-	shell.newRow = true;
 }
 
 export function download(name: string, content: string, type: string): void {

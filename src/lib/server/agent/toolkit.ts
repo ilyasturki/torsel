@@ -1181,7 +1181,7 @@ function choiceSource(
 		return field;
 	};
 	const own = picked(input.field);
-	const other = findTable(ws, ws.table(tableId)?.base ?? '', input.table);
+	const other = linkTarget(ws, ws.table(tableId)?.space ?? '', input.table);
 	if (other.id === tableId)
 		throw new ToolError('the options come from another table than this one');
 	const theirs = (name: string): string => findField(ws, other.id, name).id;

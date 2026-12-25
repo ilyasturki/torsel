@@ -52,12 +52,9 @@ const en = {
 			lastUsed === null ? 'never used' : `last used ${lastUsed}`
 		].join(', '),
 	appRevokeFailed: 'Couldn’t revoke the app. Try again.',
-	allData: 'All data on this device',
 	import: 'Import',
 	export: 'Export',
 	cantUndo: 'This can’t be undone.',
-	leavingDevice: 'Leaving this device for good?',
-	leavingBrowser: 'Leaving this browser for good?',
 	eraseForGood: 'Erase for good',
 	eraseDevice: 'Erase this device',
 	webToken: 'Web'
@@ -111,12 +108,9 @@ const fr: typeof en = {
 			lastUsed === null ? 'jamais utilisée' : `utilisée le ${lastUsed}`
 		].join(', '),
 	appRevokeFailed: 'Impossible de révoquer l’app. Réessaie.',
-	allData: 'Toutes les données de cet appareil',
 	import: 'Importer',
 	export: 'Exporter',
 	cantUndo: 'Impossible de revenir en arrière.',
-	leavingDevice: 'Tu quittes cet appareil pour de bon ?',
-	leavingBrowser: 'Tu quittes ce navigateur pour de bon ?',
 	eraseForGood: 'Tout effacer',
 	eraseDevice: 'Effacer cet appareil',
 	webToken: 'Navigateur'

@@ -22,7 +22,7 @@ const en = {
 		count: (sources: number) =>
 			plural('en', sources, { one: '# linked table at most', other: '# linked tables at most' }),
 		columns: 'Keep at least one column',
-		base: 'No such base',
+		base: 'No such space',
 		gone: 'No such source',
 		key: 'Keeping rows needs a column that tells them apart',
 		busy: 'Too many links read, wait a minute'
@@ -94,7 +94,7 @@ const fr: typeof en = {
 		count: (sources) =>
 			plural('fr', sources, { one: '# table liée au plus', other: '# tables liées au plus' }),
 		columns: 'Garde au moins une colonne',
-		base: 'Base introuvable',
+		base: 'Espace introuvable',
 		gone: 'Source introuvable',
 		key: 'Garder les lignes demande une colonne qui les distingue',
 		busy: 'Trop de liens lus, attends une minute'

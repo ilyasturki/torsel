@@ -5,7 +5,7 @@ const en = {
 	title: 'Recently deleted',
 	details: (kind: 'base' | 'table', count: number, shown: string, date: string) =>
 		kind === 'base'
-			? `Base, ${plural('en', count, { one: `${shown} table`, other: `${shown} tables` })}, deleted ${date}`
+			? `Space, ${plural('en', count, { one: `${shown} table`, other: `${shown} tables` })}, deleted ${date}`
 			: `Table, ${plural('en', count, { one: `${shown} row`, other: `${shown} rows` })}, deleted ${date}`,
 	rows: (count: number, shown: string) =>
 		plural('en', count, { one: `${shown} row`, other: `${shown} rows` }),
@@ -24,7 +24,7 @@ const fr: typeof en = {
 	title: 'Supprimés récemment',
 	details: (kind, count, shown, date) =>
 		kind === 'base'
-			? `Base, ${plural('fr', count, { one: `${shown} table`, other: `${shown} tables` })}, supprimée le ${date}`
+			? `Espace, ${plural('fr', count, { one: `${shown} table`, other: `${shown} tables` })}, supprimé le ${date}`
 			: `Table, ${plural('fr', count, { one: `${shown} ligne`, other: `${shown} lignes` })}, supprimée le ${date}`,
 	rows: (count, shown) => plural('fr', count, { one: `${shown} ligne`, other: `${shown} lignes` }),
 	byGuest: (table, person, date) => `${table}, supprimé par ${person} le ${date}`,

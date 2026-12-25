@@ -319,7 +319,7 @@
 	function context(): ThreadContext {
 		return {
 			screen,
-			base: table?.base ?? null,
+			base: table?.space ?? null,
 			table: table?.id ?? null,
 			view: view?.id ?? null,
 			rows: selected.slice(0, MAX_CONTEXT_ROWS),

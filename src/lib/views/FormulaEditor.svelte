@@ -25,7 +25,9 @@
 		onclose: () => void;
 	} = $props();
 
-	const initial = untrack(() => toDisplay(field.expr ?? '', namesIn(app.ws, field.base)));
+	const initial = untrack(() =>
+		toDisplay(field.expr ?? '', namesIn(app.ws, app.ws.table(field.table)?.space ?? field.base))
+	);
 	let text = $state(untrack(() => initial + typed));
 	let problem = $state('');
 	let input = $state<FormulaInput>();

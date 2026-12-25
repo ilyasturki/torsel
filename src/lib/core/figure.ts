@@ -2,7 +2,7 @@ import { chartSetup, defaultMatch, entryFields } from './actions.ts';
 import { type ChartData, stale } from './chart.ts';
 import { blank } from './entry.ts';
 import { counterField, doneBy } from './form.ts';
-import type { ChartConfig, FieldDef, FilterConfig, Rec, TableDef, Value } from './model.ts';
+import type { ChartConfig, FieldDef, FilterConfig, Rec, Value } from './model.ts';
 import { isDated } from './model.ts';
 import { isDay, pad } from './values.ts';
 import type { Workspace } from './workspace.ts';
@@ -286,15 +286,3 @@ export function lastEntry(ws: Workspace, tableId: string): string | null {
 
 const lastAdded = (ws: Workspace, tableId: string): number =>
 	ws.rows(tableId).reduce((latest, row) => Math.max(latest, createdAt(row)), 0);
-
-/** A base's tables, the last logged first: by their newest day, then by when a row was last added. */
-export function lastLogged(ws: Workspace, baseId: string): (TableDef & { last: string | null })[] {
-	return ws
-		.tables(baseId)
-		.map((table) => ({
-			...table,
-			last: lastEntry(ws, table.id),
-			added: lastAdded(ws, table.id)
-		}))
-		.toSorted((a, b) => (b.last ?? '').localeCompare(a.last ?? '') || b.added - a.added);
-}

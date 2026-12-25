@@ -33,7 +33,7 @@ const en = {
 		'Everything in it comes back over what this device holds now, in one step you can undo.',
 	into: 'Into',
 	newTable: 'A new table',
-	base: 'Base',
+	base: 'Space',
 	size: (columns: number, rows: number) =>
 		`${plural('en', columns, { one: '# column', other: '# columns' })}, ${plural('en', rows, { one: '# row', other: '# rows' })}`,
 	columnName: (at: number) => `Name of column ${at}`,
@@ -84,7 +84,7 @@ const fr: typeof en = {
 		'Tout son contenu remplace ce que cet appareil contient, en une seule étape que tu peux annuler.',
 	into: 'Dans',
 	newTable: 'Une nouvelle table',
-	base: 'Base',
+	base: 'Espace',
 	size: (columns, rows) =>
 		`${plural('fr', columns, { one: '# colonne', other: '# colonnes' })}, ${plural('fr', rows, { one: '# ligne', other: '# lignes' })}`,
 	columnName: (at) => `Nom de la colonne ${at}`,

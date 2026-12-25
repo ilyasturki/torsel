@@ -4,6 +4,7 @@
 	import { app } from '#lib/client/app.svelte.ts';
 	import { HOME, tableUrl } from '#lib/client/nav.ts';
 	import { shell, startTable } from '#lib/client/shell.svelte.ts';
+	import { shownSpace } from '#lib/client/space.svelte.ts';
 	import { share as shareWords } from '#lib/i18n/share.ts';
 	import { shell as shellWords } from '#lib/i18n/shell.ts';
 	import { table as words } from '#lib/i18n/table.ts';
@@ -15,7 +16,16 @@
 	import { focus } from '#lib/ui/styles.ts';
 	import Tooltip from '#lib/ui/Tooltip.svelte';
 
-	let { name, current }: { name: string; current: string | null } = $props();
+	let {
+		name,
+		current,
+		quiet = false
+	}: {
+		name: string;
+		current: string | null;
+		/** No name to press: the list only answers Ctrl P. */
+		quiet?: boolean;
+	} = $props();
 
 	// As in GridPicker: past this many tables a search earns the phone keyboard's space.
 	const NO_KEYBOARD = 12;
@@ -25,6 +35,7 @@
 		label: string;
 		count?: number;
 		owner?: string;
+		space?: string;
 		out?: boolean;
 		go: () => void;
 	};
@@ -37,11 +48,17 @@
 
 	const tables = $derived.by(() => {
 		void app.version;
-		return app.ws.everyBase().flatMap((base) =>
+		const first = shownSpace();
+		const bases = app.ws.everyBase();
+		return [
+			...bases.filter((base) => base.id === first),
+			...bases.filter((base) => base.id !== first)
+		].flatMap((base) =>
 			app.ws.tables(base.id).map((table) => ({
 				id: table.id,
 				label: table.name,
 				owner: base.role === null ? undefined : base.name,
+				space: base.role === null && base.id !== first ? base.name : undefined,
 				count: app.ws.rows(table.id).length
 			}))
 		);
@@ -57,6 +74,7 @@
 				label: table.label,
 				count: table.count,
 				owner: table.owner,
+				space: table.space,
 				out: app.sharedOut.includes(table.id),
 				go: () => void goto(tableUrl(table.id))
 			})),
@@ -145,7 +163,11 @@
 				<button
 					{...mergeProps(props, popover)}
 					type="button"
-					class="-mx-1.5 flex h-control min-w-0 items-center gap-1 rounded-box px-1.5 text-title font-semibold transition-colors motion hover:bg-tint aria-expanded:bg-tint {focus}"
+					class={quiet
+						? 'sr-only'
+						: `-mx-1.5 flex h-control min-w-0 items-center gap-1 rounded-box px-1.5 text-title font-semibold transition-colors motion hover:bg-tint aria-expanded:bg-tint ${focus}`}
+					tabindex={quiet ? -1 : undefined}
+					aria-hidden={quiet ? 'true' : undefined}
 				>
 					<span class="truncate">{name}</span>
 					{#if current !== null && app.sharedOut.includes(current)}
@@ -188,11 +210,14 @@
 				type="button"
 				id="table-switcher-{index}"
 				role="option"
-				aria-label={item.owner === undefined
-					? item.out
-						? `${item.label}, ${shareWords.sharedOut}`
-						: item.label
-					: `${item.label}, ${shareWords.sharedBy(item.owner)}`}
+				aria-label={[
+					item.label,
+					item.space,
+					item.owner !== undefined && shareWords.sharedBy(item.owner),
+					item.out && shareWords.sharedOut
+				]
+					.filter(Boolean)
+					.join(', ')}
 				aria-selected={index === active}
 				tabindex="-1"
 				class="flex h-control w-full min-w-0 shrink-0 items-center gap-2 rounded-box px-2 text-left {index ===
@@ -211,8 +236,10 @@
 					{/if}
 				</span>
 				<span class="min-w-0 flex-1 truncate">{item.label}</span>
-				{#if item.owner !== undefined}
-					<span class="max-w-1/2 shrink-0 truncate text-sm text-ink-3">{item.owner}</span>
+				{#if item.owner !== undefined || item.space !== undefined}
+					<span class="max-w-1/2 shrink-0 truncate text-sm text-ink-3">
+						{item.owner ?? item.space}
+					</span>
 				{:else if item.count !== undefined}
 					{#if item.out}<Icon name="people" class="size-3.5 shrink-0 text-ink-3" />{/if}
 					<span class="shrink-0 text-sm text-ink-3">{item.count}</span>

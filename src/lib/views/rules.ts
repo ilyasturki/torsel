@@ -39,7 +39,7 @@ function valueText(ws: Workspace, field: FieldDef | undefined, value: unknown): 
 
 export function phraseOf(ws: Workspace, tableId: string, condition: Condition): Phrase {
 	if (condition.op === 'formula') {
-		const base = ws.table(tableId)?.base ?? '';
+		const base = ws.table(tableId)?.space ?? '';
 		return {
 			field: '',
 			op: 'formula',

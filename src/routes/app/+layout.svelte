@@ -17,6 +17,7 @@
 	import { followMoves } from '#lib/client/moves.ts';
 	import { AUTHORIZE, HOME, INVITATION, LOGIN, SETTINGS, tableUrl } from '#lib/client/nav.ts';
 	import { visitTable } from '#lib/client/place.ts';
+	import { DRAGGED_TABLE, moveToSpace, showSpace, shownSpace } from '#lib/client/space.svelte.ts';
 	import { me } from '#lib/client/session.svelte.ts';
 	import {
 		createTable,
@@ -39,6 +40,7 @@
 	import Button from '#lib/ui/Button.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import IconButton from '#lib/ui/IconButton.svelte';
+	import Tabs from '#lib/ui/Tabs.svelte';
 	import { keys } from '#lib/ui/keys.ts';
 	import { spacious, wide } from '#lib/ui/media.svelte.ts';
 	import Popover from '#lib/ui/Popover.svelte';
@@ -47,7 +49,7 @@
 	import AnswerBar from '#lib/views/AnswerBar.svelte';
 	import AskPanel from '#lib/views/AskPanel.svelte';
 	import ChartMini from '#lib/views/ChartMini.svelte';
-	import HomeMenu from '#lib/views/HomeMenu.svelte';
+	import SpaceActions from '#lib/views/SpaceActions.svelte';
 	import NameSheet from '#lib/views/NameSheet.svelte';
 	import ImportSheet from '#lib/views/ImportSheet.svelte';
 	import { shownView } from '#lib/views/pin.svelte.ts';
@@ -270,14 +272,10 @@
 	$effect(() => {
 		if (table !== undefined && view !== undefined) {
 			visitTable(table.id);
+			if (app.ws.base(table.space)?.role === null) showSpace(table.space);
 			if (view.type !== 'chart') beforeChart = view.id;
 			if (!aside) opened = table.id;
 		} else if (page.params.table === undefined) opened = undefined;
-	});
-
-	const noTables = $derived.by(() => {
-		void app.version;
-		return app.ws.everyBase().every((base) => app.ws.tables(base.id).length === 0);
 	});
 
 	const main = $derived(table === undefined ? undefined : openingView(table.id));
@@ -295,12 +293,19 @@
 	);
 	let beforeChart = $state<string>();
 	let opened = $state<string>();
-	const base = $derived.by(() => {
+	const spaces = $derived.by(() => {
 		void app.version;
-		return table === undefined
-			? undefined
-			: app.ws.everyBase().find((other) => other.id === table.base)?.name;
+		return app.ws.bases();
 	});
+	const inSpace = $derived.by(() => {
+		void app.version;
+		return app.ws.everyBase().find((other) => other.id === table?.space)?.name;
+	});
+	const onHome = $derived(page.url.pathname === HOME);
+	const tabbed = $derived(onHome && spaces.length > 1);
+	let heldSpace = $state<string | null>(null);
+	let holdingSpace = $state(false);
+	let spaceAnchor = $state<HTMLElement | null>(null);
 
 	const up = $derived.by((): { href: string; label: string } | null => {
 		if (onSettings) return { href: beforeSettings, label: common.back };
@@ -347,7 +352,13 @@
 		return table === undefined ? 0 : app.ws.rows(table.id).length;
 	});
 
-	const heading = $derived(table?.name ?? (onSettings ? words.settings : words.tables));
+	const heading = $derived.by(() => {
+		void app.version;
+		if (table !== undefined) return table.name;
+		if (onSettings) return words.settings;
+		const only = onHome ? spaces.find((space) => space.id === shownSpace()) : undefined;
+		return only?.name ?? words.tables;
+	});
 
 	let asking = $state(false);
 	const answering = $derived(
@@ -415,7 +426,6 @@
 		) {
 			return;
 		}
-		const onHome = page.url.pathname === HOME;
 		if ((table !== undefined && rowCount === 0) || onHome) {
 			const text = pastedCells(event);
 			if (text !== null) {
@@ -528,7 +538,7 @@
 										aria-label={words.allTables}
 										class="max-w-40 truncate rounded-box hover:text-ink {focus}"
 									>
-										{base ?? words.tables}
+										{inSpace ?? words.tables}
 									</a>
 								{/snippet}
 							</Tooltip>
@@ -546,6 +556,22 @@
 						</nav>
 						<TableTitle {table} rows={rowCount} {title} />
 						<p class="sr-only">{words.rowCount(rowCount)}</p>
+					{:else if tabbed}
+						<h1 class="sr-only">{heading}</h1>
+						<Tabs
+							tabs={spaces}
+							current={shownSpace()}
+							label={homeWords.spaces}
+							onpick={showSpace}
+							onhold={(id, node) => {
+								heldSpace = id;
+								spaceAnchor = node;
+								holdingSpace = true;
+							}}
+							accepts={DRAGGED_TABLE}
+							ondropon={(space, dragged) => moveToSpace(dragged, space)}
+						/>
+						<TableSwitcher name={heading} current={null} quiet />
 					{:else}
 						<h1 class="flex min-w-0" aria-label={heading}>
 							<TableSwitcher name={heading} current={null} />
@@ -586,11 +612,6 @@
 								{viewWords.add}
 							</Button>
 						{/if}
-					{:else if !onSettings}
-						{#if !noTables && wide.current}
-							<Button onclick={() => startTable()}>{homeWords.newTable}</Button>
-						{/if}
-						<HomeMenu />
 					{/if}
 					{#if wide.current}{@render ask()}{/if}
 				</div>
@@ -609,7 +630,9 @@
 			<main
 				class="isolate min-w-0 flex-1 overflow-auto border-rule-strong bg-raised transition-[margin] motion-slow max-sm:border-y sm:border {asking
 					? 'xl:mr-ask-clear'
-					: ''} {dropping ? 'ring-2 ring-accent ring-inset' : ''}"
+					: ''} {dropping ? 'ring-2 ring-accent ring-inset' : ''} {onHome || onSettings
+					? 'sm:mx-auto sm:max-h-full sm:max-w-180 sm:self-start'
+					: ''}"
 			>
 				{@render children()}
 			</main>
@@ -657,6 +680,7 @@
 	</div>
 
 	<ImportSheet />
+	<SpaceActions space={heldSpace} bind:open={holdingSpace} anchor={spaceAnchor} across />
 
 	{#if table !== undefined}
 		<TableMenu
@@ -710,10 +734,6 @@
 		{/if}
 		<RowSheet bind:open={shell.newRow} tableId={newRowTable ?? table.id} />
 		<RowSheet bind:open={resuming} tableId={resumed?.table ?? table.id} rowId={resumed?.row} />
-	{:else}
-		{#if shell.addingTo !== null}
-			<RowSheet bind:open={shell.newRow} tableId={shell.addingTo} />
-		{/if}
 	{/if}
 {/if}
 

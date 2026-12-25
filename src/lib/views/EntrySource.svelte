@@ -33,8 +33,8 @@
 	});
 	const tables = $derived.by(() => {
 		void app.version;
-		const base = app.ws.table(tableId)?.base;
-		return base === undefined ? [] : app.ws.tables(base).filter((table) => table.id !== tableId);
+		const space = app.ws.table(tableId)?.space;
+		return space === undefined ? [] : app.ws.reach(space).filter((table) => table.id !== tableId);
 	});
 
 	const options = (list: FieldDef[]): Option[] =>

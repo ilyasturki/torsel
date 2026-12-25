@@ -3,21 +3,38 @@ import type { ViewDef } from '../core/model.ts';
 // localStorage, not the IndexedDB store: the home reads it while it renders.
 const KEY = 'torsel.place';
 
-export function visitTable(table: string): void {
+type Place = { table?: string; space?: string };
+
+function place(): Place {
 	try {
-		localStorage.setItem(KEY, JSON.stringify({ table }));
+		return JSON.parse(localStorage.getItem(KEY) ?? '{}') as Place;
 	} catch {
-		// Private windows can refuse storage: the home then marks no table.
+		return {};
 	}
 }
 
-export function lastTable(): string | null {
+function keep(changed: Place): void {
 	try {
-		const stored = JSON.parse(localStorage.getItem(KEY) ?? '{}') as { table?: string | null };
-		return stored.table ?? null;
+		localStorage.setItem(KEY, JSON.stringify({ ...place(), ...changed }));
 	} catch {
-		return null;
+		// Private windows can refuse storage: the home then forgets where it was left.
 	}
+}
+
+export function visitTable(table: string): void {
+	keep({ table });
+}
+
+export function visitSpace(space: string): void {
+	keep({ space });
+}
+
+export function lastTable(): string | null {
+	return place().table ?? null;
+}
+
+export function lastSpace(): string | null {
+	return place().space ?? null;
 }
 
 function onPhone(): boolean {

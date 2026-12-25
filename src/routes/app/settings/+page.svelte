@@ -28,11 +28,13 @@
 	import { shell as shellWords } from '#lib/i18n/shell.ts';
 	import Input from '#lib/ui/Input.svelte';
 	import Button from '#lib/ui/Button.svelte';
+	import Dialog from '#lib/ui/Dialog.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import PasswordInput from '#lib/ui/PasswordInput.svelte';
+	import Row from '#lib/ui/Row.svelte';
 	import type { Option } from '#lib/ui/Select.svelte';
 	import Select from '#lib/ui/Select.svelte';
-	import BaseSettings from '#lib/views/BaseSettings.svelte';
+	import SpaceList from '#lib/views/SpaceList.svelte';
 	import Connections from '#lib/views/Connections.svelte';
 	import LeaveDialog from '#lib/views/LeaveDialog.svelte';
 	import SignOutButton from '#lib/views/SignOutButton.svelte';
@@ -64,10 +66,11 @@
 	const needsServer = $derived(!me.account || offline);
 	const unreached = $derived(sync.status === 'error' ? words.serverUnreachable : common.offline);
 
-	// From sm up a section reads as a row: its name on the left, what it holds on the right.
-	const row = 'flex flex-col gap-3 sm:flex-row sm:gap-8 sm:border-b sm:border-rule sm:py-6';
-	const rowName = 'font-semibold sm:w-48 sm:shrink-0';
-	const rowBody = 'flex max-w-xl min-w-0 flex-1 flex-col gap-3';
+	let accountOpen = $state(false);
+	let agentsOpen = $state(false);
+
+	const section = 'flex flex-col gap-2 px-4';
+	const heading = 'font-semibold';
 
 	async function refreshTokens(): Promise<void> {
 		try {
@@ -208,10 +211,10 @@
 	);
 </script>
 
-<div class="flex flex-col gap-6 p-4 sm:max-w-4xl sm:gap-0 sm:px-6 sm:py-0">
+<div class="flex flex-col gap-6 py-2 sm:py-4">
 	{#if import.meta.env.APP_BUILD}
-		<details open={!base}>
-			<summary class="font-semibold">{words.server(base ?? '')}</summary>
+		<details class="px-4" open={!base}>
+			<summary class={heading}>{words.server(base ?? '')}</summary>
 			<div class="mt-3 flex flex-col gap-3">
 				<ServerForm
 					onconnected={(address) => {
@@ -223,202 +226,49 @@
 		</details>
 	{/if}
 
-	{#if base}
-		<section class={row}>
-			<h2 class={rowName}>{words.account}</h2>
-			<div class={rowBody}>
-				{#if email !== undefined}
-					<div class="flex items-center justify-between gap-3">
-						<span class="min-w-0 truncate">{email}</span>
-						<SignOutButton />
-					</div>
-					<p class="text-sm text-ink-3">{syncedLine(sync.at)}</p>
-					{#if needsServer || !me.account}
-						<p class="text-ink-3">{unreached}</p>
-					{:else}
-						<form
-							class="flex flex-col gap-2"
-							onsubmit={(event) => {
-								event.preventDefault();
-								void savePassword();
-							}}
-						>
-							<Input
-								bare
-								class="sr-only"
-								type="text"
-								name="email"
-								autocomplete="username"
-								value={me.account.email}
-								readonly
-								tabindex={-1}
-								aria-hidden="true"
-							/>
-							<Field
-								label={me.account.hasPassword ? words.newPassword : words.password}
-								hint={me.account.hasPassword ? words.changeHint : words.setHint}
-							>
-								<PasswordInput
-									bind:value={newPassword}
-									autocomplete="new-password"
-									minlength={8}
-									required
-								/>
-							</Field>
-							<Button type="submit" class="self-start">
-								{me.account.hasPassword ? words.changePassword : words.setPassword}
-							</Button>
-							{#if passwordProblem}<p role="alert">{passwordProblem}</p>{/if}
-						</form>
-					{/if}
-				{:else if me.account === null}
-					<p class="text-ink-3">{shellWords.onlyHere}</p>
-					<a class="self-start font-medium underline" href={signInPath(SETTINGS)}>{words.signIn}</a>
-				{:else if me.asked}
-					<p class="text-ink-3">{unreached}</p>
-					<p class="text-sm text-ink-3">{syncedLine(sync.at)}</p>
-				{/if}
-			</div>
-		</section>
+	{#if email !== undefined}
+		<div class="flex flex-col">
+			{#if base}
+				<Row value={email} aria-haspopup="dialog" onclick={() => (accountOpen = true)}>
+					{words.account}
+				</Row>
+			{/if}
+			<Row aria-haspopup="dialog" onclick={() => (agentsOpen = true)}>{words.agents}</Row>
+			<p class="px-4 pt-2 text-sm text-ink-3">{syncedLine(sync.at)}</p>
+		</div>
+	{:else if base && me.account === null}
+		<div class="flex flex-col items-start gap-2 px-4">
+			<p class="text-ink-3">{shellWords.onlyHere}</p>
+			<a class="font-medium underline" href={signInPath(SETTINGS)}>{words.signIn}</a>
+		</div>
+	{:else if base && me.asked}
+		<div class={section}>
+			<p class="text-ink-3">{unreached}</p>
+			<p class="text-sm text-ink-3">{syncedLine(sync.at)}</p>
+		</div>
 	{/if}
 
-	{#if email !== undefined}
-		<section class={row}>
-			<h2 class={rowName}>{words.agents}</h2>
-			<div class={rowBody}>
-				<code class="font-mono text-sm break-all text-ink-3">{mcpUrl}</code>
-				<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-					<code class="font-mono text-sm break-all text-ink-3">{apiUrl}</code>
-					<a
-						class="text-sm font-medium underline"
-						href="{base ?? DEFAULT_SERVER}/docs/api"
-						target="_blank"
-						rel="noopener"
-					>
-						{words.apiDocs}
-					</a>
-				</div>
-				{#if needsServer}
-					<p class="text-ink-3">{unreached}</p>
-				{:else}
-					{#if signInConnects}
-						<div class="flex flex-col items-start gap-2">
-							<code class="font-mono text-sm break-all">{addCommand}</code>
-							<Button onclick={() => void navigator.clipboard.writeText(addCommand)}>
-								{words.copyCommand}
-							</Button>
-						</div>
-					{/if}
-					<form
-						class="flex flex-wrap gap-2"
-						onsubmit={(event) => {
-							event.preventDefault();
-							void mint();
-						}}
-					>
-						<Input
-							class="min-w-0 basis-full sm:flex-1 sm:basis-auto"
-							bind:value={label}
-							aria-label={words.tokenName}
-						/>
-						<Select
-							class="flex-1 sm:w-44 sm:flex-none"
-							options={ACCESS}
-							bind:value={access}
-							aria-label={words.access}
-						/>
-						<Select
-							class="flex-1 sm:w-40 sm:flex-none"
-							options={LIFETIMES}
-							bind:value={lifetime}
-							aria-label={words.expiry}
-						/>
-						<Button type="submit" class="max-sm:basis-full">{words.createToken}</Button>
-					</form>
-					{#if tokenProblem}<p role="alert">{tokenProblem}</p>{/if}
-					{#if minted}
-						<div class="flex flex-col items-start gap-2 rounded-box bg-tint p-3">
-							<p class="font-medium">{words.copyNow}</p>
-							<code class="font-mono text-sm break-all">{command}</code>
-							<Button onclick={() => void navigator.clipboard.writeText(command)}>
-								{words.copyCommand}
-							</Button>
-						</div>
-					{/if}
-					{#if tokens.length > 0}
-						<div class="flex flex-col">
-							{#each tokens as token (token.id)}
-								<div class="flex min-h-row items-center justify-between gap-3">
-									<span class="flex min-w-0 flex-col">
-										<span class="truncate">{token.label}</span>
-										<span class="text-sm text-ink-3">{details(token)}</span>
-									</span>
-									<Button variant="ghost" onclick={() => revoke(token.id)}>{words.revoke}</Button>
-								</div>
-							{/each}
-						</div>
-					{/if}
-				{/if}
-			</div>
-		</section>
-	{/if}
+	<section class="flex flex-col">
+		<h2 class="{heading} px-4">{homeWords.spaces}</h2>
+		<SpaceList />
+	</section>
 
 	{#if me.account}
-		<section class={row}>
-			<h2 class={rowName}>{connectionWords.title}</h2>
-			<div class={rowBody}>
-				<Connections />
-			</div>
+		<section class={section}>
+			<h2 class={heading}>{connectionWords.title}</h2>
+			<Connections />
 		</section>
 	{/if}
 
-	{#if me.account && apps.length > 0}
-		<section class={row}>
-			<h2 class={rowName}>{words.connectedApps}</h2>
-			<div class={rowBody}>
-				<div class="flex flex-col">
-					{#each apps as connected (connected.id)}
-						<div class="flex min-h-row items-center justify-between gap-3">
-							<span class="flex min-w-0 flex-col">
-								<span class="truncate">{connected.clientName}</span>
-								<span class="text-sm text-ink-3">{appDetails(connected)}</span>
-							</span>
-							<Button variant="ghost" onclick={() => disconnect(connected.id)}>
-								{words.revoke}
-							</Button>
-						</div>
-					{/each}
-				</div>
-				{#if appProblem}<p role="alert">{appProblem}</p>{/if}
-			</div>
-		</section>
-	{/if}
+	<div class="flex flex-col">
+		<Row onclick={() => (shell.importing = { into: null })}>{words.import}</Row>
+		<Row onclick={downloadBackup}>{words.export}</Row>
+		{#if me.account === null}
+			<Row onclick={() => (erasing = true)}>{words.eraseDevice}</Row>
+		{/if}
+	</div>
 
-	<section class={row}>
-		<h2 class={rowName}>{homeWords.bases}</h2>
-		<div class={rowBody}>
-			<BaseSettings />
-		</div>
-	</section>
-
-	<section class="{row} max-sm:flex-row max-sm:items-center">
-		<h2 class="{rowName} max-sm:flex-1 max-sm:font-normal">{words.allData}</h2>
-		<div class="flex gap-3">
-			<Button onclick={() => (shell.importing = { into: null })}>{words.import}</Button>
-			<Button onclick={downloadBackup}>{words.export}</Button>
-		</div>
-	</section>
-
-	<RecentlyDeleted class={row} nameClass={rowName} />
-
-	{#if me.account === null}
-		<section class="{row} max-sm:flex-row max-sm:items-center">
-			<h2 class="{rowName} max-sm:flex-1 max-sm:font-normal">
-				{import.meta.env.APP_BUILD ? words.leavingDevice : words.leavingBrowser}
-			</h2>
-			<Button onclick={() => (erasing = true)}>{words.eraseDevice}</Button>
-		</section>
-	{/if}
+	<RecentlyDeleted class={section} nameClass={heading} />
 
 	<LeaveDialog
 		bind:open={erasing}
@@ -428,5 +278,156 @@
 		onconfirm={() => void eraseDevice()}
 	/>
 
-	<p class="text-sm text-ink-3 sm:py-6">Torsel {version}</p>
+	<p class="px-4 text-sm text-ink-3">Torsel {version}</p>
 </div>
+
+<Dialog
+	bind:open={() => accountOpen && email !== undefined, (open) => (accountOpen = open)}
+	title={words.account}
+	readFirst
+>
+	<div class="flex flex-col gap-3">
+		<div class="flex items-center justify-between gap-3">
+			<span class="min-w-0 truncate">{email}</span>
+			<SignOutButton />
+		</div>
+		{#if needsServer || !me.account}
+			<p class="text-ink-3">{unreached}</p>
+		{:else}
+			<form
+				class="flex flex-col gap-2"
+				onsubmit={(event) => {
+					event.preventDefault();
+					void savePassword();
+				}}
+			>
+				<Input
+					bare
+					class="sr-only"
+					type="text"
+					name="email"
+					autocomplete="username"
+					value={me.account.email}
+					readonly
+					tabindex={-1}
+					aria-hidden="true"
+				/>
+				<Field
+					label={me.account.hasPassword ? words.newPassword : words.password}
+					hint={me.account.hasPassword ? words.changeHint : words.setHint}
+				>
+					<PasswordInput
+						bind:value={newPassword}
+						autocomplete="new-password"
+						minlength={8}
+						required
+					/>
+				</Field>
+				<Button type="submit" class="self-start">
+					{me.account.hasPassword ? words.changePassword : words.setPassword}
+				</Button>
+				{#if passwordProblem}<p role="alert">{passwordProblem}</p>{/if}
+			</form>
+		{/if}
+	</div>
+</Dialog>
+
+<Dialog
+	bind:open={() => agentsOpen && email !== undefined, (open) => (agentsOpen = open)}
+	title={words.agents}
+	readFirst
+	wide
+>
+	<div class="flex flex-col gap-3">
+		<code class="font-mono text-sm break-all text-ink-3">{mcpUrl}</code>
+		<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+			<code class="font-mono text-sm break-all text-ink-3">{apiUrl}</code>
+			<a
+				class="text-sm font-medium underline"
+				href="{base ?? DEFAULT_SERVER}/docs/api"
+				target="_blank"
+				rel="noopener"
+			>
+				{words.apiDocs}
+			</a>
+		</div>
+		{#if needsServer}
+			<p class="text-ink-3">{unreached}</p>
+		{:else}
+			{#if signInConnects}
+				<div class="flex flex-col items-start gap-2">
+					<code class="font-mono text-sm break-all">{addCommand}</code>
+					<Button onclick={() => void navigator.clipboard.writeText(addCommand)}>
+						{words.copyCommand}
+					</Button>
+				</div>
+			{/if}
+			<form
+				class="flex flex-wrap gap-2"
+				onsubmit={(event) => {
+					event.preventDefault();
+					void mint();
+				}}
+			>
+				<Input
+					class="min-w-0 basis-full sm:flex-1 sm:basis-auto"
+					bind:value={label}
+					aria-label={words.tokenName}
+				/>
+				<Select
+					class="flex-1 sm:w-44 sm:flex-none"
+					options={ACCESS}
+					bind:value={access}
+					aria-label={words.access}
+				/>
+				<Select
+					class="flex-1 sm:w-40 sm:flex-none"
+					options={LIFETIMES}
+					bind:value={lifetime}
+					aria-label={words.expiry}
+				/>
+				<Button type="submit" class="max-sm:basis-full">{words.createToken}</Button>
+			</form>
+			{#if tokenProblem}<p role="alert">{tokenProblem}</p>{/if}
+			{#if minted}
+				<div class="flex flex-col items-start gap-2 rounded-box bg-tint p-3">
+					<p class="font-medium">{words.copyNow}</p>
+					<code class="font-mono text-sm break-all">{command}</code>
+					<Button onclick={() => void navigator.clipboard.writeText(command)}>
+						{words.copyCommand}
+					</Button>
+				</div>
+			{/if}
+			{#if tokens.length > 0}
+				<div class="flex flex-col">
+					{#each tokens as token (token.id)}
+						<div class="flex min-h-row items-center justify-between gap-3">
+							<span class="flex min-w-0 flex-col">
+								<span class="truncate">{token.label}</span>
+								<span class="text-sm text-ink-3">{details(token)}</span>
+							</span>
+							<Button variant="ghost" onclick={() => revoke(token.id)}>{words.revoke}</Button>
+						</div>
+					{/each}
+				</div>
+			{/if}
+		{/if}
+		{#if me.account && apps.length > 0}
+			<h3 class={heading}>{words.connectedApps}</h3>
+			<div class="flex flex-col">
+				{#each apps as connected (connected.id)}
+					<div class="flex min-h-row items-center justify-between gap-3">
+						<span class="flex min-w-0 flex-col">
+							<span class="truncate">{connected.clientName}</span>
+							<span class="text-sm text-ink-3">{appDetails(connected)}</span>
+						</span>
+						<Button variant="ghost" onclick={() => disconnect(connected.id)}>
+							{words.revoke}
+						</Button>
+					</div>
+				{/each}
+			</div>
+			{#if appProblem}<p role="alert">{appProblem}</p>{/if}
+		{/if}
+	</div>
+</Dialog>

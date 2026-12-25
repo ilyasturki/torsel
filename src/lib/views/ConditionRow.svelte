@@ -174,7 +174,7 @@
 		} else setValue(value);
 	}
 
-	const base = $derived(app.ws.table(tableId)?.base ?? '');
+	const base = $derived(app.ws.table(tableId)?.space ?? '');
 	let formula = $state('');
 	let shownFormula = $state<string | null>(null);
 

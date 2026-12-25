@@ -30,6 +30,7 @@
 	import { common } from '#lib/i18n/common.ts';
 	import { fields as fieldWords } from '#lib/i18n/fields.ts';
 	import { importing as words } from '#lib/i18n/importing.ts';
+	import { shownSpace } from '#lib/client/space.svelte.ts';
 	import { table as tableWords } from '#lib/i18n/table.ts';
 	import Input from '#lib/ui/Input.svelte';
 	import Button from '#lib/ui/Button.svelte';
@@ -103,7 +104,7 @@
 			targets = [];
 			records = null;
 			problem = '';
-			base = bases.length > 1 ? homeBase(app.ws, names).id : '';
+			base = bases.length > 1 ? (shownSpace() ?? '') : '';
 			into = tables.find((table) => table.id === start.into)?.id ?? NEW_TABLE;
 			tableName = '';
 			link.reset();

@@ -13,6 +13,7 @@
 	import { sortsOf, type TableDef, type ViewDef } from '#lib/core/model.ts';
 	import { isPublishable } from '#lib/core/published.ts';
 	import { common } from '#lib/i18n/common.ts';
+	import { home as homeWords } from '#lib/i18n/home.ts';
 	import { names } from '#lib/i18n/names.ts';
 	import { publish as publishWords } from '#lib/i18n/publish.ts';
 	import { rules as ruleWords } from '#lib/i18n/rules.ts';
@@ -31,6 +32,7 @@
 	import Row from '#lib/ui/Row.svelte';
 
 	import LeaveTableDialog from './LeaveTableDialog.svelte';
+	import MoveDialog from './MoveDialog.svelte';
 	import PublishDialog from './PublishDialog.svelte';
 	import ShareDialog from './ShareDialog.svelte';
 	import { addView, screenName, viewIcon } from './views.ts';
@@ -72,6 +74,7 @@
 	let more = $state(false);
 	let publishing = $state(false);
 	let sharing = $state(false);
+	let moving = $state(false);
 	let leaving = $state(false);
 
 	$effect(() => {
@@ -194,7 +197,13 @@
 					hands: true,
 					act: () => (shell.renamingTable = table.id)
 				},
-				{ label: words.duplicateTable, icon: 'copy', act: duplicate }
+				{ label: words.duplicateTable, icon: 'copy', act: duplicate },
+				{
+					label: homeWords.moveTo,
+					icon: 'open',
+					hands: true,
+					act: () => (moving = true)
+				}
 			);
 		}
 		return items;
@@ -223,7 +232,7 @@
 
 	function duplicate(): void {
 		const name = numberedName(
-			app.ws.tables(table.base).map((other) => other.name),
+			app.ws.tables(table.space).map((other) => other.name),
 			names.copy(table.name)
 		);
 		const made = duplicateTable(app.ws, table.id, name);
@@ -311,4 +320,5 @@
 	<PublishDialog bind:open={publishing} {view} />
 {/if}
 <ShareDialog bind:open={sharing} {table} />
+<MoveDialog bind:open={moving} table={table.id} />
 <LeaveTableDialog bind:open={leaving} {table} />

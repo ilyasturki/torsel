@@ -49,7 +49,7 @@
 		if (!editing) return;
 		editing = false;
 		const name = draft.trim();
-		const holder = nameTaken(app.ws.tables(table.base), name, table.id);
+		const holder = nameTaken(app.ws.tables(table.space), name, table.id);
 		if (holder !== undefined) {
 			showToast(words.nameTaken(holder.name));
 		} else if (name !== '' && name !== table.name) {

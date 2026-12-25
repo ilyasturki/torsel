@@ -156,7 +156,7 @@
 	const tables = $derived.by(() => {
 		void app.version;
 		const table = app.ws.table(tableId);
-		return table === undefined ? [] : app.ws.tables(table.base);
+		return table === undefined ? [] : app.ws.reach(table.space);
 	});
 
 	const siblings = $derived.by(() => {
@@ -231,7 +231,9 @@
 			type = wanted?.type ?? field?.type ?? 'text';
 			choices = field?.choices.map((choice) => ({ ...choice })) ?? [];
 			target = field?.target ?? '';
-			formula = field?.expr ? toDisplay(field.expr, namesIn(app.ws, field.base)) : '';
+			formula = field?.expr
+				? toDisplay(field.expr, namesIn(app.ws, app.ws.table(field.table)?.space ?? field.base))
+				: '';
 			description = field?.description ?? '';
 			step = field?.type === 'number' && field.step ? formatNumber(field.step, { edit: true }) : '';
 			decimals = field?.decimals == null ? AUTO : String(field.decimals);

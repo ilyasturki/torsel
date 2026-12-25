@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import type { HTMLAttributes } from 'svelte/elements';
 
 	import Icon, { type IconName } from './Icon.svelte';
 	import { focus } from './styles.ts';
@@ -14,8 +15,9 @@
 		chevron = true,
 		onclick,
 		children,
-		end
-	}: {
+		end,
+		...rest
+	}: HTMLAttributes<HTMLElement> & {
 		/** Where it leads; without one it is a button. */
 		href?: string;
 		/** What it holds now, in grey on its right. */
@@ -32,6 +34,7 @@
 		end?: Snippet;
 	} = $props();
 
+	const current = $derived(chosen ? (rest['aria-current'] ?? 'page') : undefined);
 	const line = $derived(
 		`flex min-h-row w-full min-w-0 items-center gap-3 border-b border-rule px-4 py-2 text-left transition-colors motion last:border-b-0 hover:bg-tint disabled:text-ink-3 disabled:hover:bg-transparent ${focus} ${chosen ? 'bg-selected mark-selected' : ''} ${expanded ? 'font-semibold mark-selected' : ''}`
 	);
@@ -46,15 +49,16 @@
 {/snippet}
 
 {#if href !== undefined}
-	<a {href} class={line} aria-current={chosen ? 'page' : undefined} {onclick}>
+	<a {...rest} {href} class={line} aria-current={current} {onclick}>
 		{@render inside()}
 	</a>
 {:else}
 	<button
+		{...rest}
 		type="button"
 		class={line}
-		aria-current={chosen ? 'page' : undefined}
-		aria-expanded={expanded}
+		aria-current={current}
+		aria-expanded={expanded ?? rest['aria-expanded']}
 		{disabled}
 		{onclick}
 	>
