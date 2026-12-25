@@ -10,7 +10,22 @@ import {
 import { toStored } from '../../src/lib/core/formula.ts';
 import type { Value } from '../../src/lib/core/model.ts';
 import names from '../../src/lib/i18n/names.ts';
-import { cell, expect, seed, seedLifts, syncFromSource, tablePath, test, undo } from './harness.ts';
+import {
+	cell,
+	columnMenu,
+	expect,
+	newAccount,
+	openTable,
+	seed,
+	seedLifts,
+	signIn,
+	syncFromSource,
+	tableMenu,
+	tablePath,
+	test,
+	undo,
+	watchErrors
+} from './harness.ts';
 
 const onPhone = (): boolean => test.info().project.name === 'phone';
 
@@ -81,6 +96,8 @@ const columns = async (page: Page): Promise<string[]> =>
 		text.trim()
 	);
 const day = (page: Page, date: string): Locator => page.locator(`[data-day="${date}"]`);
+const lines = (page: Page): Locator =>
+	onPhone() ? page.getByRole('heading', { name: /Driver/u }) : page.locator('[data-day]');
 const board = (page: Page, name: string): Locator => page.getByRole('region', { name });
 const openRow = (page: Page, at: number): Promise<void> =>
 	page.getByRole('button', { name: 'Open row' }).nth(at).click();
@@ -137,8 +154,40 @@ test.describe('a wide table on a desktop', () => {
 		await day(page, '2026-03-02').getByRole('button', { name: 'As columns' }).click();
 		await expect(day(page, '2026-03-02')).toHaveCount(0);
 		expect(await columns(page)).toEqual(['Item', 'Day', 'Driver', 'Units × Price', 'Batch']);
-		await header(page, 'Day').getByRole('button', { name: 'Day' }).first().click();
-		await expect(page.getByRole('menuitem', { name: /Sort/u }).first()).toBeVisible();
+		await columnMenu(page, 'Day', 'Sort descending');
+		await expect(page.locator('[data-r="0"]').first().locator('..')).toContainText('B-55');
+		await page.getByRole('button', { name: 'Fold Day back' }).click();
+		await expect(page.locator('[data-day]').first()).toHaveAttribute('data-day', '2026-03-11');
+	});
+
+	test('sorted by something else, the date is a column again', async ({
+		page,
+		context,
+		account
+	}) => {
+		void account;
+		await page.goto(await seedStock(context.request));
+		await expect(day(page, '2026-03-02')).toBeVisible();
+		await columnMenu(page, 'Batch', 'Sort descending');
+		await expect(page.locator('[data-day]')).toHaveCount(0);
+		await expect(header(page, 'Day')).toBeVisible();
+		await undo(page);
+		await expect(day(page, '2026-03-02')).toBeVisible();
+	});
+
+	test('hides and groups its columns, each undone', async ({ page, context, account }) => {
+		void account;
+		await page.goto(await seedStock(context.request));
+		await columnMenu(page, 'Batch', 'Hide');
+		await expect(header(page, 'Batch')).toHaveCount(0);
+		await undo(page);
+		await expect(header(page, 'Batch')).toBeVisible();
+
+		await columnMenu(page, 'Item', 'Group rows');
+		await expect(page.locator('[data-day]')).toHaveCount(0);
+		await expect(header(page, 'Day')).toBeVisible();
+		await undo(page);
+		await expect(day(page, '2026-03-02')).toBeVisible();
 	});
 
 	test('« All columns » gives the plain grid back, and is remembered', async ({
@@ -336,5 +385,84 @@ test.describe('a wide table on a phone', () => {
 		await page.getByRole('textbox', { name: 'Depot' }).fill('South');
 		await page.getByRole('button', { name: 'Change 60 rows' }).click();
 		await expect(page.getByRole('button', { name: 'Depot South' })).toBeVisible();
+	});
+});
+
+async function expectLocked(page: Page): Promise<void> {
+	const depot = page.getByRole('button', { name: 'Depot North' });
+	if (onPhone()) {
+		await expect(depot).toBeDisabled();
+		return;
+	}
+	await depot.click();
+	await expect(header(page, 'Depot')).toBeVisible();
+	await expect(page.getByRole('textbox', { name: 'Depot' })).toHaveCount(0);
+}
+
+test('a viewer reads shared values and changes none', async ({
+	page,
+	context,
+	browser,
+	account,
+	pageErrors
+}) => {
+	const path = await seedStock(context.request);
+	await page.goto(path);
+	const guest = newAccount();
+	const { baseURL, viewport, hasTouch, isMobile } = test.info().project.use;
+	const other = await browser.newContext({ baseURL, viewport, hasTouch, isMobile });
+	await signIn(other, guest);
+	const invited = await context.request.put(`/api/shares/${path.split('/').pop()?.split('?')[0]}`, {
+		data: { email: guest.email, role: 'viewer' }
+	});
+	expect(invited.ok()).toBe(true);
+	const their = await other.newPage();
+	watchErrors(their, pageErrors);
+	await their.goto('/app');
+	await their.getByRole('button', { name: 'Accept', exact: true }).click();
+	await openTable(their, `Stock, Shared by ${account.email}`);
+	await expect(lines(their).first()).toBeVisible();
+	await expect(lines(their).getByRole('button', { name: /Driver/u })).toHaveCount(0);
+	await expectLocked(their);
+	await other.close();
+});
+
+test('a published wide table reads the same, and changes nothing', async ({
+	page,
+	context,
+	browser,
+	account,
+	pageErrors
+}) => {
+	void account;
+	await page.goto(await seedStock(context.request));
+	await tableMenu(page, 'Publish to web');
+	const dialog = page.getByRole('dialog', { name: 'Publish to web' });
+	await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
+	const link = dialog.getByRole('textbox', { name: 'Link' });
+	await expect(link).toHaveValue(/\/v\//u);
+	const { viewport, hasTouch, isMobile } = test.info().project.use;
+	const other = await browser.newContext({ viewport, hasTouch, isMobile });
+	const their = await other.newPage();
+	watchErrors(their, pageErrors);
+	await their.goto(await link.inputValue());
+	await expect(lines(their).first()).toBeVisible();
+	await expect(their.getByRole('button', { name: 'Depot North' })).toBeVisible();
+	await expect(lines(their).getByRole('button', { name: /Driver/u })).toHaveCount(0);
+	await expectLocked(their);
+	await other.close();
+});
+
+test.describe('fr-FR', () => {
+	test.use({ locale: 'fr-FR' });
+
+	test('a wide table speaks French', async ({ page, context, account }) => {
+		void account;
+		await page.goto(await seedStock(context.request));
+		await expect(page.getByText('Toutes les lignes', { exact: true })).toBeVisible();
+		await expect(page.getByText('Colonnes vides', { exact: true })).toBeVisible();
+		await page.getByRole('button', { name: 'Depot North' }).click();
+		await page.getByRole('textbox', { name: 'Depot' }).fill('South');
+		await expect(page.getByRole('button', { name: 'Changer 60 lignes' })).toBeVisible();
 	});
 });

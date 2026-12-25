@@ -348,7 +348,11 @@ export async function openColumnMenu(page: Page, column: string): Promise<void> 
 		const options = new RegExp(`^Options (for|du champ) ${column.replace(/^ƒ /u, '')}$`, 'u');
 		await page.getByRole('button', { name: options }).click();
 	} else {
-		await page.getByRole('columnheader', { name: column, exact: true }).getByRole('button').click();
+		await page
+			.getByRole('columnheader', { name: column, exact: true })
+			.getByRole('button')
+			.first()
+			.click();
 	}
 }
 
