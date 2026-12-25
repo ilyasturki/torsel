@@ -26,7 +26,9 @@ const CORRECTION_MS = 60_000;
 
 type Queue = { owner?: string; events: ClientEvent[] };
 
-const session = Math.random().toString(36).slice(2, 10);
+const session = Array.from(crypto.getRandomValues(new Uint8Array(8)), (byte) =>
+	(byte % 36).toString(36)
+).join('');
 let seq = 0;
 let screen: Screen = 'other';
 // The server has no Umami: nothing more is kept for this launch.
@@ -115,7 +117,7 @@ export async function flush(leaving = false): Promise<void> {
 			headers,
 			body: JSON.stringify({
 				client: import.meta.env.APP_BUILD ? 'app' : 'web',
-				version: import.meta.env.APP_VERSION,
+				version: import.meta.env.BUILD_VERSION,
 				events: batch
 			}),
 			keepalive: leaving,
@@ -149,7 +151,7 @@ function putBack(batch: ClientEvent[]): void {
 }
 
 // Since a form opened, a screen changed or the last row was added: the pause up to the first
-// tap or key, then the time from it.
+// tap or key that enters something, then the time from it.
 let taps = 0;
 let since = 0;
 let first = 0;
@@ -235,15 +237,32 @@ export function addedRow(from: AddSource, id: string, group: number | undefined)
 	keepLeft();
 }
 
+// Fresh rows a person deleted, kept while bringing one back is still a correction.
+const gone = new Map<string, { from: AddSource; added: number; at: number }>();
+
 function corrected(id: string, how: 'edited' | 'deleted' | 'undone'): void {
 	const row = recent.get(id);
 	if (row === undefined) return;
 	recent.delete(id);
-	if (Date.now() - row.at < CORRECTION_MS) record('row_corrected', { from: row.from, how });
+	if (Date.now() - row.at >= CORRECTION_MS) return;
+	if (how === 'deleted') gone.set(id, { from: row.from, added: row.at, at: Date.now() });
+	record('row_corrected', { from: row.from, how });
+}
+
+function restored(changes: Change[]): void {
+	for (const change of changes) {
+		const row = gone.get(change.id);
+		if (row === undefined || !(DELETED in change.set) || change.set[DELETED] === true) continue;
+		gone.delete(change.id);
+		if (Date.now() - row.at >= CORRECTION_MS) continue;
+		recent.set(change.id, { at: row.added, from: row.from, group: undefined });
+		record('row_corrected', { from: row.from, how: 'restored' });
+	}
 }
 
 /** Before a person's changes are written: one that replaces what a fresh row held corrects it. */
 export function beforeChange(changes: Change[], held: (id: string) => Rec | undefined): void {
+	restored(changes);
 	for (const change of changes) {
 		if (change.kind !== 'row' || !recent.has(change.id)) continue;
 		const data = held(change.id)?.data;
@@ -262,8 +281,9 @@ export function beforeChange(changes: Change[], held: (id: string) => Rec | unde
 	}
 }
 
-export function undidStep(group: number): void {
+export function undidStep(group: number, inverse: Change[]): void {
 	for (const [id, row] of recent) if (row.group === group) corrected(id, 'undone');
+	restored(inverse);
 }
 
 export const dismissedPicker = (picker: Picker): void => record('picker_closed', { picker });
@@ -338,14 +358,21 @@ export function scriptError(error: unknown): void {
 	record('script_error', { kind, place });
 }
 
+// Where a tap or a key starts entering: a field, an option or a stepper.
+const ENTERS = 'input, textarea, [contenteditable], [data-enters]';
+
 export function watchEvents(): () => void {
-	const acted = (): void => {
-		first ||= Date.now();
+	const acted = (event: Event): void => {
+		const leaving =
+			event instanceof KeyboardEvent && (event.key === 'Escape' || event.key === 'Tab');
+		if (!leaving && event.target instanceof Element && event.target.closest(ENTERS)) {
+			first ||= Date.now();
+		}
 		if (dirty.size > 0) keepLeft();
 	};
-	const tap = (): void => {
+	const tap = (event: Event): void => {
 		taps += 1;
-		acted();
+		acted(event);
 	};
 	const failed = (event: ErrorEvent): void => scriptError(event.error);
 	const rejected = (event: PromiseRejectionEvent): void => scriptError(event.reason);

@@ -86,7 +86,7 @@
 	<div class="-mx-4 flex flex-col">
 		<h2 class="px-4 pb-1 text-sm font-medium text-ink-3">{words.todays(scope.name)}</h2>
 		{#each scope.choices as choice (choice.name)}
-			<Row value={choice.last} onclick={() => scope.onpick(choice.name)}>
+			<Row value={choice.last} onclick={() => scope.onpick(choice.name)} data-enters>
 				<span class="text-title font-semibold tight">{choice.name}</span>
 			</Row>
 		{/each}
@@ -106,6 +106,7 @@
 					expanded={open}
 					value={open ? undefined : option.target}
 					onclick={() => onopen(option.name)}
+					data-enters
 				>
 					{option.name}
 					{#snippet end()}

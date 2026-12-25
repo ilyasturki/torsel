@@ -614,7 +614,7 @@ class TorselApp {
 			this.moved();
 			return left ? { ...group, done: 'none' } : null;
 		}
-		undidStep(group.id);
+		undidStep(group.id, group.inverse);
 		this.undone = [...this.undone, { ...group, inverse }];
 		this.moved(decisionOf(group, 'undone'));
 		this.onUndo?.(group);

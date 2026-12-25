@@ -135,6 +135,7 @@ jobs:
         if: steps.version.outputs.name
         env:
           OFFICIAL: ${{ github.repository == 'ilyasturki/torsel' }}
+          BUILD_VERSION: ${{ steps.version.outputs.name }}
         run: |
           bun install --frozen-lockfile
           if [ "$OFFICIAL" = true ]; then

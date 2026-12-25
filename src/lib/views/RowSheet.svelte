@@ -493,6 +493,7 @@
 			{@const typed = offerFor(field)}
 			<div
 				class="grid items-center gap-1 sm:grid-cols-props sm:gap-2"
+				data-enters
 				onfocusout={(event) => leave(field, event)}
 				oninput={(event) => {
 					if (

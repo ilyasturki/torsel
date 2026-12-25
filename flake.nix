@@ -10,7 +10,9 @@
     in
     {
       packages.x86_64-linux = rec {
-        torsel = pkgs.callPackage ./nix/package.nix { };
+        torsel = pkgs.callPackage ./nix/package.nix {
+          revision = self.shortRev or self.dirtyShortRev or null;
+        };
         default = torsel;
       };
 

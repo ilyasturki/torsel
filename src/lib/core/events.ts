@@ -18,7 +18,7 @@ export type Screen = (typeof SCREENS)[number];
 export const ADD_SOURCES = ['form', 'sheet', 'grid'] as const;
 export type AddSource = (typeof ADD_SOURCES)[number];
 
-export const CORRECTIONS = ['edited', 'deleted', 'undone'] as const;
+export const CORRECTIONS = ['edited', 'deleted', 'undone', 'restored'] as const;
 
 export const PICKERS = ['select', 'cell', 'date'] as const;
 export type Picker = (typeof PICKERS)[number];
@@ -74,8 +74,8 @@ const MAX_COUNT = 1_000_000;
 const PLACE =
 	/^(?:(?:app|start|payload|\d{1,3}|sqlite3-opfs-async-proxy)\.|sqlite3-worker1-)?[\w-]{8}\.js:\d{1,7}:\d{1,7}$/u;
 
-/** `YYYY.M.D[.N]` as `scripts/release-version.sh` names a release, or package.json's `0.0.0`. */
-export const VERSION = /^\d{1,4}\.\d{1,2}\.\d{1,2}(?:\.\d{1,3})?$/u;
+/** `YYYY.M.D[.N]` as `scripts/release-version.sh` names a release, a build's git revision, or package.json's `0.0.0`. */
+export const VERSION = /^(?:\d{1,4}\.\d{1,2}\.\d{1,2}(?:\.\d{1,3})?|[0-9a-f]{7,12}(?:-dirty)?)$/u;
 
 type Check = readonly string[] | 'count' | 'place';
 
@@ -130,7 +130,7 @@ export function readEvent(sent: unknown): ClientEvent | null {
 	if (typeof name !== 'string' || !Object.hasOwn(EVENTS, name)) return null;
 	if (typeof at !== 'number' || !Number.isFinite(at)) return null;
 	if (!passes('count', seq) || !passes(SCREENS, screen)) return null;
-	if (typeof session !== 'string' || !/^[a-z0-9]{4,16}$/u.test(session)) return null;
+	if (typeof session !== 'string' || !/^[a-z0-9]{8}$/u.test(session)) return null;
 	const checks: Record<string, Check> = EVENTS[name as EventName];
 	const held = (typeof data === 'object' && data !== null ? data : {}) as Record<string, unknown>;
 	const kept: Record<string, string | number> = {};

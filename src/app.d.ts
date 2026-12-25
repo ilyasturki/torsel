@@ -5,6 +5,7 @@ declare global {
 		readonly APP_BUILD: boolean;
 		readonly DEFAULT_SERVER: string;
 		readonly APP_VERSION: string;
+		readonly BUILD_VERSION: string;
 		readonly CHEAP_SCRYPT?: 'true';
 		readonly SQL_WORKER?: string;
 	}

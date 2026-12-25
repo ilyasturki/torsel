@@ -112,7 +112,7 @@
 	}
 </script>
 
-<div class="flex min-w-0 flex-col gap-1.5">
+<div class="flex min-w-0 flex-col gap-1.5" data-enters>
 	<span class="text-sm font-medium text-ink-3">{field.name}</span>
 	{#if field.type === 'choice'}
 		{#if all && field.choices.length > SEARCHED}

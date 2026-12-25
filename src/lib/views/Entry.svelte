@@ -1564,7 +1564,7 @@
 
 {#snippet control(field: FieldDef)}
 	{@const value = shown(field)}
-	<div class="flex min-w-0 flex-col gap-1">
+	<div class="flex min-w-0 flex-col gap-1" data-enters>
 		{#if keyIds.has(field.id)}
 			{@render key(field)}
 		{:else if STEPPED.has(field.type)}
@@ -1681,7 +1681,7 @@
 	{/each}
 
 	{#if pictures.length + notes.length + checks.length + choicesCarried.length + folded.size > 0 || (dateField !== undefined && source === undefined)}
-		<div class="flex flex-wrap items-start gap-1.5">
+		<div class="flex flex-wrap items-start gap-1.5" data-enters>
 			{#each pictures as field (field.id)}
 				<ImageInput
 					{field}

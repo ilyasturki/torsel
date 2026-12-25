@@ -4,6 +4,7 @@
   bun,
   nodejs-slim_24,
   makeWrapper,
+  revision ? null,
 }:
 
 let
@@ -95,6 +96,7 @@ stdenv.mkDerivation {
 
     export HOME="$TMPDIR"
     export NODE_ENV=production
+    export BUILD_VERSION=${lib.escapeShellArg (toString revision)}
 
     node node_modules/.bin/svelte-kit sync
     node node_modules/.bin/vite build

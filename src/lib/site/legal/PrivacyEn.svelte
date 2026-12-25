@@ -171,7 +171,9 @@
 			each row added: from the form, a new row’s sheet or the grid, the number of taps, the seconds
 			before the first one and from it to Add;
 		</li>
-		<li>a row edited, deleted or undone within a minute of being added;</li>
+		<li>
+			a row edited, deleted or undone within a minute of being added, and that deletion taken back;
+		</li>
 		<li>
 			a form left with something typed or chosen and no row added, with the same taps and seconds;
 		</li>

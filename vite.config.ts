@@ -2,6 +2,7 @@ import node from '@sveltejs/adapter-node';
 import staticAdapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
+import { execFileSync } from 'node:child_process';
 import { defineConfig } from 'vite';
 
 import pkg from './package.json' with { type: 'json' };
@@ -14,13 +15,28 @@ const adapter = isAppBuild
 	? staticAdapter({ pages: 'build/app', assets: 'build/app', fallback: 'index.html' })
 	: node({ out: 'build/server' });
 
+// A build from a checkout; the nix package and the release pass theirs, having no `.git`.
+function revision(): string | undefined {
+	try {
+		return execFileSync('git', ['rev-parse', '--short', 'HEAD'], {
+			encoding: 'utf8',
+			stdio: ['ignore', 'pipe', 'ignore']
+		}).trim();
+	} catch {
+		return undefined;
+	}
+}
+
 export default defineConfig({
 	// Both targets' dev servers run side by side in the e2e suite, and a shared dependency cache has them clobber each other.
 	cacheDir: isAppBuild ? 'node_modules/.vite-app' : undefined,
 	define: {
 		'import.meta.env.APP_BUILD': JSON.stringify(isAppBuild),
 		'import.meta.env.DEFAULT_SERVER': JSON.stringify(process.env.DEFAULT_SERVER ?? ''),
-		'import.meta.env.APP_VERSION': JSON.stringify(pkg.version)
+		'import.meta.env.APP_VERSION': JSON.stringify(pkg.version),
+		'import.meta.env.BUILD_VERSION': JSON.stringify(
+			process.env.BUILD_VERSION || revision() || pkg.version
+		)
 	},
 	optimizeDeps: {
 		exclude: ['@sqlite.org/sqlite-wasm']

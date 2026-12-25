@@ -179,7 +179,10 @@
 			chaque ligne ajoutée : depuis le formulaire, la fiche d’une nouvelle ligne ou la grille, le
 			nombre d’appuis, les secondes avant le premier, puis de celui-ci à « Ajouter » ;
 		</li>
-		<li>une ligne modifiée, supprimée ou annulée dans la minute qui suit son ajout ;</li>
+		<li>
+			une ligne modifiée, supprimée ou annulée dans la minute qui suit son ajout, et cette
+			suppression annulée à son tour ;
+		</li>
 		<li>
 			un formulaire quitté avec quelque chose de tapé ou de choisi mais sans ligne ajoutée, avec les
 			mêmes appuis et secondes ;

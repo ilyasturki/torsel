@@ -38,7 +38,7 @@
 	const side = `motion flex w-control shrink-0 items-center justify-center rounded-box text-ink transition-colors hover:bg-tint-2 ${focus}`;
 </script>
 
-<div class="flex h-control w-full min-w-0 rounded-box {fieldFill} {fieldFocusWithin}">
+<div class="flex h-control w-full min-w-0 rounded-box {fieldFill} {fieldFocusWithin}" data-enters>
 	<button type="button" class={side} aria-label={words.minus(label)} onclick={() => onstep(-1)}>
 		<Icon name="minus" />
 	</button>
