@@ -34,7 +34,8 @@ import {
 	tablePath,
 	test,
 	toastButton,
-	watchErrors
+	watchErrors,
+	showRows
 } from './harness.ts';
 
 type Guest = { account: Account; context: BrowserContext; page: Page };
@@ -138,6 +139,7 @@ test('two accounts edit one table, and it leaves the guest once taken back', asy
 	const owned = guest.page.getByRole('list', { name: `Shared by ${account.email}` });
 	await expect(owned.getByRole('link')).toHaveCount(1);
 	await owned.getByRole('link', { name: 'Sets' }).click();
+	await showRows(guest.page);
 	await editCell(guest.page, '100', '105');
 	await sync(guest.page);
 	await sync(page);
@@ -191,6 +193,7 @@ test('a guest’s deleted row comes back from the owner’s Settings, with who d
 	await invite(page, guest.account.email, 'Can edit rows');
 	await accept(guest.page);
 	await guest.page.getByRole('link', { name: 'Sets' }).click();
+	await showRows(guest.page);
 	await cell(guest.page, 'Squat').click();
 	await guest.page.getByRole('button', { name: 'Open row' }).first().click();
 	const row = guest.page.getByRole('dialog', { name: 'Squat' });
@@ -356,6 +359,7 @@ test('an invited address without an account finds the invitation once it signs u
 
 	await expect(guest.getByText(`${account.email} wants to share “⁨Sets⁩” with you`)).toBeVisible();
 	await guest.getByRole('button', { name: 'Accept' }).click();
+	await showRows(guest);
 	await expect(cell(guest, 'Squat')).toBeVisible();
 	await expect(guest).toHaveURL(/\/app\/t\/sets/u);
 	await guest.goto('/app');
@@ -539,6 +543,7 @@ test('leaving a table while another opens leaves the one it was asked for', asyn
 		await expect(yes).toHaveCount(left);
 	}
 	await guest.page.getByRole('link', { name: 'Sets' }).click();
+	await showRows(guest.page);
 	await expect(cell(guest.page, 'Squat')).toBeVisible();
 	await tableMenu(guest.page, 'Leave table');
 	const held = await heldSync(guest.page);
@@ -546,6 +551,7 @@ test('leaving a table while another opens leaves the one it was asked for', asyn
 	await held.asked;
 	await guest.page.keyboard.press('Escape');
 	await openTable(guest.page, `Salaries, Shared by ${account.email}`);
+	await showRows(guest.page);
 	const left = guest.page.waitForResponse(
 		(response) =>
 			response.url().includes('/api/invitations/') && response.request().method() === 'DELETE'
@@ -926,9 +932,11 @@ test('nothing of the table comes before the yes, and the owner sees the answer',
 	await expect(waiting(guest.page)).toHaveCount(1);
 	await guest.page.goto(await mailedLink(guest.account.email));
 	await guest.page.getByRole('button', { name: 'Accept' }).click();
+	await showRows(guest.page);
 	await expect(cell(guest.page, 'Squat')).toBeVisible();
 	await guest.page.goBack();
 	await guest.page.goto(await mailedLink(guest.account.email));
+	await showRows(guest.page);
 	await expect(cell(guest.page, 'Squat')).toBeVisible();
 	await guest.context.close();
 });
@@ -1145,6 +1153,7 @@ test('a text an editor made slow stops its column, never its owner’s app', asy
 		await expect(owner.getByRole('link', { name: 'Sets' }), when).toBeVisible();
 		await holds(owner, `${when}, home`);
 		await owner.getByRole('link', { name: 'Weights' }).click();
+		await showRows(owner);
 		await expect(cell(owner, '140'), when).toBeVisible();
 		await expect(owner.getByRole('alert'), when).toHaveCount(0);
 

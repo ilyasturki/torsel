@@ -37,7 +37,8 @@ import {
 	undo,
 	viewSettings,
 	newRowButton,
-	nameTable
+	nameTable,
+	showRows
 } from './harness.ts';
 
 const header = (page: Page, name: string): Locator =>
@@ -910,6 +911,7 @@ test.describe('importing', () => {
 		await sheet.getByRole('button', { name: 'Restore' }).click();
 
 		await openTable(other, 'Lifts');
+		await showRows(other);
 		await expect(other.getByText('2 rows')).toBeVisible();
 		await expect(other.getByRole('gridcell', { name: 'Squat' })).toBeVisible();
 		await device.close();

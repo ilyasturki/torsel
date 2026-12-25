@@ -189,6 +189,13 @@ async function closeTableMenu(page: Page): Promise<void> {
 	await expect(page.getByRole('menu').or(page.getByRole('dialog'))).toHaveCount(0);
 }
 
+/** A phone opens a table on its form: goes on to its rows. */
+export async function showRows(page: Page): Promise<void> {
+	if (base.info().project.name !== 'phone') return;
+	await page.getByRole('link', { name: /^All rows/u }).click();
+	await expect(page.getByRole('grid')).toBeVisible();
+}
+
 /** Opens a view of the table on screen, from its "…". */
 export async function switchView(page: Page, name: string): Promise<void> {
 	await openTableMenu(page);

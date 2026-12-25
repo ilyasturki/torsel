@@ -65,7 +65,7 @@ test('the miniature opens the chart, and back returns to the rows', async ({
 	await page.goto('/app');
 	const path = await seedViews(context.request);
 	await page.goto(path);
-	await expect(page.getByRole('grid')).toBeVisible();
+	await expect(page).toHaveURL(/\/sets$/u);
 	const rows = page.url();
 	await page.getByRole('link', { name: 'See the chart: Trend' }).click();
 	await expect(page).toHaveURL(/\/trend$/u);

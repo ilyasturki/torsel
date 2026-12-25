@@ -13,7 +13,8 @@ import {
 	signIn,
 	tablePath,
 	test,
-	untilReloaded
+	untilReloaded,
+	showRows
 } from './harness.ts';
 
 function seedRow(request: APIRequestContext) {
@@ -289,6 +290,7 @@ test('opens with the network gone, warns before leaving unsent changes, and fill
 	await seedRow(context.request);
 	await page.goto('/app');
 	await page.getByRole('link', { name: 'Lifts' }).click();
+	await showRows(page);
 	await expect(page.getByRole('gridcell', { name: 'Squat' })).toBeVisible();
 	await page.goto('/app');
 	await page.waitForLoadState('networkidle');
@@ -297,7 +299,9 @@ test('opens with the network gone, warns before leaving unsent changes, and fill
 	page.removeAllListeners('console');
 
 	await page.getByRole('link', { name: 'Lifts' }).click();
+	await showRows(page);
 	await editCell(page, 'Squat', 'Front squat');
+	if (test.info().project.name === 'phone') await page.goBack();
 	await page.goBack();
 	await openSettings(page);
 	await expect(page.getByText(account.email)).toBeVisible();

@@ -25,7 +25,8 @@ import {
 	undo,
 	workbook,
 	viewSettings,
-	expectView
+	expectView,
+	showRows
 } from './harness.ts';
 
 type Lifts = { path: string; table: string; fields: string[] };
@@ -316,6 +317,7 @@ test.describe('duplicate and unhide', () => {
 
 		await tableMenu(page, 'Duplicate table');
 		await expect(page).toHaveTitle(/Lifts copy/u);
+		await showRows(page);
 		await expect(cell(page, 'belt')).toBeVisible();
 	});
 });
