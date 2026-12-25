@@ -76,6 +76,32 @@ describe('addresses', () => {
 		expect(urls()[0].searchParams.getAll('layer')).toEqual(['house', 'street']);
 	});
 
+	it('puts the city’s own street before the French ones around a point just outside France', async () => {
+		const street = (id: number, city: string, at: number[], extra: object) => ({
+			geometry: { coordinates: at },
+			properties: { name: 'Rue Neuve', city, postcode: String(id), ...extra }
+		});
+		fetched.mockImplementation(async (url, options) =>
+			answers({
+				features: [
+					(url as URL).host === 'data.geopf.fr'
+						? street(59163, 'Condé-sur-l’Escaut', [3.59, 50.45], { id: '59153_0001', score: 0.9 })
+						: street(1000, 'Bruxelles', [4.355, 50.851], {
+								osm_type: 'W',
+								osm_id: 7,
+								type: 'street',
+								countrycode: 'BE',
+								country: 'Belgique'
+							})
+				]
+			})(url, options)
+		);
+
+		const { items } = await suggest('address', 'rue neuve', { near: '50.847,4.352' });
+
+		expect(items[0].subtitle).toBe('1000 Bruxelles, Belgique');
+	});
+
 	it('still answers when the French base is down, and asks it again next time', async () => {
 		fetched.mockImplementation(async (url, options) =>
 			(url as URL).host === 'data.geopf.fr'
