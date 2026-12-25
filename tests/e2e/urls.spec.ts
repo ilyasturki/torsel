@@ -137,8 +137,8 @@ test('two tables with one name each get their own address', async ({ page, conte
 	await tableMenu(page, 'Delete table');
 	await expect(page).toHaveURL(/\/app$/u);
 	await expect(link).toHaveCount(0);
-	await page.getByRole('tab', { name: spaces[addresses.indexOf(twin)] }).click();
-	await expect(link).toHaveAttribute('href', new RegExp(`^${twin}(/entry)?$`, 'u'));
+	await page.getByRole('tab', { name: spaces[hrefs.indexOf(twin)] }).click();
+	await expect(link).toHaveAttribute('href', twin);
 	await page.goto(twin);
 	await expect(page.getByRole('heading', { name: 'Sets' })).toBeVisible();
 	await expect(page).toHaveURL(at(twin));
