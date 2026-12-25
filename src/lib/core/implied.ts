@@ -29,7 +29,16 @@ const STREETS = [
 // What names the kind of a field rather than which address it belongs to.
 const KIND = new Set([
 	...[...called.address, ...called.city, ...called.postcode].flatMap((each) => each.split(' ')),
-	...['de', 'd', 'du', 'la', 'le', 'l', 'of', 'the', 's', '']
+	'de',
+	'd',
+	'du',
+	'la',
+	'le',
+	'l',
+	'of',
+	'the',
+	's',
+	''
 ]);
 
 /** "Ville d'arrivée" and "Adresse d'arrivée" are both "arrivee". */

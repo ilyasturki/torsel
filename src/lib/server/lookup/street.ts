@@ -36,9 +36,9 @@ type Parts = { number: string | null; road: string[] };
 
 function parts(text: string): Parts {
 	const all = words(text);
-	return /^\d/u.test(all[0] ?? '')
-		? { number: all[0], road: all.slice(1) }
-		: { number: null, road: all };
+	if (!/^\d/u.test(all[0] ?? '')) return { number: null, road: all };
+	const taken = /^(?:bis|ter|quater)$/u.test(all[1] ?? '') ? 2 : 1;
+	return { number: all.slice(0, taken).join(''), road: all.slice(taken) };
 }
 
 /** Lowest best: 0 word for word, 1 words skipped or town typed, 2 number lacking; null no match. */

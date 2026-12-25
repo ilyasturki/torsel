@@ -6,6 +6,7 @@ import recording from './fixtures/addresses.json' with { type: 'json' };
 import { resetLookups, suggest } from './index.ts';
 import { fold } from './match.ts';
 import { answers } from './recorded.ts';
+import { matching } from './street.ts';
 
 vi.mock('$app/env', () => ({ building: false }));
 vi.mock('../net/guard.ts', () => ({ guardedFetch: vi.fn() }));
@@ -108,6 +109,15 @@ const CASES: Case[] = [
 	['kerlaouen loperhet', null, /kerlaouen/, /29470/, 'kerlaouen'],
 	['10 downing street london', null, /downing street/, /londres/, '10 do']
 ];
+
+it('reads « 12 bis » and « 12bis » as one number', () => {
+	const at = (street: string) => [
+		{ street, postcode: '75002', city: 'Paris', country: '', at: null }
+	];
+
+	expect(matching('12 bis rue de la paix', at('12bis Rue de la Paix'), null)).toHaveLength(1);
+	expect(matching('12bis rue de la paix', at('12 bis Rue de la Paix'), null)).toHaveLength(1);
+});
 
 describe('an address typed letter by letter', () => {
 	it.each(CASES)('%s, around %s', async (text, near, road, town, entry, lost = []) => {
