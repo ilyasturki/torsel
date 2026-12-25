@@ -121,7 +121,8 @@ function leave(was: Held, back: () => void): void {
 
 /** The phone app's Back: it closes or leaves as a browser's does, and on Android 14 what will go follows the finger. */
 export function followAppBack(): () => void {
-	const listening = import('@capacitor/app').then(async ({ App }) => {
+	const modules = Promise.all([import('@capacitor/app'), import('@capacitor/core')]);
+	const listening = modules.then(async ([{ App }, { Capacitor }]) => {
 		const back = (canGoBack: boolean): void => {
 			if (canGoBack && !atSpentGuard()) history.back();
 			// Not exitApp: the process, and with it what is typed, stays.
@@ -155,7 +156,10 @@ export function followAppBack(): () => void {
 			App.addListener('backButton', ({ canGoBack }: BackButtonListenerEvent) => back(canGoBack)),
 			App.addListener('edgeGesture', gesture)
 		]);
-		await App.toggleEdgeGestureHandler({ enabled: true });
+		// Android only, and a refusal there still leaves plain Back.
+		if (Capacitor.isNativePlatform()) {
+			await App.toggleEdgeGestureHandler({ enabled: true }).catch(console.warn);
+		}
 		return handles;
 	});
 	return () => void listening.then((handles) => handles.forEach((handle) => void handle.remove()));
