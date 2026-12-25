@@ -9,10 +9,8 @@
 	import Button from '#lib/ui/Button.svelte';
 	import LeaveDialog from './LeaveDialog.svelte';
 
-	let {
-		label = words.signOut,
-		onleft
-	}: { label?: string; onleft?: (done: boolean) => void } = $props();
+	let { label = words.signOut, onleft }: { label?: string; onleft?: (done: boolean) => void } =
+		$props();
 
 	let asking = $state(false);
 

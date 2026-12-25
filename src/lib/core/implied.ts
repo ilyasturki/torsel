@@ -148,8 +148,7 @@ export function addressTargets(
 			theirs !== '' &&
 			theirs !== mine &&
 			siblings.some(
-				(named) =>
-					named.id !== one.id && named.data.type === 'text' && qualifier(named) === theirs
+				(named) => named.id !== one.id && named.data.type === 'text' && qualifier(named) === theirs
 			)
 		);
 	};
