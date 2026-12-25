@@ -883,6 +883,12 @@ moving('Continue waits for what was typed in the blank row of a table', async ({
 	expect(new URL(page.url()).origin).toBe(site.former);
 });
 
+/** A phone keeps a typed row in the table's form, one tap from its rows. */
+async function openTyped(page: Page, url: string): Promise<void> {
+	await page.goto(url);
+	if (test.info().project.name === 'phone') await newRowButton(page).click();
+}
+
 async function typeRow(page: Page, name: string): Promise<void> {
 	await newRowButton(page).click();
 	await newRowFields(page).getByLabel('Name').fill(name);
@@ -909,7 +915,7 @@ moving(
 		await expect(open).toBeVisible();
 		await page.getByRole('button', { name: 'Stay', exact: true }).click();
 		await expect(page).toHaveURL(`${site.current}/app`);
-		await page.goto(`${site.current}${their}`);
+		await openTyped(page, `${site.current}${their}`);
 		await expect(newRowFields(page).getByLabel('Name')).toHaveValue('Theirs, half typed');
 
 		const link = await context.request.post(`${site.former}/api/auth/move`, {
@@ -988,10 +994,11 @@ moving(
 		await page.keyboard.press('Escape');
 
 		await apiSignIn(context.request, site.current, mine);
-		await page.goto(`${site.current}${table}`);
-		const sheet = page.getByRole('dialog');
-		await expect(sheet.getByLabel('Name')).toHaveValue('Half typed');
-		await sheet.getByRole('button', { name: 'Add', exact: true }).click();
+		await openTyped(page, `${site.current}${table}`);
+		await expect(newRowFields(page).getByLabel('Name')).toHaveValue('Half typed');
+		// The form's Add sits outside its fields, the dialog's inside it.
+		const from = test.info().project.name === 'phone' ? page : page.getByRole('dialog');
+		await from.getByRole('button', { name: 'Add', exact: true }).click();
 		await expect.poll(() => held(context.request, site.current)).toContain('Half typed');
 		expect(await held(context.request, site.current)).toContain('Already there');
 	}
@@ -1080,7 +1087,7 @@ moving(
 		await page.getByRole('button', { name: 'Sign out', exact: true }).click();
 		await page.waitForURL(`${site.current}/app/login`);
 
-		await page.goto(`${site.current}${table}`);
+		await openTyped(page, `${site.current}${table}`);
 		const name = newRowFields(page).getByLabel('Name');
 		await expect(name).toHaveValue('Half typed');
 		await name.fill('Typed signed out');

@@ -193,7 +193,7 @@ test('the filter opens beside its button after another table’s "…"', async (
 		});
 	});
 	await page.goto(tablePath(other.table));
-	await page.getByRole('banner').getByRole('button', { name: 'More' }).click();
+	await page.getByRole('banner').getByRole('button', { name: 'More', exact: true }).click();
 	await expect(page.getByRole('menu')).toBeVisible();
 	await page.keyboard.press('Escape');
 	await page.getByRole('banner').getByRole('link', { name: 'All tables' }).click();
@@ -204,7 +204,9 @@ test('the filter opens beside its button after another table’s "…"', async (
 	await expect(panel).toBeInViewport({ ratio: 1 });
 	await page.keyboard.press('Escape');
 	await expect(panel).toHaveCount(0);
-	await expect(page.getByRole('banner').getByRole('button', { name: 'More' })).toBeFocused();
+	await expect(
+		page.getByRole('banner').getByRole('button', { name: 'More', exact: true })
+	).toBeFocused();
 });
 
 test('the Display sheet never acts on another view once its own is gone', async ({

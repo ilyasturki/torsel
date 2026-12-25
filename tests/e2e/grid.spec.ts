@@ -915,7 +915,7 @@ test.describe('scale', () => {
 		await expect(async () => {
 			await lines(page).last().scrollIntoViewIfNeeded();
 			await expect(lines(page)).toHaveCount(count, { timeout: 200 });
-		}).toPass({ timeout: 90_000 });
+		}).toPass({ timeout: 90_000, intervals: [50] });
 		// The count can arrive after the last scroll.
 		await lines(page).last().scrollIntoViewIfNeeded();
 	};
@@ -1002,8 +1002,10 @@ test.describe('scale', () => {
 
 			const started = Date.now();
 			await lines(page).last().getByRole('button').tap();
-			await page.getByRole('dialog').getByLabel('Reps', { exact: true }).fill('7');
-			await page.getByRole('dialog').getByRole('button', { name: 'Close' }).tap();
+			// By role, the sheet is searched for through all 10,000 rows: seconds of the runner's time.
+			const sheet = page.locator('[role="dialog"]');
+			await sheet.getByLabel('Reps', { exact: true }).fill('7');
+			await sheet.getByRole('button', { name: 'Close' }).tap();
 			await expect(lines(page).last()).toContainText(/Reps\s*7/u);
 			expect(Date.now() - started, 'editing the last of them, ms').toBeLessThan(15_000);
 			return;
@@ -1454,7 +1456,7 @@ test.describe('columns, by hand', () => {
 			return { path: tablePath(table.id) };
 		});
 		await open(page, path);
-		await expect(line(page, 'Squat')).toContainText(/Reps\s*5/u);
+		await expect(line(page, 'Squat').getByText('5', { exact: true })).toBeInViewport();
 		await expect(line(page, 'Squat')).toBeInViewport({ ratio: 1 });
 	});
 

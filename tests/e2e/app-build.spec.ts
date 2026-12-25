@@ -387,17 +387,14 @@ test('an image reaches the phone with its device token, from a server on another
 
 	await page.goto('/app');
 	await openTable(page, 'Movies');
-	const image = page
-		.getByRole('row')
-		.filter({ hasText: 'Dune' })
-		.getByRole('img', { name: 'dune.jpg' });
+	const line = page.locator('[data-row]').filter({ hasText: 'Dune' });
+	const image = line.getByRole('img', { name: 'dune.jpg' });
 	await expect(image).toBeVisible();
 	await expect(image).toHaveAttribute('src', /^blob:/u);
 
-	await page.getByRole('row').filter({ hasText: 'Dune' }).locator('td[aria-colindex="3"]').click();
-	await page.keyboard.press('Enter');
+	await line.getByRole('button').click();
 	await page
-		.getByRole('dialog', { name: 'Poster' })
+		.getByRole('dialog')
 		.locator('input[type="file"]:not([capture])')
 		.setInputFiles({ name: 'still.jpg', mimeType: 'image/jpeg', buffer: still });
 	await expect
