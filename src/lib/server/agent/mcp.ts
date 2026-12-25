@@ -31,7 +31,13 @@ import { IngestFailed, ingestAll } from '../images/ingest.ts';
 import { sourceHost } from '../sources/host.ts';
 import { perMinute } from '../auth/rate-limit.ts';
 import type { Credential } from '../auth/session.ts';
-import { allowedOrigins, mcpCallsPerMinute, siteOrigin } from '../config.ts';
+import {
+	allowedOrigins,
+	answeringOrigin,
+	mcpCallsPerMinute,
+	ownOrigins,
+	siteOrigin
+} from '../config.ts';
 import { lastToolChange, recordDecisions, recordToolChange } from './threads.ts';
 import type { Tool, ToolContext } from './toolkit.ts';
 import { TOOLS, runTool } from './toolkit.ts';
@@ -299,7 +305,10 @@ const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
 /** This server's own site and the configured CORS origins; a local server also takes local pages. */
 function allowedHostnames(url: URL): string[] {
 	const own = new URL(siteOrigin(url) ?? url.origin).hostname;
-	const hostnames = [own, ...allowedOrigins().map((origin) => new URL(origin).hostname)];
+	const hostnames = [
+		own,
+		...[...ownOrigins(), ...allowedOrigins()].map((origin) => new URL(origin).hostname)
+	];
 	return LOOPBACK.has(own) ? [...hostnames, ...localhostAllowedOrigins()] : hostnames;
 }
 
@@ -334,7 +343,7 @@ export async function serveMcp(
 		token: caller.tokenId,
 		clientId: caller.tokenId,
 		scopes: [],
-		extra: { ...caller, origin: siteOrigin(url) ?? url.origin }
+		extra: { ...caller, origin: answeringOrigin(request, url) ?? url.origin }
 	};
 	return handlerFor(db, version).fetch(request, { authInfo });
 }

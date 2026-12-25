@@ -114,7 +114,6 @@ stdenv.mkDerivation {
     mkdir -p "$out/share/torsel/server" "$out/share/torsel/node_modules/@sqlite.org"
     cp -R build/bundled/. "$out/share/torsel/server/"
     cp -R build/server/client "$out/share/torsel/server/client"
-    cp -R build/server/prerendered "$out/share/torsel/server/prerendered"
     cp -R node_modules/@sqlite.org/sqlite-wasm "$out/share/torsel/node_modules/@sqlite.org/sqlite-wasm"
 
     cp -R drizzle "$out/share/torsel/drizzle"

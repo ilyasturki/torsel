@@ -4,6 +4,7 @@ import type { Database } from '../db/client.ts';
 import type { AuthToken, User } from '../db/schema.ts';
 import { authTokens, oauthGrants, users } from '../db/schema.ts';
 import { settings } from '../../i18n/settings.ts';
+import { olderOrigin } from '../config.ts';
 import { envText } from '../env.ts';
 import { issueToken, revokeToken } from './accounts.ts';
 import { hashToken } from './tokens.ts';
@@ -28,17 +29,17 @@ export type SessionCookieOptions = {
 	maxAge: number;
 };
 
-// adapter-node reads no ORIGIN at runtime and calls a request https unless a proxy header says otherwise.
-export function secureCookies(url: URL): boolean {
-	return envText('ORIGIN', url.origin).startsWith('https:');
+// Without ORIGIN, adapter-node calls a request https unless a proxy header says otherwise.
+export function secureCookies(request: Request, url: URL): boolean {
+	return (olderOrigin(request) ?? envText('ORIGIN', url.origin)).startsWith('https:');
 }
 
-export function sessionCookieOptions(url: URL): SessionCookieOptions {
+export function sessionCookieOptions(request: Request, url: URL): SessionCookieOptions {
 	return {
 		path: '/',
 		httpOnly: true,
 		sameSite: 'lax',
-		secure: secureCookies(url),
+		secure: secureCookies(request, url),
 		maxAge: COOKIE_MAX_AGE_SECONDS
 	};
 }

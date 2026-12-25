@@ -30,11 +30,16 @@ export function grantCredential(
 	db: Database,
 	user: User,
 	client: Client,
-	event: { cookies: Cookies; url: URL; locals: { credential: Credential | null } }
+	event: {
+		cookies: Cookies;
+		request: Request;
+		url: URL;
+		locals: { credential: Credential | null };
+	}
 ): Grant {
 	if (client.kind === 'web') {
 		const { token } = startWebSession(db, user.id, event.locals.credential);
-		event.cookies.set(SESSION_COOKIE, token, sessionCookieOptions(event.url));
+		event.cookies.set(SESSION_COOKIE, token, sessionCookieOptions(event.request, event.url));
 		return { kind: 'web' };
 	}
 

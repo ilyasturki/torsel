@@ -1,0 +1,316 @@
+import type { ChildProcess } from 'node:child_process';
+import { createHash, randomBytes } from 'node:crypto';
+import { once } from 'node:events';
+import { request as httpRequest } from 'node:http';
+import type { IncomingHttpHeaders } from 'node:http';
+import { join } from 'node:path';
+
+import type { APIRequestContext, Page } from '@playwright/test';
+
+import {
+	expect,
+	freePort,
+	nameTable,
+	newAccount,
+	newRowButton,
+	passwordSignIn,
+	serveBuild,
+	tableMenu,
+	test
+} from './harness.ts';
+
+const BUILD = join(import.meta.dirname, '../../build/server');
+const GOOGLE = process.env.TORSEL_TEST_GOOGLE ?? '';
+
+/** One server, its two addresses: `localhost` is the one it had, `127.0.0.1` the one it moved to. */
+type Site = {
+	former: string;
+	current: string;
+	database: string;
+	port: number;
+	server: ChildProcess;
+	/** Restarts with the address changed, as the switch in production does. */
+	move: () => Promise<void>;
+};
+
+const moving = test.extend<{ site: Site }>({
+	site: async ({ browserName }, use, info) => {
+		void browserName;
+		const port = await freePort();
+		const former = `http://localhost:${port}`;
+		const current = `http://127.0.0.1:${port}`;
+		const database = info.outputPath('moved.sqlite3');
+		const env = {
+			DATABASE_PATH: database,
+			GOOGLE_CLIENT_ID: 'e2e-client',
+			GOOGLE_CLIENT_SECRET: 'e2e-secret',
+			TORSEL_GOOGLE_ISSUER: GOOGLE,
+			TORSEL_PUBLIC_SIGNUP: '1'
+		};
+		const site: Site = {
+			former,
+			current,
+			database,
+			port,
+			server: await serveBuild(BUILD, port, { ...env, ORIGIN: former, OLDER_ORIGINS: '' }),
+			move: async () => {
+				site.server.kill();
+				await once(site.server, 'exit');
+				site.server = await serveBuild(BUILD, port, {
+					...env,
+					ORIGIN: current,
+					OLDER_ORIGINS: former
+				});
+			}
+		};
+		await use(site);
+		site.server.kill();
+	}
+});
+
+type Answer = { status: number; headers: IncomingHttpHeaders; body: string };
+
+/** Names any Host, which a browser never lets a caller do. */
+function asHost(
+	site: Site,
+	host: string,
+	path: string,
+	options: { method?: string; headers?: Record<string, string>; body?: string } = {}
+): Promise<Answer> {
+	return new Promise((resolve, reject) => {
+		const sent = httpRequest(
+			{
+				host: '127.0.0.1',
+				port: site.port,
+				path,
+				method: options.method ?? 'GET',
+				headers: { ...options.headers, host }
+			},
+			(response) => {
+				let body = '';
+				response.on('data', (chunk) => (body += String(chunk)));
+				response.on('end', () =>
+					resolve({ status: response.statusCode ?? 0, headers: response.headers, body })
+				);
+			}
+		);
+		sent.on('error', reject);
+		sent.end(options.body);
+	});
+}
+
+async function addRow(page: Page, name: string): Promise<void> {
+	await newRowButton(page).click();
+	await page.getByRole('dialog').getByLabel('Name').fill(name);
+	await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
+	await expect(page.getByRole('gridcell', { name })).toBeVisible();
+}
+
+async function held(request: APIRequestContext, origin: string): Promise<string> {
+	const response = await request.post(`${origin}/api/sync`, { data: { watermark: 0, push: [] } });
+	return response.text();
+}
+
+type Grant = { clientId: string; access: string; refresh: string };
+
+/** An agent's sign-in at one address, as Claude or ChatGPT do it, consent included. */
+async function connect(page: Page, origin: string): Promise<Grant> {
+	const request = page.context().request;
+	const redirectUri = 'http://127.0.0.1:1/callback';
+	const registered = await request.post(`${origin}/api/oauth/register`, {
+		data: { client_name: 'Stub agent', redirect_uris: [redirectUri] }
+	});
+	const { client_id: clientId } = (await registered.json()) as { client_id: string };
+	const verifier = randomBytes(32).toString('base64url');
+	const query = new URLSearchParams({
+		response_type: 'code',
+		client_id: clientId,
+		redirect_uri: redirectUri,
+		code_challenge: createHash('sha256').update(verifier).digest('base64url'),
+		code_challenge_method: 'S256',
+		scope: 'read write',
+		resource: `${origin}/api/mcp`
+	});
+	await page.route(`${redirectUri}**`, (route) =>
+		route.fulfill({ contentType: 'text/plain', body: 'back' })
+	);
+	await page.goto(`${origin}/oauth/authorize?${query}`);
+	await page.getByRole('button', { name: 'Allow' }).click();
+	await page.waitForURL(`${redirectUri}**`);
+	const back = new URL(page.url()).searchParams;
+	expect(back.get('iss')).toBe(origin);
+	const traded = await request.post(`${origin}/api/oauth/token`, {
+		form: {
+			grant_type: 'authorization_code',
+			code: back.get('code') ?? '',
+			client_id: clientId,
+			redirect_uri: redirectUri,
+			code_verifier: verifier,
+			resource: `${origin}/api/mcp`
+		}
+	});
+	expect(traded.status()).toBe(200);
+	const tokens = (await traded.json()) as { access_token: string; refresh_token: string };
+	return { clientId, access: tokens.access_token, refresh: tokens.refresh_token };
+}
+
+function mcp(request: APIRequestContext, origin: string, access: string) {
+	return request.post(`${origin}/api/mcp`, {
+		headers: { authorization: `Bearer ${access}`, accept: 'application/json, text/event-stream' },
+		data: { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }
+	});
+}
+
+async function publish(page: Page): Promise<string> {
+	await tableMenu(page, 'Publish to web');
+	const dialog = page.getByRole('dialog', { name: 'Publish to web' });
+	await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
+	const link = dialog.getByRole('textbox', { name: 'Link' });
+	await expect(link).toHaveValue(/\/v\/[\w-]{22}$/u);
+	const url = await link.inputValue();
+	await page.keyboard.press('Escape');
+	return new URL(url).pathname;
+}
+
+moving(
+	'after a move, the former address still signs in, writes, syncs, shows published views and serves agents',
+	async ({ page, context, site }) => {
+		const account = newAccount(site.database);
+		await page.goto(`${site.former}/app/login`);
+		await passwordSignIn(page, account);
+		await page.getByRole('button', { name: 'New table' }).first().click();
+		await nameTable(page);
+		await addRow(page, 'Before the move');
+		const table = page.url();
+		const published = await publish(page);
+		const grant = await connect(page, site.former);
+
+		await site.move();
+
+		await page.goto(table);
+		await addRow(page, 'After the move');
+		await expect.poll(() => held(context.request, site.former)).toContain('After the move');
+		await expect(page).toHaveURL(new RegExp(`^${site.former}/app`, 'u'));
+		expect((await context.request.get(`${site.former}/service-worker.js`)).status()).toBe(200);
+
+		await page.goto(`${site.former}${published}`);
+		await expect(page.getByText('After the move')).toBeVisible();
+		await expect(page).toHaveURL(`${site.former}${published}`);
+
+		expect((await mcp(context.request, site.former, grant.access)).status()).toBe(200);
+		expect((await mcp(context.request, site.current, grant.access)).status()).toBe(200);
+		const refreshed = await context.request.post(`${site.former}/api/oauth/token`, {
+			form: {
+				grant_type: 'refresh_token',
+				refresh_token: grant.refresh,
+				client_id: grant.clientId,
+				resource: `${site.former}/api/mcp`
+			}
+		});
+		expect(refreshed.status()).toBe(200);
+		const { access_token: access } = (await refreshed.json()) as { access_token: string };
+		expect((await mcp(context.request, site.former, access)).status()).toBe(200);
+
+		// A new connection at either address is told about that address.
+		for (const origin of [site.former, site.current]) {
+			const metadata = await context.request.get(
+				`${origin}/.well-known/oauth-protected-resource/api/mcp`
+			);
+			expect(await metadata.json()).toMatchObject({
+				resource: `${origin}/api/mcp`,
+				authorization_servers: [origin]
+			});
+		}
+		await connect(page, site.former);
+
+		const elsewhere = await context.browser()!.newContext();
+		const login = await elsewhere.request.post(`${site.current}/api/auth/login`, {
+			data: { email: account.email, password: account.password, client: 'web' }
+		});
+		expect(login.status()).toBe(204);
+		expect(await held(elsewhere.request, site.current)).toContain('After the move');
+		await elsewhere.close();
+	}
+);
+
+moving('public pages move, and no other Host is believed', async ({ request, site }) => {
+	await site.move();
+	const former = new URL(site.former).host;
+
+	for (const path of [
+		'/',
+		'/privacy',
+		'/fr/terms',
+		'/docs/api?x=1',
+		'/robots.txt',
+		'/sitemap.xml',
+		'/llms.txt'
+	]) {
+		const moved = await asHost(site, former, path);
+		expect(moved.status, path).toBe(308);
+		expect(moved.headers.location, path).toBe(`${site.current}${path}`);
+		expect(moved.headers['cache-control'], path).toBe('public, max-age=3600');
+		expect((await request.get(`${site.current}${path}`)).status(), path).toBe(200);
+	}
+	for (const path of ['/app', '/api/health', '/favicon.svg']) {
+		expect((await asHost(site, former, path)).status, path).toBe(200);
+	}
+
+	const doubled = await asHost(site, former, '//evil.example/privacy');
+	expect(doubled.headers.location ?? site.current).toMatch(new RegExp(`^${site.current}`, 'u'));
+
+	for (const host of ['evil.example', `localhost.evil.example:${site.port}`, 'localhost:1']) {
+		expect((await asHost(site, host, '/privacy')).status, host).toBe(200);
+		const metadata = await asHost(site, host, '/.well-known/oauth-protected-resource/api/mcp');
+		expect(JSON.parse(metadata.body), host).toMatchObject({ resource: `${site.current}/api/mcp` });
+		expect((await asHost(site, host, '/api/auth/session')).body, host).not.toContain('movedTo');
+	}
+
+	const atFormer = await asHost(site, former, '/api/auth/session');
+	expect(JSON.parse(atFormer.body)).toMatchObject({ movedTo: site.current });
+	const atCurrent = await asHost(site, new URL(site.current).host, '/api/auth/session');
+	expect(atCurrent.body).not.toContain('movedTo');
+
+	const form = (host: string, origin: string): Promise<Answer> =>
+		asHost(site, host, '/api/auth/logout', {
+			method: 'POST',
+			headers: { origin, 'content-type': 'application/x-www-form-urlencoded' }
+		});
+	expect((await form(former, site.former)).status).not.toBe(403);
+	expect((await form(former, site.current)).status).toBe(403);
+	expect((await form(former, 'https://evil.example')).status).toBe(403);
+	expect((await form('evil.example', 'http://evil.example')).status).toBe(403);
+});
+
+moving(
+	'Google sign-in started on the former address signs in there and at the new one',
+	async ({ page, context, site }) => {
+		await site.move();
+		const email = `${randomBytes(8).toString('hex')}@e2e.test`;
+		const profile = Buffer.from(
+			JSON.stringify({ sub: email, email, email_verified: true })
+		).toString('base64url');
+		await context.addCookies([{ name: 'profile', value: profile, url: GOOGLE }]);
+
+		await page.goto(`${site.former}/app/login`);
+		await page.getByRole('link', { name: 'Continue with Google' }).click();
+
+		await expect(page).toHaveURL(`${site.former}/app`);
+		for (const origin of [site.former, site.current]) {
+			const session = await context.request.get(`${origin}/api/auth/session`);
+			expect(await session.json(), origin).toMatchObject({ user: { email } });
+		}
+	}
+);
+
+moving('with no former address, any Host is answered as before', async ({ site }) => {
+	const former = new URL(site.former).host;
+	const current = new URL(site.current).host;
+
+	for (const host of [former, current, 'evil.example']) {
+		expect((await asHost(site, host, '/privacy')).status, host).toBe(200);
+		expect((await asHost(site, host, '/api/auth/session')).body, host).not.toContain('movedTo');
+		const metadata = await asHost(site, host, '/.well-known/oauth-protected-resource/api/mcp');
+		expect(JSON.parse(metadata.body), host).toMatchObject({ resource: `${site.former}/api/mcp` });
+	}
+});

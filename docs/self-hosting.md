@@ -61,3 +61,13 @@ bun run start
 ```
 
 It listens on port 3000 on every interface and reads `.env`: set `HOST=127.0.0.1` there behind a reverse proxy, and `ORIGIN` to the address people use.
+
+## Changing the address
+
+Set `ORIGIN` to the new address and `OLDER_ORIGINS` to the former one (`services.torsel.origin` and `olderOrigins` with the module), and have the proxy serve both, each with its own `Host` header. Nobody has to do anything at once:
+
+- On the former address the app, the API, published views and Claude or ChatGPT connections work as before. Public pages redirect to the new one.
+- Once a browser there has sent its rows up, the app offers to continue on the new address.
+- Google sign-in goes through the new address, so its redirect URI is `<ORIGIN>/api/auth/google`.
+
+To go back, swap the two values. Keep the former address listed as long as someone may still use it.

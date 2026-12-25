@@ -221,7 +221,6 @@ export function decide(
 	id: string,
 	userId: string,
 	decision: { allow: boolean; access: Access },
-	origin: string,
 	now = new Date()
 ): string | null {
 	const code = secret();
@@ -235,6 +234,8 @@ export function decide(
 		if (row === undefined) {
 			return null;
 		}
+		// The issuer asked, even when the consent is given at another of this server's addresses.
+		const origin = new URL(row.resource).origin;
 		if (!decision.allow) {
 			tx.update(oauthRequests).set({ decidedAt: now }).where(eq(oauthRequests.id, id)).run();
 			return clientRedirect(row.redirectUri, origin, row.state, {

@@ -31,7 +31,7 @@ export const GET: RequestHandler = ({ locals, params }) => {
 // The cookie rides along on a form another site posts here: only this server's own page, sending JSON, decides.
 export const POST: RequestHandler = async ({ request, locals, params, url }) => {
 	const { user } = signedInBrowser(locals);
-	const origin = oauthOrigin(url);
+	const origin = oauthOrigin(request, url);
 	if (origin === null || request.headers.get('origin') !== origin) {
 		error(403, errors.consentInBrowser);
 	}
@@ -44,7 +44,7 @@ export const POST: RequestHandler = async ({ request, locals, params, url }) => 
 	if (typeof allow !== 'boolean' || (access !== 'read' && access !== 'write')) {
 		error(400, 'allow must be a boolean and access one of: read, write');
 	}
-	const redirect = decide(getDatabase(), params.id, user.id, { allow, access }, origin);
+	const redirect = decide(getDatabase(), params.id, user.id, { allow, access });
 	if (redirect === null) {
 		error(404, errors.requestExpired);
 	}

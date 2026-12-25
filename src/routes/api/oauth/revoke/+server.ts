@@ -8,7 +8,7 @@ import { NOT_A_FORM, readForm, tokenResponse } from '#lib/server/oauth/http.ts';
 import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = async ({ request, url }) => {
-	if (oauthOrigin(url) === null) {
+	if (oauthOrigin(request, url) === null) {
 		error(404);
 	}
 	const form = await readForm(request);

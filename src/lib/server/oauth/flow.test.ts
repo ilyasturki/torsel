@@ -74,7 +74,7 @@ async function codeFor(
 	overrides = {}
 ): Promise<{ code: string; back: URL }> {
 	const id = await pendingId(challenge, overrides);
-	const location = decide(db, id, userId, { allow: true, access }, ORIGIN);
+	const location = decide(db, id, userId, { allow: true, access });
 	if (location === null) throw new Error('not decided');
 	const back = new URL(location);
 	return { code: back.searchParams.get('code') ?? '', back };
@@ -241,19 +241,19 @@ describe('the consent', () => {
 	it('returns a code with state and iss, once', async () => {
 		const { challenge } = pkce();
 		const id = await pendingId(challenge);
-		const location = decide(db, id, userId, { allow: true, access: 'write' }, ORIGIN);
+		const location = decide(db, id, userId, { allow: true, access: 'write' });
 		const back = new URL(location ?? '');
 		expect(back.searchParams.get('code')).toMatch(/^[\w-]{43}$/u);
 		expect(back.searchParams.get('state')).toBe('opaque-state');
 		expect(back.searchParams.get('iss')).toBe(ORIGIN);
-		expect(decide(db, id, userId, { allow: true, access: 'write' }, ORIGIN)).toBeNull();
+		expect(decide(db, id, userId, { allow: true, access: 'write' })).toBeNull();
 		expect(pendingRequest(db, id)).toBeNull();
 	});
 
 	it('tells the client when the person declines', async () => {
 		const { challenge } = pkce();
 		const id = await pendingId(challenge);
-		const back = new URL(decide(db, id, userId, { allow: false, access: 'write' }, ORIGIN) ?? '');
+		const back = new URL(decide(db, id, userId, { allow: false, access: 'write' }) ?? '');
 		expect(back.searchParams.get('error')).toBe('access_denied');
 		expect(back.searchParams.get('code')).toBeNull();
 	});
@@ -263,7 +263,7 @@ describe('the consent', () => {
 		const id = await pendingId(challenge);
 		const later = new Date(Date.now() + 11 * 60 * 1000);
 		expect(pendingRequest(db, id, later)).toBeNull();
-		expect(decide(db, id, userId, { allow: true, access: 'write' }, ORIGIN, later)).toBeNull();
+		expect(decide(db, id, userId, { allow: true, access: 'write' }, later)).toBeNull();
 	});
 
 	it('narrows to read only on the switch, and never widens a read request', async () => {

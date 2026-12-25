@@ -82,6 +82,19 @@ in
       '';
     };
 
+    olderOrigins = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      example = [ "https://torsel.example.com" ];
+      description = ''
+        Addresses this instance had before `origin`, still answering: the app,
+        the API and published views work there as before, public pages redirect
+        to `origin`, and the app offers to continue there once its rows are
+        synced. The reverse proxy must keep serving them and pass their Host
+        header through. Without `origin` this does nothing.
+      '';
+    };
+
     trustedProxyHops = lib.mkOption {
       type = lib.types.ints.unsigned;
       default = 1;
@@ -233,6 +246,9 @@ in
       }
       // lib.optionalAttrs (cfg.origin != "") {
         ORIGIN = cfg.origin;
+      }
+      // lib.optionalAttrs (cfg.olderOrigins != [ ]) {
+        OLDER_ORIGINS = lib.concatStringsSep "," cfg.olderOrigins;
       }
       // lib.optionalAttrs cfg.publicSignup {
         TORSEL_PUBLIC_SIGNUP = "1";

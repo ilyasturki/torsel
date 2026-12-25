@@ -15,8 +15,8 @@ function goTo(location: string): Response {
 	return new Response(null, { status: 303, headers: { location, 'cache-control': 'no-store' } });
 }
 
-export const GET: RequestHandler = async ({ url, getClientAddress }) => {
-	const origin = oauthOrigin(url);
+export const GET: RequestHandler = async ({ request, url, getClientAddress }) => {
+	const origin = oauthOrigin(request, url);
 	if (origin === null) {
 		error(404);
 	}

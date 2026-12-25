@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 
 import { and, eq, isNull, lt } from 'drizzle-orm';
 
-import { fetchesPrivate } from '../config.ts';
+import { fetchesPrivate, ownOrigins } from '../config.ts';
 import type { Database } from '../db/client.ts';
 import { oauthClients } from '../db/schema.ts';
 import { isRecord } from '../json.ts';
@@ -80,7 +80,7 @@ export function metadataUrl(clientId: string, origin: string): URL | null {
 	if (url.protocol !== 'https:' && !fixture) {
 		return null;
 	}
-	if (url.pathname === '/' || url.origin === origin) {
+	if (url.pathname === '/' || url.origin === origin || ownOrigins().includes(url.origin)) {
 		return null;
 	}
 	return url;

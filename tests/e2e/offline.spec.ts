@@ -1,9 +1,7 @@
 import names from '../../src/lib/i18n/names.ts';
 import type { ChildProcess } from 'node:child_process';
-import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, readFileSync } from 'node:fs';
-import { createServer } from 'node:net';
 import { join } from 'node:path';
 
 import type { APIRequestContext, Page } from '@playwright/test';
@@ -12,7 +10,9 @@ import { createBase, createTable, defaultViews, insertRows } from '../../src/lib
 import {
 	cell,
 	expect,
+	freePort,
 	RETRY_RESET,
+	serveBuild,
 	seed,
 	tablePath,
 	test,
@@ -220,41 +220,12 @@ test.describe('in a build', () => {
 		});
 
 		async function serve(build: string, port: number, database: string): Promise<ChildProcess> {
-			const base = `http://127.0.0.1:${port}`;
-			const server = spawn('node', [join(build, 'index.js')], {
-				cwd: ROOT,
-				env: {
-					...process.env,
-					HOST: '127.0.0.1',
-					PORT: String(port),
-					ORIGIN: base,
-					DATABASE_PATH: database,
-					ANTHROPIC_API_KEY: '',
-					BREVO_API_KEY: '',
-					MIGRATIONS_DIR: ''
-				},
-				stdio: 'ignore'
+			const server = await serveBuild(build, port, {
+				ORIGIN: `http://127.0.0.1:${port}`,
+				DATABASE_PATH: database
 			});
 			servers.push(server);
-			await expect
-				.poll(() =>
-					fetch(`${base}/api/health`).then(
-						(response) => response.ok,
-						() => false
-					)
-				)
-				.toBe(true);
 			return server;
-		}
-
-		function freePort(): Promise<number> {
-			return new Promise((resolve) => {
-				const probe = createServer();
-				probe.listen(0, '127.0.0.1', () => {
-					const { port } = probe.address() as { port: number };
-					probe.close(() => resolve(port));
-				});
-			});
 		}
 
 		function builtVersion(build: string): string {

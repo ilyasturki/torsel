@@ -51,7 +51,7 @@ export const POST: RequestHandler = async ({ request, cookies, url, getClientAdd
 
 	if (claim.outcome !== 'owned') {
 		if (client.kind === 'web') {
-			setClaimCookie(cookies, url, claim.nonce);
+			setClaimCookie(cookies, request, url, claim.nonce);
 		}
 		await sendSignInMail(db, url, { id: claim.userId, email }, 'verify', body.to, client.kind);
 	}

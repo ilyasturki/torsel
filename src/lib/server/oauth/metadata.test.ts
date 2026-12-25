@@ -56,9 +56,13 @@ describe('OAuth', () => {
 		vi.stubEnv('ORIGIN', 'http://192.168.1.50:3000');
 		expect(await fetchDocument(PRM, 'http://192.168.1.50:3000')).toBeNull();
 		expect(await fetchDocument(AS, 'http://192.168.1.50:3000')).toBeNull();
-		expect(challenge(new URL('http://192.168.1.50:3000/api/mcp'), false)).toBe(
-			'Bearer realm="torsel"'
-		);
+		expect(
+			challenge(
+				new Request('http://192.168.1.50:3000/api/mcp'),
+				new URL('http://192.168.1.50:3000/api/mcp'),
+				false
+			)
+		).toBe('Bearer realm="torsel"');
 	});
 
 	it('is on for a loopback origin', async () => {
@@ -73,10 +77,10 @@ describe('the MCP challenge', () => {
 	it('points to the resource metadata and the scopes on a 401', () => {
 		vi.stubEnv('ORIGIN', 'https://torsel.test');
 		const url = new URL('https://spoofed.example/api/mcp');
-		expect(challenge(url, false)).toBe(
+		expect(challenge(new Request(url), url, false)).toBe(
 			'Bearer realm="torsel", resource_metadata="https://torsel.test/.well-known/oauth-protected-resource/api/mcp", scope="read write"'
 		);
-		expect(challenge(url, true)).toBe(
+		expect(challenge(new Request(url), url, true)).toBe(
 			'Bearer realm="torsel", error="invalid_token", resource_metadata="https://torsel.test/.well-known/oauth-protected-resource/api/mcp", scope="read write"'
 		);
 	});

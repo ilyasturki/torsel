@@ -52,7 +52,7 @@ export function discoveryResponse(request: Request, url: URL): Response | undefi
 	if (!url.pathname.startsWith('/.well-known/oauth-')) {
 		return undefined;
 	}
-	const origin = oauthOrigin(url);
+	const origin = oauthOrigin(request, url);
 	if (origin === null) {
 		return undefined;
 	}
@@ -71,12 +71,17 @@ export function discoveryResponse(request: Request, url: URL): Response | undefi
 }
 
 /** `WWW-Authenticate` for a 401 on the MCP endpoint or the API: where to sign in, when OAuth is on. */
-export function challenge(url: URL, invalidToken: boolean, path = MCP_PATH): string {
+export function challenge(
+	request: Request,
+	url: URL,
+	invalidToken: boolean,
+	path = MCP_PATH
+): string {
 	const parts = ['Bearer realm="torsel"'];
 	if (invalidToken) {
 		parts.push('error="invalid_token"');
 	}
-	const origin = oauthOrigin(url);
+	const origin = oauthOrigin(request, url);
 	if (origin !== null) {
 		const document = getOAuthProtectedResourceMetadataUrl(new URL(`${origin}${path}`));
 		parts.push(`resource_metadata="${document}"`, `scope="${SCOPES.join(' ')}"`);

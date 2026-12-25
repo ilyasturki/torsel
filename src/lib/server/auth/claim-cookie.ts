@@ -6,12 +6,12 @@ const CLAIM_COOKIE = 'torsel_claim';
 
 const VERIFY_TTL_SECONDS = 24 * 60 * 60;
 
-export function setClaimCookie(cookies: Cookies, url: URL, nonce: string): void {
+export function setClaimCookie(cookies: Cookies, request: Request, url: URL, nonce: string): void {
 	cookies.set(CLAIM_COOKIE, nonce, {
 		path: '/',
 		httpOnly: true,
 		sameSite: 'lax',
-		secure: secureCookies(url),
+		secure: secureCookies(request, url),
 		maxAge: VERIFY_TTL_SECONDS
 	});
 }

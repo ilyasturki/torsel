@@ -11,7 +11,7 @@ import type { RequestHandler } from './$types';
 const registrations = slidingWindow(20, 60 * 60 * 1000);
 
 export const POST: RequestHandler = async ({ request, url, getClientAddress }) => {
-	if (oauthOrigin(url) === null) {
+	if (oauthOrigin(request, url) === null) {
 		error(404);
 	}
 	if (registrations.hit(getClientAddress())) {

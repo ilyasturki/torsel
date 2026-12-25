@@ -4,7 +4,7 @@ import type { Handle } from '@sveltejs/kit/hooks';
 import type { Credential } from '../auth/session.ts';
 import { SESSION_COOKIE, bearerToken, resolveCredential, secureCookies } from '../auth/session.ts';
 import type { Database } from '../db/client.ts';
-import { oauthOrigin, siteOrigin } from '../config.ts';
+import { answeringOrigin, oauthOrigin, olderOrigin, olderOrigins, siteOrigin } from '../config.ts';
 import { errorResponse } from '../api/errors.ts';
 import { inZone, rememberZone } from '../zone.ts';
 import {
@@ -52,7 +52,7 @@ const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 // OAuth clients post these forms from their own servers, with no Origin at all.
 const FORMS_FROM_ANYWHERE = new Set([TOKEN_PATH, REVOKE_PATH]);
 
-// SvelteKit's own check, off in the kit config, can't spare a path; self is the pinned ORIGIN, as adapter-node calls every request https.
+// SvelteKit's own check, off in the kit config, can't spare a path; self is the pinned origin asked for, as adapter-node calls every request https.
 // A browser attaches cached Basic credentials to a form, never a Bearer token.
 export function crossSiteForm(request: Request, url: URL, pathname: string): boolean {
 	const type = mediaType(request);
@@ -61,13 +61,13 @@ export function crossSiteForm(request: Request, url: URL, pathname: string): boo
 		form &&
 		MUTATING.has(request.method) &&
 		bearerToken(request) === null &&
-		request.headers.get('origin') !== (siteOrigin(url) ?? url.origin) &&
+		request.headers.get('origin') !== (answeringOrigin(request, url) ?? url.origin) &&
 		!FORMS_FROM_ANYWHERE.has(pathname)
 	);
 }
 
 /** Web and device credentials reach the whole API; a token for agents reaches only MCP and the REST API, and an OAuth one only its own audience. */
-function reaches(credential: Credential, pathname: string, url: URL): boolean {
+function reaches(credential: Credential, pathname: string, request: Request, url: URL): boolean {
 	const { kind, resource } = credential.token;
 	if (kind === 'web' || kind === 'device') {
 		return true;
@@ -77,14 +77,17 @@ function reaches(credential: Credential, pathname: string, url: URL): boolean {
 		return false;
 	}
 	if (kind === 'oauth') {
-		const origin = oauthOrigin(url);
-		return origin !== null && resource === `${origin}${audience}`;
+		// A grant made at an older address is for this same server: it keeps working at either.
+		return (
+			oauthOrigin(request, url) !== null &&
+			[siteOrigin(url), ...olderOrigins()].some((origin) => resource === `${origin}${audience}`)
+		);
 	}
 	return true;
 }
 
 // The page CSP comes from `csp` in vite.config.ts, which alone can nonce SvelteKit's inline boot script. Prerendered pages and static files skip this: the reverse proxy adds these for them.
-function harden(response: Response, url: URL): Response {
+function harden(response: Response, request: Request, url: URL): Response {
 	const { headers } = response;
 
 	headers.set('x-content-type-options', 'nosniff');
@@ -93,11 +96,35 @@ function harden(response: Response, url: URL): Response {
 	headers.set('permissions-policy', 'camera=(), geolocation=(), microphone=()');
 	headers.set('cross-origin-opener-policy', 'same-origin');
 
-	if (secureCookies(url)) {
+	if (secureCookies(request, url)) {
 		headers.set('strict-transport-security', 'max-age=31536000');
 	}
 
 	return response;
+}
+
+// An hour, not for good: a move undone must not leave browsers bouncing between the two addresses.
+const MOVED_CACHE = 'public, max-age=3600';
+
+const SITE_FILES = new Set(['/robots.txt', '/sitemap.xml', '/llms.txt']);
+
+/** On an older address the public pages alone move; the app, API and published views stay. */
+function movedPage(request: Request, url: URL, route: string | null): Response | null {
+	const page = route !== null && (route.startsWith('/(site)') || SITE_FILES.has(route));
+	const origin = siteOrigin(url);
+	if (!page || origin === null || olderOrigin(request) === null) {
+		return null;
+	}
+	if (request.method !== 'GET' && request.method !== 'HEAD') {
+		return null;
+	}
+	return new Response(null, {
+		status: 308,
+		headers: {
+			location: `${origin}${url.pathname}${url.search}`,
+			'cache-control': MOVED_CACHE
+		}
+	});
 }
 
 export function createHandle(database: () => Database): Handle {
@@ -114,6 +141,11 @@ export function createHandle(database: () => Database): Handle {
 		const discovery = discoveryResponse(event.request, event.url);
 		if (discovery !== undefined) {
 			return discovery;
+		}
+
+		const moved = movedPage(event.request, event.url, event.route.id);
+		if (moved !== null) {
+			return moved;
 		}
 
 		const api =
@@ -156,7 +188,7 @@ export function createHandle(database: () => Database): Handle {
 		if (
 			credential !== null &&
 			(pathname === MCP_PATH || rest) &&
-			!reaches(credential, pathname, event.url)
+			!reaches(credential, pathname, event.request, event.url)
 		) {
 			credential = null;
 		}
@@ -170,13 +202,13 @@ export function createHandle(database: () => Database): Handle {
 			if (pathname === MCP_PATH || rest) {
 				refused.headers.set(
 					'www-authenticate',
-					challenge(event.url, secret !== null, rest ? API_PATH : MCP_PATH)
+					challenge(event.request, event.url, secret !== null, rest ? API_PATH : MCP_PATH)
 				);
 			}
 			return cors(refused);
 		}
 
-		if (credential !== null && !reaches(credential, pathname, event.url)) {
+		if (credential !== null && !reaches(credential, pathname, event.request, event.url)) {
 			return cors(
 				json({ message: 'an API token reaches only /api/mcp and /api/v1' }, { status: 403 })
 			);
@@ -197,5 +229,5 @@ export function createHandle(database: () => Database): Handle {
 		return response;
 	};
 
-	return async (input) => harden(await respond(input), input.event.url);
+	return async (input) => harden(await respond(input), input.event.request, input.event.url);
 }

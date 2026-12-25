@@ -1,5 +1,7 @@
 import names from '../../src/lib/i18n/names.ts';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
+import { createServer } from 'node:net';
 import { randomInt, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -48,6 +50,46 @@ export function newAccount(database: string = base.info().project.metadata.datab
 		throw new Error(`could not create an account: ${created.stderr}`);
 	}
 	return account;
+}
+
+export function freePort(): Promise<number> {
+	return new Promise((resolve) => {
+		const probe = createServer();
+		probe.listen(0, '127.0.0.1', () => {
+			const { port } = probe.address() as { port: number };
+			probe.close(() => resolve(port));
+		});
+	});
+}
+
+/** A spec's own server from a build, on a database it keeps across restarts. The spec kills it. */
+export async function serveBuild(
+	build: string,
+	port: number,
+	env: Record<string, string>
+): Promise<ChildProcess> {
+	const server = spawn('node', [join(build, 'index.js')], {
+		cwd: ROOT,
+		env: {
+			...process.env,
+			HOST: '127.0.0.1',
+			PORT: String(port),
+			ANTHROPIC_API_KEY: '',
+			BREVO_API_KEY: '',
+			MIGRATIONS_DIR: '',
+			...env
+		},
+		stdio: 'ignore'
+	});
+	await expect
+		.poll(() =>
+			fetch(`http://127.0.0.1:${port}/api/health`).then(
+				(response) => response.ok,
+				() => false
+			)
+		)
+		.toBe(true);
+	return server;
 }
 
 /** Runs what ends in the app reloading itself, and waits for that reload: a navigation begun meanwhile can hang. */
