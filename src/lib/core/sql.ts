@@ -534,7 +534,11 @@ export function createNamedViews(
 
 /** The table a link leads into, one deleted with its space included: its rows still name the link. */
 function linkedInto(ws: Workspace, field: FieldDef): string | undefined {
-	return field.target !== null && ws.get(field.target)?.kind === 'table' ? field.target : undefined;
+	const { target } = field;
+	// It goes into SQL as it is, and a device can push any id.
+	return target !== null && isSqlName(target) && ws.get(target)?.kind === 'table'
+		? target
+		: undefined;
 }
 
 /** A space's tables, those of `also`, and whatever any of them links to from another space. */

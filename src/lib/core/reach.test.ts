@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { addField, createBase, createTable, insertRows, moveTable } from './actions.ts';
 import { Hlc } from './clock.ts';
 import type { Change } from './model.ts';
-import { computeRecords } from './sql.ts';
+import { computeRecords, createNamedViews } from './sql.ts';
+import type { Engine } from './sql.ts';
 import { Workspace } from './workspace.ts';
 
 function account() {
@@ -23,7 +24,11 @@ function account() {
 		apply(insertRows(ws, made.id, [{ [made.fieldIds[0]]: name }]));
 		return made;
 	};
-	const rowsSent = (base: string, also: string[] = [], unsaved?: { table: string; stored: string }) =>
+	const rowsSent = (
+		base: string,
+		also: string[] = [],
+		unsaved?: { table: string; stored: string }
+	) =>
 		computeRecords(ws, base, also, unsaved)
 			.filter((rec) => rec.kind === 'row')
 			.map((rec) => ws.get(rec.parent)?.data.name)
@@ -80,5 +85,19 @@ describe('what the SQL worker is sent', () => {
 		apply(moveTable(ws, costs.id, home));
 		expect(rowsSent(home)).toEqual(['Costs', 'Trips']);
 		expect(rowsSent(away)).toEqual([]);
+	});
+
+	it('writes no pushed id into the SQL of a link', () => {
+		const { ws, space, table } = account();
+		const home = space('Home');
+		const id = 'x; drop table records';
+		ws.replace({ ...ws.get(table(home, 'Shops').id)!, id });
+		table(home, 'Trips', [{ name: 'Shop', type: 'link', target: id }]);
+
+		const run: string[] = [];
+		createNamedViews({ exec: (sql: string) => run.push(sql) } as unknown as Engine, ws, home);
+
+		expect(run.join('\n')).toContain('create view "Trips"');
+		expect(run.join('\n')).not.toContain(id);
 	});
 });
