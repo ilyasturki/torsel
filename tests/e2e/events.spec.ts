@@ -1,7 +1,7 @@
 import names from '../../src/lib/i18n/names.ts';
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { request as playwright } from '@playwright/test';
@@ -16,31 +16,38 @@ import {
 	updateRecord
 } from '../../src/lib/core/actions.ts';
 import { Hlc } from '../../src/lib/core/clock.ts';
+import { readEvent } from '../../src/lib/core/events.ts';
 import type { Change, Rec } from '../../src/lib/core/model.ts';
 import { Workspace } from '../../src/lib/core/workspace.ts';
 import type { UmamiHit } from './fake-umami.ts';
 import {
+	cell,
+	counted,
 	expect,
 	freePort,
 	freshEmail,
 	mailTo,
 	mint,
 	newAccount,
+	newRowButton,
+	pick,
+	replayed,
 	RETRY_RESET,
+	SERVER_EVENTS,
 	seed,
 	seedLifts,
 	serveBuild,
+	tableMenu,
 	tablePath,
 	test,
 	toastButton
 } from './harness.ts';
+import common from '../../src/lib/i18n/common.ts';
 import { SITE_HOST } from '../../src/lib/site/site.ts';
 
 const UMAMI = process.env.TORSEL_TEST_UMAMI ?? '';
 const GOOGLE = process.env.TORSEL_TEST_GOOGLE ?? '';
 const LINKS = process.env.TORSEL_TEST_SOURCES ?? '';
-
-const SERVER_EVENTS = new Set(['signup', 'table_created', 'rows_added']);
 
 type Sent = { type: string; payload: Record<string, unknown> & { name: string; data: unknown } };
 
@@ -213,16 +220,6 @@ test('a linked table counts as created, and the rows its connector fetches count
 	]);
 });
 
-type Counted = { name: string; data: Record<string, unknown> };
-
-async function counted(request: APIRequestContext, account: string): Promise<Counted[]> {
-	const response = await request.get(`${UMAMI}/__hits?account=${account}`);
-	const hits = (await response.json()) as UmamiHit[];
-	return hits
-		.map(({ body }) => (JSON.parse(body) as { payload: Counted }).payload)
-		.filter(({ name }) => !SERVER_EVENTS.has(name));
-}
-
 const toldOf = async (request: APIRequestContext, account: string): Promise<string[]> =>
 	(await counted(request, account)).map(({ name, data }) =>
 		[name, data.from, data.how, data.action, data.reason, data.picker].filter(Boolean).join(' ')
@@ -244,9 +241,9 @@ function seedPlaces(request: APIRequestContext) {
 			() => defaultViews(names.en)
 		);
 		commit(places.changes);
-		const form = createView(ws, places.id, { name: 'Saisie', type: 'entry', config: {} });
+		const form = createView(ws, places.id, { name: 'Quick', type: 'entry', config: {} });
 		commit(form.changes);
-		return tablePath(places.id, form.id);
+		return { form: tablePath(places.id, form.id), rows: tablePath(places.id) };
 	});
 }
 
@@ -257,7 +254,7 @@ test('a logging session is counted by kind, sent late when offline, and names no
 }) => {
 	void account;
 	const { request } = context;
-	const path = await seedPlaces(request);
+	const { form: path } = await seedPlaces(request);
 	const id = await accountId(request);
 	const touch = test.info().project.name === 'phone';
 	const press = (target: Locator): Promise<void> => (touch ? target.tap() : target.click());
@@ -306,6 +303,10 @@ test('a logging session is counted by kind, sent late when offline, and names no
 	const addedRows = async (): Promise<number> =>
 		(await toldOf(request, id)).filter((name) => name === 'row_added form').length;
 	expect(await addedRows()).toBe(1);
+	// The row is kept and will sync: nothing was refused. Sharing needs the network, and says so.
+	await tableMenu(page, 'Share');
+	await expect(page.getByRole('dialog').getByText(common.en.offline)).toBeVisible();
+	await page.keyboard.press('Escape');
 	await context.setOffline(false);
 	await expect.poll(addedRows).toBe(2);
 
@@ -334,6 +335,21 @@ test('a logging session is counted by kind, sent late when offline, and names no
 	for (const private_ of ['Gaston', 'Bistrot', 'jamais', 'dix', 'Restos', 'restos', 'Adresse']) {
 		expect(all).not.toContain(private_);
 	}
+	expect(await replayed(request, id)).toEqual([
+		'screen_opened form',
+		'row_added form',
+		'row_corrected form undone',
+		'action_refused add unreadable',
+		'picker_closed date',
+		'row_added form',
+		'action_refused share offline',
+		'screen_opened form',
+		'form_left form',
+		'screen_opened home',
+		'screen_opened form',
+		'screen_opened form',
+		'screen_opened form'
+	]);
 	const events = await counted(request, id);
 	expect(events.every(({ data }) => data.client === 'web')).toBe(true);
 	const added = events.find(({ name }) => name === 'row_added');
@@ -345,8 +361,163 @@ test('a logging session is counted by kind, sent late when offline, and names no
 	});
 	expect(read.status, read.stderr).toBe(0);
 	expect(read.stdout).toContain('rows 2: taps');
+	expect(read.stdout).toContain('pause before');
 	expect(read.stdout).toContain('refusals: add unreadable ×1');
 	console.log(read.stdout);
+});
+
+test('a picker counts as closed only when nothing was picked in it', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const { request } = context;
+	const path = await seed(request, (ws, commit) => {
+		const base = createBase(ws, 'Gym');
+		commit(base.changes);
+		const sets = createTable(
+			ws,
+			base.id,
+			'Sets',
+			[
+				{ name: 'Name', type: 'text' },
+				{
+					name: 'Exercise',
+					type: 'choice',
+					choices: [
+						{ name: 'Squat', color: 'amber' },
+						{ name: 'Bench', color: 'orange' }
+					]
+				},
+				{
+					name: 'Gear',
+					type: 'choices',
+					choices: [
+						{ name: 'Belt', color: 'amber' },
+						{ name: 'Straps', color: 'orange' }
+					]
+				},
+				{ name: 'Day', type: 'date' }
+			],
+			() => defaultViews(names.en)
+		);
+		commit(sets.changes);
+		const [name, exercise, gear] = sets.fieldIds;
+		commit(
+			insertRows(ws, sets.id, [{ [name]: 'First', [exercise]: 'Squat', [gear]: ['Belt'] }]).changes
+		);
+		return tablePath(sets.id);
+	});
+	const id = await accountId(request);
+	const touch = test.info().project.name === 'phone';
+	const edit = (target: Locator): Promise<void> => (touch ? target.tap() : target.dblclick());
+	const option = (name: string): Locator => page.getByRole('option', { name, exact: true });
+	await page.goto(path);
+
+	await page.getByRole('button', { name: 'Open row' }).first().click();
+	const sheet = page.getByRole('dialog', { name: 'First' });
+	await pick(sheet.getByLabel('Exercise'), 'Bench');
+	await sheet.getByLabel('Day', { exact: true }).click();
+	await page.getByRole('button', { name: 'Yesterday', exact: true }).click();
+	await expect(page.getByRole('button', { name: 'Yesterday', exact: true })).toHaveCount(0);
+	await sheet.getByLabel('Exercise').click();
+	await expect(option('Squat')).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(option('Squat')).toHaveCount(0);
+	await sheet.getByLabel('Day', { exact: true }).click();
+	await expect(page.getByRole('button', { name: 'Yesterday', exact: true })).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('button', { name: 'Yesterday', exact: true })).toHaveCount(0);
+	await page.keyboard.press('Escape');
+	await expect(sheet).toHaveCount(0);
+
+	await edit(cell(page, 'Bench'));
+	await option('Squat').click();
+	await expect(cell(page, 'Squat')).toBeVisible();
+	await edit(cell(page, 'Belt'));
+	await option('Straps').click();
+	await page.keyboard.press('Escape');
+	await expect(option('Straps')).toHaveCount(0);
+	await edit(cell(page, 'Squat'));
+	await expect(option('Bench')).toBeVisible();
+	await page.keyboard.press('Escape');
+
+	await expect
+		.poll(async () => (await replayed(request, id)).filter((told) => told.startsWith('picker')))
+		.toEqual(['picker_closed select', 'picker_closed date', 'picker_closed cell']);
+});
+
+test('a form counts as left only when something typed in it was never added', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const { request } = context;
+	const paths = await seedPlaces(request);
+	const id = await accountId(request);
+	const touch = test.info().project.name === 'phone';
+	const press = (target: Locator): Promise<void> => (touch ? target.tap() : target.click());
+	const note = page.getByRole('textbox', { name: 'Note' });
+	const leave = async (): Promise<void> => {
+		await press(page.getByRole('link', { name: touch ? /^All rows/u : 'All tables' }));
+		await expect(note).toHaveCount(0);
+		await page.goBack();
+		await expect(note).toBeVisible();
+	};
+	await page.goto(paths.form);
+
+	await press(note);
+	await leave();
+
+	await page.getByRole('combobox', { name: 'Adresse' }).fill('Chez Gaston');
+	await note.fill('4');
+	await press(page.getByRole('button', { name: 'Add', exact: true }));
+	await expect(toastButton(page, 'Undo')).toBeVisible();
+	await leave();
+
+	// A reload runs no teardown, as a killed app runs none.
+	await note.fill('5');
+	await page.reload();
+	await expect(note).toBeVisible();
+
+	await page.goto(paths.rows);
+	const sheet = page.getByRole('dialog', { name: 'New row' });
+	await newRowButton(page).click();
+	await expect(sheet).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(sheet).toHaveCount(0);
+	await newRowButton(page).click();
+	await sheet.getByRole('textbox', { name: 'Note' }).fill('6');
+	await page.keyboard.press('Escape');
+	await page.getByRole('button', { name: 'Discard', exact: true }).click();
+	await expect(sheet).toHaveCount(0);
+
+	await expect.poll(() => replayed(request, id)).toContain('form_left sheet');
+	expect(
+		(await replayed(request, id)).filter((told) => /^(form_left|row_added)/u.test(told))
+	).toEqual(['row_added form', 'form_left form', 'form_left sheet']);
+});
+
+test('every script our build ships can be named as the place of an error', () => {
+	test.skip(test.info().project.name === 'phone', 'the build, not the screen');
+	const scripts = readdirSync('../../build', { recursive: true, encoding: 'utf8' }).filter(
+		(file) => file.includes('_app/immutable/') && file.endsWith('.js')
+	);
+	expect(scripts.length).toBeGreaterThan(20);
+	const dropped = scripts.filter(
+		(file) =>
+			readEvent({
+				name: 'script_error',
+				at: 0,
+				seq: 0,
+				session: 'abcdefgh',
+				screen: 'form',
+				data: { kind: 'TypeError', place: `${file.split('/').at(-1)}:1:2` }
+			}) === null
+	);
+	expect(dropped).toEqual([]);
 });
 
 test('the events address refuses strangers and keeps only what is on the list', async ({
@@ -373,6 +544,8 @@ test('the events address refuses strangers and keeps only what is on the list', 
 	for (const bad of [
 		{ ...body, client: 'cli' },
 		{ ...body, version: 'Chez Gaston' },
+		{ ...body, version: 'Chez-Gaston' },
+		{ ...body, version: '1.0.0-gaston' },
 		{ ...body, events: 'no' },
 		{ ...body, events: Array.from({ length: 51 }, () => event) }
 	]) {
@@ -380,20 +553,29 @@ test('the events address refuses strangers and keeps only what is on the list', 
 	}
 	expect((await post({ ...body, pad: 'x'.repeat(40_000) })).status()).toBe(413);
 
+	const failed = (place: string) => ({
+		...event,
+		name: 'script_error',
+		data: { kind: 'TypeError', place }
+	});
 	const answer = await post({
 		...body,
 		events: [
 			{ ...event, name: 'row_renamed' },
 			{ ...event, screen: 'restos-secrets' },
 			{ ...event, data: { picker: 'Chez Gaston' } },
-			event
+			failed('chez-gaston.js:1:2'),
+			failed('Chez_Gaston.svelte:1:2'),
+			event,
+			failed('B4FC1tuH.js:1:2045')
 		]
 	});
 	expect(await answer.json()).toEqual({ on: true });
-	await expect.poll(async () => (await counted(context.request, id)).length).toBe(1);
-	const [only] = await counted(context.request, id);
-	expect(only.data).toMatchObject({ picker: 'date', screen: 'form', accountId: id });
-	expect(JSON.stringify(only)).not.toContain('Gaston');
+	await expect.poll(async () => (await counted(context.request, id)).length).toBe(2);
+	const kept = await counted(context.request, id);
+	expect(kept[0].data).toMatchObject({ picker: 'date', screen: 'form', accountId: id });
+	expect(kept[1].data).toMatchObject({ kind: 'TypeError', place: 'B4FC1tuH.js:1:2045' });
+	expect(JSON.stringify(kept)).not.toMatch(/gaston/iu);
 });
 
 test('a server with no Umami says so and sends nothing', async () => {

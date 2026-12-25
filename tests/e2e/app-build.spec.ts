@@ -24,7 +24,8 @@ import {
 	passwordSignIn,
 	RETRY_RESET,
 	test,
-	nameTable
+	nameTable,
+	replayed
 } from './harness.ts';
 
 const SERVER = process.env.TORSEL_TEST_APP_SERVER ?? '';
@@ -408,4 +409,22 @@ test('the Android app counts a row added by kind, through its server', async ({
 	for (const private_ of ['Cinema', 'Motif', 'Depenses', 'depenses']) {
 		expect(all).not.toContain(private_);
 	}
+
+	// Typed, not added, and the app closed: the next launch counts it, once.
+	await field.fill('Theatre');
+	await page.reload();
+	await expect(field).toBeVisible();
+	await field.tap();
+	await page.getByRole('link', { name: 'All tables' }).tap();
+	await expect
+		.poll(() => replayed(context.request, user.id))
+		.toEqual([
+			'screen_opened settings',
+			'screen_opened home',
+			'screen_opened form',
+			'row_added form',
+			'form_left form',
+			'screen_opened form',
+			'screen_opened home'
+		]);
 });

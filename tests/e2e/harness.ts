@@ -1,3 +1,4 @@
+import type { UmamiHit } from './fake-umami.ts';
 import names from '../../src/lib/i18n/names.ts';
 import { spawn, spawnSync } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
@@ -668,4 +669,39 @@ export async function writtenElsewhere(
 	const { rec, key } = found as { rec: Rec; key: string };
 	const push = [{ ...rec, data: { [key]: to }, clocks: { [key]: new Hlc('other').tick() } }];
 	await request.post('/api/sync', { ...RETRY_RESET, data: { watermark: 0, push } });
+}
+
+export const SERVER_EVENTS = new Set(['signup', 'table_created', 'rows_added']);
+
+type Counted = { name: string; data: Record<string, unknown> };
+
+export async function counted(request: APIRequestContext, account: string): Promise<Counted[]> {
+	const response = await request.get(`${process.env.TORSEL_TEST_UMAMI}/__hits?account=${account}`);
+	const hits = (await response.json()) as UmamiHit[];
+	return hits
+		.map(({ body }) => (JSON.parse(body) as { payload: Counted }).payload)
+		.filter(({ name }) => !SERVER_EVENTS.has(name));
+}
+
+/** Every event of the account's launches, in order, less the slow actions, which the machine's load decides. */
+export async function replayed(request: APIRequestContext, account: string): Promise<string[]> {
+	const events = await counted(request, account);
+	return events
+		.filter(({ name }) => name !== 'slow_action')
+		.sort(
+			(a, b) => Number(a.data.at) - Number(b.data.at) || Number(a.data.seq) - Number(b.data.seq)
+		)
+		.map(({ name, data }) =>
+			[
+				name,
+				name === 'screen_opened' && data.screen,
+				data.from,
+				data.how,
+				data.action,
+				data.reason,
+				data.picker
+			]
+				.filter(Boolean)
+				.join(' ')
+		);
 }
