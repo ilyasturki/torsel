@@ -318,6 +318,8 @@ test.describe('sign-in', () => {
 		});
 		const { link } = await mailTo(account.email);
 		await page.goto(link ?? '');
+		await expect(page.getByText(`${before.email} is signed in here`)).toBeVisible();
+		await page.getByRole('button', { name: 'Sign out', exact: true }).click();
 
 		await expect(page).toHaveURL(/\/app\/settings$/u);
 		await expect(page.getByText(account.email)).toBeVisible();
