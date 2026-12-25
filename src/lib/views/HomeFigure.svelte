@@ -45,7 +45,7 @@
 {#if name}
 	<!-- Basis 0 and no `min-w-0`: it takes what the table's name leaves, and never less than the number. -->
 	<span
-		class="grid flex-[999_1_0%] grid-cols-[minmax(0,max-content)_auto] justify-end gap-1 text-ink-3 tabular-nums"
+		class="grid grow-999 basis-0 grid-cols-[minmax(0,max-content)_auto] justify-end gap-1 text-ink-3 tabular-nums"
 	>
 		<span class="truncate">{name}</span>
 		<span>{text}</span>
