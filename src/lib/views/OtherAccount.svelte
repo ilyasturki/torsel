@@ -16,8 +16,7 @@
 
 	async function leave(): Promise<void> {
 		// Straight to the sign-in screen: signed out, the app draws the store again.
-		if (await signOut()) window.location.assign(LOGIN);
-		else showToast(settingsWords.stillSignedIn);
+		if (!(await signOut(LOGIN))) showToast(settingsWords.stillSignedIn);
 	}
 </script>
 
