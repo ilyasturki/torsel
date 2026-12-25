@@ -41,6 +41,7 @@ import { Workspace } from '../core/workspace.ts';
 import { filteredRows } from '../views/grid.ts';
 import { formulaHits } from '../views/rules.ts';
 import { draftKeys, dropDraft, dropDrafts } from './drafts.ts';
+import { beforeChange, took, undidStep } from './events.ts';
 import type { Decision, LocalDb } from './local.ts';
 import {
 	decisionKey,
@@ -559,6 +560,8 @@ class TorselApp {
 		const adds =
 			by === 'user' &&
 			changes.some((change) => change.kind === 'row' && this.ws.get(change.id) === undefined);
+		const started = performance.now();
+		if (by === 'user') beforeChange(changes, (id) => this.ws.get(id));
 		const { inverse } = this.stamp(changes);
 		if (inverse.length === 0) {
 			return null;
@@ -576,6 +579,7 @@ class TorselApp {
 		this.history = [...this.history.slice(1 - HISTORY), group];
 		this.undone = [];
 		this.moved(decisionOf(group, 'applied'));
+		took('edit', performance.now() - started);
 
 		return group;
 	}
@@ -606,6 +610,7 @@ class TorselApp {
 			this.moved();
 			return left ? { ...group, done: 'none' } : null;
 		}
+		undidStep(group.id);
 		this.undone = [...this.undone, { ...group, inverse }];
 		this.moved(decisionOf(group, 'undone'));
 		this.onUndo?.(group);

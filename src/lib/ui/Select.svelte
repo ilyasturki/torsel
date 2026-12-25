@@ -16,6 +16,7 @@
 
 <script lang="ts" generics="T extends string">
 	import { backLayer } from '#lib/client/back.ts';
+	import { watchPicker } from '#lib/client/picker.svelte.ts';
 	import { Combobox } from 'bits-ui';
 
 	import { ui as words } from '#lib/i18n/ui.ts';
@@ -76,6 +77,12 @@
 	});
 	const items = $derived(
 		options.map((option) => ({ value: key(option.value), label: option.label }))
+	);
+
+	watchPicker(
+		'select',
+		() => open,
+		() => value
 	);
 
 	$effect(() => {

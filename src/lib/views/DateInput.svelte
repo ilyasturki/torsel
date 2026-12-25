@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { watchPicker } from '#lib/client/picker.svelte.ts';
 	import { untrack } from 'svelte';
 
 	import { editText, formatDate, formatValue, readValue } from '#lib/client/format.ts';
@@ -56,6 +57,12 @@
 			mine = current;
 		});
 	});
+
+	watchPicker(
+		'date',
+		() => open,
+		() => value
+	);
 
 	function put(next: Value): void {
 		mine = next;

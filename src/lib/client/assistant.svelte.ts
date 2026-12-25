@@ -25,6 +25,7 @@ import { MAX_FILE_BYTES, UPLOAD_PART, droppedSeqs } from '../core/thread.ts';
 import { assistant as words } from '../i18n/assistant.ts';
 import { inLocale } from './summaries.ts';
 import { shell as shellWords } from '../i18n/shell.ts';
+import { reasonOf, record } from './events.ts';
 import { ApiError, NO_SERVER, OFFLINE, apiBase, request, streamLines } from './api.ts';
 import { isOffline } from './reach.ts';
 import type { Group } from './app.svelte.ts';
@@ -520,6 +521,8 @@ async function run(mode: Mode, message: Message | null): Promise<void> {
 	};
 	let decisions: Decision[] = [];
 	let answered = false;
+	const asked = Date.now();
+	let refusedHere = false;
 
 	try {
 		// Only edits not yet on the server need a sync first: the model reads the server's copy.
@@ -560,12 +563,24 @@ async function run(mode: Mode, message: Message | null): Promise<void> {
 			(event) => {
 				if (event.type === 'done') {
 					answered = true;
+					if (!refusedHere) {
+						record('assistant_answered', {
+							seconds: Math.round((Date.now() - asked) / 1000)
+						});
+					}
 					settled();
 				} else if (event.type === 'title') {
 					if (assistant.id === thread) assistant.title = event.title;
 				} else if (event.type === 'followup') {
 					if (assistant.id === thread && controller === null) assistant.followUp = event.text;
-				} else onEvent(event);
+				} else {
+					const kind = event.type === 'event' ? event.event.kind : undefined;
+					if (kind === 'error' || kind === 'declined') {
+						refusedHere = true;
+						record('assistant_refused', { reason: kind === 'error' ? 'server' : 'model' });
+					}
+					onEvent(event);
+				}
 			}
 		);
 		answered = true;
@@ -575,7 +590,11 @@ async function run(mode: Mode, message: Message | null): Promise<void> {
 			if (signal.aborted) {
 				stopped = turn;
 				pushEvent('stopped', words.stopped);
-			} else pushEvent('error', problemOf(error));
+			} else {
+				const status = error instanceof ApiError ? error.status : 500;
+				record('assistant_refused', { reason: reasonOf(status) });
+				pushEvent('error', problemOf(error));
+			}
 		}
 	} finally {
 		settled();

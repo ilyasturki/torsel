@@ -20,12 +20,17 @@ const UMAMI = process.env.TORSEL_TEST_UMAMI ?? '';
 const GOOGLE = process.env.TORSEL_TEST_GOOGLE ?? '';
 const LINKS = process.env.TORSEL_TEST_SOURCES ?? '';
 
+const SERVER_EVENTS = new Set(['signup', 'table_created', 'rows_added']);
+
 type Sent = { type: string; payload: Record<string, unknown> & { name: string; data: unknown } };
 
 async function sentFor(request: APIRequestContext, account: string): Promise<Sent[]> {
 	const response = await request.get(`${UMAMI}/__hits?account=${account}`);
 	const hits = (await response.json()) as UmamiHit[];
-	return hits.map(({ body }) => JSON.parse(body) as Sent);
+	// The screens these pages open are counted too, on their own clock.
+	return hits
+		.map(({ body }) => JSON.parse(body) as Sent)
+		.filter(({ payload }) => SERVER_EVENTS.has(payload.name));
 }
 
 async function accountId(request: APIRequestContext, token?: string): Promise<string> {

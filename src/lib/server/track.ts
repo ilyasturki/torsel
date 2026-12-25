@@ -1,3 +1,4 @@
+import type { ClientEvent } from '../core/events.ts';
 import type { Path } from '../core/access.ts';
 import { SITE_ORIGIN, UMAMI_WEBSITE_ID } from '../site/site.ts';
 import { envText } from './env.ts';
@@ -20,10 +21,41 @@ export function track<Name extends ProductEvent>(
 	void send(name, accountId, data).catch(() => {});
 }
 
-async function send(name: ProductEvent, accountId: string, data: Record<string, string>) {
+export function counting(): boolean {
+	return envText('UMAMI_API_URL', '') !== '';
+}
+
+/** What devices counted, sent one at a time: the first one Umami does not take drops the rest. */
+export async function trackClient(
+	accountId: string,
+	from: { client: string; version: string },
+	events: ClientEvent[]
+): Promise<void> {
+	if (!counting()) return;
+	try {
+		for (const { name, at, seq, session, screen, data } of events) {
+			const when = Math.min(at, Date.now());
+			await send(
+				name,
+				accountId,
+				{ ...data, ...from, screen, session, seq, at: when },
+				{ url: `/app/${screen}`, timestamp: Math.floor(when / 1000) }
+			);
+		}
+	} catch {
+		// Umami down: counting is not worth a retry.
+	}
+}
+
+async function send(
+	name: string,
+	accountId: string,
+	data: Record<string, string | number>,
+	more: { url?: string; timestamp?: number } = {}
+) {
 	const api = envText('UMAMI_API_URL', '');
 	if (api === '') return;
-	await fetch(`${api.replace(/\/$/u, '')}/api/send`, {
+	const answered = await fetch(`${api.replace(/\/$/u, '')}/api/send`, {
 		method: 'POST',
 		headers: {
 			'Content-Type': 'application/json',
@@ -35,11 +67,13 @@ async function send(name: ProductEvent, accountId: string, data: Record<string, 
 			payload: {
 				website: UMAMI_WEBSITE_ID,
 				hostname: new URL(SITE_ORIGIN).hostname,
-				url: '/app',
+				url: more.url ?? '/app',
+				timestamp: more.timestamp,
 				name,
 				data: { ...data, accountId }
 			}
 		}),
 		signal: AbortSignal.timeout(5000)
 	});
+	if (!answered.ok) throw new Error(`Umami answered ${answered.status}`);
 }

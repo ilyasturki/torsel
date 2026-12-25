@@ -3,18 +3,19 @@
 	import { onMount, untrack } from 'svelte';
 
 	import { dev } from '$app/env';
-	import { afterNavigate, goto, preloadCode } from '$app/navigation';
+	import { afterNavigate, beforeNavigate, goto, preloadCode } from '$app/navigation';
 	import { page } from '$app/state';
 
 	import { app } from '#lib/client/app.svelte.ts';
 	import { assistant, checkAvailability, resumeThread } from '#lib/client/assistant.svelte.ts';
 	import { watchNewRows } from '#lib/client/autofill.svelte.ts';
 	import { draftKeys, dropDraft, readDraft } from '#lib/client/drafts.ts';
+	import { openedScreen, record, took, watchEvents } from '#lib/client/events.ts';
 	import { openingView, tableBySlug, viewBySlug } from '#lib/client/directory.svelte.ts';
 	import { gridJump } from '#lib/client/grid.svelte.ts';
 	import { watchLeaving } from '#lib/client/leaving.ts';
 	import { followMoves } from '#lib/client/moves.ts';
-	import { AUTHORIZE, HOME, LOGIN, SETTINGS, tableUrl } from '#lib/client/nav.ts';
+	import { AUTHORIZE, HOME, INVITATION, LOGIN, SETTINGS, tableUrl } from '#lib/client/nav.ts';
 	import { visitTable } from '#lib/client/place.ts';
 	import { me } from '#lib/client/session.svelte.ts';
 	import {
@@ -34,6 +35,7 @@
 	import { table as tableWords } from '#lib/i18n/table.ts';
 	import { isUnnamed } from '#lib/i18n/names.ts';
 	import { views as viewWords } from '#lib/i18n/views.ts';
+	import type { Screen } from '#lib/core/events.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import IconButton from '#lib/ui/IconButton.svelte';
@@ -110,6 +112,24 @@
 	});
 
 	onMount(followBack);
+
+	onMount(watchEvents);
+
+	let leftAt = 0;
+	beforeNavigate(() => {
+		leftAt = performance.now();
+	});
+	afterNavigate(() => {
+		if (leftAt > 0) took('screen', performance.now() - leftAt);
+		leftAt = 0;
+	});
+
+	let started = false;
+	$effect(() => {
+		if (!app.ready || started) return;
+		started = true;
+		untrack(() => took('start', performance.now()));
+	});
 
 	onMount(() => {
 		if (!import.meta.env.APP_BUILD) return;
@@ -285,6 +305,23 @@
 			: { href: HOME, label: words.allTables };
 	});
 
+	const SCREEN_OF = { entry: 'form', grid: 'grid', list: 'list', chart: 'chart' } as const;
+	const screen = $derived.by((): Screen | undefined => {
+		if (onSettings) return 'settings';
+		if (page.url.pathname === HOME) return 'home';
+		if (view !== undefined) return SCREEN_OF[view.type];
+		if (page.params.table !== undefined) return undefined;
+		if (page.url.pathname === AUTHORIZE) return 'authorize';
+		if (page.url.pathname.startsWith(LOGIN)) return 'login';
+		return page.url.pathname.startsWith(INVITATION) ? 'invitation' : 'other';
+	});
+	// A view reached is one screen, whatever its address is renamed to under it.
+	const onScreen = $derived(screen === undefined ? undefined : `${screen} ${view?.id ?? ''}`);
+	$effect(() => {
+		if (onScreen === undefined) return;
+		untrack(() => openedScreen(screen as Screen));
+	});
+
 	function add(): void {
 		if (table === undefined) return;
 		const form = views.find((other) => other.type === 'entry');
@@ -310,6 +347,10 @@
 			assistant.answer.thread === assistant.id &&
 			assistant.answer.rows === app.rowsAdded
 	);
+	$effect(() => {
+		if (asking) untrack(() => record('assistant_opened', {}));
+	});
+
 	let menuOpen = $state(false);
 	let menuAnchor = $state<HTMLElement | null>(null);
 	let menuPlace = $state<HTMLElement>();

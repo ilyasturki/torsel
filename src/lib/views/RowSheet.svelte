@@ -3,6 +3,7 @@
 
 	import { app } from '#lib/client/app.svelte.ts';
 	import { dropDraft, readDraft, writeDraft } from '#lib/client/drafts.ts';
+	import { addedRow, openedForm, refused } from '#lib/client/events.ts';
 	import { editText, formatValue, readValue } from '#lib/client/format.ts';
 	import { beforeLeaving } from '#lib/client/leaving.ts';
 	import { dropOffer, holdOffer, offerOf } from '#lib/client/offers.svelte.ts';
@@ -164,6 +165,11 @@
 		return () => {
 			shell.rowSheets.splice(shell.rowSheets.indexOf(key), 1);
 		};
+	});
+
+	$effect(() => {
+		if (!open || current !== null) return;
+		return untrack(() => openedForm('sheet'));
 	});
 
 	/** An input takes text its value cannot hold only as typed. */
@@ -389,12 +395,14 @@
 		if (current === null) {
 			const bad = fields.find(unreadable);
 			if (bad !== undefined) {
+				refused('add', 'unreadable');
 				reject(bad);
 				return;
 			}
 			const { changes, ids } = insertRows(app.ws, tableId, [values]);
 			const group = app.apply([...choiceChanges(app.ws, values), ...changes], words.rowAdded);
 			showToast(words.rowAdded, group?.id ?? null);
+			addedRow('sheet', ids[0], group?.id);
 			if (picking !== null && values[picking.field.id] === picking.found.title) {
 				void fillRow(group, words.rowAdded, ids[0], picking.field, picking.found);
 			}

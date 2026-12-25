@@ -1,8 +1,9 @@
 <script lang="ts">
-	import { tick, untrack } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 
 	import { app } from '#lib/client/app.svelte.ts';
 	import { dropDraft, readDraft, writeDraft } from '#lib/client/drafts.ts';
+	import { addedRow, openedForm, refused } from '#lib/client/events.ts';
 	import {
 		editText,
 		formatDate,
@@ -643,6 +644,8 @@
 		return app.canAddRows(tableId);
 	});
 
+	onMount(() => openedForm('form'));
+
 	let lastAdded = { at: 0, row: '' };
 	let fading: ReturnType<typeof setTimeout> | undefined;
 
@@ -659,6 +662,7 @@
 			// The second tap of a double tap finds the form just emptied.
 			if (Date.now() - lastAdded.at < 500) return;
 			asked = true;
+			refused('add', invalid.length > 0 ? 'unreadable' : 'incomplete');
 			for (const field of invalid) left[field.id] = true;
 			return;
 		}
@@ -697,6 +701,7 @@
 		}
 		const { changes, ids } = insertRows(app.ws, tableId, [row]);
 		const group = app.apply([...choiceChanges(app.ws, row), ...changes], tableWords.rowAdded);
+		addedRow('form', ids[0], group?.id);
 		if (picking !== null && row[picking.field.id] === picking.found.title) {
 			void fillRow(group, tableWords.rowAdded, ids[0], picking.field, picking.found);
 		}

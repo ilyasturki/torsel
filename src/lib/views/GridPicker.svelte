@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 
+	import { dismissedPicker } from '#lib/client/events.ts';
 	import { beforeLeaving } from '#lib/client/leaving.ts';
 	import { common } from '#lib/i18n/common.ts';
 	import { grid as words } from '#lib/i18n/grid.ts';
@@ -77,6 +78,8 @@
 		return [...clear, ...matching, ...create];
 	});
 
+	const initial = JSON.stringify(untrack(() => values ?? []));
+
 	function toggle(item: Item): void {
 		const name = item.value;
 		if (name === null) return;
@@ -89,7 +92,18 @@
 		else onpick(item.value, down, right);
 	}
 
+	function keep(down: number, right: number): void {
+		dismissedPicker('cell');
+		onkeep(down, right);
+	}
+
+	function cancel(): void {
+		dismissedPicker('cell');
+		oncancel();
+	}
+
 	function done(down: number, right: number): void {
+		if (JSON.stringify(picked) === initial) dismissedPicker('cell');
 		onpick(picked.length === 0 ? null : picked, down, right);
 	}
 
@@ -128,19 +142,19 @@
 			const item = items.at(active);
 			if (item !== undefined) choose(item, event.shiftKey ? -1 : 1, 0);
 			else if (multiple) done(0, 0);
-			else oncancel();
+			else cancel();
 		} else if (event.key === 'Tab') {
 			event.preventDefault();
 			const item = items.at(active);
 			const right = event.shiftKey ? -1 : 1;
 			if (multiple) done(0, right);
 			else if (needle !== '' && item !== undefined) onpick(item.value, 0, right);
-			else onkeep(0, right);
+			else keep(0, right);
 		} else if (event.key === 'Escape') {
 			event.preventDefault();
 			event.stopPropagation();
 			if (multiple) done(0, 0);
-			else oncancel();
+			else cancel();
 		}
 	}
 </script>
@@ -166,14 +180,14 @@
 		? picked.join(', ') || label
 		: (options.find((option) => option.id === value)?.label ?? label)}
 	{onkeydown}
-	onblur={() => (multiple ? done(0, 0) : oncancel())}
+	onblur={() => (multiple ? done(0, 0) : cancel())}
 />
 
 {#if input}
 	<Popover
 		open={true}
 		anchor={input}
-		onback={() => (multiple ? done(0, 0) : oncancel())}
+		onback={() => (multiple ? done(0, 0) : cancel())}
 		side="bottom"
 		align="start"
 		sideOffset={2}

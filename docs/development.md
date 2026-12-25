@@ -21,6 +21,23 @@ On every push to `main` and pull request, CI runs those checks and the app build
 
 `bun.lock` stays at `lockfileVersion` 1, the format the bun in nixpkgs reads. After a dependency change, `bun run nix:deps-hash` refreshes the hash the Nix build checks.
 
+## Usage events
+
+With `UMAMI_API_URL` set, the app counts screens, rows added with their taps and seconds, corrections, forms and pickers left, the assistant, refusals, script errors and slow actions (the closed list is `src/lib/core/events.ts`). `scripts/timeline.ts` prints each launch as a timeline, with taps per row and refusals; `!` marks a slip or a pause of 20 s. On the last day, from Umami's database:
+
+```sh
+psql "$UMAMI_DATABASE" -At -c "select coalesce(json_agg(json_build_object('name', e.event_name, 'data', (select json_object_agg(d.data_key, coalesce(d.number_value::text, d.string_value)) from event_data d where d.website_event_id = e.event_id))), '[]') from website_event e where e.website_id = '5835393c-f7c8-4233-9adc-7a69a5205b2a' and e.event_name is not null and e.created_at > now() - interval '1 day'" | node scripts/timeline.ts
+```
+
+The fake Umami of the tests answers the same script: `node scripts/timeline.ts "$UMAMI_URL/__hits?account=<id>"`.
+
+A `script_error` names a line of a built file. From that version's checkout:
+
+```sh
+bunx vite build --sourcemap   # `BUILD_TARGET=app` in front for the Android app
+node scripts/where.ts <place>
+```
+
 ## Android
 
 Install it with [Obtainium](https://obtainium.imranr.dev): add an app with the address `https://github.com/ilyasturki/torsel`. It opens on torsel.app and signs in with a password or a 6-digit emailed code; Settings, Server, points it at another instance. Every change to the app publishes a new release.

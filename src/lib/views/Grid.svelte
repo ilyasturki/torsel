@@ -6,6 +6,8 @@
 	import { fillColumn } from '#lib/client/autofill.svelte.ts';
 	import { fresh } from '#lib/client/assistant.svelte.ts';
 	import { dropDraft, readDraft, writeDraft } from '#lib/client/drafts.ts';
+	import { addedRow } from '#lib/client/events.ts';
+	import type { Group } from '#lib/client/app.svelte.ts';
 	import { beforeLeaving } from '#lib/client/leaving.ts';
 	import { dropOffer, holdOffer, offerOf, offersHeld } from '#lib/client/offers.svelte.ts';
 	import { caughtUp } from '#lib/client/sync.svelte.ts';
@@ -725,9 +727,10 @@
 	}
 
 	/** A typed cell applies quietly where Ctrl+Z is at hand; a touch screen has only the toast's Undo. */
-	function applyCell(changes: Change[], label: string): void {
-		if (matchMedia('(pointer: coarse)').matches) applyWithUndo(changes, label);
-		else app.apply(changes, label);
+	function applyCell(changes: Change[], label: string): Group | null {
+		return matchMedia('(pointer: coarse)').matches
+			? applyWithUndo(changes, label)
+			: app.apply(changes, label);
 	}
 
 	/** The id of the row this made, when it wrote into the blank row. */
@@ -736,7 +739,8 @@
 		if (rowKey === BLANK) {
 			if (value === null) return null;
 			const made = insertRows(app.ws, tableId, [{ ...todayDates(), [field.id]: value }]);
-			applyCell([...extra, ...made.changes], words.rowAdded);
+			const group = applyCell([...extra, ...made.changes], words.rowAdded);
+			addedRow('grid', made.ids[0], group?.id);
 			unfoldFor(made.ids[0]);
 			return made.ids[0];
 		}
@@ -1843,7 +1847,8 @@
 		if (groupField !== undefined && groupField.type !== 'formula' && !locked.has(groupField.id))
 			values[groupField.id] = near.data[groupField.id] ?? null;
 		const made = insertRows(app.ws, tableId, [values], at);
-		applyWithUndo(made.changes, words.rowAdded);
+		const group = applyWithUndo(made.changes, words.rowAdded);
+		addedRow('grid', made.ids[0], group?.id);
 		flushSync();
 		selectPos(made.ids[0], fields[Math.max(0, headCol)]?.id ?? '');
 	}

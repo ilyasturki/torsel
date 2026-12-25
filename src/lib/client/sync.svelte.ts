@@ -3,6 +3,7 @@ import { latestClock } from '../core/merge.ts';
 import type { Rec } from '../core/model.ts';
 import { pushBatch } from '../core/protocol.ts';
 import type { Cursor, SyncAnswer } from '../core/protocol.ts';
+import { refused } from './events.ts';
 import { ApiError, NO_SERVER, OFFLINE, deviceToken, request } from './api.ts';
 import type { TakenBack, Unsent } from './app.svelte.ts';
 import { app } from './app.svelte.ts';
@@ -225,6 +226,7 @@ async function rounds(taken: TakenBack): Promise<void> {
 		taken.deleted.push(...settled.deleted);
 		taken.unadded.push(...settled.unadded);
 		taken.refused ||= settled.refused;
+		if (settled.refused) refused('sync', 'forbidden');
 		found = (response.shared ?? [])
 			.map(({ base }) => base.id)
 			.filter((base) => !named.includes(base));

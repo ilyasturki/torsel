@@ -267,6 +267,16 @@ export async function requestBlob(path: string): Promise<Blob> {
 	return response.blob();
 }
 
+type Watcher = (path: string, status: number, ms: number) => void;
+
+let watcher: Watcher | null = null;
+
+/** Told how each `request` the server answered went. */
+export function watchRequests(watch: Watcher): () => void {
+	watcher = watch;
+	return () => void (watcher = null);
+}
+
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
 	const { method = 'GET', body, bytes, fetch = globalThis.fetch } = options;
 
@@ -291,6 +301,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 		headers.set('authorization', `Bearer ${token}`);
 	}
 
+	const started = performance.now();
 	let response: Response;
 	try {
 		response = await fetch(`${base}${path}`, {
@@ -311,6 +322,8 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 			payload = undefined;
 		}
 	}
+
+	watcher?.(path, response.status, performance.now() - started);
 
 	if (!response.ok) {
 		if (response.status === 401 && token !== null) {
