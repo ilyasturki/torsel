@@ -5,9 +5,9 @@
 	import { dropDraft, readDraft, writeDraft } from '#lib/client/drafts.ts';
 	import { addedRow, openedForm, refused, typedIn } from '#lib/client/events.ts';
 	import {
+		bareText,
 		currencyName,
 		editText,
-		formatNumber,
 		formatValue,
 		otherCurrency,
 		readValue
@@ -434,14 +434,9 @@
 			return typed;
 		}
 		const value = values[field.id];
-		if (typeof value !== 'number' || field.type === 'duration' || field.type === 'currency') {
-			return editText(field, value);
-		}
-		return formatNumber(value, {
-			edit: true,
-			decimals: field.decimals ?? null,
-			grouping: field.grouping !== false
-		});
+		return typeof value !== 'number' || field.type === 'duration'
+			? editText(field, value)
+			: bareText(field, value);
 	}
 
 	function nudge(field: FieldDef, direction: 1 | -1): void {

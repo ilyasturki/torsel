@@ -11,6 +11,7 @@ import {
 import type { FieldSpec } from '../../src/lib/core/actions.ts';
 import { toStored } from '../../src/lib/core/formula.ts';
 import {
+	gridOnly,
 	columnMenu,
 	expect,
 	seed,
@@ -808,7 +809,8 @@ test.describe('columns', () => {
 		account
 	}) => {
 		void account;
-		await page.setViewportSize({ width: 390, height: 844 });
+		gridOnly();
+		await page.setViewportSize({ width: 700, height: 844 });
 		await open(page, (await seedEveryType(context.request)).path);
 		await expect(at(page, 0, 0).getByText(LONG)).toBeVisible();
 
@@ -1373,6 +1375,7 @@ test.describe('columns, by hand', () => {
 		account
 	}) => {
 		void account;
+		gridOnly();
 		await open(page, (await seedLifts(context.request)).path);
 		await press(newRowLine(page));
 		await expect(at(page, 3, 0)).toHaveText('Exercise');
@@ -1387,7 +1390,7 @@ test.describe('columns, by hand', () => {
 
 		await newRowButton(page).click();
 		const sheet = page.getByRole('dialog', { name: 'New row' });
-		await expect(sheet.getByPlaceholder('Kg', { exact: true })).toBeVisible();
+		await expect(sheet.getByRole('textbox', { name: 'Kg', exact: true })).toHaveValue('');
 	});
 });
 

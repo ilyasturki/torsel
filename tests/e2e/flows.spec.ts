@@ -683,20 +683,23 @@ test.describe('fields and views', () => {
 		void account;
 		const { path } = await seedGym(context.request);
 		await page.goto(path);
-		const rows = page.locator('[data-row]');
-		await expect(rows).toHaveCount(2);
+		await expect(cell(page, 'Bench')).toBeVisible();
 
-		await viewSettings(page);
-		await page.getByRole('button', { name: 'Options for Exercise' }).click();
+		if (test.info().project.name === 'phone') {
+			await viewSettings(page);
+			await page.getByRole('button', { name: 'Options for Exercise' }).click();
+		} else {
+			await page.getByRole('columnheader', { name: 'Exercise' }).getByRole('button').click();
+		}
 		await page.getByRole('textbox', { name: 'Filter Exercise' }).fill('squ');
 		await page.keyboard.press('Enter');
-		await expect(rows).toHaveCount(1);
+		await expect(cell(page, 'Bench')).toHaveCount(0);
 
 		await expect(
 			page.getByRole('button', { name: 'Filter (1): Exercise contains "squ", 1 of 2' })
 		).toBeVisible();
 		await page.getByRole('button', { name: 'Clear filter' }).click();
-		await expect(rows).toHaveCount(2);
+		await expect(cell(page, 'Bench')).toBeVisible();
 	});
 
 	test('a new view with no name gets one of its own', async ({ page, context, account }) => {
