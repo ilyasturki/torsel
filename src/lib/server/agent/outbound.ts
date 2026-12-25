@@ -177,7 +177,10 @@ export function reachFor(
 export function waiting(cards: Pick<ThreadAction, 'connection'>[], urls: string[]): boolean {
 	return cards.some(
 		({ connection: ask }) =>
-			ask?.ask === 'reach' && !ask.approved && !ask.withdrawn && urls.every((url) => ask.urls.includes(url))
+			ask?.ask === 'reach' &&
+			!ask.approved &&
+			!ask.withdrawn &&
+			urls.every((url) => ask.urls.includes(url))
 	);
 }
 

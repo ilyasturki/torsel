@@ -246,7 +246,12 @@ describe('a redirect from https', () => {
 	it('is not followed in clear', async () => {
 		const sent: string[] = [];
 		const answer = pull(
-			{ url: 'https://example.com/?q=Dune', auth: { kind: 'none', name: null }, secret: null, rows: null },
+			{
+				url: 'https://example.com/?q=Dune',
+				auth: { kind: 'none', name: null },
+				secret: null,
+				rows: null
+			},
 			CAPS,
 			async (url) => {
 				sent.push(String(url));
