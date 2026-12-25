@@ -200,7 +200,7 @@
 		class="flex flex-col"
 		onmousedown={(event) => event.preventDefault()}
 	>
-		{#each options as option, index (`${option.call}${option.name}`)}
+		{#each options as option, index (index)}
 			<button
 				type="button"
 				id="{id}-option-{index}"

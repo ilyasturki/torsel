@@ -115,7 +115,7 @@
 	onpointerdown={(event) => event.preventDefault()}
 >
 	<div bind:this={box} {id} role="listbox" aria-label={label} class="min-h-0 overflow-y-auto">
-		{#each sources as source (source.name)}
+		{#each sources as source, place (place)}
 			<div role="group" aria-label={source.name}>
 				<p class="px-2 py-1 text-sm font-medium text-ink-3" aria-hidden="true">
 					{source.name}
