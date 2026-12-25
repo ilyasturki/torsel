@@ -30,7 +30,7 @@ import {
 	cell,
 	editCell,
 	openAccount,
-	newRowFields,
+	newRowFields
 } from './harness.ts';
 
 const GOOGLE = process.env.TORSEL_TEST_GOOGLE ?? '';

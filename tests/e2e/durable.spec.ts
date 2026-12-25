@@ -24,7 +24,7 @@ import {
 	newRowButton,
 	openAccount,
 	openRowButtons,
-	newRowFields,
+	newRowFields
 } from './harness.ts';
 
 /** The page stops dead right after the task that made the change: none of its callbacks ever run again. */

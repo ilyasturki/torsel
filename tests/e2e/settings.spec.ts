@@ -19,7 +19,7 @@ import {
 	openAccount,
 	openAgents,
 	editCell,
-	cell,
+	cell
 } from './harness.ts';
 
 function seedRow(request: APIRequestContext) {
