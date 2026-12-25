@@ -13,7 +13,7 @@ vi.mock('../net/guard.ts', async (original) => ({
 
 const fetched = vi.mocked(guardedFetch);
 
-let sites: Record<string, { body?: string; location?: string }>;
+let sites: Record<string, { body?: string; location?: string; type?: string }>;
 let person = 0;
 
 beforeEach(() => {
@@ -22,18 +22,18 @@ beforeEach(() => {
 	fetched.mockReset();
 	fetched.mockImplementation((target, { maxBytes }: GuardedRequest): Promise<Fetched> => {
 		const url = String(target);
-		const { body = 'Hello', location } = sites[url] ?? {};
+		const { body = 'Hello', location, type = 'text/plain' } = sites[url] ?? {};
 		if (body.length > maxBytes) return Promise.reject(new FetchRefused('size', 'too long'));
 		return Promise.resolve({
 			url,
 			status: location === undefined ? 200 : 302,
-			headers: { 'content-type': 'text/plain', ...(location === undefined ? {} : { location }) },
+			headers: { 'content-type': type, ...(location === undefined ? {} : { location }) },
 			body: Buffer.from(body)
 		});
 	});
 });
 
-type Answer = { url: string; text: string; next?: number };
+type Answer = { url: string; title: string; text: string; next?: number };
 
 /** One turn's read_page, for a person who gave every address in `given`. */
 function turn(given: string[], userId = `person-${person}`) {
@@ -118,6 +118,35 @@ describe('read_page', () => {
 		expect(answers[5]).toContain('answer from them');
 		expect(calls()).toHaveLength(5);
 		expect(typeof (await turn(docs)(docs[5]))).toBe('object');
+	});
+
+	it('cuts a page’s title to a line, however long the page makes it', async () => {
+		sites[doc] = {
+			type: 'text/html',
+			body: `<title>${'long '.repeat(400_000)}</title><p>Hello</p>`
+		};
+		const answer = (await turn([doc])(doc)) as Answer;
+		expect(answer.text).toBe('Hello');
+		expect(answer.title).toBe('long '.repeat(60));
+	});
+
+	it('gives back the address asked when the page led to one too long to repeat', async () => {
+		const moved = 'https://a.example/moved';
+		sites[moved] = { location: `https://a.example/${'a'.repeat(15_000)}` };
+		expect(await turn([moved])(moved)).toMatchObject({ url: moved, text: 'Hello' });
+	});
+
+	it('counts a page’s title and address in what a turn has read', async () => {
+		const docs = Array.from({ length: 30 }, (_, at) => `https://s${at}.example/`.padEnd(2000, 'a'));
+		for (const url of docs) {
+			const body = `<title>${'t'.repeat(500)}</title>${'a'.repeat(10_000)}`;
+			sites[url] = { type: 'text/html', body };
+		}
+		const read = turn(docs);
+		const answers = [];
+		for (const url of docs) answers.push(await read(url));
+		const opened = answers.filter((answer) => typeof answer === 'object');
+		expect(opened).toHaveLength(Math.ceil(300_000 / (10_000 + 300 + 2000)));
 	});
 
 	it('calls no port but those of the web, on a redirect either', async () => {

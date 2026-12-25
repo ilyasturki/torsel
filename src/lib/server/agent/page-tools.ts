@@ -58,7 +58,7 @@ export function pageTools(fail: (message: string) => never): Tool[] {
 					const page = kept ?? (await pages.read(url));
 					const end = from + MAX_TEXT;
 					const text = page.text.slice(from, end);
-					pages.room -= text.length;
+					pages.room -= text.length + page.title.length + page.url.length;
 					return {
 						url: page.url,
 						title: page.title,

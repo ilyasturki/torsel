@@ -49,7 +49,8 @@ const NAMED: Record<string, string> = {
 	Oslash: 'Ø'
 };
 
-const MAX_HREF = 2000;
+export const MAX_HREF = 2000;
+const MAX_TITLE = 300;
 const MAX_TEXT = 2_000_000;
 
 function decoded(text: string): string {
@@ -159,7 +160,7 @@ export function pageText(html: string, base: string): { title: string; text: str
 			last.lastIndex = at;
 			const end = last.exec(html)?.index ?? html.length;
 			if (name === 'title' && title === '') {
-				title = decoded(html.slice(at, end)).replace(/\s+/gu, ' ').trim();
+				title = decoded(html.slice(at, end)).replace(/\s+/gu, ' ').trim().slice(0, MAX_TITLE);
 			}
 			const past = html.indexOf('>', end);
 			at = past < 0 ? html.length : past + 1;

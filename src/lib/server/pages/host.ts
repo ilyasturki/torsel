@@ -5,7 +5,7 @@ import { FetchRefused, guardedFetch } from '../net/guard.ts';
 import { PullFailed, page } from '../sources/fetch.ts';
 import { overLimit, siteBusy } from '../sources/limits.ts';
 import { detectFormat } from '../sources/read.ts';
-import { pageText } from './text.ts';
+import { MAX_HREF, pageText } from './text.ts';
 
 const WAIT_MS = 20_000;
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -77,7 +77,7 @@ export function pageHost(userId: string, found: (url: string) => boolean): PageH
 					? pageText(text, answer.url)
 					: { title: '', text: text.trim() };
 			if (read.text === '') throw new SourceFailure('blank');
-			const opened = { url: answer.url, ...read };
+			const opened = { url: answer.url.length > MAX_HREF ? url : answer.url, ...read };
 			last = { url, page: opened };
 			return opened;
 		}
