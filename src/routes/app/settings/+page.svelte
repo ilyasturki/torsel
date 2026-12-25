@@ -188,8 +188,10 @@
 		);
 	}
 
-	const mcpUrl = $derived(`${base ?? DEFAULT_SERVER}/api/mcp`);
-	const apiUrl = $derived(`${base ?? DEFAULT_SERVER}/api/v1`);
+	// A former address hands out the new one: it is the one that will go on answering.
+	const server = $derived(sync.movedTo ?? base ?? DEFAULT_SERVER);
+	const mcpUrl = $derived(`${server}/api/mcp`);
+	const apiUrl = $derived(`${server}/api/v1`);
 	const addCommand = $derived(`claude mcp add --transport http torsel ${mcpUrl}`);
 	const command = $derived(
 		minted
