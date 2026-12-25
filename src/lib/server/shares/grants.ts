@@ -4,7 +4,7 @@ import type { SQL } from 'drizzle-orm';
 import { and, asc, eq, or, sql } from 'drizzle-orm';
 
 import { PATH, SOURCE, hasPath, hasSource } from '../../core/access.ts';
-import type { Kind, Rec, Value } from '../../core/model.ts';
+import type { ChoiceSource, Kind, Rec, Value } from '../../core/model.ts';
 import { leftOut, spaceOf } from '../../core/workspace.ts';
 import { CREATED, DELETED, isDeleted } from '../../core/model.ts';
 import { isSqlName } from '../../core/ids.ts';
@@ -235,10 +235,16 @@ export class Shown {
 	private view(rec: Rec): Rec {
 		const key = compositeOf('view') as string;
 		const { name = null, type = null, order = null } = rec.data;
-		const kept = Object.entries(shownConfig(rec.data[key])).map(([setting, value]) => [
-			setting,
-			Array.isArray(value) ? value.filter((item) => !this.foreign(item)) : value
-		]);
+		const kept = Object.entries(shownConfig(rec.data[key]))
+			// A form source in another table is made of its ids.
+			.filter(
+				([setting, value]) =>
+					setting !== 'source' || (value as ChoiceSource).table === this.grant.table
+			)
+			.map(([setting, value]) => [
+				setting,
+				Array.isArray(value) ? value.filter((item) => !this.foreign(item)) : value
+			]);
 		return only(rec, { ...scalars({ name, type, order }), [key]: Object.fromEntries(kept) });
 	}
 

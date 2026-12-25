@@ -14,7 +14,7 @@ import {
 import { PATH, SOURCE } from '../../core/access.ts';
 import { formatClock, Hlc, parseClock } from '../../core/clock.ts';
 import { IMAGE_TYPES } from '../../core/images.ts';
-import type { Change, Rec, Value } from '../../core/model.ts';
+import type { Change, Rec, Value, ViewDef } from '../../core/model.ts';
 import { isDeleted } from '../../core/model.ts';
 import { deletedBy } from '../../core/shared.ts';
 import { deleteUser, insertUser, issueToken } from '../auth/accounts.ts';
@@ -459,6 +459,55 @@ describe('a forged push', () => {
 		await refusedAll(forged(clock, view, { _del: true }, { kind: 'view', ...child }));
 		await refusedAll(forged(clock, 'f_new1', { name: 'x', _at: 1 }, { kind: 'field', ...child }));
 		await refusedAll(forged(clock, row, { [weight]: 1 }, { kind: 'field', ...child }));
+	});
+
+	it('is told no form source in another table, and saving the view keeps the owner’s', async () => {
+		const view = owner.ws.views(table).find((one) => one.type === 'entry') as ViewDef;
+		const elsewhere = { field: exercise, table: secret.table, name: secret.field };
+		const set = (config: Record<string, Value>): Change => ({
+			id: view.id,
+			kind: 'view',
+			base,
+			parent: table,
+			set: { config }
+		});
+		owner.act([set({ ...view.config, source: elsewhere } as unknown as Record<string, Value>)]);
+		await owner.sync();
+		await guest.sync();
+
+		const seen = guest.ws.views(table).find((one) => one.id === view.id) as ViewDef;
+		expect(seen.config).not.toHaveProperty('source');
+		expect(JSON.stringify(seen)).not.toContain(secret.table);
+		expect(JSON.stringify(seen)).not.toContain(secret.field);
+
+		const saved = { ...seen.config, source: null } as unknown as Record<string, Value>;
+		await guest.send({
+			push: [forged(guest.hlc, view.id, { config: saved }, { kind: 'view', parent: table })]
+		});
+
+		const kept = held(owner)
+			.views(table)
+			.find((one) => one.id === view.id) as ViewDef;
+		expect(kept.config).toMatchObject({ source: elsewhere });
+	});
+
+	it('is told a form source that stays in the shared table', async () => {
+		const view = owner.ws.views(table).find((one) => one.type === 'entry') as ViewDef;
+		const own = { field: exercise, table, name: exercise };
+		owner.act([
+			{
+				id: view.id,
+				kind: 'view',
+				base,
+				parent: table,
+				set: { config: { ...view.config, source: own } as unknown as Record<string, Value> }
+			}
+		]);
+		await owner.sync();
+		await guest.sync();
+
+		const seen = guest.ws.views(table).find((one) => one.id === view.id) as ViewDef;
+		expect(seen.config).toMatchObject({ source: own });
 	});
 
 	it('never writes a key that is no cell, or a value no cell holds', async () => {
