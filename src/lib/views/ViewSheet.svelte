@@ -65,7 +65,7 @@
 
 	$effect(() => {
 		if (!open) more = false;
-		else if (existing === undefined) open = false;
+		else if (existing?.table !== tableId) open = false;
 	});
 
 	function commit(set: { name?: string; type?: ViewType; config?: ViewConfig }): void {
