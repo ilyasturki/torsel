@@ -159,6 +159,54 @@ describe('spaces changed by two devices apart', () => {
 		}
 	);
 
+	it.each(['phone', 'laptop'])(
+		'keeps one of two empty spaces when each device deletes one, the %s first',
+		async (first) => {
+			const { db, userId, device } = await server();
+			const phone = device('phone');
+			const laptop = device('laptop');
+			const [home, work] = ['Home', 'Work'].map((name) => {
+				const base = createBase(phone.ws, name);
+				phone.act(base.changes);
+				return base.id;
+			});
+			phone.sync();
+			laptop.sync();
+			phone.act(deleteRecords(phone.ws, [home]));
+			laptop.act(deleteRecords(laptop.ws, [work]));
+
+			const [early, late] = first === 'phone' ? [phone, laptop] : [laptop, phone];
+			early.sync();
+			late.sync();
+			early.sync();
+
+			const kept = first === 'phone' ? 'Work' : 'Home';
+			for (const ws of [loadWorkspace(db, userId), phone.ws, laptop.ws]) {
+				expect(shown(ws)).toEqual({ [kept]: [] });
+			}
+		}
+	);
+
+	it('brings back a deleted space when the only other one is undone apart', async () => {
+		const { db, userId, device } = await server();
+		const phone = device('phone');
+		const laptop = device('laptop');
+		const home = createBase(phone.ws, 'Home');
+		phone.act(home.changes);
+		const undo = phone.act(createBase(phone.ws, 'Side').changes);
+		phone.sync();
+		laptop.sync();
+		laptop.act(deleteRecords(laptop.ws, [home.id]));
+		laptop.sync();
+		phone.act(undo);
+		phone.sync();
+		laptop.sync();
+
+		for (const ws of [loadWorkspace(db, userId), phone.ws, laptop.ws]) {
+			expect(shown(ws)).toEqual({ Home: [] });
+		}
+	});
+
 	it('hides the tables a space held when it was deleted, and takes none with an undone creation', async () => {
 		const { phone, home, work } = await account();
 		phone.act(deleteRecords(phone.ws, [work.base]));

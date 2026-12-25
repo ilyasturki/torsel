@@ -260,8 +260,8 @@ export class Workspace {
 
 		if (existing === undefined) {
 			previous[DELETED] = true;
-			// Undoing a space's creation takes nothing with it that came from elsewhere.
-			if (change.kind === 'base') previous.held = [];
+			// Undoing a space's creation takes nothing with it that came from elsewhere, and stays undone.
+			if (change.kind === 'base') Object.assign(previous, { held: [], undone: true });
 		} else {
 			for (const key of Object.keys(change.set)) {
 				previous[key] = existing.data[key] ?? null;

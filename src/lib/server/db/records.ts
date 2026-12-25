@@ -277,10 +277,9 @@ function mergeOwn(writer: Writer, pushed: Rec): Merged {
 function settleSpaces(writer: Writer, deleted: Rec[]): void {
 	const ws = loadWorkspace(writer.tx, writer.account);
 	if (ws.bases().length === 0) {
-		// Only a space still holding a table is brought back: undoing the first one leaves none.
-		const last = deleted.findLast((base) =>
-			ws.everTables(base.id).some((table) => !isDeleted(table))
-		);
+		// Only a space someone chose to delete comes back, not one whose creation was undone.
+		const chosen = (base: Rec): boolean => base.data.undone !== true;
+		const last = deleted.findLast(chosen) ?? ws.everChildren('', 'base').findLast(chosen);
 		if (last === undefined) return;
 		const clock = clockOf(writer.account).tick(latestClock(last, [DELETED]));
 		store(writer, {
