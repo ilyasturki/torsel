@@ -140,8 +140,11 @@
 	<p>
 		With an account, the app, on the web and on Android, also counts how it is used: the kind of
 		screen opened, a row added with the number of taps and seconds it took, a row corrected or
-		undone, a form or a list of choices left without picking, the assistant opened, answering or
-		refusing, a refused or slow action, and the place in Torsel’s own code where an error happened.
+		undone, a form left without adding a row, a list of choices closed without picking, the
+		assistant opened, answering or refusing, a refused or slow action, and the place in Torsel’s own
+		code where an error happened.
+	</p>
+	<p>
 		Never a name, a value, a table’s title or what you type. With no connection these counts wait on
 		your device. Torsel’s server sends them to Umami, with events such as an account or a table
 		created, tied to a random account identifier and never to your email or IP address.

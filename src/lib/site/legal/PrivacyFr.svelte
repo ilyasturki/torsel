@@ -148,12 +148,15 @@
 	<p>
 		Avec un compte, l’app, sur le web et sur Android, compte aussi comment elle est utilisée : le
 		type d’écran ouvert, une ligne ajoutée avec le nombre d’appuis et de secondes qu’elle a
-		demandés, une ligne corrigée ou annulée, un formulaire ou une liste de choix quittés sans rien
-		choisir, l’assistant ouvert, sa réponse ou son refus, une action refusée ou lente, et l’endroit
-		du code de Torsel où une erreur s’est produite. Jamais un nom, une valeur, le titre d’une table
-		ni ce que tu tapes. Sans connexion, ces comptes attendent sur ton appareil. Le serveur de Torsel
-		les envoie à Umami, avec des événements comme un compte ou une table créés, liés à un
-		identifiant de compte aléatoire et jamais à ton adresse e-mail ni à ton adresse IP.
+		demandés, une ligne corrigée ou annulée, un formulaire quitté sans rien ajouter, une liste de
+		choix fermée sans rien choisir, l’assistant ouvert, sa réponse ou son refus, une action refusée
+		ou lente, et l’endroit du code de Torsel où une erreur s’est produite.
+	</p>
+	<p>
+		Jamais un nom, une valeur, le titre d’une table ni ce que tu tapes. Sans connexion, ces comptes
+		attendent sur ton appareil. Le serveur de Torsel les envoie à Umami, avec des événements comme
+		un compte ou une table créés, liés à un identifiant de compte aléatoire et jamais à ton adresse
+		e-mail ni à ton adresse IP.
 	</p>
 </LegalSection>
 
