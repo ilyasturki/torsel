@@ -19,9 +19,11 @@ import {
 	expectListed,
 	expectView,
 	expectViewListed,
-	openSettings,
+	menuItem,
+	newRowButton,
 	newView,
 	openAsk,
+	openSettings,
 	redo,
 	RETRY_RESET,
 	script,
@@ -33,8 +35,7 @@ import {
 	toastButton,
 	undo,
 	viewSettings,
-	writtenElsewhere,
-	newRowButton
+	writtenElsewhere
 } from './harness.ts';
 
 function seedLifts(request: APIRequestContext) {
@@ -236,16 +237,33 @@ test('a table deleted, and a base deleted', async ({ page }) => {
 	await expectListed(page, 'Lifts', 0);
 	await toastButton(page, 'Undo').click();
 	await expectListed(page, 'Lifts');
+	await page
+		.getByRole('main')
+		.getByRole('link', { name: /^Lifts/u })
+		.click();
+	await tableMenu(page, 'Delete table');
+	await expectListed(page, 'Lifts', 0);
+	await undo(page);
+	await expectListed(page, 'Lifts');
 
 	await openSettings(page);
-	await page.getByRole('group', { name: 'Money' }).getByRole('button', { name: 'Delete' }).click();
-	await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+	await page
+		.getByRole('main')
+		.getByRole('button', { name: /^Money/u })
+		.click();
+	await menuItem(page, 'Delete').click();
+	await page
+		.getByRole('dialog', { name: 'Delete “Money”?' })
+		.getByRole('button', { name: 'Delete' })
+		.click();
 	await page.getByRole('banner').getByRole('link', { name: 'Back' }).click();
 	await expectListed(page, 'Expenses', 0);
 	await toastButton(page, 'Undo').click();
 	await expectListed(page, 'Expenses');
 	await toastButton(page, 'Redo').click();
 	await expectListed(page, 'Expenses', 0);
+	await undo(page);
+	await expectListed(page, 'Expenses');
 });
 
 test('a fresh change clears redo, and the keyboard reaches both', async ({ page }) => {
