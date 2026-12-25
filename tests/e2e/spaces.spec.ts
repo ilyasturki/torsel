@@ -54,6 +54,8 @@ function seedSpaces(request: APIRequestContext, spaces: Record<string, string[]>
 /** A long press where there is a finger, a right click where there is a mouse. */
 async function hold(page: Page, target: Locator): Promise<void> {
 	if (!onPhone()) return target.click({ button: 'right' });
+	// A sheet still sliding out would pass for the one this opens.
+	await expect(dialog(page)).toHaveCount(0);
 	const box = await target.boundingBox();
 	if (box === null) throw new Error('nothing to hold');
 	const touch = await page.context().newCDPSession(page);
@@ -189,15 +191,17 @@ test('deleting a space says which fields elsewhere use its data', async ({
 		commit(addField(ws, tables[0], { name: 'Film', type: 'link', target: tables[1] }).changes);
 	});
 	await page.goto('/app');
+	const asking = (space: string) => page.getByRole('dialog', { name: `Delete “${space}”?` });
 
 	await hold(page, tab(page, 'Perso'));
 	await menuItem(page, 'Delete').click();
-	await expect(dialog(page)).toContainText('1 field in another space uses its data.');
-	await dialog(page).getByRole('button', { name: 'Cancel' }).click();
+	await expect(asking('Perso')).toContainText('1 field in another space uses its data.');
+	await expect(page.getByRole('dialog', { name: 'Perso', exact: true })).toHaveCount(0);
+	await asking('Perso').getByRole('button', { name: 'Cancel' }).click();
 	await hold(page, tab(page, 'Sport'));
 	await menuItem(page, 'Delete').click();
-	await expect(dialog(page)).toContainText('Its 1 table goes with it.');
-	await expect(dialog(page)).not.toContainText('another space');
+	await expect(asking('Sport')).toContainText('Its 1 table goes with it.');
+	await expect(asking('Sport')).not.toContainText('another space');
 });
 
 test('a home figure that is a bare number says its field', async ({ page, context, account }) => {
