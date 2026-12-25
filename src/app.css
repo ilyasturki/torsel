@@ -435,6 +435,10 @@
 	grid-template-columns: 9rem minmax(0, 1fr);
 }
 
+@utility grid-cols-sheet {
+	grid-template-columns: 7rem minmax(0, 1fr);
+}
+
 @utility grid-cols-cards {
 	grid-template-columns: repeat(auto-fill, minmax(var(--spacing-card), 1fr));
 }

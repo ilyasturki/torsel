@@ -7,9 +7,12 @@
 	let {
 		variant = 'secondary',
 		class: extra = '',
+		href,
 		children,
 		...rest
 	}: HTMLButtonAttributes & {
+		/** An address makes it a link that opens beside the app. */
+		href?: string;
 		variant?: 'primary' | 'secondary' | 'ghost';
 		children: Snippet;
 	} = $props();
@@ -20,14 +23,18 @@
 		secondary: `${secondary} disabled:text-ink-3`,
 		ghost: 'text-ink-3 hover:bg-tint hover:text-ink disabled:text-ink-3'
 	};
+
+	const look = $derived(
+		`inline-flex h-control items-center justify-center gap-2 rounded-box px-4 font-medium whitespace-nowrap transition-colors motion ${focus} ${variants[variant]} ${extra}`
+	);
 </script>
 
-<button
-	type="button"
-	class="inline-flex h-control items-center justify-center gap-2 rounded-box px-4 font-medium whitespace-nowrap transition-colors motion {focus} {variants[
-		variant
-	]} {extra}"
-	{...rest}
->
-	{@render children()}
-</button>
+{#if href === undefined}
+	<button type="button" class={look} {...rest}>
+		{@render children()}
+	</button>
+{:else}
+	<a {href} target="_blank" rel="noopener noreferrer" title={href} class={look}>
+		{@render children()}
+	</a>
+{/if}
