@@ -28,7 +28,7 @@ beforeEach(() => {
 describe('addresses', () => {
 	const hosts = (): string[] => urls().map((url) => url.host);
 
-	it('gives the streets of the French base around the point, one call a suggestion', async () => {
+	it('gives the streets of the French base around the point, and picking one costs no call', async () => {
 		const { items, attribution } = await suggest('address', '33 ru', { near: '48.877,2.337' });
 
 		expect(items[0]).toEqual({
@@ -38,13 +38,14 @@ describe('addresses', () => {
 		});
 		expect(attribution).toEqual(['Base Adresse Nationale']);
 		expect(urls()[0].searchParams.get('lat')).toBe('48.877');
+		const searching = fetched.mock.calls.length;
 		const held = await details('address', ['75109_1920_00033']);
 		expect(held.get('75109_1920_00033')?.values).toEqual({
 			postcode: '75009',
 			city: 'Paris',
 			full: '33 Rue de Châteaudun, 75009 Paris'
 		});
-		expect(hosts()).toEqual(['data.geopf.fr']);
+		expect(fetched.mock.calls).toHaveLength(searching);
 	});
 
 	it('asks OpenStreetMap when the French base only has a poor match', async () => {

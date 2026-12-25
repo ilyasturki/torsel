@@ -2,10 +2,10 @@
 import type { Found, Item } from '../../core/lookup.ts';
 import { REACH_KM, km } from './france.ts';
 import { fold } from './match.ts';
+import { communeOf } from './commune.ts';
 import { getJson, list, record, spaced, str, urlWith, valuesOf, wholeAddress } from './source.ts';
 
 const SEARCH = 'https://recherche-entreprises.api.gouv.fr/search';
-const REVERSE = 'https://data.geopf.fr/geocodage/reverse';
 
 export type Registered = Found & { at: [number, number] | null; item: Item };
 
@@ -40,22 +40,9 @@ function written(text: string): string {
 		);
 }
 
-/** Département code of a point, from the address nearest to it. */
-const departments = new Map<string, string>();
-
-async function departmentOf([lat, lon]: [number, number]): Promise<string> {
-	const key = `${lat.toFixed(2)},${lon.toFixed(2)}`;
-	const known = departments.get(key);
-	if (known !== undefined) return known;
-	const answer = await getJson(
-		urlWith(REVERSE, { lat: String(lat), lon: String(lon), limit: '1' })
-	);
-	const [nearest] = list(record(answer).features);
-	const city = str(record(record(nearest).properties).citycode);
-	const department = city.slice(0, city.startsWith('97') ? 3 : 2);
-	if (departments.size >= 500) departments.clear();
-	departments.set(key, department);
-	return department;
+async function departmentOf(point: [number, number]): Promise<string> {
+	const commune = await communeOf(point);
+	return commune.slice(0, commune.startsWith('97') ? 3 : 2);
 }
 
 function venues(answer: unknown): { siret: string; names: string[]; venue: Registered }[] {

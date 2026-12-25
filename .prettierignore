@@ -2,3 +2,4 @@
 /android/
 *.md
 /src/lib/server/lookup/ciqual.json
+/src/lib/server/lookup/fixtures/addresses.json

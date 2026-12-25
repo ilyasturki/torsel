@@ -1,9 +1,12 @@
 import type { Found, Item } from '../../core/lookup.ts';
 import type { Locale } from '../../i18n/locale.ts';
 import { lookup as words } from '../../i18n/lookup.ts';
+import { communeOf } from './commune.ts';
 import { inFrance } from './france.ts';
 import type { Source } from './source.ts';
 import { getJson, list, record, str, urlWith, valuesOf } from './source.ts';
+import type { Street } from './street.ts';
+import { matching } from './street.ts';
 
 const BAN = 'https://data.geopf.fr/geocodage/search';
 const PHOTON = 'https://photon.komoot.io/api/';
@@ -13,7 +16,18 @@ const OSM = /^[NWR]\d{1,19}$/u;
 // Below it the French base is answering a foreign address with a French street.
 const SURE = 0.45;
 
-type Hit = { id: string; street: string; postcode: string; city: string; country: string };
+type Hit = Street & { id: string };
+
+// In France OpenStreetMap only completes the French base: it never holds its answer back.
+const SECOND_MS = 3000;
+
+// The French base loses a street as the first letters of its next word are typed.
+const unfinished = /^(.*\p{L}{2}.*?)\s+\p{L}{1,2}$/u;
+
+function at(feature: unknown): [number, number] | null {
+	const [lon, lat] = list(record(record(feature).geometry).coordinates);
+	return typeof lat === 'number' && typeof lon === 'number' ? [lat, lon] : null;
+}
 
 function hit(value: Hit): { found: Found; item: Item } {
 	const town = [value.postcode, value.city].filter(Boolean).join(' ');
@@ -31,10 +45,21 @@ function hit(value: Hit): { found: Found; item: Item } {
 	};
 }
 
-async function french(q: string, near: string[]): Promise<(Hit & { score: number })[]> {
+async function french(
+	q: string,
+	near: string[],
+	limit: number,
+	citycode?: string
+): Promise<(Hit & { score: number })[]> {
 	const [lat, lon] = near;
 	const answer = await getJson(
-		urlWith(BAN, { q, limit: '8', index: 'address', ...(lat ? { lat, lon } : {}) })
+		urlWith(BAN, {
+			q,
+			limit: String(limit),
+			index: 'address',
+			...(citycode ? { citycode } : {}),
+			...(lat ? { lat, lon } : {})
+		})
 	);
 	return list(record(answer).features).flatMap((feature) => {
 		const properties = record(record(feature).properties);
@@ -48,22 +73,31 @@ async function french(q: string, near: string[]): Promise<(Hit & { score: number
 				postcode: str(properties.postcode),
 				city: str(properties.city),
 				country: '',
+				at: at(feature),
 				score: typeof properties.score === 'number' ? properties.score : 0
 			}
 		];
 	});
 }
 
-async function world(q: string, near: string[], language: Locale): Promise<Hit[]> {
+async function world(
+	q: string,
+	near: string[],
+	language: Locale,
+	limit: number,
+	{ timeoutMs, unsaid }: { timeoutMs?: number; unsaid?: string } = {}
+): Promise<Hit[]> {
 	const [lat, lon] = near;
 	const answer = await getJson(
 		urlWith(PHOTON, {
 			q,
 			lang: language,
-			limit: '8',
+			limit: String(limit),
 			layer: ['house', 'street'],
 			...(lat ? { lat, lon } : {})
-		})
+		}),
+		undefined,
+		timeoutMs
 	);
 	return list(record(answer).features).flatMap((feature) => {
 		const properties = record(record(feature).properties);
@@ -79,7 +113,9 @@ async function world(q: string, near: string[], language: Locale): Promise<Hit[]
 				street,
 				postcode: str(properties.postcode),
 				city: str(properties.city),
-				country: str(properties.country)
+				// An address at home is written without its country.
+				country: str(properties.countrycode) === unsaid ? '' : str(properties.country),
+				at: at(feature)
 			}
 		];
 	});
@@ -101,16 +137,31 @@ export const address: Source = {
 
 		let hits: Hit[] = [];
 		if (!abroad) {
-			const answers = await orNone(french(q, point));
-			hits = answers.filter((one) => one.score >= SURE);
-			if (hits.length === 0) {
-				hits = await orNone(world(q, point, language));
-				if (hits.length === 0) hits = answers;
-			}
+			const middle: [number, number] | null =
+				near === null ? null : [Number(point[0]), Number(point[1])];
+			// The French base ranks by score and matches first letters poorly, so it is not asked alone.
+			const inCommune = async (): Promise<(Hit & { score: number })[]> => {
+				const code = middle === null ? '' : await communeOf(middle);
+				if (code === '') return [];
+				const before = unfinished.exec(q)?.[1];
+				const asked = before === undefined ? [q] : [q, before];
+				const answers = await Promise.all(asked.map((one) => french(one, point, 8, code)));
+				return answers.flat();
+			};
+			const [around, local, others] = await Promise.all([
+				orNone(french(q, point, 20)),
+				orNone(inCommune()),
+				orNone(world(q, point, language, 15, { timeoutMs: SECOND_MS, unsaid: 'FR' }))
+			]);
+			const answers = [...around, ...local];
+			hits = matching(q, [...answers, ...others], middle);
+			if (hits.length === 0) hits = answers.filter((one) => one.score >= SURE);
+			if (hits.length === 0) hits = others;
+			if (hits.length === 0) hits = answers;
 		} else {
-			hits = await orNone(world(q, point, language));
+			hits = await orNone(world(q, point, language, 8));
 			if (hits.length === 0) {
-				hits = (await orNone(french(q, []))).filter((one) => one.score >= SURE);
+				hits = (await orNone(french(q, [], 8))).filter((one) => one.score >= SURE);
 			}
 		}
 
