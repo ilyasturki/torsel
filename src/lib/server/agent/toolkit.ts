@@ -1219,7 +1219,9 @@ function viewConfig(
 		config.sort =
 			input.sort === null
 				? null
-				: input.sort.map((key) => ({ field: findField(ws, tableId, key.field).id, dir: key.dir }));
+				: input.sort
+						.map((key) => ({ field: findField(ws, tableId, key.field).id, dir: key.dir }))
+						.filter((key, at, all) => all.findIndex((one) => one.field === key.field) === at);
 	if (input.filters !== undefined)
 		config.filters = (input.filters ?? []).map((condition) => conditionOf(ws, tableId, condition));
 	if (input.colors !== undefined)

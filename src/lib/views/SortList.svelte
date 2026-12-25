@@ -28,7 +28,7 @@
 </script>
 
 <div class="flex flex-col gap-2">
-	{#each sorts as key, at (key.field)}
+	{#each sorts as key, at (at)}
 		<div class="flex items-center gap-2">
 			<span class="min-w-0 flex-1">
 				<Select
