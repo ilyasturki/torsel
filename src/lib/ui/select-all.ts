@@ -6,7 +6,8 @@ export function selectAll(node: HTMLInputElement): () => void {
 	const focus = (): void => {
 		fresh = true;
 		const held = node.value;
-		node.select();
+		// Android opens its copy bubble over a selection made during the tap.
+		if (!matchMedia('(pointer: coarse)').matches) node.select();
 		// iOS drops a selection made while the tap is still placing the caret.
 		frame = requestAnimationFrame(() => {
 			if (document.activeElement === node && node.value === held) node.select();
