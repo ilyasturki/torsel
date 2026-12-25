@@ -18,6 +18,7 @@ import {
 import { getDatabase } from '#lib/server/db/client.ts';
 import { deliver, passwordNoticeMail } from '#lib/server/email.ts';
 import { grantCredential } from '#lib/server/http/grant.ts';
+import { signInLink } from '#lib/server/http/sign-in.ts';
 import { notify } from '#lib/server/notify.ts';
 import { track } from '#lib/server/track.ts';
 import { returnPath, returnTarget, signInPath } from '#lib/core/return-path.ts';
@@ -45,9 +46,8 @@ function setShortCookie(
 
 function failed(from: string, path: string | null, reason: 'google' | 'google-closed'): never {
 	const back = signInPath(path);
-	redirect(303, `${from}${back}${back.includes('?') ? '&' : '?'}error=${reason}`, {
-		external: true
-	});
+	const refused = `${back}${back.includes('?') ? '&' : '?'}error=${reason}`;
+	redirect(303, from + refused, { external: true });
 }
 
 function listed(origin: string | null | undefined): string | null {
@@ -115,12 +115,8 @@ async function callback(event: RequestEvent, code: string): Promise<never> {
 		redirect(303, returnTarget(path));
 	}
 	// Signed in there too, by a one-time link: rows waiting on the older address can only go up from it.
-	const link = new URL('/app/login/link', from);
-	link.searchParams.set('token', issueEmailToken(db, result.user.id, 'login').token);
-	if (path !== null) {
-		link.searchParams.set('to', path);
-	}
-	redirect(303, link.href, { external: true });
+	const { token } = issueEmailToken(db, result.user.id, 'login');
+	redirect(303, signInLink(from, token, path), { external: true });
 }
 
 export const GET: RequestHandler = (event) => {

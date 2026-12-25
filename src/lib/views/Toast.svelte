@@ -1,8 +1,11 @@
 <script lang="ts">
 	import { tick, type Snippet } from 'svelte';
 
+	import { declineMove, followMove, move } from '#lib/client/move.svelte.ts';
+	import { sync } from '#lib/client/sync.svelte.ts';
 	import { notice, runToastAction, toast } from '#lib/client/toast.svelte.ts';
 	import { common } from '#lib/i18n/common.ts';
+	import { shell as words } from '#lib/i18n/shell.ts';
 	import Icon from '#lib/ui/Icon.svelte';
 	import { keys } from '#lib/ui/keys.ts';
 	import { focus } from '#lib/ui/styles.ts';
@@ -64,16 +67,37 @@
 	}
 </script>
 
-{#snippet pill(text: string, narrow: boolean, action: Snippet | null)}
+{#snippet pill(text: string, action: Snippet | null, close: (() => void) | null = null)}
 	<div
-		class="pointer-events-auto flex min-h-control max-w-full enter items-center gap-3 rounded-panel bg-fill pl-3 text-on-fill shadow-float {narrow
+		class="pointer-events-auto flex min-h-control max-w-full enter items-center gap-3 rounded-panel bg-fill pl-3 text-on-fill shadow-float {action ||
+		close
 			? 'pr-1'
 			: 'pr-3'}"
 		role="status"
 	>
 		<span class="my-2 line-clamp-6 wrap-anywhere">{text}</span>
 		{@render action?.()}
+		{#if close}
+			<button
+				type="button"
+				class="inline-flex size-control shrink-0 items-center justify-center rounded-box {focus}"
+				aria-label={common.close}
+				onclick={close}
+			>
+				<Icon name="x" />
+			</button>
+		{/if}
 	</div>
+{/snippet}
+
+{#snippet carryOn()}
+	<button
+		type="button"
+		class="shrink-0 self-stretch rounded-box px-2 font-semibold {focus}"
+		onclick={followMove}
+	>
+		{words.movedContinue}
+	</button>
 {/snippet}
 
 {#snippet again()}
@@ -94,29 +118,21 @@
 	</Tooltip>
 {/snippet}
 
-{#snippet dismiss()}
-	<button
-		type="button"
-		class="inline-flex size-control shrink-0 items-center justify-center rounded-box {focus}"
-		aria-label={common.close}
-		onclick={() => (notice.text = '')}
-	>
-		<Icon name="x" />
-	</button>
-{/snippet}
-
-{#if notice.text || toast.text}
+{#if notice.text || toast.text || move.offered}
 	{#key `${toast.seq} ${notice.text}`}
 		<div
 			bind:this={bar}
 			class="pointer-events-none absolute inset-x-gutter bottom-toast z-60 flex flex-col items-center gap-2"
 			{@attach dodge}
 		>
+			{#if move.offered && sync.movedTo !== null}
+				{@render pill(words.moved(new URL(sync.movedTo).host), carryOn, declineMove)}
+			{/if}
 			{#if notice.text}
-				{@render pill(notice.text, true, dismiss)}
+				{@render pill(notice.text, null, () => (notice.text = ''))}
 			{/if}
 			{#if toast.text}
-				{@render pill(toast.text, toast.action !== null, toast.action === null ? null : again)}
+				{@render pill(toast.text, toast.action === null ? null : again)}
 			{/if}
 		</div>
 	{/key}

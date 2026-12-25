@@ -233,6 +233,79 @@ moving(
 	}
 );
 
+moving(
+	'the former address offers to continue on the new one once its rows are up, and only once',
+	async ({ page, context, site }, info) => {
+		const account = newAccount(site.database);
+		const offer = page.getByText(`Torsel is now at ${new URL(site.current).host}`);
+		await page.goto(`${site.former}/app/login`);
+		await passwordSignIn(page, account);
+		await page.getByRole('button', { name: 'New table' }).first().click();
+		await nameTable(page);
+		const table = new URL(page.url()).pathname;
+		await expect(offer).toHaveCount(0);
+
+		await site.move();
+
+		await page.route('**/api/sync', (route) => route.abort('internetdisconnected'));
+		await page.goto(`${site.former}${table}`);
+		await addRow(page, 'Still waiting');
+		await expect(offer).toHaveCount(0);
+
+		await page.unroute('**/api/sync');
+		await page.reload();
+		await expect(offer).toBeVisible();
+		if (info.project.name === 'phone') {
+			await page.screenshot({
+				path: '/home/yasso/.local/state/dispatch/torsel/torsel/captures/nouvelle-adresse/after-table.png'
+			});
+		}
+		expect(await held(context.request, site.former)).toContain('Still waiting');
+		await expect(page).toHaveURL(`${site.former}${table}`);
+
+		await page.getByRole('button', { name: 'Continue', exact: true }).click();
+		await expect(page).toHaveURL(`${site.current}${table}`);
+		await expect(page.getByRole('gridcell', { name: 'Still waiting' })).toBeVisible();
+		await expect(offer).toHaveCount(0);
+
+		const answered = page.waitForResponse(`${site.former}/api/sync`);
+		await page.goto(`${site.former}${table}`);
+		await answered;
+		await expect(page.getByRole('gridcell', { name: 'Still waiting' })).toBeVisible();
+		await expect(offer).toHaveCount(0);
+
+		// The one-time link is only for a browser still signed in at the former address.
+		const ask = (origin: string, headers?: Record<string, string>) =>
+			context.request.post(`${origin}/api/auth/move`, { data: { to: '/app' }, headers });
+		expect((await ask(site.current)).status()).toBe(404);
+		expect((await ask(site.former)).status()).toBe(200);
+		const device = await context.request.post(`${site.former}/api/auth/login`, {
+			data: { email: account.email, password: account.password, client: 'device', label: 'Phone' }
+		});
+		expect(device.status()).toBe(201);
+		const { token } = (await device.json()) as { token: string };
+		expect((await ask(site.former, { authorization: `Bearer ${token}` })).status()).toBe(404);
+		await context.clearCookies();
+		expect((await ask(site.former)).status()).toBe(401);
+	}
+);
+
+moving('the offer, once closed, stays closed', async ({ page, site }) => {
+	const account = newAccount(site.database);
+	const offer = page.getByText(`Torsel is now at ${new URL(site.current).host}`);
+	await site.move();
+	await page.goto(`${site.former}/app/login`);
+	await passwordSignIn(page, account);
+
+	await page.getByRole('button', { name: 'Close' }).click();
+	await expect(offer).toHaveCount(0);
+	const answered = page.waitForResponse(`${site.former}/api/sync`);
+	await page.reload();
+	await answered;
+	await expect(page.getByRole('button', { name: 'New table' }).first()).toBeVisible();
+	await expect(offer).toHaveCount(0);
+});
+
 moving('public pages move, and no other Host is believed', async ({ request, site }) => {
 	await site.move();
 	const former = new URL(site.former).host;
@@ -249,7 +322,7 @@ moving('public pages move, and no other Host is believed', async ({ request, sit
 		const moved = await asHost(site, former, path);
 		expect(moved.status, path).toBe(308);
 		expect(moved.headers.location, path).toBe(`${site.current}${path}`);
-		expect(moved.headers['cache-control'], path).toBe('public, max-age=3600');
+		expect(moved.headers['cache-control'], path).toBe('no-cache');
 		expect((await request.get(`${site.current}${path}`)).status(), path).toBe(200);
 	}
 	for (const path of ['/app', '/api/health', '/favicon.svg']) {

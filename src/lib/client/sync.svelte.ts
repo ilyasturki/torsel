@@ -25,6 +25,8 @@ export const sync = $state({
 	at: null as number | null,
 	// The store belongs to an account, signed in or not.
 	owned: false,
+	// Where the server says this address moved to.
+	movedTo: null as string | null,
 	aside: [] as { id: string; clock: string; large: boolean }[]
 });
 
@@ -399,7 +401,9 @@ async function findAccount(): Promise<Account | null | undefined> {
 	}
 
 	try {
-		return await session();
+		const { user, movedTo } = await session();
+		sync.movedTo = movedTo;
+		return user;
 	} catch (error) {
 		if (!(error instanceof ApiError)) {
 			throw error;

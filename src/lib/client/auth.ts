@@ -45,12 +45,15 @@ function adopt<T extends { token?: string }>(answer: T): T {
 	return answer;
 }
 
-export async function session(): Promise<Account | null> {
-	const { user } = await request<{ user: Account | null }>('/api/auth/session');
+/** `movedTo`: the server's new address, told to a web page still on a former one. */
+export async function session(): Promise<{ user: Account | null; movedTo: string | null }> {
+	const { user, movedTo = null } = await request<{ user: Account | null; movedTo?: string }>(
+		'/api/auth/session'
+	);
 	if (user === null) {
 		setDeviceToken(null);
 	}
-	return user;
+	return { user, movedTo: import.meta.env.APP_BUILD ? null : movedTo };
 }
 
 export async function authConfig(): Promise<AuthConfig> {

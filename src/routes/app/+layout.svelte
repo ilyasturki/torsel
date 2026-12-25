@@ -24,6 +24,7 @@
 		shell,
 		startTable
 	} from '#lib/client/shell.svelte.ts';
+	import { considerMove, move } from '#lib/client/move.svelte.ts';
 	import { caughtUp, followOtherTabs, sendOnLeaving, sync } from '#lib/client/sync.svelte.ts';
 	import { redoChange, showToast, undoChange } from '#lib/client/toast.svelte.ts';
 	import { lastLogged } from '#lib/core/figure.ts';
@@ -80,6 +81,17 @@
 	markDocumentLocale();
 
 	onMount(followOtherTabs);
+
+	// A change takes the offer back until it is up: asked after each exchange, never before this page's first.
+	$effect(() => {
+		void app.version;
+		move.offered = false;
+	});
+	$effect(() => {
+		void sync.at;
+		if (sync.pulled && sync.movedTo !== null && sync.status === 'idle' && me.account)
+			void considerMove();
+	});
 
 	// A screen's code asked for once the network is gone is the error screen.
 	onMount(() => {

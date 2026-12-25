@@ -16,12 +16,8 @@ import type { Client, Grant } from './grant.ts';
 import { grantCredential } from './grant.ts';
 import { errors } from '../../i18n/errors.ts';
 
-export function signInLink(url: URL, token: string, to: unknown): string | null {
-	const origin = siteOrigin(url);
-	if (origin === null) {
-		return null;
-	}
-
+/** A one-time link that signs a browser in at `origin`, one of this server's own. */
+export function signInLink(origin: string, token: string, to: unknown): string {
 	const link = new URL('/app/login/link', origin);
 	link.searchParams.set('token', token);
 	const path = returnPath(to);
@@ -41,7 +37,8 @@ export async function sendSignInMail(
 ): Promise<void> {
 	const { token, code } = issueEmailToken(db, user.id, purpose);
 	// A link opens in the browser, signing that in rather than the device and spending the device's code.
-	const link = client === 'web' ? signInLink(url, token, to) : null;
+	const origin = siteOrigin(url);
+	const link = client === 'web' && origin !== null ? signInLink(origin, token, to) : null;
 	const delivery = await deliver(signInMail(user.email, purpose, link, code));
 
 	if (delivery === 'failed') {

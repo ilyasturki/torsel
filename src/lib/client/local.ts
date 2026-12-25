@@ -209,6 +209,14 @@ export async function eraseIfOrdered(db: LocalDb): Promise<void> {
 	localStorage.removeItem(ERASE_ORDER);
 }
 
+/** Whether a record or a decision here has yet to reach the server. */
+export async function holdsUnsent(db: LocalDb): Promise<boolean> {
+	return (
+		(await db.count('meta', decisionKeys())) > 0 ||
+		(await db.getAll('records')).some((entry) => entry.dirty)
+	);
+}
+
 /** False, changing nothing, while a record, a decision or an image here hasn't reached the server. */
 export async function handOver(db: LocalDb, owner: string): Promise<boolean> {
 	const tx = db.transaction(ALL, 'readwrite');

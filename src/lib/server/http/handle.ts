@@ -103,9 +103,6 @@ function harden(response: Response, request: Request, url: URL): Response {
 	return response;
 }
 
-// An hour, not for good: a move undone must not leave browsers bouncing between the two addresses.
-const MOVED_CACHE = 'public, max-age=3600';
-
 const SITE_FILES = new Set(['/robots.txt', '/sitemap.xml', '/llms.txt']);
 
 /** On an older address the public pages alone move; the app, API and published views stay. */
@@ -122,7 +119,8 @@ function movedPage(request: Request, url: URL, route: string | null): Response |
 		status: 308,
 		headers: {
 			location: `${origin}${url.pathname}${url.search}`,
-			'cache-control': MOVED_CACHE
+			// A browser keeps a 308 for good: a move undone would leave it bouncing between the two.
+			'cache-control': 'no-cache'
 		}
 	});
 }
