@@ -162,7 +162,7 @@
 	// The store is another account's: nothing of it is drawn, and nothing is written to it.
 	const sealed = $derived(
 		!app.saveFailed &&
-			(me.account === undefined
+			(me.account === undefined || me.claiming
 				? anothersHere()
 				: me.account !== null && sync.status === 'other-account')
 	);

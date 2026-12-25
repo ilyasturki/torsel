@@ -506,20 +506,29 @@ test.describe('local data at sign-in', () => {
 		await passwordSignIn(page, newAccount());
 		await expect(page.getByRole('status')).toContainText('another account’s data');
 
+		await page.addInitScript(() => {
+			new MutationObserver(() => {
+				if (document.body?.textContent?.includes('Table 1')) sessionStorage.setItem('drawn', '1');
+			}).observe(document, { subtree: true, childList: true, characterData: true });
+		});
 		for (const path of ['/app', table, '/app/settings']) {
 			await page.goto(path);
 			await expect(page.getByRole('status')).toContainText('another account’s data');
 			await expect(page.getByText('Table 1')).toHaveCount(0);
 			await expect(page).toHaveTitle('Torsel');
 		}
+		expect(await page.evaluate(() => sessionStorage.getItem('drawn'))).toBeNull();
 		await page.getByRole('button', { name: 'erase it' }).click();
 		const confirm = page.getByRole('dialog', { name: 'Erase the other account’s data?' });
 		await expect(confirm.getByRole('button', { name: 'Erase for good' })).toBeVisible();
 		await expect(confirm.getByRole('button', { name: 'Export' })).toHaveCount(0);
 		await page.keyboard.press('Escape');
 
+		// Home lists the tables, were the screen drawn again on the way out.
+		await page.goto('/app');
 		await page.getByRole('button', { name: 'Sign out', exact: true }).click();
 		await page.waitForURL('**/app/login');
+		expect(await page.evaluate(() => sessionStorage.getItem('drawn'))).toBeNull();
 		await passwordSignIn(page, first);
 		await expect.poll(() => serverRecords(page)).toContain('Table 1');
 	});

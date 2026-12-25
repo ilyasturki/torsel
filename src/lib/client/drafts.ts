@@ -6,7 +6,6 @@ const HIDDEN = 'torsel.draftsHidden';
 
 const hidden = (): boolean => localStorage.getItem(HIDDEN) !== null;
 
-/** Whether the store here was last seen with another account on the device. */
 export const anothersHere = (): boolean => hidden();
 
 /** Whoever typed it, shown or not. */

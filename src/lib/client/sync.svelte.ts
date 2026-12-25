@@ -483,14 +483,19 @@ async function settleSession(): Promise<void> {
 	}
 	// Nothing goes up before the store is known to be this account's.
 	blocked = true;
+	me.claiming = true;
 	me.account = account;
 	sync.status = 'idle';
 	// Kept through a shortage of disk, where the browser would otherwise evict unsent changes.
 	void navigator.storage?.persist?.();
-	await readCursors();
-	if (await claimOwner(account.id)) {
-		await app.setMeta(EMAIL, account.email);
-		startSync();
+	try {
+		await readCursors();
+		if (await claimOwner(account.id)) {
+			await app.setMeta(EMAIL, account.email);
+			startSync();
+		}
+	} finally {
+		me.claiming = false;
 	}
 }
 
@@ -560,7 +565,7 @@ export async function adoptSession(): Promise<void> {
 }
 
 /** False when the web server can't be told: a page can't clear its httpOnly session cookie. */
-export async function signOut(): Promise<boolean> {
+export async function signOut(leaveFor?: string): Promise<boolean> {
 	try {
 		await logout();
 	} catch (error) {
@@ -571,10 +576,16 @@ export async function signOut(): Promise<boolean> {
 	}
 
 	await app.setMeta(SIGNED_IN, false);
-	me.account = null;
-	sync.status = 'idle';
 	tabs().postMessage('signed-out');
-	setDraftsHidden(false);
+	if (leaveFor === undefined) {
+		me.account = null;
+		sync.status = 'idle';
+		setDraftsHidden(false);
+	} else {
+		// This page is not redrawn on the way out: signed out, it would show what it sealed.
+		hideDrafts(false);
+		window.location.assign(leaveFor);
+	}
 	return true;
 }
 
