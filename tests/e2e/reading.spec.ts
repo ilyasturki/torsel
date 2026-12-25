@@ -65,6 +65,16 @@ test('a total keeps its figure on one line, and its word only where it fits whol
 	void account;
 	const fitted = await seedRooms(context.request, ([, cost]) => ({ totals: { [cost]: 'sum' } }));
 	await page.goto(fitted.grid);
+	if (test.info().project.name === 'phone') {
+		// A phone's list says its totals at its foot.
+		const said = page.getByRole('button', { name: /123,706\.50/u });
+		const name = said.getByText(/Sum/u);
+		const sum = said.getByText('123,706.50');
+		await expect(name).toBeInViewport({ ratio: 0.99 });
+		await expect(sum).toBeInViewport({ ratio: 0.99 });
+		expect((await name.boundingBox())?.y).toBe((await sum.boundingBox())?.y);
+		return;
+	}
 	const total = page.getByRole('grid').locator('[data-total="Cost"]');
 	const word = total.getByText('Sum', { exact: true });
 	const figure = total.getByText('123,706.50');
@@ -103,6 +113,25 @@ test('sorting takes nothing from the title of its column, nor moves a column', a
 		widths: { [date]: 100 }
 	}));
 	await page.goto(rooms.grid);
+	if (phone) {
+		// A phone's list has no column: sorting takes nothing from a row's name, nor from the search.
+		const rows = page.locator('[data-row]');
+		const name = rows.getByText('Kitchen', { exact: true });
+		const search = page.getByRole('searchbox', { name: 'Find' });
+		await expect(rows.first()).toContainText('Bathroom');
+		const before = [(await name.boundingBox())?.width, await search.boundingBox()];
+
+		await page.getByRole('button', { name: 'Sort', exact: true }).click();
+		const sheet = page.getByRole('dialog');
+		await sheet.getByRole('button', { name: 'Add a sort' }).click();
+		await sheet.getByRole('button', { name: 'Ascending' }).click();
+		await page.keyboard.press('Escape');
+		await expect(sheet).toHaveCount(0);
+
+		await expect(rows.first()).toContainText('Kitchen');
+		expect([(await name.boundingBox())?.width, await search.boundingBox()]).toEqual(before);
+		return;
+	}
 	const column = header(page, 'Publication date');
 	const title = column.getByText('Publication date');
 	const room = () => title.evaluate((node) => node.clientWidth);
@@ -110,10 +139,7 @@ test('sorting takes nothing from the title of its column, nor moves a column', a
 	const width = (await column.boundingBox())?.width;
 
 	await column.getByRole('button').click();
-	const item = phone
-		? page.getByRole('dialog').getByRole('button', { name: 'Sort ascending' })
-		: page.getByRole('menuitem', { name: 'Sort ascending' });
-	await item.click();
+	await page.getByRole('menuitem', { name: 'Sort ascending' }).click();
 
 	await expect(column).toHaveAttribute('aria-sort', 'ascending');
 	expect(await room()).toBe(before);

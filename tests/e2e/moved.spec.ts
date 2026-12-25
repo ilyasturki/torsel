@@ -32,8 +32,7 @@ import {
 	openAccount,
 	newRowFields,
 	showRows,
-	switchView,
-	viewSettings
+	screens
 } from './harness.ts';
 import type { Account } from './harness.ts';
 
@@ -172,10 +171,16 @@ async function withTable(page: Page, origin: string, account: Account): Promise<
 // A phone adds through the table's form: only a formless table keeps a new row in its sheet there.
 async function dropForm(page: Page): Promise<void> {
 	if (test.info().project.name !== 'phone') return;
-	await switchView(page, 'Entry');
-	await viewSettings(page);
-	await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
-	await expect(page.getByRole('dialog')).toHaveCount(0);
+	const sheet = page.getByRole('dialog');
+	// The offer lies over the header: the table's "…" is reached by its key.
+	const more = page.getByRole('banner').getByRole('button', { name: 'More', exact: true });
+	await more.press('Enter');
+	await screens(page, 'Entry').click();
+	await expect(sheet).toHaveCount(0);
+	await more.press('Enter');
+	await sheet.getByRole('button', { name: 'Display' }).click();
+	await sheet.getByRole('button', { name: 'Delete', exact: true }).click();
+	await expect(sheet).toHaveCount(0);
 }
 
 async function held(request: APIRequestContext, origin: string): Promise<string> {
