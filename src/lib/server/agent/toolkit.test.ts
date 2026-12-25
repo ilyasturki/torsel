@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { PATH, SOURCE } from '../../core/access.ts';
 import { updateRecord } from '../../core/actions.ts';
 import { Hlc } from '../../core/clock.ts';
+import { sourceMark } from '../../core/source.ts';
 import { Workspace } from '../../core/workspace.ts';
 import type { Effect } from '../../core/thread.ts';
 import { inLocale, requestLocale } from '../http/locale.ts';
@@ -14,6 +15,7 @@ import type { Sheet } from './files.ts';
 import type { Action, ToolContext } from './toolkit.ts';
 import catalog from '../../i18n/assistant.ts';
 import { TOOLS, runTool, toolNamed } from './toolkit.ts';
+import { gym } from './tools.fixture.test.ts';
 
 vi.mock('$app/env', () => ({ building: false }));
 
@@ -1155,6 +1157,34 @@ describe('assistant tools', () => {
 		const weight = ctx.ws.fields(made.id).find((field) => field.name === 'Weight');
 		expect(ctx.ws.rows(made.id).map((row) => row.data[weight?.id ?? ''])).toContain(85);
 		expect(await call('import_file', { file: 'missing' })).toEqual({ error: expect.any(String) });
+	});
+
+	it('restores a backup that holds a linked table, as a table of its own', async () => {
+		const from = await gym();
+		const linked = from.link('Movies');
+		const [title] = from.ctx.ws.fields(linked);
+		const records = [
+			...from.ctx.ws.records.values(),
+			{
+				id: 'r_alien0000000',
+				kind: 'row' as const,
+				base: from.base,
+				parent: linked,
+				data: { [title.id]: 'Alien' },
+				clocks: {}
+			}
+		];
+		const { ctx, call } = session({ backup: { kind: 'backup', name: 'torsel.json', records } });
+
+		expect(await call('import_file', { file: 'backup' })).toEqual({ restored: records.length });
+
+		expect(ctx.ws.rows(from.sets)).toHaveLength(1);
+		expect(ctx.ws.rows(linked).map((row) => row.data[title.id])).toEqual(['Alien']);
+		expect(sourceMark(ctx.ws.get(linked))).toBeNull();
+		// Nothing of the source is left on it: its rows are the person's to change.
+		expect(
+			await call('add_rows', { base: 'Gym', table: 'Movies', rows: [{ Title: 'Heat' }] })
+		).not.toHaveProperty('error');
 	});
 
 	it('refuses a value longer than a cell takes, without repeating it', async () => {

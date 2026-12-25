@@ -23,7 +23,7 @@ import fieldCatalog, {
 import { names } from '../../i18n/names.ts';
 
 import type { Actor } from '../../core/access.ts';
-import { PATH, hasPath, lockedKeys } from '../../core/access.ts';
+import { PATH, allowed, hasPath, lockedKeys } from '../../core/access.ts';
 import type { FieldSpec } from '../../core/actions.ts';
 import {
 	addField,
@@ -2655,7 +2655,10 @@ const ALL: Tool[] = [
 				throw new ToolError(`no attached file ${input.file} that reads as a table`);
 			}
 			if (sheet.kind === 'backup') {
-				const changes = restoreChanges(ctx.ws, sheet.records);
+				// As the import screen does: a linked table comes back as a table of the person's own.
+				const changes = restoreChanges(ctx.ws, sheet.records).flatMap(
+					(change) => allowed((id) => ctx.ws.get(id), ctx.actor, change) ?? []
+				);
 				ctx.commit({ summary: words.restore(sheet.name), changes });
 				return { restored: sheet.records.length };
 			}
