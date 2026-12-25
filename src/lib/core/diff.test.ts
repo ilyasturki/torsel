@@ -1,3 +1,4 @@
+import changeWords from '#lib/i18n/changes.ts';
 import names from '#lib/i18n/names.ts';
 import { describe, expect, it } from 'vitest';
 
@@ -8,6 +9,7 @@ import {
 	createView,
 	deleteRecords,
 	insertRows,
+	moveTable,
 	updateRecord,
 	updateRow
 } from './actions.ts';
@@ -44,10 +46,23 @@ function movies() {
 	);
 	const made = act('table', table.changes);
 	const [title, rating, notes] = table.fieldIds;
-	return { ws, act, made, table, title, rating, notes };
+	return { ws, act, made, table: { ...table, base: base.id }, title, rating, notes };
 }
 
 describe('diffOf', () => {
+	it('names the spaces a table moves between, there and back', () => {
+		const { ws, act, table } = movies();
+		const away = createBase(ws, 'Away');
+		act('base', away.changes);
+		const edits = (action: ThreadAction) => diffOf(ws, action).edits.map((edit) => edit.lines);
+
+		const there = act('move', moveTable(ws, table.id, away.id).changes);
+		expect(edits(there)).toEqual([[{ label: 'space', before: 'Movies', after: 'Away' }]]);
+		const back = act('move', moveTable(ws, table.id, table.base).changes);
+		expect(edits(back)).toEqual([[{ label: 'space', before: 'Away', after: 'Movies' }]]);
+		for (const { labels } of [changeWords.en, changeWords.fr]) expect(labels.space).toBeDefined();
+	});
+
 	it('shows a new table with its fields and views', () => {
 		const { ws, made } = movies();
 		const diff = diffOf(ws, made);

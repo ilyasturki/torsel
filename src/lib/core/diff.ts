@@ -236,6 +236,10 @@ function structureLines(
 				return { lookup: spec.provider, near, fields };
 			};
 			lines.push({ label: key, before: suggests(prior), after: suggests(after) });
+		} else if (key === 'space') {
+			// None: the table is back in the space that holds its records.
+			const space = (value: Value | undefined): string => name.table(String(value ?? change.base));
+			lines.push({ label: key, before: space(prior), after: space(after) });
 		} else if (key === 'target') {
 			const table = (value: Value | undefined): string =>
 				typeof value === 'string' ? nameOf(ws.get(value)?.data, value) : '';
