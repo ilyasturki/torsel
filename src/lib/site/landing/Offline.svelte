@@ -84,9 +84,9 @@
 			{/snippet}
 			<div class="flex items-center justify-between gap-2 px-4 pb-3">
 				<p class="text-base font-semibold">{t.spending}</p>
-				<p class="text-sm font-medium whitespace-nowrap" role="status">
-					{unsent === 0 ? shell.saved : airplane ? shell.offline(unsent) : shell.toSend(unsent)}
-				</p>
+				{#if airplane && unsent > 0}
+					<p class="text-sm font-medium whitespace-nowrap" role="status">{shell.offline(unsent)}</p>
+				{/if}
 			</div>
 			<ul class="min-h-0 flex-1 overflow-hidden bg-raised">
 				{#each rows(added) as row (row.key)}

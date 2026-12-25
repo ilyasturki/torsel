@@ -194,7 +194,7 @@ test('what the phone adds in airplane mode reaches the computer afterwards', asy
 	await expect(add).toBeEnabled();
 	await expect(coffees(computer, 'row')).toHaveCount(0);
 	await airplane.click();
-	await expect(phone.getByRole('status')).toHaveText('Saved');
+	await expect(phone.getByRole('status')).toHaveCount(0);
 	await expect(coffees(computer, 'row')).toHaveCount(6);
 	await expect(offline.getByRole('link', { name: 'Get the Android app' })).toHaveAttribute(
 		'href',

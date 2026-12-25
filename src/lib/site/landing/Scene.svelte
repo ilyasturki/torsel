@@ -14,7 +14,7 @@
 	<div
 		class="site-piece mx-auto flex w-full max-w-page-gapped flex-col items-center gap-10 px-gutter py-16 lg:gap-14 lg:py-24"
 	>
-		<h2 {id} class="max-w-headline text-center text-title font-medium tighter text-balance">
+		<h2 {id} class="max-w-headline text-center text-scene font-medium tighter text-balance">
 			{title}
 		</h2>
 		{@render children()}

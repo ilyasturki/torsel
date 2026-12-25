@@ -332,8 +332,8 @@
 	--text-hero-lg: 64px;
 	--text-display: clamp(96px, 16vw, 200px);
 	--text-h2: clamp(24px, 2.7vw, 36px);
-	--text-title: clamp(30px, 3.8vw, 62px);
-	--text-title--line-height: 1.08;
+	--text-scene: clamp(30px, 3.8vw, 62px);
+	--text-scene--line-height: 1.08;
 
 	--spacing-page-gapped: 1196px;
 	--spacing-headline: 20ch;
@@ -914,8 +914,10 @@ body:has(.site) {
 	}
 }
 
-/* The app's number field marks neither alone, and only a rule outside the layers outranks its utilities. */
+/* The app's number field, restyled outside the layers so the rule outranks its utilities. */
 .site input {
+	font-size: 17px;
+
 	&:hover {
 		background: var(--tint-2);
 	}

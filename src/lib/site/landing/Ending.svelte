@@ -14,7 +14,7 @@
 	</picture>
 	<h2
 		id="landing-end"
-		class="max-w-headline px-gutter text-center text-title font-medium tighter text-balance text-door-ink"
+		class="max-w-headline px-gutter text-center text-scene font-medium tighter text-balance text-door-ink"
 	>
 		{t.endTitle}
 	</h2>

@@ -104,7 +104,9 @@
 				<span>{from}</span>
 				<span>{date(0)}</span>
 			</p>
-			<Segmented items={spans} label={t.span} class="self-center" />
+			<div class="-mx-3.5 flex justify-center sm:mx-0">
+				<Segmented items={spans} label={t.span} />
+			</div>
 		</div>
 	</Window>
 </div>

@@ -66,8 +66,6 @@
 				label={t.distance}
 				{text}
 				unit={t.km}
-				size="md"
-				full
 				oninput={type}
 				onstep={step}
 				onblur={() => (draft = null)}
