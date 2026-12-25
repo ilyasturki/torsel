@@ -314,6 +314,10 @@
 
 	let entered = $state.raw<string[]>([]);
 	const entering = $derived(head !== null && (head.row === BLANK || entered.includes(head.row)));
+	// Once the selection has left them, going back to one is an ordinary edit.
+	$effect(() => {
+		if (!entering) untrack(() => (entered = []));
+	});
 
 	// Worked out when the grid opens; from then on an edit only brings columns back.
 	let known = { place: '', rows: 0, worked: false, layout: noLayout };
@@ -2312,11 +2316,15 @@
 			values[groupField.id] = near.data[groupField.id] ?? null;
 		// Under a date's line, it takes what the line says.
 		Object.assign(values, lineOf(near));
+		const field = fields[Math.max(0, headCol)]?.id ?? '';
 		const made = insertRows(app.ws, tableId, [values], at);
 		const group = applyWithUndo(made.changes, words.rowAdded);
 		addedRow('grid', made.ids[0], group?.id);
+		entered = [...entered, made.ids[0]];
+		// Before anything reads the columns, or the empty row brings back those said once.
+		head = anchor = { row: made.ids[0], field, r: 0 };
 		flushSync();
-		selectPos(made.ids[0], fields[Math.max(0, headCol)]?.id ?? '');
+		selectPos(made.ids[0], field);
 	}
 
 	function duplicateRange(): void {

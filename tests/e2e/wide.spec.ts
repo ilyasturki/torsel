@@ -136,6 +136,23 @@ test.describe('a wide table on a desktop', () => {
 		await expect(header(page, 'Depot')).toBeVisible();
 	});
 
+	test('keeps what it says once while an inserted row is typed', async ({
+		page,
+		context,
+		account
+	}) => {
+		void account;
+		await page.goto(await seedStock(context.request, 1));
+		await expect(header(page, 'Depot')).toHaveCount(0);
+		await page.locator('#grid-cell-0-0').click({ button: 'right' });
+		await page.getByRole('menuitem', { name: 'Insert row below' }).click();
+		await expect(page.getByText('7 rows')).toBeVisible();
+		await expect(header(page, 'Depot')).toHaveCount(0);
+
+		await page.locator('#grid-cell-0-0').click();
+		await expect(header(page, 'Depot')).toBeVisible();
+	});
+
 	test('keeps its columns through a search and a filter, and brings one back when a row breaks its rule', async ({
 		page,
 		context,
