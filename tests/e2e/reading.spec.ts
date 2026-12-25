@@ -82,6 +82,14 @@ test('a total keeps its figure on one line, and its word only where it fits whol
 	await expect(word).not.toBeInViewport();
 	const line = (await figure.boundingBox())?.height ?? 0;
 	expect(line).toBeLessThanOrEqual((await total.boundingBox())?.height ?? 0);
+
+	const tight = await seedRooms(context.request, ([, cost]) => ({
+		totals: { [cost]: 'sum' },
+		widths: { [cost]: 70 }
+	}));
+	await page.goto(tight.grid);
+	await expect(figure).toHaveCSS('text-overflow', 'ellipsis');
+	expect(await figure.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeGreaterThan(0);
 });
 
 test('sorting takes nothing from the title of its column, nor moves a column', async ({

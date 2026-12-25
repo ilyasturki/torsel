@@ -2814,7 +2814,7 @@
 													: 'justify-end'}"
 											>
 												<span
-													class="flex h-full max-w-full items-center font-medium whitespace-nowrap text-ink tabular-nums"
+													class="block h-full max-w-full content-center truncate font-medium text-ink tabular-nums"
 												>
 													{figure}
 												</span>
