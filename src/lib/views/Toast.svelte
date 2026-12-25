@@ -130,7 +130,7 @@
 	<a
 		class="flex shrink-0 items-center self-stretch rounded-box px-2 font-semibold {focus}"
 		href={signInPath('/app')}
-		onclick={() => (move.onlyHere = false)}
+		onclick={() => (move.onlyHere = null)}
 	>
 		{words.signIn}
 	</a>
@@ -169,7 +169,7 @@
 				{@render pill(move.left === null ? offer : `${offer}. ${move.left}`, carryOn, declineMove)}
 			{/if}
 			{#if move.onlyHere}
-				{@render pill(words.tablesOnlyHere, signIn, () => (move.onlyHere = false), toldOnlyHere)}
+				{@render pill(move.onlyHere, signIn, () => (move.onlyHere = null), toldOnlyHere)}
 			{/if}
 			{#if notice.text}
 				{@render pill(notice.text, null, () => (notice.text = ''))}

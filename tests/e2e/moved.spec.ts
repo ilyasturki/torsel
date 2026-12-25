@@ -723,6 +723,27 @@ moving(
 	}
 );
 
+moving(
+	'signed out with one change unsent, the former address says the change is only there, not the tables',
+	async ({ page, context, site }) => {
+		moving.slow();
+		const account = newAccount(site.database);
+		await page.goto(`${site.former}/app/login`);
+		await passwordSignIn(page, account);
+		await page.getByRole('button', { name: 'New table' }).first().click();
+		await nameTable(page);
+		await addRow(page, 'Sent');
+		await expect.poll(() => held(context.request, site.former)).toContain('Sent');
+
+		await context.clearCookies();
+		await addRow(page, 'Never sent');
+		await site.move();
+		await page.reload();
+		await expect(page.getByText('1 change is only here. Sign in to send it.')).toBeVisible();
+		await expect(page.getByText('Your tables are only here')).toHaveCount(0);
+	}
+);
+
 moving.describe('in French', () => {
 	moving.use({ locale: 'fr-FR' });
 

@@ -14,7 +14,11 @@ const ANSWERED = 'torsel.moved';
 const TOLD = 'torsel.onlyHere';
 
 /** `left`: what Continue found still to save, which keeps the offer up. */
-export const move = $state({ offered: false, left: null as string | null, onlyHere: false });
+export const move = $state({
+	offered: false,
+	left: null as string | null,
+	onlyHere: null as string | null
+});
 
 /** Texts set aside don't hold the offer back: Continue says where they are. */
 async function leftHere(aside: boolean): Promise<string | null> {
@@ -53,20 +57,21 @@ export function retractMove(): void {
 /** Signed out at an address being left: tables no account has would seem lost at the new one. */
 export async function considerOnlyHere(): Promise<void> {
 	if (sync.movedTo === null || me.account !== null) {
-		move.onlyHere = false;
+		move.onlyHere = null;
 		return;
 	}
 	if (localStorage.getItem(TOLD) === sync.movedTo) return;
 	if (!app.ws.bases().some((base) => app.ws.tables(base.id).length > 0)) return;
 	const db = await app.store();
 	await countOutbox();
+	const owned = (await app.meta('owner')) !== undefined && db !== undefined;
 	// A signed-out store that synced everything is on its account too.
-	const synced =
-		(await app.meta('owner')) !== undefined &&
-		db &&
-		outbox.waiting === 0 &&
-		!(await holdsUnsent(db));
-	move.onlyHere = !synced && me.account === null;
+	const synced = owned && outbox.waiting === 0 && !(await holdsUnsent(db!));
+	if (synced || me.account !== null) move.onlyHere = null;
+	// An account's store has its tables there already: only what was not sent is here alone.
+	else if (owned) {
+		move.onlyHere = words.changesOnlyHere(Math.max(1, app.pending + outbox.waiting));
+	} else move.onlyHere = words.tablesOnlyHere;
 }
 
 export function toldOnlyHere(): void {

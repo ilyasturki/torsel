@@ -44,6 +44,10 @@ const en = {
 	movedUnsent: 'Changes not sent yet',
 	movedSyncFailed: 'Sync failed',
 	tablesOnlyHere: 'Your tables are only here. Sign in to take them along.',
+	changesOnlyHere: (count: number) =>
+		count === 1
+			? '1 change is only here. Sign in to send it.'
+			: `${count} changes are only here. Sign in to send them.`,
 	signIn: 'Sign in',
 	newRow: 'New row',
 	rowCount: (count: number) => (count === 1 ? '1 row' : `${count} rows`),
@@ -109,6 +113,11 @@ const fr: typeof en = {
 	movedUnsent: 'Modifications pas encore envoyées',
 	movedSyncFailed: 'Échec de la synchro',
 	tablesOnlyHere: 'Tes tables sont seulement ici. Connecte-toi pour les emporter.',
+	changesOnlyHere: (count) =>
+		plural('fr', count, {
+			one: '# modification est seulement ici. Connecte-toi pour l’envoyer.',
+			other: '# modifications sont seulement ici. Connecte-toi pour les envoyer.'
+		}),
 	signIn: 'Se connecter',
 	newRow: 'Nouvelle ligne',
 	rowCount: (count) => plural('fr', count, { one: '# ligne', other: '# lignes' }),
