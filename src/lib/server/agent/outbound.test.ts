@@ -16,8 +16,8 @@ import { png } from '../images/pixels.fixture.test.ts';
 import type { McpCaller } from './mcp.ts';
 import { execute } from './mcp.ts';
 import { callTool } from './mcp.fixture.test.ts';
-import { approveReach, foundBy, reachFor, wrote } from './outbound.ts';
-import { appendMessages, listThreads, readActions } from './threads.ts';
+import { approveReach, foundBy, reachFor, withdrawReach, wrote } from './outbound.ts';
+import { appendMessages, createThread, listThreads, readActions, recordAction } from './threads.ts';
 import { toolNamed } from './toolkit.ts';
 import type { Assistant } from './turn.fixture.test.ts';
 import { assistantFor } from './turn.fixture.test.ts';
@@ -242,6 +242,39 @@ describe('an address the model chose', () => {
 		expect(cards().map(({ ask }) => ask.approved)).toEqual([undefined, undefined]);
 		expect((await callTool(db, caller, 'read_source', input)).isError).toBe(true);
 		expect(await approve(userId, DELETE)).toBe(404);
+	});
+
+	it.each(['/log/', '/log#top'])(
+		'is refused once taken back, though %s was approved',
+		async (twin) => {
+			for (const path of ['/log', twin, '/other']) {
+				await callTool(db, caller, 'read_source', { url: `${site}${path}` });
+			}
+			for (const { thread, action } of cards()) approveReach(db, userId, thread, action);
+			const may = (path: string) => reachFor(db, userId)()({ url: `${site}${path}` });
+
+			expect(await approve(userId, DELETE)).toBe(204);
+			expect([may('/log'), may(twin), may('/other')]).toEqual([false, false, true]);
+		}
+	);
+
+	it('is refused once taken back in https, though it was approved in clear', () => {
+		const thread = createThread(db, userId, 'Pages').id;
+		const urls = ['https://a.example/x', 'http://a.example/x'];
+		for (const url of urls) {
+			recordAction(db, thread, {
+				id: url,
+				turn: 1,
+				summary: '',
+				changes: [],
+				before: [],
+				status: 'applied',
+				connection: { ask: 'reach', urls: [url] }
+			});
+			approveReach(db, userId, thread, url);
+		}
+		expect(withdrawReach(db, userId, thread, urls[0])).toBe(true);
+		expect(reachFor(db, userId)()({ url: urls[0] })).toBe(false);
 	});
 
 	it('is approved by its own account only', async () => {

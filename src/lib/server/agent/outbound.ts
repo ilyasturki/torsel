@@ -229,7 +229,7 @@ export function approveReach(
 	return true;
 }
 
-/** Takes back the yes to a card's addresses, wherever else it was given; whether there was one. */
+/** Takes back the yes to a card's addresses, wherever another one covers them; whether there was one. */
 export function withdrawReach(
 	db: Database,
 	userId: string,
@@ -241,7 +241,7 @@ export function withdrawReach(
 	if (card === undefined) return false;
 	db.transaction((tx) => {
 		for (const { thread, action, ask } of given) {
-			if (!ask.urls.some((url) => card.ask.urls.includes(url))) continue;
+			if (!card.ask.urls.some(among(ask.urls))) continue;
 			tx.update(threadActions)
 				.set({ connection: { ask: 'reach', urls: ask.urls } })
 				.where(and(eq(threadActions.threadId, thread), eq(threadActions.id, action)))
