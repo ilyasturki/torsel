@@ -49,6 +49,9 @@ const NAMED: Record<string, string> = {
 	Oslash: 'Ø'
 };
 
+const MAX_HREF = 2000;
+const MAX_TEXT = 2_000_000;
+
 function decoded(text: string): string {
 	return decodeEntities(
 		text.replace(/&([a-z]{2,8});/giu, (whole, name: string) => {
@@ -63,36 +66,42 @@ function hrefOf(tag: string, base: string): string | null {
 	const href = found?.[1] ?? found?.[2] ?? found?.[3];
 	if (href === undefined || href.startsWith('#')) return null;
 	const url = URL.parse(decoded(href.trim()), base);
-	return url?.protocol === 'https:' || url?.protocol === 'http:' ? url.href : null;
+	if (url?.protocol !== 'https:' && url?.protocol !== 'http:') return null;
+	return url.href.length > MAX_HREF ? null : url.href;
 }
 
 /** What a web page says, its headings, lists and links kept as Markdown writes them. */
 export function pageText(html: string, base: string): { title: string; text: string } {
 	const out: string[] = [];
+	let size = 0;
 	let title = '';
 	let pre = false;
 	let link: { href: string; at: number } | null = null;
 	let at = 0;
 
+	const put = (piece: string): void => {
+		out.push(piece);
+		size += piece.length;
+	};
 	const say = (raw: string): void => {
 		const text = decoded(raw);
 		if (pre) {
-			out.push(text);
+			put(text);
 			return;
 		}
 		const line = text.replace(/\s+/gu, ' ');
 		const after = out.at(-1);
 		const bare = after === undefined || /\s$/u.test(after) ? line.trimStart() : line;
-		if (bare !== '') out.push(bare);
+		if (bare !== '') put(bare);
 	};
 	const closeLink = (): void => {
 		if (link === null) return;
 		const said = out.splice(link.at).join('').trim();
-		if (said !== '') out.push(`[${said}](${link.href})`);
+		if (said !== '') put(`[${said}](${link.href})`);
 		link = null;
 	};
 
-	while (at < html.length) {
+	while (at < html.length && size < MAX_TEXT) {
 		const open = html.indexOf('<', at);
 		if (open < 0) {
 			say(html.slice(at));
@@ -132,14 +141,14 @@ export function pageText(html: string, base: string): { title: string; text: str
 			if (href !== null) link = { href, at: out.length };
 		} else if (/^h[1-6]$/u.test(name)) {
 			closeLink();
-			out.push(ends ? '\n\n' : `\n\n${'#'.repeat(Number(name[1]))} `);
+			put(ends ? '\n\n' : `\n\n${'#'.repeat(Number(name[1]))} `);
 		} else if (name === 'li') {
-			if (!ends) out.push('\n- ');
+			if (!ends) put('\n- ');
 		} else if (name === 'td' || name === 'th') {
-			if (ends) out.push(' | ');
+			if (ends) put(' | ');
 		} else if (BLOCKS.has(name)) {
 			if (name === 'pre') pre = !ends;
-			out.push(name === 'p' ? '\n\n' : '\n');
+			put(name === 'p' ? '\n\n' : '\n');
 		}
 	}
 	closeLink();

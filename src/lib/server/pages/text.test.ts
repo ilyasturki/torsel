@@ -36,3 +36,15 @@ it.each(['<', '<a href="', '<script>', '<!--', '<title>', '&eacute', ' ', '<a hr
 		expect(performance.now() - start).toBeLessThan(2000);
 	}
 );
+
+it('keeps only the words of a link whose address runs too long', () => {
+	const base = `https://a.example/${'d'.repeat(8000)}/p`;
+	const { text } = pageText('<a href="x">far</a> <a href="/v2">near</a>', base);
+	expect(text).toBe('far [near](https://a.example/v2)');
+});
+
+it.each([1990, 8000])('stops a page whose links swell from an address of %i', (length) => {
+	const base = `https://a.example/${'d'.repeat(length - 20)}/p`;
+	const { text } = pageText('<a href=x>y</a>'.repeat(20_000), base);
+	expect(text.length).toBeLessThan(2_010_000);
+});
