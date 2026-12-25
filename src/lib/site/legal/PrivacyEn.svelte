@@ -54,10 +54,11 @@
 		it searches through Anthropic's web search, which receives the search words. For a request to
 		the assistant, Torsel’s server also opens the pages it reads for you: the site sees the server,
 		never your device. When the assistant or an MCP client wants to open an address you neither
-		wrote nor approved, the server first compares it with your tables, on its own. If a doubt
-		remains, it sends Anthropic that address, the action planned and, in the assistant, your last
-		three messages, without your tables or the content of pages. With “Always ask”, in Settings,
-		nothing is sent for this and you answer yourself. Under
+		wrote nor approved, the server first compares it with your tables, on its own. A page the
+		assistant’s web search just found opens without this check. If a doubt remains, it sends
+		Anthropic that address, the action planned and, in the assistant, your last three messages,
+		without your tables or the content of pages. With “Always ask”, in Settings, nothing is sent for
+		this and you answer yourself. Under
 		<a class={link} href="https://www.anthropic.com/legal/commercial-terms">
 			Anthropic's commercial terms
 		</a>
