@@ -3,13 +3,20 @@ import names from '../../src/lib/i18n/names.ts';
 import views from '../../src/lib/i18n/views.ts';
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
 
-import { createBase, createTable, defaultViews, insertRows } from '../../src/lib/core/actions.ts';
+import {
+	createBase,
+	createTable,
+	createView,
+	defaultViews,
+	insertRows
+} from '../../src/lib/core/actions.ts';
 import type { Rec } from '../../src/lib/core/model.ts';
 import { expect, seed, tablePath, test } from './harness.ts';
 
 type Movies = {
 	grid: string;
 	entry: string;
+	filled: string;
 	table: string;
 	year: string;
 	budget: string;
@@ -39,9 +46,16 @@ function seedMovies(request: APIRequestContext): Promise<Movies> {
 				{ [title]: 'Dune', [year]: 2024, [budget]: 190000, [seen]: '2024-03-01T20:30' }
 			]).changes
 		);
+		const filled = createView(ws, table.id, {
+			name: 'Filled',
+			type: 'entry',
+			config: { keep: true }
+		});
+		commit(filled.changes);
 		return {
 			grid: tablePath(table.id, table.viewIds[0]),
 			entry: tablePath(table.id, table.viewIds[1]),
+			filled: tablePath(table.id, filled.id),
 			table: table.id,
 			year,
 			budget,
@@ -168,20 +182,27 @@ for (const { locale, budget, edited, seen, words, entry } of LOCALES) {
 				});
 		});
 
-		test('entry fills what the grid shows and stores what was typed', async ({
+		test('entry fills or hints what the grid shows and stores what was typed', async ({
 			page,
 			context,
 			account
 		}) => {
 			void account;
 			const movies = await seedMovies(context.request);
-			await page.goto(movies.entry);
+			await page.goto(movies.filled);
 
 			const year = page.getByRole('textbox', { name: 'Year' });
 			const money = page.getByRole('textbox', { name: 'Budget' });
 			await page.getByRole('combobox', { name: 'Title' }).fill('Dune');
 			await expect(year).toHaveValue('2024');
 			await expect(money).toHaveValue(budget);
+
+			await page.goto(movies.entry);
+			await page.getByRole('combobox', { name: 'Title' }).fill('Dune');
+			await expect(year).toHaveAttribute('placeholder', '2024');
+			await expect(money).toHaveAttribute('placeholder', budget);
+			await expect(year).toHaveValue('');
+			await expect(money).toHaveValue('');
 			await expect(page.getByRole('button', { name: /^Seen\s?:/u })).toBeVisible();
 
 			await page.getByRole('combobox', { name: 'Title' }).fill('TEST film');
