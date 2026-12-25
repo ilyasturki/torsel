@@ -4,7 +4,7 @@ name: nix-build
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'ci/**']
   pull_request:
   schedule:
     - cron: '0 3 * * *'
