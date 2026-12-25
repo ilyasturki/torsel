@@ -309,8 +309,8 @@ test('opens with the network gone, warns before leaving unsent changes, and fill
 	await expect(page.getByText(account.email)).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Agents (MCP)' })).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeVisible();
-	await openAccount(page);
-	await expect(page.getByText('Offline', { exact: true })).toBeVisible();
+	const sheet = await openAccount(page);
+	await expect(sheet.getByText('Offline', { exact: true })).toBeVisible();
 	await page.getByRole('button', { name: 'Sign out' }).click();
 	const asked = page.getByRole('dialog', { name: 'Sign out?' });
 	await expect(asked).toContainText('1 change');
