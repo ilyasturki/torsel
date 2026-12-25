@@ -141,6 +141,16 @@ export function pageText(html: string, base: string): { title: string; text: str
 		const ends = tag[1] === '/';
 		const name = (/^<\/?([a-z][a-z0-9-]*)/iu.exec(tag)?.[1] ?? '').toLowerCase();
 
+		// A paragraph's end tag may be left out: the next block ends it.
+		if (
+			hidden?.name === 'p' &&
+			name !== 'br' &&
+			(BLOCKS.has(name) || /^(?:h[1-6]|li)$/u.test(name))
+		) {
+			hidden = null;
+			put(']');
+		}
+
 		if (hidden === null) {
 			if (!ends && !VOID.has(name) && !SKIPPED.has(name) && hides(tag)) {
 				hidden = { name, depth: 1 };

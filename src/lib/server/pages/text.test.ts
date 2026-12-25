@@ -22,7 +22,9 @@ it.each([
 	['a<div hidden>b<div>c</div>d</div>e', 'a [hidden on the page:\nb\nc\nd]\ne'],
 	['a <b style="color:red; display: none">b</b> c', 'a [hidden on the page: b] c'],
 	["a <i style='visibility:hidden'>b</i> c", 'a [hidden on the page: b] c'],
-	['a <b title="a hidden gem" class="none">b</b> <input type="hidden"> c', 'a b c']
+	['a <b title="a hidden gem" class="none">b</b> <input type="hidden"> c', 'a b c'],
+	['<p hidden>a<p>b', '[hidden on the page:\n\na]\n\nb'],
+	['<div><p hidden>a</div>b', '[hidden on the page:\n\na]\nb']
 ])('reads %s', (html, text) => {
 	expect(read(html).text).toBe(text);
 });
