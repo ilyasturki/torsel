@@ -732,7 +732,7 @@
 						<Icon name="search" class="size-3 shrink-0" /><span class="sr-only">
 							{words.sources}
 						</span>
-						{#each item.sources as source (source.url)}
+						{#each item.sources as source, place (place)}
 							<a
 								class="underline hover:text-ink"
 								href={source.url}
@@ -780,7 +780,7 @@
 			{/each}
 			{#if offering && offer.list.length > 0 && prompt === ''}
 				<ul class="mt-auto flex flex-col gap-1" aria-label={words.suggestions}>
-					{#each offer.list as suggestion (suggestion.text)}
+					{#each offer.list as suggestion, place (place)}
 						<li>
 							<button
 								type="button"
