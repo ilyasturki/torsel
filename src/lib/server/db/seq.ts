@@ -7,10 +7,10 @@ export type Executor = Database | Parameters<Parameters<Database['transaction']>
 
 // Call inside the same transaction as the write it stamps: a crash between the
 // two burns a seq that the client's watermark then steps over.
-export function claimSeq(executor: Executor, userId: string): number {
+export function claimSeq(executor: Executor, userId: string, count = 1): number {
 	const row = executor
 		.update(syncCounters)
-		.set({ nextSeq: sql`${syncCounters.nextSeq} + 1` })
+		.set({ nextSeq: sql`${syncCounters.nextSeq} + ${count}` })
 		.where(eq(syncCounters.userId, userId))
 		.returning({ nextSeq: syncCounters.nextSeq })
 		.get();
@@ -19,5 +19,5 @@ export function claimSeq(executor: Executor, userId: string): number {
 		throw new Error(`No sync counter for user ${userId}`);
 	}
 
-	return row.nextSeq - 1;
+	return row.nextSeq - count;
 }

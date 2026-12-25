@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import type { SQL } from 'drizzle-orm';
-import { and, eq, gt, inArray, max, ne, sql } from 'drizzle-orm';
+import { and, count, eq, gt, inArray, max, ne, sql } from 'drizzle-orm';
 
 import type { Actor, Lookup } from '../../core/access.ts';
 import { canWrite, lockedKeys } from '../../core/access.ts';
@@ -157,11 +157,20 @@ function leaving(writer: Writer, table: Rec, from: string): Rec {
 }
 
 // The changes feed of the space a table arrives in reads past its cursor: its records go out again.
-function resend(writer: Writer, table: Rec): void {
-	const whole = { ownerId: writer.account, home: table.base, table: table.id };
-	for (const rec of recordsIn(writer.tx, whole)) {
-		if (rec.id !== table.id) store(writer, rec);
-	}
+function resend({ tx, account }: Writer, table: Rec): void {
+	const whole = { ownerId: account, home: table.base, table: table.id };
+	const rest = and(within(whole), ne(records.id, table.id));
+	const found = tx.select({ count: count() }).from(records).where(rest).get()?.count ?? 0;
+	const first = claimSeq(tx, account, found);
+	// One statement: rewriting each row is most of what a move of a big table costs.
+	tx.run(sql`
+		UPDATE ${records} SET seq = moved.seq
+		FROM (
+			SELECT ${records.id} AS id, ${first} - 1 + row_number() OVER (ORDER BY ${records.seq}) AS seq
+			FROM ${records} WHERE ${rest}
+		) AS moved
+		WHERE ${records.userId} = ${account} AND ${records.id} = moved.id
+	`);
 }
 
 function store({ tx, account, held }: Writer, rec: Rec): void {
