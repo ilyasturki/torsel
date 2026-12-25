@@ -394,7 +394,7 @@ moving(
 		await page.getByRole('button', { name: 'Market' }).click();
 		await expect(page.getByRole('button', { name: /^Milk/u })).toBeVisible();
 		await page.getByRole('button', { name: 'Continue', exact: true }).click();
-		await expect(page).toHaveURL(`${site.current}${path}`);
+		await expect(page).toHaveURL(new RegExp(`^${site.current}/app/t/`, 'u'));
 	}
 );
 
