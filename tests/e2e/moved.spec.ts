@@ -15,6 +15,7 @@ import {
 	type FieldSpec
 } from '../../src/lib/core/actions.ts';
 import {
+	cell,
 	expect,
 	freePort,
 	mailedLink,
@@ -677,3 +678,55 @@ moving(
 		await expect(page).toHaveURL(`${site.former}/app`);
 	}
 );
+
+moving(
+	'signed out, the former address says once that its tables are only there',
+	async ({ page, site }) => {
+		moving.slow();
+		const account = newAccount(site.database);
+		const only = page.getByText('Your tables are only here. Sign in to take them along.');
+		await site.move();
+		await page.goto(`${site.former}/app`);
+		await expect(page.getByRole('button', { name: 'New table' }).first()).toBeVisible();
+		await expect(only).toHaveCount(0);
+
+		await page.getByRole('button', { name: 'New table' }).first().click();
+		await nameTable(page);
+		await addRow(page, 'Never sent');
+		await expect(only).toBeVisible();
+		await page.getByRole('button', { name: 'Close' }).click();
+		await expect(only).toHaveCount(0);
+		await page.reload();
+		await expect(cell(page, 'Never sent')).toBeVisible();
+		await expect(only).toHaveCount(0);
+
+		// Signing in there takes them along, as the message said.
+		await page.goto(`${site.former}/app/login`);
+		await passwordSignIn(page, account);
+		await page.getByRole('button', { name: 'Continue', exact: true }).click();
+		await expect(page.getByText('Table 1').first()).toBeVisible();
+		await expect(page).toHaveURL(new RegExp(`^${site.current}`, 'u'));
+		await expect.poll(() => held(page.context().request, site.current)).toContain('Never sent');
+	}
+);
+
+moving.describe('in French', () => {
+	moving.use({ locale: 'fr-FR' });
+
+	moving('the word about tables left there leads to the sign-in', async ({ page, site }) => {
+		await site.move();
+		await page.goto(`${site.former}/app`);
+		await page.getByRole('button', { name: 'Nouvelle table' }).first().click();
+		await nameTable(page, 'Table 1', 'Nouvelle table');
+
+		const only = page.getByText('Tes tables sont seulement ici. Connecte-toi pour les emporter.');
+		await expect(only).toBeVisible();
+		await page.getByRole('status').getByRole('link', { name: 'Se connecter' }).click();
+		await expect(page).toHaveURL(new RegExp(`^${site.former}/app/login`, 'u'));
+
+		// The new address has no tables to speak of.
+		await page.goto(`${site.current}/app`);
+		await expect(page.getByRole('button', { name: 'Nouvelle table' }).first()).toBeVisible();
+		await expect(only).toHaveCount(0);
+	});
+});

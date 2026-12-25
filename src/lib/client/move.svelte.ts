@@ -10,9 +10,10 @@ import { me } from './session.svelte.ts';
 import { sync, syncNow } from './sync.svelte.ts';
 
 const ANSWERED = 'torsel.moved';
+const TOLD = 'torsel.onlyHere';
 
 /** `left`: what Continue found still to save, which keeps the offer up. */
-export const move = $state({ offered: false, left: null as string | null });
+export const move = $state({ offered: false, left: null as string | null, onlyHere: false });
 
 function draftedTables(keys: string[]): string[] {
 	const names = keys.map((key) => {
@@ -68,6 +69,25 @@ export function retractMove(): void {
 	if (move.left !== null && me.account) return;
 	move.offered = false;
 	move.left = null;
+}
+
+/** Signed out at an address being left: tables no account has would seem lost at the new one. */
+export async function considerOnlyHere(): Promise<void> {
+	if (sync.movedTo === null || me.account !== null) {
+		move.onlyHere = false;
+		return;
+	}
+	if (localStorage.getItem(TOLD) === sync.movedTo) return;
+	if (!app.ws.bases().some((base) => app.ws.tables(base.id).length > 0)) return;
+	const db = await app.store();
+	// A signed-out store that synced everything is on its account too.
+	const synced = (await app.meta('owner')) !== undefined && db && !(await holdsUnsent(db));
+	move.onlyHere = !synced && me.account === null;
+}
+
+/** Said once: this browser has seen it. */
+export function toldOnlyHere(): void {
+	if (sync.movedTo !== null) localStorage.setItem(TOLD, sync.movedTo);
 }
 
 let declined = 0;

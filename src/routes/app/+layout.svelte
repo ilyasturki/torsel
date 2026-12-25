@@ -25,7 +25,7 @@
 		shell,
 		startTable
 	} from '#lib/client/shell.svelte.ts';
-	import { considerMove, move, retractMove } from '#lib/client/move.svelte.ts';
+	import { considerMove, considerOnlyHere, move, retractMove } from '#lib/client/move.svelte.ts';
 	import { caughtUp, followOtherTabs, sendOnLeaving, sync } from '#lib/client/sync.svelte.ts';
 	import { redoChange, sheets, showToast, undoChange } from '#lib/client/toast.svelte.ts';
 	import { common } from '#lib/i18n/common.ts';
@@ -91,6 +91,12 @@
 		void sync.at;
 		if (sync.pulled && sync.movedTo !== null && sync.status === 'idle' && me.account)
 			void considerMove();
+	});
+	$effect(() => {
+		void app.version;
+		void sync.movedTo;
+		void me.account;
+		if (app.ready) untrack(() => void considerOnlyHere());
 	});
 
 	// A screen's code asked for once the network is gone is the error screen.

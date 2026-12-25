@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { tick, type Snippet } from 'svelte';
 
-	import { declineMove, followMove, move } from '#lib/client/move.svelte.ts';
+	import { declineMove, followMove, move, toldOnlyHere } from '#lib/client/move.svelte.ts';
 	import { shell } from '#lib/client/shell.svelte.ts';
 	import { sync } from '#lib/client/sync.svelte.ts';
 	import { notice, runToastAction, toast } from '#lib/client/toast.svelte.ts';
+	import { signInPath } from '#lib/core/return-path.ts';
 	import { common } from '#lib/i18n/common.ts';
 	import { shell as words } from '#lib/i18n/shell.ts';
 	import Icon from '#lib/ui/Icon.svelte';
@@ -86,8 +87,14 @@
 	}
 </script>
 
-{#snippet pill(text: string, action: Snippet | null, close: (() => void) | null = null)}
+{#snippet pill(
+	text: string,
+	action: Snippet | null,
+	close: (() => void) | null = null,
+	shown?: () => void
+)}
 	<div
+		{@attach shown}
 		class="pointer-events-auto flex min-h-control max-w-full items-center gap-3 rounded-panel bg-fill pl-3 text-on-fill shadow-float {action ||
 		close
 			? 'pr-1'
@@ -119,6 +126,16 @@
 	</button>
 {/snippet}
 
+{#snippet signIn()}
+	<a
+		class="flex shrink-0 items-center self-stretch rounded-box px-2 font-semibold {focus}"
+		href={signInPath('/app')}
+		onclick={() => (move.onlyHere = false)}
+	>
+		{words.signIn}
+	</a>
+{/snippet}
+
 {#snippet again()}
 	<Tooltip
 		side="top"
@@ -137,7 +154,7 @@
 	</Tooltip>
 {/snippet}
 
-{#if notice.text || toast.text || move.offered}
+{#if notice.text || toast.text || move.offered || move.onlyHere}
 	{#key `${toast.seq} ${notice.text}`}
 		<div
 			bind:this={bar}
@@ -150,6 +167,9 @@
 			{#if move.offered && sync.movedTo !== null}
 				{@const offer = words.moved(new URL(sync.movedTo).host)}
 				{@render pill(move.left === null ? offer : `${offer}. ${move.left}`, carryOn, declineMove)}
+			{/if}
+			{#if move.onlyHere}
+				{@render pill(words.tablesOnlyHere, signIn, () => (move.onlyHere = false), toldOnlyHere)}
 			{/if}
 			{#if notice.text}
 				{@render pill(notice.text, null, () => (notice.text = ''))}
