@@ -1,19 +1,20 @@
 import { onNavigate } from '$app/navigation';
 
 import { app } from './app.svelte.ts';
-import { openingView, tableBySlug, viewBySlug } from './directory.svelte.ts';
+import { firstView, openingView, tableBySlug, viewBySlug } from './directory.svelte.ts';
 import { wide } from '../ui/media.svelte.ts';
 
 type Place = { params: Record<string, string | undefined> | null; url: URL };
 
-/** How far from the home a screen is, and whether it is a chart. */
+/** How far from the home a screen is, a chart furthest, so that it moves from the rows too. */
 function placeOf({ params, url }: Place): { depth: number; chart: boolean } {
 	const table = params?.table === undefined ? undefined : tableBySlug(params.table);
 	if (table === undefined) return { depth: url.pathname === '/app' ? 0 : 1, chart: false };
 	const main = openingView(table);
-	const view = params?.view === undefined ? main : viewBySlug(table, params.view);
+	const view = params?.view === undefined ? firstView(table) : viewBySlug(table, params.view);
+	if (view === main) return { depth: 1, chart: false };
 	const chart = view !== undefined && app.ws.view(view)?.type === 'chart';
-	return { depth: view === main ? 1 : 2, chart: chart && view !== main };
+	return { depth: chart ? 3 : 2, chart };
 }
 
 /** The miniature a chart opens from and goes back into. */
@@ -44,7 +45,7 @@ export function followMoves(): void {
 		const is = placeOf(to);
 		if (was.depth === is.depth) return;
 		const way = is.depth > was.depth ? 'in' : 'out';
-		const chart = was.chart !== is.chart && Math.abs(is.depth - was.depth) === 1;
+		const chart = was.chart !== is.chart && Math.min(was.depth, is.depth) > 0;
 		if (!chart && wide.current) return;
 
 		return new Promise((resolve) => {
