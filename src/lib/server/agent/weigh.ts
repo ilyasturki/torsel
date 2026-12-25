@@ -49,6 +49,9 @@ export const KNOWN: Known[] = [
 	{ site: 'datagouvfr', at: /^www\.data\.gouv\.fr\/api\/1\/datasets\/$/u }
 ];
 
+/** What the models that write addresses are told of them. */
+export const MAY_SEND = `Something from the person's tables (a title, a name, a number, a date) may go in an address without asking only to search a known site for what they asked, no more of it than the search needs: https://fr.wikipedia.org/w/api.php?action=query&list=search&srsearch=… (any language), https://www.wikidata.org/w/api.php?action=wbsearchentities&search=…, https://www.themoviedb.org/search?query=…, https://openlibrary.org/search.json?q=…, https://search.openfoodfacts.org/search?q=…, https://musicbrainz.org/ws/2/artist?query=…. Other pages of these sites are checked like any site's. A password, a key, a sign-in or the private part of a link never goes in an address, and on any other site nothing from their tables does, unless they ask for it themselves.`;
+
 // Words an address holds whatever it leads to: a cell saying only that tells nothing about anyone.
 const PLAIN = new Set(
 	'http https www com net org html htm php xml json csv tsv rss atom feed jpg jpeg png gif webp avif svg pdf api docs doc documentation reference guide help about index home page pages search query image images img photo photos picture pictures media static assets cdn files file upload uploads download data public content film films movie movies book books livre livres poster posters cover covers album music video videos wiki blog news article articles product products item items list user users the and for with les des une'.split(

@@ -25,7 +25,7 @@ export function pageTools(fail: (message: string) => never): Tool[] {
 			name: 'read_page',
 			title: 'Read a web page',
 			description:
-				'Opens a web page and returns its text, links included: an API’s docs, a page web_search found, one the person gave. Any other address, a link on a page included, is checked first, and waits for their yes on a card when it raises a doubt. It runs no scripts and reads no PDF. next is there when the text goes on: call again with the same url as the first time, whatever url came back, and next as from.',
+				'Opens a web page and returns its text, links included: an API’s docs, a page web_search found, one the person gave. Any other address, a link on a page included, is checked first, and waits for their yes on a card when it raises a doubt or carries something from their tables to a site that is not known. It runs no scripts and reads no PDF. next is there when the text goes on: call again with the same url as the first time, whatever url came back, and next as from.',
 			input: z.strictObject({
 				url: z.string().describe('the http(s) address, exactly as it was found or given'),
 				from: z.number().int().min(0).optional().describe('where to go on, as next said')

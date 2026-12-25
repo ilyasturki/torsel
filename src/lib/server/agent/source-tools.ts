@@ -198,7 +198,7 @@ export function sourceTools(
 			name: 'read_source',
 			title: 'Read a link',
 			description:
-				'Reads a link as a linked table would: CSV, TSV, JSON, Excel, RSS or Atom over http(s), its first page. Returns the format, each column (path, a field name, a guessed type, its first values), the rows on the page, whether more pages follow, the paths that hold rows in a JSON answer, and the key path that tells rows apart. needs_key is true when the link refused without a key. For an API, read its docs first to find the URL that returns data.',
+				'Reads a link as a linked table would: CSV, TSV, JSON, Excel, RSS or Atom over http(s), its first page. Returns the format, each column (path, a field name, a guessed type, its first values), the rows on the page, whether more pages follow, the paths that hold rows in a JSON answer, and the key path that tells rows apart. needs_key is true when the link refused without a key. An address the person did not give is checked first: it may carry something from their tables to search a known site (Wikipedia, Wikidata, TMDB, Open Library, Open Food Facts, MusicBrainz), never a password or a key; to any other site, that waits for their yes on a card. For an API, read its docs first to find the URL that returns data.',
 			input: z.strictObject({
 				...LINK,
 				rows: z

@@ -5,7 +5,7 @@ import { Hlc } from '../../core/clock.ts';
 import { stampAll } from '../../core/diff.ts';
 import type { Change, Value } from '../../core/model.ts';
 import { Workspace } from '../../core/workspace.ts';
-import { heldBy, weigh } from './weigh.ts';
+import { MAY_SEND, heldBy, weigh } from './weigh.ts';
 import type { Weighed } from './weigh.ts';
 
 function account(): Workspace {
@@ -231,6 +231,12 @@ describe('a known site', () => {
 		`https://image.tmdb.org/t/p/${base64('Jeanne Moreau')}.jpg`
 	])('may receive what the tables hold: %s', (url) => {
 		expect(weigh(url, held)).toBe('safe');
+	});
+
+	it('is told to the models by addresses that do go through', () => {
+		const told = MAY_SEND.match(/https:\/\/[^\s…]+(?=…)/gu) ?? [];
+		expect(told.length).toBeGreaterThan(5);
+		for (const url of told) expect(weigh(`${url}Jeanne+Moreau`, held), url).toBe('safe');
 	});
 
 	const leaks: [why: string, url: string][] = [
