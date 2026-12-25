@@ -164,11 +164,7 @@ test('a row swiped away is deleted on the server, and undo brings it back', asyn
 	await expect(rows).toHaveCount(2);
 });
 
-test('the keyboard key goes from box to box, then says done and adds', async ({
-	page,
-	context,
-	account
-}) => {
+test('a tap on a number selects it, so typing replaces it', async ({ page, context, account }) => {
 	onlyPhone();
 	void account;
 	await page.goto(await seedScores(context.request));
@@ -176,17 +172,11 @@ test('the keyboard key goes from box to box, then says done and adds', async ({
 	const sheet = page.getByRole('dialog');
 	const box = (name: string) => sheet.getByRole('textbox', { name });
 
-	await box('Name').click();
-	await expect(box('Name')).toHaveAttribute('enterkeyhint', 'next');
-	await box('Name').pressSequentially('Darts');
-	await page.keyboard.press('Enter');
-	await expect(box('Won')).toBeFocused();
-	await page.keyboard.type('4');
-	await page.keyboard.press('Enter');
-	await expect(box('Lost')).toBeFocused();
-	await expect(box('Lost')).toHaveAttribute('enterkeyhint', 'done');
-	await page.keyboard.type('2');
-	await page.keyboard.press('Enter');
+	await box('Name').fill('Darts');
+	await box('Won').fill('4');
+	await box('Lost').fill('2');
+	await box('Lost').press('Enter');
+	await expect(sheet).toHaveCount(0);
 
 	await openRow(page, 'Darts');
 	await box('Won').click();

@@ -102,24 +102,6 @@
 		}
 	}
 
-	const BOXES =
-		'input:not([type="checkbox"], [type="radio"], [type="file"], [type="hidden"]), textarea';
-
-	const boxes = (): HTMLInputElement[] =>
-		[...(body?.querySelectorAll<HTMLInputElement>(BOXES) ?? [])].filter(
-			(box) => !box.disabled && !box.readOnly
-		);
-
-	// A phone keyboard's key says where it goes: the next box, then done. A form that says so itself keeps its say.
-	function hint(event: FocusEvent): void {
-		const box = event.target;
-		if (onsubmit === undefined || !(box instanceof HTMLInputElement)) return;
-		if (box.enterKeyHint !== '' && box.dataset.walk === undefined) return;
-		if (!matchMedia('(pointer: coarse)').matches) return;
-		box.dataset.walk = '';
-		box.enterKeyHint = boxes().at(-1) === box ? 'done' : 'next';
-	}
-
 	function onkeydown(event: KeyboardEvent): void {
 		if (
 			onsubmit === undefined ||
@@ -131,14 +113,7 @@
 			return;
 		}
 
-		const target = event.target as HTMLInputElement;
-		if (target.dataset.walk !== undefined && target.enterKeyHint === 'next') {
-			event.preventDefault();
-			const all = boxes();
-			all[all.indexOf(target) + 1]?.focus();
-			return;
-		}
-
+		const target = event.target as HTMLElement;
 		const submits =
 			target === event.currentTarget ||
 			(target instanceof HTMLInputElement && target.type !== 'file') ||
@@ -187,7 +162,6 @@
 				}
 			}}
 			{onkeydown}
-			onfocusin={hint}
 		>
 			<div
 				class="relative flex shrink-0 items-center gap-3 p-4 pb-2 {screen

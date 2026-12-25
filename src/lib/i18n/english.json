@@ -434,7 +434,6 @@
 	"src/lib/ui/Dialog.svelte\t[data-autofocus], input:not([type=\"file\"]), select, textarea",
 	"src/lib/ui/Dialog.svelte\t[role=\"status\"]",
 	"src/lib/ui/Dialog.svelte\t[role=dialog]",
-	"src/lib/ui/Dialog.svelte\tinput:not([type=\"checkbox\"], [type=\"radio\"], [type=\"file\"], [type=\"hidden\"]), textarea",
 	"src/lib/ui/Drawer.svelte\t[role=\"status\"]",
 	"src/lib/ui/Logo.svelte\tTorsel",
 	"src/lib/ui/Logo.svelte\ttranslate(22)",
