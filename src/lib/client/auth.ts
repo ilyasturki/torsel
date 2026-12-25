@@ -132,8 +132,23 @@ export async function verifyCode(
 	);
 }
 
+const ATTEMPT_KEY = 'torsel.attempt';
+
+/** Kept through a reload: the server takes a spent link again only with it. */
+function linkAttempt(): string {
+	let attempt = sessionStorage.getItem(ATTEMPT_KEY);
+	if (attempt === null) {
+		// Not `randomUUID`, which a page served over plain http lacks.
+		const bytes = crypto.getRandomValues(new Uint8Array(24));
+		attempt = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+		sessionStorage.setItem(ATTEMPT_KEY, attempt);
+	}
+	return attempt;
+}
+
 export async function verifyLink(token: string): Promise<Proof> {
-	return request<Proof>('/api/auth/verify-link', { method: 'POST', body: { token } });
+	const body = { token, attempt: linkAttempt() };
+	return request<Proof>('/api/auth/verify-link', { method: 'POST', body });
 }
 
 export async function setPassword(password: string): Promise<void> {

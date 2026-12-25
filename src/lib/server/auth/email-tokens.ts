@@ -108,6 +108,38 @@ export function emailTokenOwner(db: Database, token: string): string | null {
 	return row?.userId ?? null;
 }
 
+const REPEAT_MS = 60_000;
+
+const ATTEMPT_LENGTH = 32;
+
+type Spent = { userId: string; attempt: string; answer: Promise<unknown>; until: number };
+
+// Per process: a restart within the minute leaves the link spent.
+const spent = new Map<string, Spent>();
+
+/** A link's answer, kept for whoever spent it with `attempt`, a value only their page holds. */
+export function keepForRepeat(
+	token: string,
+	attempt: unknown,
+	userId: string,
+	answer: Promise<unknown>
+): void {
+	const now = Date.now();
+	for (const [key, { until }] of spent) {
+		if (until < now) spent.delete(key);
+	}
+	if (typeof attempt === 'string' && attempt.length >= ATTEMPT_LENGTH) {
+		const until = now + REPEAT_MS;
+		spent.set(hashToken(token), { userId, attempt: hashToken(attempt), answer, until });
+	}
+}
+
+export function repeatOf(token: string, attempt: unknown): Spent | null {
+	const found = spent.get(hashToken(token));
+	const same = typeof attempt === 'string' && found?.attempt === hashToken(attempt);
+	return found !== undefined && same && found.until >= Date.now() ? found : null;
+}
+
 export type Consumed = { userId: string; purpose: EmailTokenPurpose };
 
 /** The `used_at is null` guard makes a replay update nothing. */
