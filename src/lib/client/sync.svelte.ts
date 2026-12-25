@@ -4,7 +4,15 @@ import type { Rec } from '../core/model.ts';
 import { OTHER_OWNER, pushBatch } from '../core/protocol.ts';
 import type { Cursor, SyncAnswer } from '../core/protocol.ts';
 import { refused } from './events.ts';
-import { ApiError, NO_SERVER, OFFLINE, deviceToken, holdFor, request } from './api.ts';
+import {
+	ANSWER_WAIT_MS,
+	ApiError,
+	NO_SERVER,
+	OFFLINE,
+	deviceToken,
+	holdFor,
+	request
+} from './api.ts';
 import { hideDrafts, storedKeys } from './drafts.ts';
 import type { TakenBack, Unsent } from './app.svelte.ts';
 import { app } from './app.svelte.ts';
@@ -101,13 +109,21 @@ export function asideText(): string | null {
 	);
 }
 
-/** An image the server can't take yet holds no record back. */
+// Photos first when they are quick, so another device seldom gets a ref ahead of its bytes.
+const PHOTOS_FIRST_MS = 3000;
+
+let uploading = false;
+
+/** An image holds no record back: one still going is left to go on behind the rows. */
 async function sendImages(): Promise<void> {
-	await flushOutbox().catch((error: unknown) => {
-		if (error instanceof ApiError && [OFFLINE, 401, OTHER_OWNER].includes(error.status)) {
-			throw error;
-		}
-	});
+	const behind = uploading;
+	uploading = true;
+	// The rows' own request says what is wrong with the network or the session.
+	const sent = flushOutbox()
+		.catch(() => undefined)
+		.finally(() => (uploading = false));
+	if (behind) return;
+	await Promise.race([sent, new Promise((resolve) => setTimeout(resolve, PHOTOS_FIRST_MS))]);
 }
 
 async function readCursors(): Promise<void> {
@@ -204,7 +220,8 @@ async function rounds(taken: TakenBack): Promise<void> {
 		const asked = Date.now();
 		const response = await request<SyncAnswer>('/api/sync', {
 			method: 'POST',
-			body: { ...cursors(), ...holding(), push, now: checked ? undefined : wallTime() }
+			body: { ...cursors(), ...holding(), push, now: checked ? undefined : wallTime() },
+			timeout: ANSWER_WAIT_MS
 		}).catch((error: unknown) => {
 			if (error instanceof ApiError && error.status === 413 && push.length > 0) return null;
 			throw error;

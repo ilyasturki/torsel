@@ -20,6 +20,9 @@ export const OFFLINE = 0;
 
 export const NO_SERVER = -1;
 
+// For what the sync waits on; an upload takes as long as it takes.
+export const ANSWER_WAIT_MS = 30_000;
+
 let configured: string | null = null;
 
 let credential: string | null = null;
@@ -171,6 +174,7 @@ export type RequestOptions = {
 	// Sent as is, in place of a JSON body.
 	bytes?: Uint8Array<ArrayBuffer>;
 	fetch?: typeof globalThis.fetch;
+	timeout?: number;
 };
 
 function messageFrom(payload: unknown, fallback: string): string {
@@ -300,7 +304,7 @@ export function watchRequests(watch: Watcher): () => void {
 }
 
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-	const { method = 'GET', body, bytes, fetch = globalThis.fetch } = options;
+	const { method = 'GET', body, bytes, timeout, fetch = globalThis.fetch } = options;
 
 	const base = apiBase();
 
@@ -329,19 +333,21 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 		response = await fetch(`${base}${path}`, {
 			method,
 			headers,
-			body: bytes ?? (body === undefined ? undefined : JSON.stringify(body))
+			body: bytes ?? (body === undefined ? undefined : JSON.stringify(body)),
+			signal: timeout === undefined ? undefined : AbortSignal.timeout(timeout)
 		});
 	} catch {
 		throw new ApiError(OFFLINE, words.unreachable);
 	}
 
 	let payload: unknown;
+	let cut = false;
 
 	if (response.status !== 204) {
 		try {
 			payload = await response.json();
 		} catch {
-			payload = undefined;
+			cut = true;
 		}
 	}
 
@@ -353,6 +359,10 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 		}
 
 		throw new ApiError(response.status, refusal(response.status, payload), payload);
+	}
+
+	if (cut) {
+		throw new ApiError(OFFLINE, words.unreachable);
 	}
 
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion

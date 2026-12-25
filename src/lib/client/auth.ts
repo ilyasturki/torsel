@@ -1,5 +1,6 @@
 import { shell as words } from '../i18n/shell.ts';
 import {
+	ANSWER_WAIT_MS,
 	DEFAULT_SERVER,
 	accountAt,
 	request,
@@ -59,7 +60,8 @@ export async function session(): Promise<{ user: Account | null; movedTo: string
 		movedTo = null,
 		takesOwner = false
 	} = await request<{ user: Account | null; movedTo?: string; takesOwner?: boolean }>(
-		'/api/auth/session'
+		'/api/auth/session',
+		{ timeout: ANSWER_WAIT_MS }
 	);
 	if (user === null) {
 		setDeviceToken(null);
