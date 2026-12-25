@@ -20,8 +20,11 @@ export const OFFLINE = 0;
 
 export const NO_SERVER = -1;
 
-// For what the sync waits on; an upload takes as long as it takes.
+// How long the sync waits on a silent network; an image upload takes as long as it takes.
 export const ANSWER_WAIT_MS = 30_000;
+
+// fetch says nothing while a body goes up, so it gets the time of a 5 kB/s line.
+const UPLOAD_BYTES_PER_MS = 5;
 
 let configured: string | null = null;
 
@@ -415,33 +418,55 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 		headers.set('authorization', `Bearer ${token}`);
 	}
 
+	const sent = bytes ?? (body === undefined ? undefined : JSON.stringify(body));
+	const stall = new AbortController();
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	// Restarted by each part of the answer: a long one on a slow line still lands.
+	const wait = (extra = 0): void => {
+		if (timeout === undefined) return;
+		clearTimeout(timer);
+		timer = setTimeout(() => stall.abort(), timeout + extra);
+	};
+
 	const started = performance.now();
 	const send = () =>
 		fetch(`${base}${path}`, {
 			method,
 			headers,
-			body: bytes ?? (body === undefined ? undefined : JSON.stringify(body)),
-			signal: timeout === undefined ? undefined : AbortSignal.timeout(timeout)
+			body: sent,
+			signal: stall.signal
 		});
 	let response: Response;
+	wait((sent?.length ?? 0) / UPLOAD_BYTES_PER_MS);
 	try {
 		response = await (method === 'GET' ? send() : written(send));
 	} catch {
+		clearTimeout(timer);
 		// An older server put back refuses the owner header in its preflight, which reads as offline; the app's token pins the account anyway.
 		if (import.meta.env.APP_BUILD) takeOwner(false);
 		throw new ApiError(OFFLINE, words.unreachable);
 	}
+	wait();
 
 	let payload: unknown;
 	let cut = false;
 
 	if (response.status !== 204) {
+		const heard = new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({
+			transform(chunk, out) {
+				wait();
+				out.enqueue(chunk);
+			}
+		});
 		try {
-			payload = await response.json();
+			const answer =
+				timeout === undefined ? response : new Response(response.body?.pipeThrough(heard));
+			payload = await answer.json();
 		} catch {
 			cut = true;
 		}
 	}
+	clearTimeout(timer);
 
 	watcher?.(path, response.status, performance.now() - started);
 
