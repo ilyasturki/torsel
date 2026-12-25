@@ -222,7 +222,7 @@ test('a view added, then deleted', async ({ page }) => {
 	await switchView(page, 'Chart');
 	await viewSettings(page);
 	await page
-		.getByRole('dialog', { name: 'View settings' })
+		.getByRole('dialog', { name: 'Display' })
 		.getByRole('button', { name: 'Delete' })
 		.click();
 	await expectViewListed(page, 'Chart', 0);

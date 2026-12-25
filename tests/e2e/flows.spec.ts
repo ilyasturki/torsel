@@ -17,6 +17,7 @@ import {
 	expectAsk,
 	expectListed,
 	expectView,
+	expectViews,
 	openSettings,
 	newAccount,
 	newView,
@@ -465,7 +466,7 @@ test.describe('adding and correcting rows', () => {
 		});
 		const phone = test.info().project.name === 'phone';
 
-		const header = page.getByRole('button', { name: 'New row' });
+		const header = page.getByRole('button', { name: 'Add', exact: true });
 		for (const [view, button] of [
 			[grid, newRowButton(page)],
 			[list, header],
@@ -474,6 +475,11 @@ test.describe('adding and correcting rows', () => {
 			await page.goto(tablePath(table, view));
 			const taps = await countTaps(page);
 			await button.click();
+			if (phone && button === header) {
+				await expect(page.getByRole('group', { name: 'New row' })).toBeVisible();
+				expect(await taps()).toBe(1);
+				continue;
+			}
 			const date = sheet.getByLabel('Date', { exact: true });
 			if (phone) await expect(date).toHaveText(today);
 			else await expect(date).toHaveValue(today);
@@ -607,14 +613,15 @@ test.describe('fields and views', () => {
 
 		if (onPhone()) return;
 		await page.goto(tablePath(table, list));
-		const views = page.getByRole('group', { name: 'Views' }).getByRole('link');
-		await expect(views).toHaveText(['Grid', 'Entry', 'Volume', 'Sets']);
-		await views.getByText('Sets').focus();
-		await page.keyboard.press('Control+Shift+ArrowLeft');
-		await expect(views).toHaveText(['Grid', 'Entry', 'Sets', 'Volume']);
-		await expect(views.getByText('Sets')).toBeFocused();
+		await expectViews(page, ['Grid', 'Entry', 'Volume', 'Sets']);
+		await viewSettings(page);
+		const display = page.getByRole('dialog', { name: 'Display' });
+		await display.getByRole('button', { name: 'More' }).click();
+		await display.getByRole('button', { name: 'Move up' }).click();
+		await page.keyboard.press('Escape');
+		await expectViews(page, ['Grid', 'Entry', 'Sets', 'Volume']);
 		await undo(page);
-		await expect(views).toHaveText(['Grid', 'Entry', 'Volume', 'Sets']);
+		await expectViews(page, ['Grid', 'Entry', 'Volume', 'Sets']);
 	});
 
 	test('sort is set and removed from the column', async ({ page, context, account }) => {
@@ -650,8 +657,8 @@ test.describe('fields and views', () => {
 		await page.goto(tablePath(table, list));
 		await viewSettings(page);
 
-		const sheet = page.getByRole('dialog', { name: 'View settings' });
-		await sheet.getByRole('button', { name: /^Chart/u }).click();
+		const sheet = page.getByRole('dialog', { name: 'Display' });
+		await sheet.getByRole('button', { name: 'Chart', exact: true }).click();
 		await expect(page.getByRole('img', { name: /per Date/u })).toBeVisible();
 		await page.keyboard.press('Escape');
 
@@ -661,7 +668,7 @@ test.describe('fields and views', () => {
 		await expect(page.getByRole('img', { name: /per Date/u })).toHaveCount(0);
 	});
 
-	test('view settings show what the view does when nothing was set', async ({
+	test('Display shows what the screen does when nothing was set', async ({
 		page,
 		context,
 		account
@@ -670,7 +677,7 @@ test.describe('fields and views', () => {
 		const { table, list, chart } = await seedGym(context.request);
 		const open = async (): Promise<Locator> => {
 			await viewSettings(page);
-			return page.getByRole('dialog', { name: 'View settings' });
+			return page.getByRole('dialog', { name: 'Display' });
 		};
 
 		await page.goto(tablePath(table, list));
@@ -690,7 +697,7 @@ test.describe('fields and views', () => {
 		await expect(page.getByRole('button', { name: 'Horizontal axis: Date' })).toBeVisible();
 	});
 
-	test('view settings name the filter the header set, and clear it', async ({
+	test('Display names the filter a column set, and clears it', async ({
 		page,
 		context,
 		account
@@ -706,7 +713,7 @@ test.describe('fields and views', () => {
 		await expect(cell(page, 'Bench')).toHaveCount(0);
 
 		await viewSettings(page);
-		const sheet = page.getByRole('dialog', { name: 'View settings' });
+		const sheet = page.getByRole('dialog', { name: 'Display' });
 		await expect(sheet.getByText('Exercise contains "squ"')).toBeVisible();
 		await sheet.getByRole('button', { name: 'Clear filter' }).click();
 		await expect(cell(page, 'Bench')).toBeVisible();
@@ -740,7 +747,7 @@ test.describe('fields and views', () => {
 		await expect(header(page, 'Repetitions')).toBeVisible();
 
 		await viewSettings(page);
-		const settings = page.getByRole('dialog', { name: 'View settings' });
+		const settings = page.getByRole('dialog', { name: 'Display' });
 		await settings.getByLabel('Name').fill('Sheet');
 		await settings.getByLabel('Name').press('Enter');
 		await expect(dialog).toHaveCount(0);
@@ -1130,25 +1137,18 @@ test.describe('the audit’s core jobs, at or below their old count, two dearer 
 
 		await switchView(page, 'Entry');
 		await expect(page.getByRole('button', { name: 'Add', exact: true })).toBeVisible();
-		expect(await taps()).toBe(onPhone() ? 2 : 1);
+		expect(await taps()).toBe(2);
 	});
 
-	test('create a view: was 3', async ({ page, context, account }) => {
+	test('create a chart: was 3', async ({ page, context, account }) => {
 		void account;
 		const { path } = await seedGym(context.request);
 		await page.goto(path);
 		await expect(cell(page, '100')).toBeVisible();
 		const taps = await countTaps(page);
 
-		if (onPhone()) {
-			await page.getByRole('button', { name: 'More' }).click();
-			await page.getByRole('button', { name: 'New grid view' }).click();
-		} else {
-			await page.getByRole('button', { name: 'More' }).click();
-			await page.getByRole('menuitem', { name: 'New view' }).click();
-			await page.getByRole('menuitem', { name: 'Grid', exact: true }).click();
-		}
-		await expectView(page, 'Grid 2');
+		await newView(page, 'Chart');
+		await expect(page).toHaveURL(/\/chart$/u);
 		expect(await taps()).toBeLessThanOrEqual(3);
 	});
 

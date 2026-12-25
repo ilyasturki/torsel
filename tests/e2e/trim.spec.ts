@@ -13,7 +13,8 @@ import {
 	seed,
 	tablePath,
 	test,
-	viewSettings
+	viewSettings,
+	tableMenu
 } from './harness.ts';
 
 const onPhone = (): boolean => test.info().project.name === 'phone';
@@ -101,18 +102,24 @@ test.beforeEach(async ({ page, context, account }) => {
 	await expect(cell(page, 'Dune')).toBeVisible();
 });
 
-test('the header keeps filter, new row and the menu, which holds the rest', async ({ page }) => {
-	for (const gone of ['Colours', 'New view', 'Settings']) {
+test('the header keeps Add, Ask and the menu, which holds the rest', async ({ page }) => {
+	for (const gone of ['Colours', 'New chart', 'Settings']) {
 		await expect(banner(page).getByRole('button', { name: gone })).toHaveCount(0);
 		await expect(banner(page).getByRole('link', { name: gone })).toHaveCount(0);
 	}
 	const item = await openTableMenu(page);
-	for (const kept of ['View settings', 'Rename table', 'Delete table']) {
+	for (const kept of ['Display', 'New chart', 'Delete table']) {
 		await expect(item(kept)).toBeVisible();
 	}
 	await expect(item('Export as CSV')).toHaveCount(0);
 	await openMore(page);
-	for (const rare of ['Duplicate table', 'Publish to web', 'Export as CSV', 'New list view']) {
+	for (const rare of [
+		'Duplicate table',
+		'Publish to web',
+		'Export as CSV',
+		'New cards',
+		'Rename table'
+	]) {
 		await expect(item(rare)).toBeVisible();
 	}
 	await page.keyboard.press('Escape');
@@ -122,7 +129,7 @@ test('row height, rare column actions and narrow field types sit one level deepe
 	page
 }) => {
 	await viewSettings(page);
-	const settings = page.getByRole('dialog', { name: 'View settings' });
+	const settings = page.getByRole('dialog', { name: 'Display' });
 	await expect(settings.getByRole('combobox', { name: 'Row height' })).toHaveCount(0);
 	await settings.getByRole('button', { name: 'More' }).click();
 	await expect(settings.getByRole('combobox', { name: 'Row height' })).toBeVisible();
@@ -145,16 +152,7 @@ test('row height, rare column actions and narrow field types sit one level deepe
 
 test('a condition is kept once it has a value', async ({ page }) => {
 	const open = async () => {
-		if (onPhone()) {
-			await banner(page).getByRole('button', { name: 'More' }).click();
-			await page
-				.getByRole('dialog')
-				.getByRole('button', { name: /^Filter/u })
-				.click();
-		} else
-			await banner(page)
-				.getByRole('button', { name: /^Filter/u })
-				.click();
+		await tableMenu(page, 'Filter');
 		return page.getByRole('dialog', { name: 'Filter' });
 	};
 	let editor = await open();
@@ -212,8 +210,7 @@ test('a new table is asked its name, and nothing is made without one', async ({ 
 });
 
 test('a network lost while a sync is answered still turns Ask off', async ({ page }) => {
-	test.skip(onPhone(), 'Ask sits in the menu there');
-	const ask = banner(page).getByRole('button', { name: 'Ask', exact: true });
+	const ask = page.getByRole('button', { name: 'Ask', exact: true });
 	await expect(ask).toBeEnabled();
 	let release = (): void => undefined;
 	const held = new Promise<void>((resolve) => (release = resolve));
@@ -242,10 +239,11 @@ test('a network lost while a sync is answered still turns Ask off', async ({ pag
 });
 
 test('offline, Ask stays and says why it is off', async ({ page, context }) => {
+	const ask = page.getByRole('button', { name: 'Ask', exact: true });
 	await context.setOffline(true);
 	// Before anything fails to save.
+	await expect(ask).toBeDisabled();
 	if (!onPhone()) {
-		await expect(banner(page).getByRole('button', { name: 'Ask', exact: true })).toBeDisabled();
 		await page.keyboard.press('ControlOrMeta+k');
 		await expect(page.getByRole('status').filter({ hasText: 'Needs a connection' })).toBeVisible();
 		await expect(page.locator('aside[aria-label="Ask"]')).toBeHidden();
@@ -255,16 +253,8 @@ test('offline, Ask stays and says why it is off', async ({ page, context }) => {
 	await sheet.getByLabel('Title').fill('Emma');
 	await sheet.getByRole('button', { name: 'Add', exact: true }).click();
 	await expect(page.getByText(/^Offline,/u)).toBeVisible();
-
-	if (onPhone()) {
-		await banner(page).getByRole('button', { name: 'More' }).click();
-		const ask = page.getByRole('dialog').getByRole('button', { name: /^Ask/u });
-		await expect(ask).toContainText('Needs a connection');
-		await expect(ask).toBeDisabled();
-		await page.keyboard.press('Escape');
-	} else {
-		const ask = banner(page).getByRole('button', { name: 'Ask', exact: true });
-		await expect(ask).toBeDisabled();
+	await expect(ask).toBeDisabled();
+	if (!onPhone()) {
 		await ask.hover();
 		await expect(page.getByRole('tooltip')).toHaveText('Needs a connection');
 	}
@@ -286,8 +276,8 @@ test('on a phone every control is a finger high, and fields are 16px', async ({ 
 	await page.keyboard.press('Escape');
 	await expect(sheet).toHaveCount(0);
 
-	await (await openTableMenu(page))('View settings').click();
-	await expect(page.getByRole('dialog', { name: 'View settings' })).toBeVisible();
+	await (await openTableMenu(page))('Display').click();
+	await expect(page.getByRole('dialog', { name: 'Display' })).toBeVisible();
 	expect(await smallTargets(page), 'view settings').toEqual([]);
 
 	await page.goto(`${path}/entry`);

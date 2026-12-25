@@ -637,12 +637,12 @@ test.describe('new rows', () => {
 		await expect(editor(page)).toHaveValue(today);
 	});
 
-	test('New row takes you to the blank row of a long table', async ({ page, context, account }) => {
+	test('Add takes you to the blank row of a long table', async ({ page, context, account }) => {
 		desktopOnly('the phone adds through its menu, in a sheet');
 		void account;
 		await open(page, (await seedPlain(context.request, 300)).path);
 
-		await page.getByRole('banner').getByRole('button', { name: 'New row' }).click();
+		await page.getByRole('banner').getByRole('button', { name: 'Add', exact: true }).click();
 		await expect(at(page, 300, 0)).toBeInViewport();
 		await expect(grid(page)).toBeFocused();
 		await page.keyboard.type('Row 301');

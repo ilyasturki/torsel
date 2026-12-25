@@ -114,7 +114,7 @@ test.describe('in French', () => {
 	});
 });
 
-test('the header says saved, then what waits offline, and when the server was last reached', async ({
+test('the header is silent when all is saved, says what waits offline, and Settings the last sync', async ({
 	page,
 	context,
 	account
@@ -123,9 +123,8 @@ test('the header says saved, then what waits offline, and when the server was la
 	await page.goto(await seedRow(context.request));
 	await expect(page.getByRole('gridcell', { name: 'Squat' })).toBeVisible();
 	const header = page.getByRole('banner');
-	await header.getByRole('button', { name: 'Saved' }).click();
-	await expect(page.getByText(/^Synced /u)).toBeVisible();
-	await page.keyboard.press('Escape');
+	await expect(header).not.toContainText(/Saved|Synced/u);
+	await expect(header.getByRole('status')).toHaveCount(0);
 
 	await context.setOffline(true);
 	await editCell(page, 'Squat', 'Bench');
@@ -134,7 +133,6 @@ test('the header says saved, then what waits offline, and when the server was la
 
 	await context.setOffline(false);
 	await expect(offline).toHaveCount(0);
-	await expect(header.getByRole('button', { name: 'Saved' })).toBeVisible();
 	await page.goto('/app/settings');
 	await expect(page.getByRole('main').getByText(/^Synced /u)).toBeVisible();
 });

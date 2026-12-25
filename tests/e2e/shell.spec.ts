@@ -73,14 +73,15 @@ test('the root page renders on the server and links into the app', async ({ page
 	).toHaveAttribute('href', '/app');
 });
 
-test('the app shows the logo and serves its manifest and icons', async ({
+test('the app shows no logo and serves its manifest and icons', async ({
 	page,
 	context,
 	account
 }) => {
 	void account;
 	await page.goto('/app');
-	await expect(page.getByRole('img', { name: 'Torsel' }).locator('visible=true')).toHaveCount(1);
+	await expect(page.getByRole('heading', { name: 'Tables' })).toBeVisible();
+	await expect(page.getByRole('img', { name: 'Torsel' })).toHaveCount(0);
 
 	for (const rel of ['manifest', 'apple-touch-icon']) {
 		const href = await page.locator(`link[rel="${rel}"]`).getAttribute('href');
@@ -110,7 +111,7 @@ test('a first table asks for its name, with no base to name', async ({ page, acc
 	await expect(page.getByRole('heading', { level: 2 })).toHaveCount(0);
 });
 
-test('the header list changes the table and the view strip changes the view', async ({
+test('the header list changes the table and its menu what is shown', async ({
 	page,
 	context,
 	account
@@ -224,7 +225,7 @@ test('the assistant stays out of the way until it is opened', async ({
 	await openAsk(page);
 	await expect(input).toBeVisible();
 	await expect(input).toBeFocused();
-	await expect(page.getByText('On Lifts, Grid')).toBeVisible();
+	await expect(page.getByText('On Lifts, Rows')).toBeVisible();
 
 	await page.keyboard.press('Escape');
 	await expect(input).toBeHidden();
@@ -360,14 +361,14 @@ test('a table still on its way offers no home button to tap', async ({
 	await page.goto(tablePath(lifts));
 	const more = page.getByRole('banner').getByRole('button', { name: 'More' });
 
-	await expect(page.getByRole('link', { name: 'All tables' })).toBeVisible();
+	await expect(page.getByRole('link', { name: /^(All tables|Back)$/u }).first()).toBeVisible();
 	await expect(more).toBeHidden();
 	answer.resolve();
 	await expect(more).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'Lifts' })).toBeVisible();
 });
 
-test('the table menu renames the table, opens view settings and adds a view', async ({
+test('the table menu renames the table, opens Display and adds cards', async ({
 	page,
 	context,
 	account
@@ -386,9 +387,9 @@ test('the table menu renames the table, opens view settings and adds a view', as
 	await expect(page.getByRole('status')).toContainText('Table renamed');
 
 	await viewSettings(page);
-	await expect(dialog.getByRole('heading', { name: 'View settings' })).toBeVisible();
+	await expect(dialog.getByRole('heading', { name: 'Display' })).toBeVisible();
 	await page
-		.getByRole('dialog', { name: 'View settings' })
+		.getByRole('dialog', { name: 'Display' })
 		.getByRole('button', { name: 'Close' })
 		.click();
 	await expect(dialog).toHaveCount(0);
@@ -416,14 +417,17 @@ test('the table menu hangs from its button on desktop and is a sheet on a phone'
 
 	const menu = page.getByRole('menu');
 	await expect(menu.getByRole('menuitem')).toHaveText([
-		'View settings',
+		/^Rows\s*Alt\+1$/u,
+		/^Form\s*Alt\+2$/u,
+		/^Volume\s*Alt\+3$/u,
+		'Filter',
+		'Sort',
 		'Colours',
-		'New view',
-		'Rename table',
+		'Display',
+		'New chart',
 		'Share',
 		'More',
-		'Delete table',
-		'Settings'
+		'Delete table'
 	]);
 	await expect(page.getByRole('dialog')).toHaveCount(0);
 	const [button, list] = await Promise.all([more.boundingBox(), menu.boundingBox()]);
@@ -432,11 +436,10 @@ test('the table menu hangs from its button on desktop and is a sheet on a phone'
 	).toBeLessThan(2);
 	expect(list?.y ?? 0).toBeGreaterThan(button?.y ?? 0);
 
-	await page.keyboard.press('ArrowDown');
-	await page.keyboard.press('ArrowDown');
-	await page.keyboard.press('ArrowDown');
+	await page.keyboard.press('End');
+	await page.keyboard.press('ArrowUp');
 	await page.keyboard.press('Enter');
-	await expect(page.getByRole('menuitem', { name: 'Chart', exact: true })).toBeVisible();
+	await expect(page.getByRole('menuitem', { name: 'Rename table' })).toBeVisible();
 	await page.keyboard.press('Escape');
 	if ((await page.getByRole('menu').count()) > 0) await page.keyboard.press('Escape');
 	await expect(page.getByRole('menu')).toHaveCount(0);
@@ -449,56 +452,13 @@ test('the table menu hangs from its button on desktop and is a sheet on a phone'
 	await expect(more).toBeFocused();
 });
 
-test('settings opens from the home and a table, and its slot turns into Back in place', async ({
-	page,
-	context,
-	account
-}) => {
+test('Settings opens from the home, and Back returns there', async ({ page, account }) => {
 	void account;
-	const { lifts } = await seedTwoTables(context.request);
-	const header = page.getByRole('banner');
-	const ask = header.getByRole('button', { name: /^Ask/u });
-
 	await page.goto('/app');
-	if (test.info().project.name === 'phone') {
-		await openSettings(page);
-		await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
-		await header.getByRole('link', { name: 'Back' }).click();
-		await expect(page).toHaveURL(/\/app$/u);
-
-		await page.goto(tablePath(lifts));
-		await header.getByRole('button', { name: 'More' }).click();
-		await page.getByRole('link', { name: 'Settings' }).click();
-		await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
-		await header.getByRole('link', { name: 'Back' }).click();
-		await expect(page).toHaveURL((url) => url.pathname.startsWith(tablePath('Lifts')));
-		return;
-	}
-	const settings = header.getByRole('link', { name: 'Settings' });
-	await expect(settings).toBeVisible();
-	await page.evaluate(() => document.fonts.ready.then(() => undefined));
-	const slot = await settings.boundingBox();
-	const asked = (await ask.count()) > 0 ? await ask.boundingBox() : null;
-	await settings.dblclick();
+	await openSettings(page);
 	await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
-	await expect(page, 'the second click does not go back').toHaveURL(/\/app\/settings$/u);
-	const back = header.getByRole('link', { name: 'Back' });
-	expect(await back.boundingBox(), 'Back sits where Settings was').toEqual(slot);
-	if (asked !== null) expect(await ask.boundingBox(), 'nothing beside it moves').toEqual(asked);
-	await expect(page.getByRole('link', { name: 'Settings' })).toHaveCount(0);
-	await back.click();
+	await page.getByRole('banner').getByRole('link', { name: 'Back' }).click();
 	await expect(page).toHaveURL(/\/app$/u);
-
-	await page.goto(tablePath(lifts));
-	await expect(header.getByRole('link', { name: 'Settings' })).toHaveCount(0);
-	await header.getByRole('button', { name: 'More' }).click();
-	await page
-		.getByRole('menuitem', { name: 'Settings', exact: true })
-		.or(page.getByRole('dialog').getByRole('link', { name: 'Settings' }))
-		.click();
-	await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
-	await back.click();
-	await expect(page).toHaveURL((url) => url.pathname.startsWith(tablePath('Lifts')));
 });
 
 test('undo takes back the last change, and the keyboard changes the view', async ({
@@ -538,8 +498,6 @@ test('every shortcut shows on the control it stands for', async ({ page, context
 	await page.getByRole('button', { name: 'Ask', exact: true }).hover();
 	await expect(tip).toHaveText('Ctrl+K');
 	await expect(page.getByRole('banner')).not.toContainText('Ctrl');
-	await page.getByRole('group', { name: 'Views' }).getByRole('link', { name: 'Volume' }).hover();
-	await expect(tip).toHaveText('Alt+3');
 	await page.getByRole('button', { name: 'More' }).hover();
 	await expect(tip).toHaveText('More');
 
@@ -727,11 +685,8 @@ test('the header keeps Ask’s place: held while the answer is unknown, drawn at
 		);
 	});
 	const header = page.getByRole('banner');
-	const ask = header.getByRole('button', { name: 'Ask', exact: true });
-	const beside =
-		test.info().project.name === 'phone'
-			? header.getByRole('button', { name: 'More' })
-			: header.getByRole('button', { name: 'New table' });
+	const ask = page.getByRole('button', { name: 'Ask', exact: true });
+	const beside = header.getByRole('button', { name: 'More' });
 	const settled = async (): Promise<number> => {
 		await expect(page.getByRole('main').getByText('Lifts')).toBeVisible();
 		await expect(beside).toBeVisible();
@@ -759,6 +714,6 @@ test('the header keeps Ask’s place: held while the answer is unknown, drawn at
 	hold();
 	await page.reload();
 	await settled();
-	await expect(header.getByText('Ask', { exact: true })).toHaveCount(0);
+	await expect(page.getByText('Ask', { exact: true })).toHaveCount(0);
 	release();
 });

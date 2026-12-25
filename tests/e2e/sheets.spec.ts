@@ -23,7 +23,9 @@ import {
 	tablePath,
 	test,
 	undo,
-	workbook
+	workbook,
+	viewSettings,
+	expectView
 } from './harness.ts';
 
 type Lifts = { path: string; table: string; fields: string[] };
@@ -304,12 +306,12 @@ test.describe('duplicate and unhide', () => {
 		await expect(page.getByRole('columnheader', { name: 'Kg', exact: true })).toBeVisible();
 
 		if (!onPhone) {
-			await page.getByRole('link', { name: 'Grid', exact: true }).click({ button: 'right' });
-			await page.getByRole('menuitem', { name: 'Duplicate view' }).click();
-			await expect(page.getByRole('link', { name: 'Grid copy' })).toHaveAttribute(
-				'aria-current',
-				'page'
-			);
+			await viewSettings(page);
+			const display = page.getByRole('dialog', { name: 'Display' });
+			await display.getByRole('button', { name: 'More' }).click();
+			await display.getByRole('button', { name: 'Duplicate' }).click();
+			await expect(display).toHaveCount(0);
+			await expectView(page, 'Rows copy');
 		}
 
 		await tableMenu(page, 'Duplicate table');

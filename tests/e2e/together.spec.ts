@@ -29,7 +29,7 @@ async function addStyle(page: Page, name: string): Promise<void> {
 
 async function setView(page: Page, setting: string, value: string): Promise<void> {
 	await viewSettings(page);
-	const settings = page.getByRole('dialog', { name: 'View settings' });
+	const settings = page.getByRole('dialog', { name: 'Display' });
 	await settings.getByRole('button', { name: 'More' }).click();
 	await pick(settings.getByRole('combobox', { name: setting }), value);
 	await page.keyboard.press('Escape');
@@ -90,7 +90,7 @@ test('two devices offline each add a choice and change a setting, and both keep 
 
 	for (const { at } of devices) {
 		await viewSettings(at);
-		const settings = at.getByRole('dialog', { name: 'View settings' });
+		const settings = at.getByRole('dialog', { name: 'Display' });
 		await settings.getByRole('button', { name: 'More' }).click();
 		await expect(settings.getByRole('combobox', { name: 'Row height' })).toHaveValue('Tall');
 		await at.keyboard.press('Escape');

@@ -1,4 +1,3 @@
-import common from '../../src/lib/i18n/common.ts';
 import names from '../../src/lib/i18n/names.ts';
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
 
@@ -273,7 +272,7 @@ test('the request says what is on screen, and the assistant can open what it mad
 	await page.getByRole('gridcell', { name: 'Bench' }).click();
 	await page.getByRole('gridcell', { name: '5', exact: true }).click({ modifiers: ['Shift'] });
 	await openAsk(page);
-	await expect(page.getByTestId('context')).toHaveText('On Lifts, Grid, 2 rows selected');
+	await expect(page.getByTestId('context')).toHaveText('On Lifts, Rows, 2 rows selected');
 
 	await ask(page, `${key} a table for movies`);
 	await expect(thread(page).getByText('Ready.')).toBeVisible();
@@ -632,7 +631,7 @@ for (const [locale, reading, working] of [
 			await page.goto(tablePath(table));
 			const asker = page.locator('#ask-input');
 			if (!(await asker.isVisible())) {
-				await tapAsk(page, working, locale === 'fr-FR' ? common.fr.more : common.en.more);
+				await tapAsk(page, working);
 			}
 			await asker.fill(`${key} how many lifts`);
 			await asker.press('Enter');

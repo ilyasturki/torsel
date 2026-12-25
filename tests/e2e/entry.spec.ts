@@ -768,7 +768,7 @@ test('an entry view saved without its photo field adds it in one tap', async ({
 	await expect(photo).toHaveCount(0);
 
 	await viewSettings(page);
-	const settings = page.getByRole('dialog', { name: 'View settings' });
+	const settings = page.getByRole('dialog', { name: 'Display' });
 	await press(settings.getByRole('button', { name: 'Add photo fields' }));
 	await expect(settings.getByRole('button', { name: 'Add photo fields' })).toHaveCount(0);
 	await page.keyboard.press('Escape');

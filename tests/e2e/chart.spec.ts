@@ -145,7 +145,7 @@ test('a new chart starts from a guess, and its sentence sets it as it is picked'
 		.getByRole('button', { name: 'Bars' })
 		.click();
 	await expect(chart.locator('[data-step]')).toHaveCount(0);
-	await expect(page.getByRole('status')).toContainText('View "Chart" changed');
+	await expect(page.getByRole('status')).toContainText('"Chart" changed');
 	await undo(page);
 	await expect(chart.locator('[data-step]')).toHaveCount(2);
 
@@ -413,7 +413,7 @@ test('an old weight log is one line, keeps its figure over an empty month and go
 		.getByRole('group', { name: 'Chart kind' })
 		.getByRole('button', { name: 'Bars' })
 		.click();
-	await expect(page.getByRole('status')).toContainText('View "Trend" changed');
+	await expect(page.getByRole('status')).toContainText('"Trend" changed');
 	await expect(month).toHaveAttribute('aria-pressed', 'true');
 });
 

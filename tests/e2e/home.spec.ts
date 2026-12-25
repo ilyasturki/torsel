@@ -9,7 +9,7 @@ import {
 	insertRows
 } from '../../src/lib/core/actions.ts';
 import type { Value } from '../../src/lib/core/model.ts';
-import { expect, seed, tablePath, test, toastButton, nameTable } from './harness.ts';
+import { expect, seed, tablePath, test, toastButton, nameTable, allTables } from './harness.ts';
 
 const onPhone = (): boolean => test.info().project.name === 'phone';
 
@@ -177,24 +177,6 @@ test('a line’s + opens the entry view, or a new row where the table has none',
 	await expect(page).toHaveURL(/\/app$/u);
 });
 
-test('on a phone, the header’s + asks what to log', async ({ page, context, account }) => {
-	test.skip(!onPhone(), 'a desk has each line’s + in view');
-	void account;
-	await seedHome(context.request);
-	await page.goto('/app');
-
-	await banner(page).getByRole('button', { name: 'Log', exact: true }).click();
-	const sheet = page.getByRole('dialog', { name: 'Log' });
-	await expect(sheet.getByRole('button').filter({ hasNotText: /^$/u })).toHaveText([
-		'Meals',
-		'Weigh-ins',
-		'Films',
-		'Blank'
-	]);
-	await sheet.getByRole('button', { name: 'Films' }).click();
-	await expect(page.getByRole('dialog').getByRole('textbox', { name: 'Title' })).toBeVisible();
-});
-
 test('a new table comes from "…" on a phone, from its button on a desk', async ({
 	page,
 	context,
@@ -210,12 +192,11 @@ test('a new table comes from "…" on a phone, from its button on a desk', async
 		await banner(page).getByRole('button', { name: 'More' }).click();
 		await page.getByRole('dialog').getByRole('button', { name: 'New table' }).click();
 	} else {
-		await expect(banner(page).getByRole('button', { name: 'More' })).toHaveCount(0);
 		// The second click of a double-click must not dismiss what the first one opened.
 		await button.dblclick();
 	}
 	await nameTable(page, 'Drinks');
-	await page.getByRole('link', { name: 'All tables' }).click();
+	await allTables(page).click();
 	await expect(rows(page)).toHaveCount(5);
 });
 
@@ -311,7 +292,6 @@ test('an empty home offers a new table and an import', async ({ page, account })
 	await expect(page.getByText(empty, { exact: true })).toBeVisible();
 	const main = page.locator('main');
 	await expect(main.getByRole('button')).toHaveText(['New table', 'Import']);
-	await expect(banner(page).getByRole('button', { name: 'Log' })).toHaveCount(0);
 	await expect(rows(page)).toHaveCount(0);
 
 	await main.getByRole('button', { name: 'Import' }).click();
@@ -392,7 +372,7 @@ test('a set logged through a form that hides fields counts on the home at once',
 		return tablePath(sets.id, entry.id);
 	});
 	await page.goto(path);
-	await page.getByRole('button', { name: 'Log set' }).click();
+	await page.getByRole('button', { name: 'Add', exact: true }).click();
 	await expect(page.getByText('5 rows')).toBeVisible();
 
 	await page.goto('/app');

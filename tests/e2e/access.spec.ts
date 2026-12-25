@@ -92,7 +92,7 @@ test('a synced field takes no edit in the grid, and the table no new or deleted 
 	await expect(title).toBeVisible();
 	await expect(cell(page, '4')).toBeVisible();
 
-	await expect(page.getByRole('button', { name: 'New row' })).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Add', exact: true })).toHaveCount(0);
 
 	if (!isMobile) {
 		await title.click({ button: 'right' });

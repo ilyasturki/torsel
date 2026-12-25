@@ -235,7 +235,7 @@ test.describe('tables from a link', () => {
 		const made = await link(context.request, links.url('/movies.csv'));
 		await openTable(page, made.table);
 		await expect(cell(page, 'Alien')).toHaveAttribute('aria-readonly', 'true');
-		await expect(page.getByRole('button', { name: 'New row' })).toHaveCount(0);
+		await expect(page.getByRole('button', { name: 'Add', exact: true })).toHaveCount(0);
 
 		const stopped = await context.request.delete(`/api/sources/${made.table}`, { data: {} });
 		expect(stopped.status()).toBe(204);

@@ -23,15 +23,11 @@ for (const scheme of SCHEMES) {
 		await expect(page.getByRole('heading', { name: 'Lifts' })).toBeVisible();
 		await page.goto('/app');
 
-		// Import is a ghost beside New table; a phone's header holds the + alone.
-		const actions = test.info().project.name === 'phone' ? ['Log'] : ['New table'];
+		const actions = test.info().project.name === 'phone' ? ['Ask'] : ['New table', 'Ask'];
 		for (const name of actions) {
 			expect(await fill(page.getByRole('button', { name, exact: true }))).not.toBe(
 				'rgba(0, 0, 0, 0)'
 			);
-		}
-		if (test.info().project.name !== 'phone') {
-			expect(await fill(page.getByRole('link', { name: 'Settings' }))).not.toBe('rgba(0, 0, 0, 0)');
 		}
 
 		const left = page.locator('main a[data-home-row][aria-current="true"]');

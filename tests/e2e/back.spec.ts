@@ -2,7 +2,7 @@ import names from '../../src/lib/i18n/names.ts';
 import type { APIRequestContext, Page } from '@playwright/test';
 
 import { createBase, createTable, createView, defaultViews } from '../../src/lib/core/actions.ts';
-import { expect, seed, tablePath, test } from './harness.ts';
+import { expect, seed, tablePath, test, switchView } from './harness.ts';
 
 function seedTable(request: APIRequestContext) {
 	return seed(request, (ws, commit) => {
@@ -74,20 +74,20 @@ test('a sheet closed and a page left in the same tick lands there', async ({
 }) => {
 	void account;
 	const paths = await seedTable(context.request);
-	await arrive(page);
 	await page.goto(paths.list);
 	await expect(page).toHaveURL(/\/all$/u);
 	const table = page.url();
-	await page.getByRole('banner').getByRole('button', { name: 'New row' }).click();
+	await page.getByRole('main').getByRole('button', { name: 'New row' }).click();
 	await expect(page.getByRole('dialog')).toBeVisible();
 
 	await page.evaluate(() => {
 		document.querySelector<HTMLElement>('[role=dialog] button[aria-label=Close]')?.click();
-		document.querySelector<HTMLElement>('a[aria-label="All tables"]')?.click();
+		document.querySelector<HTMLElement>('header a')?.click();
 	});
-	await expect(page).toHaveURL(/\/app$/u);
+	await expect(page).not.toHaveURL(table);
+	const landed = page.url();
 	await page.waitForTimeout(300);
-	await expect(page).toHaveURL(/\/app$/u);
+	await expect(page).toHaveURL(landed);
 
 	await page.goBack();
 	await expect(page).toHaveURL(table);
@@ -106,7 +106,7 @@ test('Back on a half-written row asks, and keeps what was typed', async ({
 	// The app swaps the ids in the address for names once it has loaded.
 	await expect(page).toHaveURL(/\/all$/u);
 	const table = page.url();
-	await page.getByRole('banner').getByRole('button', { name: 'New row' }).click();
+	await page.getByRole('main').getByRole('button', { name: 'New row' }).click();
 	const sheet = page.getByRole('dialog');
 	await sheet.getByRole('textbox').first().fill('squat');
 	await page.goBack();
@@ -118,17 +118,12 @@ test('Back on a half-written row asks, and keeps what was typed', async ({
 	expect(page.url()).toBe(table);
 });
 
-test('what was typed in an entry view survives Back', async ({ page, context, account }) => {
+test('what was typed in a form survives Back', async ({ page, context, account }) => {
 	void account;
 	await seedTable(context.request);
 	// Through the app's own links: a document load would start a new app.
 	await arrive(page);
-	if (test.info().project.name === 'phone') {
-		await page.locator('[data-view-menu]').click();
-		await page.getByRole('menu').getByText('Log', { exact: true }).click();
-	} else {
-		await page.getByRole('link', { name: 'Log', exact: true }).click();
-	}
+	await switchView(page, 'Log');
 	const field = page.getByRole('combobox', { name: 'Exercise' });
 	await field.fill('dips');
 	await page.goBack();

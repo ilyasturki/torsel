@@ -5,8 +5,10 @@ import { createBase, createTable, defaultViews, createView } from '../../src/lib
 import {
 	expect,
 	expectView,
+	expectViews,
 	newView,
 	seed,
+	switchView,
 	tablePath,
 	test,
 	toastButton,
@@ -33,49 +35,65 @@ function seedViews(request: APIRequestContext) {
 	});
 }
 
-const tabs = (page: Page): Locator => page.getByRole('group', { name: 'Views' }).getByRole('link');
+const display = (page: Page): Locator => page.getByRole('dialog', { name: 'Display' });
 
-/** Drags a view tab by the mouse onto another's place. */
-async function dragTab(page: Page, from: string, onto: string): Promise<void> {
-	const start = await tabs(page).getByText(from, { exact: true }).boundingBox();
-	const end = await tabs(page).getByText(onto, { exact: true }).boundingBox();
-	if (start === null || end === null) throw new Error('no tab');
-	await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
-	await page.mouse.down();
-	await page.mouse.move(start.x + start.width / 2 + 8, start.y + start.height / 2, { steps: 2 });
-	await page.mouse.move(end.x + end.width - 4, end.y + end.height / 2, { steps: 6 });
-	await page.mouse.up();
-}
-
-test('view tabs reorder by drag, by keyboard and from their menu, each undoable', async ({
+test('what a table shows is put in order from Display, undoably', async ({
 	page,
 	context,
 	account
 }) => {
-	test.skip(onPhone(), 'a phone lists the views in a menu, which keeps their order');
 	void account;
 	await page.goto(await seedViews(context.request));
-	await expect(tabs(page)).toHaveText(['Grid', 'Entry', 'Trend', 'Log']);
+	await expectViews(page, ['Grid', 'Entry', 'Trend', 'Log']);
 
-	await dragTab(page, 'Grid', 'Trend');
-	await expect(tabs(page)).toHaveText(['Entry', 'Trend', 'Grid', 'Log']);
-	await expect(page.getByRole('status')).toContainText('View "Grid" moved');
-	await expect(tabs(page).getByText('Grid')).toHaveAttribute('aria-current', 'page');
+	await switchView(page, 'Log');
+	await viewSettings(page);
+	await display(page).getByRole('button', { name: 'More' }).click();
+	await display(page).getByRole('button', { name: 'Move up' }).click();
+	await page.keyboard.press('Escape');
+	await expectViews(page, ['Grid', 'Entry', 'Log', 'Trend']);
 	await toastButton(page, 'Undo').click();
-	await expect(tabs(page)).toHaveText(['Grid', 'Entry', 'Trend', 'Log']);
-
-	await tabs(page).getByText('Log').focus();
-	await page.keyboard.press('Control+Shift+ArrowLeft');
-	await page.keyboard.press('Control+Shift+ArrowLeft');
-	await expect(tabs(page)).toHaveText(['Grid', 'Log', 'Entry', 'Trend']);
-	await expect(tabs(page).getByText('Log')).toBeFocused();
-
-	await tabs(page).getByText('Grid').click({ button: 'right' });
-	await page.getByRole('menuitem', { name: 'Move right' }).click();
-	await expect(tabs(page)).toHaveText(['Log', 'Grid', 'Entry', 'Trend']);
+	await expectViews(page, ['Grid', 'Entry', 'Trend', 'Log']);
 });
 
-test('a view is added in two taps and its settings hold no type hints', async ({
+test('the miniature opens the chart, and back returns to the rows', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	await page.goto('/app');
+	const path = await seedViews(context.request);
+	await page.goto(path);
+	await expect(page.getByRole('grid')).toBeVisible();
+	const rows = page.url();
+	await page.getByRole('link', { name: 'See the chart: Trend' }).click();
+	await expect(page).toHaveURL(/\/trend$/u);
+	await expect(page.getByRole('heading', { name: 'Trend' })).toBeVisible();
+	await expect(page.locator('[data-chart-mini]')).toHaveCount(0);
+	await page.getByRole('banner').getByRole('link', { name: 'Sets', exact: true }).first().click();
+	await expect(page).toHaveURL(rows);
+	await expect(page.getByRole('grid')).toBeVisible();
+});
+
+test('on a phone a table opens on its form, and all its rows are one tap away', async ({
+	page,
+	context,
+	account
+}) => {
+	test.skip(!onPhone(), 'a desk opens on the rows');
+	void account;
+	await seedViews(context.request);
+	await page.goto('/app');
+	await page.locator('main a[data-home-row]').click();
+	await expect(page).toHaveURL(/\/entry$/u);
+	await page.getByRole('link', { name: 'All rows' }).click();
+	await expect(page.getByRole('grid')).toBeVisible();
+	await page.getByTestId('dock').getByRole('button', { name: 'Add' }).click();
+	await expect(page).toHaveURL(/\/entry$/u);
+});
+
+test('a chart is added in two taps, and Display holds no type hints', async ({
 	page,
 	context,
 	account
@@ -85,13 +103,11 @@ test('a view is added in two taps and its settings hold no type hints', async ({
 
 	await newView(page, 'Chart');
 	await expectView(page, 'Chart');
-	if (!onPhone()) await expect(tabs(page)).toHaveText(['Grid', 'Entry', 'Trend', 'Log', 'Chart']);
-	await expect(page.getByRole('status')).toContainText('View "Chart" added');
-	await page.keyboard.press('Escape');
+	await expect(page.getByRole('status')).toContainText('"Chart" added');
 
 	await viewSettings(page);
-	const settings = page.getByRole('dialog', { name: 'View settings' });
-	await expect(settings.getByRole('group', { name: 'View type' })).toHaveText('GridEntryListChart');
+	const settings = page.getByRole('dialog', { name: 'Display' });
+	await expect(settings.getByRole('group', { name: 'Show as' })).toHaveText('RowsFormCardsChart');
 	await expect(settings.getByRole('button', { name: 'Chart' })).toHaveAttribute(
 		'aria-pressed',
 		'true'

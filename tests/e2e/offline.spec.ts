@@ -18,7 +18,8 @@ import {
 	test,
 	watchErrors,
 	newRowButton,
-	nameTable
+	nameTable,
+	allTables
 } from './harness.ts';
 
 const DEV = process.env.TORSEL_TEST_DEV === '1';
@@ -309,10 +310,11 @@ test.describe('in a build', () => {
 			expect(loaded.filter((path) => !inBuild(CURRENT_BUILD)(path))).toEqual([]);
 			await context.setOffline(false);
 
+			await allTables(oldTab).click();
 			await oldTab.getByRole('banner').getByRole('button', { name: 'More' }).click();
 			await oldTab
 				.getByRole('menuitem', { name: 'Settings', exact: true })
-				.or(oldTab.getByRole('dialog').getByRole('link', { name: 'Settings' }))
+				.or(oldTab.getByRole('dialog').getByRole('button', { name: 'Settings', exact: true }))
 				.click();
 			await expect(oldTab.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
 		});

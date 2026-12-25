@@ -69,41 +69,38 @@ test('the panel starts at the same height on the home, settings and every view',
 	expect(tops[0]).toBeLessThan(80);
 });
 
-test('the views sit in the header, as tabs on a desk and a menu on a phone', async ({
-	page,
-	context,
-	account
-}) => {
+test('each screen of a table opens from its "…"', async ({ page, context, account }) => {
 	void account;
 	const { table, views } = await seedEveryView(context.request);
 	await page.goto(tablePath(table, views[0]));
-	await expect(page.getByRole('group', { name: 'Views' })).toBeVisible({ visible: !onPhone() });
 	await switchView(page, 'Trend');
-	await expectView(page, 'Trend');
 	await expect(page).toHaveURL(/\/trend$/u);
+	await expectView(page, 'Trend');
 });
 
-test('view settings open from the header, or its sheet on a phone', async ({
-	page,
-	context,
-	account
-}) => {
+test('Display opens from the menu', async ({ page, context, account }) => {
 	void account;
 	const { table, views } = await seedEveryView(context.request);
 	await page.goto(tablePath(table, views[2]));
 	await viewSettings(page);
-	const settings = page.getByRole('dialog', { name: 'View settings' });
+	const settings = page.getByRole('dialog', { name: 'Display' });
 	await expect(settings.getByLabel('Name')).toHaveValue('Log');
 });
 
-test('on a phone, Ask sits in the table sheet', async ({ page, context, account }) => {
-	test.skip(!onPhone(), 'the header has room for Ask from `sm` up');
+test('Ask keeps its place from one screen to the next', async ({ page, context, account }) => {
 	void account;
-	const { table } = await seedEveryView(context.request);
-	await page.goto(tablePath(table));
-	await expect(page.getByRole('banner').getByRole('button', { name: /^Ask/u })).toHaveCount(0);
-	await page.getByRole('banner').getByRole('button', { name: 'More' }).click();
-	await page.getByRole('dialog').getByRole('button', { name: 'Ask' }).click();
+	const { table, views } = await seedEveryView(context.request);
+	const ask = page.getByRole('button', { name: 'Ask', exact: true });
+	const spots: string[] = [];
+	for (const path of ['/app', '/app/settings', ...views.map((view) => tablePath(table, view))]) {
+		await page.goto(path);
+		await expect(page.locator('main')).not.toBeEmpty();
+		await expect(ask).toBeVisible();
+		await page.evaluate(() => document.fonts.ready.then(() => undefined));
+		spots.push(JSON.stringify(await ask.boundingBox()));
+	}
+	expect(new Set(spots).size, spots.join(' ')).toBe(1);
+	await ask.click();
 	await expect(page.locator('aside[aria-label="Ask"]')).toBeVisible();
 });
 

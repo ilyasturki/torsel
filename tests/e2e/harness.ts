@@ -132,7 +132,7 @@ export const cell = (page: Page, name: string): Locator =>
 
 // What a table's "…" and a column's menu keep under their "More".
 const UNDER_MORE =
-	/^(Insert |Duplicate|Fill empty|Find and replace|Fit all|Edit formula|Publish|Import into|Export|New list|Publier)/u;
+	/^(Insert |Duplicate|Fill empty|Find and replace|Fit all|Edit formula|Publish|Import into|Export|New selection|New form|New cards|Rename table|Publier)/u;
 
 export async function openMore(page: Page): Promise<void> {
 	await page
@@ -154,76 +154,88 @@ export async function tableMenu(page: Page, item: string): Promise<void> {
 		.click();
 }
 
-/** From the home: the header's Settings link, or its place in the "…" sheet on a phone. */
+/** From the home: Settings, in its "…". */
 export async function openSettings(page: Page): Promise<void> {
 	await expect(page).toHaveURL(/\/app$/u);
-	if (base.info().project.name === 'phone') {
-		await page.getByRole('banner').getByRole('button', { name: 'More' }).click();
-		await page.getByRole('dialog').getByRole('link', { name: 'Settings' }).click();
-	} else {
-		await page.getByRole('banner').getByRole('link', { name: 'Settings' }).click();
-	}
+	await page.getByRole('banner').getByRole('button', { name: 'More' }).click();
+	await menuItem(page, 'Settings').click();
 	await expect(page.getByRole('heading', { name: 'Bases' })).toBeVisible();
 }
 
-/** The view tabs, from `sm` up; a phone lists the views in a menu under the current one's name. */
-export const viewStrip = (page: Page): Locator => page.getByRole('group', { name: 'Views' });
+const SCREENS: Record<string, string> = { Grid: 'Rows', Entry: 'Form', List: 'Cards' };
 
-/** Opens a view of the table on screen: its tab from `sm` up, the views menu on a phone. */
+/** What the screen calls a view: a default name stored as "Grid" reads "Rows". */
+export const onScreen = (name: string): string =>
+	name.replace(/^(Grid|Entry|List)(?=$| \d+$)/u, (stored) => SCREENS[stored]);
+
+/** What the "…" of the table lists first: its rows, form, charts and cards, by name. */
+export function screens(page: Page, name?: string): Locator {
+	const items = page.getByRole('menuitem').or(page.getByRole('dialog').getByRole('button'));
+	return name === undefined
+		? items
+		: items.filter({ hasText: new RegExp(`^\\s*${onScreen(name)}\\s*(Alt\\+\\d)?\\s*$`, 'u') });
+}
+
+async function openTableMenu(page: Page): Promise<void> {
+	await page
+		.getByRole('banner')
+		.getByRole('button', { name: /^(More|Plus)$/u })
+		.click();
+	await expect(page.getByRole('menu').or(page.getByRole('dialog'))).toBeVisible();
+}
+
+async function closeTableMenu(page: Page): Promise<void> {
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('menu').or(page.getByRole('dialog'))).toHaveCount(0);
+}
+
+/** Opens a view of the table on screen, from its "…". */
 export async function switchView(page: Page, name: string): Promise<void> {
-	if (base.info().project.name === 'phone') {
-		await page.locator('[data-view-menu]').click();
-		await page.getByRole('menuitem', { name, exact: true }).click();
-	} else {
-		await viewStrip(page).getByRole('link', { name, exact: true }).click();
-	}
+	await openTableMenu(page);
+	await screens(page, name).click();
 }
 
-/** The view on screen is this one, as its tab or the phone's views menu shows it. */
+/** The view on screen is this one, as the table's "…" marks it. */
 export async function expectView(page: Page, name: string): Promise<void> {
-	if (base.info().project.name === 'phone') {
-		await expect(page.locator('[data-view-menu]')).toHaveText(name);
-	} else {
-		await expect(viewStrip(page).getByRole('link', { name, exact: true })).toHaveAttribute(
-			'aria-current',
-			'page'
-		);
-	}
+	await openTableMenu(page);
+	await expect(screens(page, name)).toHaveAttribute('aria-current', /true|page/u);
+	await closeTableMenu(page);
 }
 
-/** The table on screen has this view `count` times, in its tabs or the phone's views menu. */
+/** The table on screen has this view `count` times in its "…". */
 export async function expectViewListed(page: Page, name: string, count = 1): Promise<void> {
-	if (base.info().project.name === 'phone') {
-		await page.locator('[data-view-menu]').click();
-		await expect(page.getByRole('menuitem', { name, exact: true })).toHaveCount(count);
-		await page.keyboard.press('Escape');
-		await expect(page.getByRole('menu')).toHaveCount(0);
-	} else {
-		await expect(viewStrip(page).getByRole('link', { name, exact: true })).toHaveCount(count);
+	await openTableMenu(page);
+	await expect(screens(page, name)).toHaveCount(count);
+	await closeTableMenu(page);
+}
+
+/** The views of the table on screen, in the order its "…" lists them. */
+export async function expectViews(page: Page, names: string[]): Promise<void> {
+	await openTableMenu(page);
+	const listed = screens(page).filter({ hasText: /\S/u });
+	for (const [at, name] of names.entries()) {
+		await expect(listed.nth(at)).toContainText(onScreen(name));
 	}
+	await closeTableMenu(page);
 }
 
-/** Opens the current view's settings, under the table's "…". */
+/** Opens how the screen on show displays the table, from its "…". */
 export async function viewSettings(page: Page): Promise<void> {
-	await tableMenu(page, 'View settings');
+	await tableMenu(page, 'Display');
 }
 
-/** Adds a view of a type from the table's "…"; the list view sits under its "More". */
+/** Adds a view of a type from the table's "…"; all but the chart sit under its "More". */
 export async function newView(
 	page: Page,
 	type: 'Grid' | 'Entry' | 'List' | 'Chart'
 ): Promise<void> {
-	await page.getByRole('banner').getByRole('button', { name: 'More' }).click();
-	const phone = base.info().project.name === 'phone';
-	if (type === 'List') {
-		await openMore(page);
-		await menuItem(page, 'New list view').click();
-	} else if (phone) {
-		await page.getByRole('button', { name: `New ${type.toLowerCase()} view` }).click();
-	} else {
-		await page.getByRole('menuitem', { name: 'New view' }).click();
-		await page.getByRole('menuitem', { name: type, exact: true }).click();
-	}
+	const item = {
+		Grid: 'New selection of rows',
+		Entry: 'New form',
+		List: 'New cards',
+		Chart: 'New chart'
+	}[type];
+	await tableMenu(page, item);
 }
 
 /** A phone folds a chart's settings into one line: opens it. */
@@ -464,31 +476,14 @@ export async function editCell(page: Page, from: string, to: string): Promise<vo
 
 export const askButton = (page: Page): Locator => page.getByRole('button', { name: /^Ask/u });
 
-/** Whether Ask is offered: in the header, or in the table's sheet on a phone. */
+/** Whether Ask is offered: in the header, or the bottom bar on a phone. */
 export async function expectAsk(page: Page, offered: boolean): Promise<void> {
-	if (base.info().project.name === 'phone' && new URL(page.url()).pathname.startsWith('/app/t/')) {
-		await page.getByRole('banner').getByRole('button', { name: 'More' }).click();
-		const ask = page.getByRole('dialog').getByRole('button', { name: 'Ask' });
-		await expect(ask).toHaveCount(offered ? 1 : 0);
-		await page.keyboard.press('Escape');
-		await expect(page.getByRole('dialog')).toHaveCount(0);
-	} else {
-		await expect(askButton(page)).toHaveCount(offered ? 1 : 0);
-	}
+	await expect(askButton(page)).toHaveCount(offered ? 1 : 0);
 }
 
-/** Opens Ask: its button in the header, or the table's sheet on a phone, where the header has no room for it. */
-export async function openAsk(
-	page: Page,
-	label = 'Ask',
-	more = label === 'Demander' ? 'Plus' : 'More'
-): Promise<void> {
-	if (base.info().project.name === 'phone' && new URL(page.url()).pathname.startsWith('/app/t/')) {
-		await page.getByRole('banner').getByRole('button', { name: more }).click();
-		await page.getByRole('dialog').getByRole('button', { name: label }).click();
-	} else {
-		await page.getByRole('button', { name: new RegExp(`^${label}`, 'u') }).click();
-	}
+/** Opens Ask, in the header or the bottom bar on a phone. */
+export async function openAsk(page: Page, label = 'Ask'): Promise<void> {
+	await page.getByRole('button', { name: new RegExp(`^${label}`, 'u') }).click();
 }
 
 export const askPanel = (page: Page): Locator => page.locator('aside[aria-label="Ask"]');

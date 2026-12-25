@@ -40,7 +40,7 @@ test('says what it is, shows the work done and loads no SQLite on the way', asyn
 	await demo.scrollIntoViewIfNeeded();
 	await expect(demo.getByRole('gridcell', { name: '7680' })).toBeInViewport();
 	await expect(
-		demo.getByTestId('change').filter({ hasText: 'New view "By category" on Budget' })
+		demo.getByTestId('change').filter({ hasText: 'Add "By category" to Budget' })
 	).toBeInViewport();
 	await expect(prompt(page, 'Add Netflix 13 and climbing 45, both fun.')).toBeVisible();
 	await posters(page).scrollIntoViewIfNeeded();
@@ -354,7 +354,7 @@ test('a change card made ahead opens its view by touch or click', async ({ page,
 	const demo = page.getByTestId('demo');
 	const show = demo
 		.getByTestId('change')
-		.filter({ hasText: 'New view "By category" on Budget' })
+		.filter({ hasText: 'Add "By category" to Budget' })
 		.getByRole('button', { name: /Show/u });
 	if (isMobile) await show.tap();
 	else await show.click();

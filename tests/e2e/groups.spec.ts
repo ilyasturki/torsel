@@ -284,7 +284,7 @@ test('a grid is sorted and grouped from its columns, not from its view settings'
 	const { table } = await seedSets(context.request);
 	await page.goto(tablePath(table));
 	await viewSettings(page);
-	const settings = page.getByRole('dialog', { name: 'View settings' });
+	const settings = page.getByRole('dialog', { name: 'Display' });
 	await expect(settings.getByRole('group', { name: 'Fields shown' })).toBeVisible();
 	await expect(settings.getByRole('combobox')).toHaveCount(0);
 	await expect(settings.getByText('Sort by')).toHaveCount(0);

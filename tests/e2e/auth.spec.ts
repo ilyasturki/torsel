@@ -537,11 +537,9 @@ test.describe('local data at sign-in', () => {
 		await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
 
 		const header = page.getByRole('banner');
-		await expect(header.getByText('1 to send')).toBeVisible();
-		await expect(header.getByText('Saved')).toHaveCount(0);
+		await expect(header.getByText('1 edit stays on this device')).toBeVisible();
 		await page.reload();
-		await expect(header.getByText('1 to send')).toBeVisible();
-		await expect(header.getByText('Saved')).toHaveCount(0);
+		await expect(header.getByText('1 edit stays on this device')).toBeVisible();
 	});
 
 	test('other tabs follow a sign-out and a sign-in', async ({ page, context, account }) => {

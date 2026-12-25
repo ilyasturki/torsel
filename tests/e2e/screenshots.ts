@@ -117,7 +117,6 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
 		deviceScaleFactor: 2
 	});
 	const page = await desktop.newPage();
-	const strip = page.getByRole('group', { name: 'Views' });
 	const open = async (table: string): Promise<void> => {
 		await page.goto('/app');
 		await page.getByRole('link', { name: table }).first().click();
@@ -131,7 +130,7 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
 	await open('Expenses');
 	await shoot(page, `table-${scheme}`);
 	await open('Body weight');
-	await strip.getByRole('link', { name: 'Trend' }).click();
+	await page.locator('[data-chart-mini]').click();
 	await shoot(page, `chart-${scheme}`);
 	await open('Expenses');
 	await page.getByRole('button', { name: /^Ask/ }).first().click();
@@ -151,8 +150,8 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
 		await small.goto('/app');
 		await small.getByRole('link', { name: table }).first().click();
 		if (view === undefined) return;
-		await small.locator('[data-view-menu]').click();
-		await small.getByRole('menuitem', { name: view }).click();
+		await small.getByRole('banner').getByRole('button', { name: 'More' }).click();
+		await small.getByRole('dialog').getByRole('button', { name: view, exact: true }).click();
 	};
 
 	await small.setViewportSize({ width: 390, height: 440 });
@@ -165,14 +164,13 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
 	await visit('Body weight', 'Trend');
 	await shoot(small, `chart-narrow-${scheme}`);
 	await visit('Expenses');
-	await small.getByRole('banner').getByRole('button', { name: 'More' }).click();
-	await small.getByRole('dialog').getByRole('button', { name: 'Ask' }).click();
+	await small.getByRole('button', { name: 'Ask', exact: true }).click();
 	await small.getByRole('button', { name: 'History' }).click();
 	await small.getByText('Claude', { exact: false }).first().click();
 	await small.setViewportSize({ width: 390, height: 340 });
 	await shoot(small, `claude-narrow-${scheme}`);
 	await small.setViewportSize({ width: 390, height: 780 });
-	await visit('Workouts', 'Entry');
+	await visit('Workouts', 'Form');
 	await shoot(small, `phone-${scheme}`);
 	await phone.close();
 }

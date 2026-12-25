@@ -292,7 +292,7 @@ test('a viewer reads and sorts, with nothing that would be refused', async ({
 	await expectListedByOwner(guest.page, account.email);
 	await openTable(guest.page, `Sets, Shared by ${account.email}`);
 	await expect(cell(guest.page, 'Squat')).toBeVisible();
-	await expect(guest.page.getByRole('button', { name: 'New row' })).toHaveCount(0);
+	await expect(guest.page.getByRole('button', { name: 'Add', exact: true })).toHaveCount(0);
 	await expect(guest.page.getByRole('button', { name: 'Add field' })).toHaveCount(0);
 	await cell(guest.page, 'Squat').dblclick();
 	await expect(guest.page.getByRole('gridcell').getByRole('textbox')).toHaveCount(0);
@@ -308,7 +308,7 @@ test('a viewer reads and sorts, with nothing that would be refused', async ({
 	}
 	await guest.page.keyboard.press('Escape');
 	await guest.page.getByRole('banner').getByRole('button', { name: 'More' }).click();
-	await expect(menuItem(guest.page, 'View settings')).toBeVisible();
+	await expect(menuItem(guest.page, 'Display')).toBeVisible();
 	for (const name of ['Rename table', 'Share', 'Delete table']) {
 		await expect(menuItem(guest.page, name)).toHaveCount(0);
 	}
@@ -769,7 +769,7 @@ test('an editor who loses the right to write, or a row, offline reads what was n
 	).toBeVisible();
 	await expect(cell(guest.page, 'Bench press')).toBeVisible();
 	await expect(cell(guest.page, '80')).toBeVisible();
-	await expect(guest.page.getByRole('button', { name: 'New row' })).toHaveCount(0);
+	await expect(guest.page.getByRole('button', { name: 'Add', exact: true })).toHaveCount(0);
 	await guest.context.close();
 });
 

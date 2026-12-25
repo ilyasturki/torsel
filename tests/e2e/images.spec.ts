@@ -777,7 +777,7 @@ test.describe('image links', () => {
 		const head = await height(header);
 
 		await viewSettings(page);
-		const settings = page.getByRole('dialog', { name: 'View settings' });
+		const settings = page.getByRole('dialog', { name: 'Display' });
 		await settings.getByRole('button', { name: 'More' }).click();
 		await pick(settings.getByRole('combobox', { name: 'Row height' }), 'Tall');
 		await page.keyboard.press('Escape');
