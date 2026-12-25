@@ -722,7 +722,9 @@ test('on a phone, the row just added shows without scrolling, clear of the toast
 
 	const row = await plan(page).getByRole('listitem').filter({ hasText: 'Salad' }).boundingBox();
 	const toast = await page.getByRole('status').filter({ hasText: 'Row added' }).boundingBox();
-	expect((row?.y ?? 0) + (row?.height ?? 0)).toBeLessThanOrEqual(toast?.y ?? 0);
+	const asking = await page.getByRole('button', { name: 'Ask', exact: true }).boundingBox();
+	expect(row?.y ?? 0).toBeGreaterThanOrEqual((toast?.y ?? 0) + (toast?.height ?? 0));
+	expect((row?.y ?? 0) + (row?.height ?? 0)).toBeLessThanOrEqual(asking?.y ?? 0);
 });
 
 test('an entry view saved without its photo field adds it in one tap', async ({
