@@ -106,6 +106,7 @@ const CONFIG: Record<keyof ViewConfig, (value: Value) => Value | undefined> = {
 	match: list(isText),
 	daily: list(isText),
 	source: (value) => (isSource(value) ? value : undefined),
+	keep: maybe(isToggle),
 	title: maybe(isText),
 	show: list(isText),
 	cover: maybe(isText),

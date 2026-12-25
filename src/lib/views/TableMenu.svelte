@@ -98,8 +98,11 @@
 	const shown = $derived.by((): Item[] => {
 		void app.version;
 		if (views.length < 2) return [];
+		const named = views.map(screenName);
+		const twin = (at: number): number =>
+			named.slice(0, at).filter((name) => name === named[at]).length;
 		return views.map((other, at) => ({
-			label: screenName(other),
+			label: twin(at) === 0 ? named[at] : `${named[at]} ${twin(at) + 1}`,
 			icon: viewIcon(other.type),
 			current: other.id === view?.id,
 			shortcut: at < 9 ? keys('alt', String(at + 1)) : undefined,
@@ -237,7 +240,7 @@
 </script>
 
 {#snippet lines(items: Item[])}
-	{#each items as item (item.label + item.icon)}
+	{#each items as item (item.href ?? item.label + item.icon)}
 		<MenuItem
 			href={item.href}
 			icon={item.icon}
@@ -254,7 +257,7 @@
 {/snippet}
 
 {#snippet taps(items: Item[])}
-	{#each items as item (item.label + item.icon)}
+	{#each items as item (item.href ?? item.label + item.icon)}
 		<Row
 			href={item.href}
 			chevron={false}

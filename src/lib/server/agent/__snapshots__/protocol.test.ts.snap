@@ -784,6 +784,9 @@ exports[`lists the same tools in every era 1`] = `
                           },
                           "type": "array",
                         },
+                        "keep": {
+                          "type": "boolean",
+                        },
                         "kind": {
                           "enum": [
                             "bar",
@@ -2898,6 +2901,18 @@ exports[`lists the same tools in every era 1`] = `
               },
               "type": "array",
             },
+            "keep": {
+              "anyOf": [
+                {
+                  "type": "boolean",
+                },
+                {
+                  "description": "the rows decide: filled where they repeat within a day, as sets do",
+                  "type": "null",
+                },
+              ],
+              "description": "entry: whether the last numbers are filled in for the next row; false shows them as grey hints",
+            },
             "kind": {
               "description": "chart",
               "enum": [
@@ -3889,6 +3904,18 @@ exports[`lists the same tools in every era 1`] = `
                 "type": "string",
               },
               "type": "array",
+            },
+            "keep": {
+              "anyOf": [
+                {
+                  "type": "boolean",
+                },
+                {
+                  "description": "the rows decide: filled where they repeat within a day, as sets do",
+                  "type": "null",
+                },
+              ],
+              "description": "entry: whether the last numbers are filled in for the next row; false shows them as grey hints",
             },
             "kind": {
               "description": "chart",

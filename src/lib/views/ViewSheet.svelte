@@ -15,6 +15,7 @@
 	} from '#lib/core/actions.ts';
 	import type { FieldDef, Value, ViewConfig, ViewType } from '#lib/core/model.ts';
 	import { isDated, isNumeric } from '#lib/core/model.ts';
+	import { repeatsRows } from '#lib/core/options.ts';
 	import { common } from '#lib/i18n/common.ts';
 	import { duplicateView } from '#lib/core/duplicate.ts';
 	import { isUnnamed, names, screens, viewName } from '#lib/i18n/names.ts';
@@ -145,6 +146,10 @@
 	const fallbackMatch = $derived.by(() => {
 		void app.version;
 		return defaultMatch(entryFields(fields, config), app.ws.rows(tableId));
+	});
+	const keepsAlone = $derived.by(() => {
+		void app.version;
+		return repeatsRows(app.ws, tableId, config);
 	});
 	const numeric = $derived(
 		fields.filter((field) => isNumeric(field.type) || field.type === 'formula')
@@ -289,6 +294,18 @@
 					{/each}
 				</fieldset>
 			{/if}
+			<label class="flex min-h-control items-center gap-2">
+				<Checkbox
+					checked={config.keep ?? keepsAlone}
+					onchange={() =>
+						edit((next) => {
+							const keep = !(config.keep ?? keepsAlone);
+							if (keep === keepsAlone) delete next.keep;
+							else next.keep = keep;
+						})}
+				/>
+				{words.keepFilled}
+			</label>
 			<EntrySource {tableId} {config} {edit} />
 		{:else if type === 'list'}
 			<Field label={words.groupBy}>

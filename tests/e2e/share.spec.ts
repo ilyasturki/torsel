@@ -9,8 +9,10 @@ import {
 	createTable,
 	createView,
 	defaultViews,
-	insertRows
+	insertRows,
+	type FieldSpec
 } from '../../src/lib/core/actions.ts';
+import type { Value } from '../../src/lib/core/model.ts';
 import names from '../../src/lib/i18n/names.ts';
 import type { Account } from './harness.ts';
 import {
@@ -324,6 +326,52 @@ test('a viewer reads and sorts, with nothing that would be refused', async ({
 	await expect(
 		guest.page.getByRole('dialog', { name: 'Import' }).getByRole('combobox', { name: 'Into' })
 	).toHaveValue('A new table');
+	await guest.context.close();
+});
+
+test('a viewer of a form opens the rows of its history', async ({
+	account,
+	context,
+	browser,
+	pageErrors
+}) => {
+	void account;
+	const guest = await join(browser, pageErrors);
+	const table = await seed(context.request, (ws, commit) => {
+		const base = createBase(ws, 'Home');
+		commit(base.changes);
+		const make = (name: string, fields: FieldSpec[], row: Value[]) => {
+			const made = createTable(ws, base.id, name, fields, () => []);
+			commit(made.changes);
+			const data = Object.fromEntries(made.fieldIds.map((id, at) => [id, row[at]]));
+			commit(insertRows(ws, made.id, [data]).changes);
+			return made;
+		};
+		const items = make('Items', [{ name: 'Item', type: 'text' }], ['Milk']);
+		const buys = make(
+			'Buys',
+			[
+				{ name: 'Item', type: 'text' },
+				{ name: 'Date', type: 'date' },
+				{ name: 'Price', type: 'number' }
+			],
+			['Milk', '2026-01-05', 2]
+		);
+		const source = { field: buys.fieldIds[0], table: items.id, name: items.fieldIds[0] };
+		commit(
+			createView(ws, buys.id, { name: 'Shopping', type: 'entry', config: { source } }).changes
+		);
+		return buys.id;
+	});
+	const invited = await context.request.put(`/api/shares/${table}`, {
+		data: { email: guest.account.email, role: 'viewer' }
+	});
+	expect(invited.ok()).toBe(true);
+	await accept(guest.page);
+	await guest.page.getByRole('link', { name: 'Buys' }).click();
+	const past = guest.page.getByRole('group', { name: 'Last time' });
+	await past.getByRole('button').filter({ hasText: 'Milk' }).click();
+	await expect(guest.page.getByRole('dialog')).toContainText('Price');
 	await guest.context.close();
 });
 

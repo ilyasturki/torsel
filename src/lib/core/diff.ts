@@ -8,6 +8,7 @@ import { latestClock } from './merge.ts';
 import type {
 	Change,
 	Choice,
+	ChoiceSource,
 	FieldDef,
 	FillSpec,
 	Kind,
@@ -112,6 +113,7 @@ type Namer = {
 	field: (id: string) => string;
 	value: (field: string, value: Value) => string;
 	formula: (stored: string) => string;
+	table: (id: string) => string;
 };
 
 function phrase(condition: Condition, name: Namer): Phrase {
@@ -168,6 +170,7 @@ function configText(key: string, value: Value | undefined, name: Namer): Shown {
 			? { none: true }
 			: { totals: totals.map(([field, total]) => ({ field: name.field(field), total })) };
 	}
+	if (key === 'source') return name.table((value as ChoiceSource).table);
 	if (Array.isArray(value)) {
 		return value.length === 0
 			? { none: true }
@@ -190,7 +193,8 @@ function structureLines(
 		field: fieldName,
 		value: (id, value) =>
 			field(id)?.type === 'link' && typeof value === 'string' ? ws.rowTitle(value) : String(value),
-		formula: (stored) => toDisplay(stored, namesIn(ws, change.base))
+		formula: (stored) => toDisplay(stored, namesIn(ws, change.base)),
+		table: (id) => nameOf(ws.get(id)?.data, id)
 	};
 	const lines: Line[] = [];
 	for (const [key, after] of Object.entries(change.set)) {

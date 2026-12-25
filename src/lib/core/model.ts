@@ -234,6 +234,8 @@ export type EntryConfig = {
 	/** Picked once, they stay for the day's next rows. */
 	daily?: string[];
 	source?: ChoiceSource;
+	/** Whether the last numbers are filled in or only hinted; absent, the rows decide. */
+	keep?: boolean;
 };
 
 export type ListConfig = {

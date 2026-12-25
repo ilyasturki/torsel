@@ -74,6 +74,7 @@
 	const problems = $derived.by(() => {
 		void app.version;
 		return [...app.formulaProblems(tableId)].map(([id, message]) => ({
+			id,
 			name: app.ws.field(id)?.name ?? id,
 			message: problemText(fieldWords, message)
 		}));
@@ -90,7 +91,7 @@
 	<div class="flex h-full flex-col">
 		{#if problems.length > 0}
 			<div class="flex shrink-0 flex-col gap-1 bg-tint p-3" role="alert">
-				{#each problems as problem (problem.name)}
+				{#each problems as problem (problem.id)}
 					<p>{words.cantCalculate(problem.name, problem.message)}</p>
 				{/each}
 			</div>

@@ -50,7 +50,7 @@ function choicesOf(value: Value | undefined): Choice[] {
 	for (const item of value) {
 		if (typeof item === 'object' && item !== null && !Array.isArray(item)) {
 			const name = item.name;
-			if (typeof name === 'string' && name !== '') {
+			if (typeof name === 'string' && name !== '' && !out.some((one) => one.name === name)) {
 				out.push({ name, color: typeof item.color === 'string' ? item.color : null });
 			}
 		}

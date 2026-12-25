@@ -1,10 +1,24 @@
 import names from '#lib/i18n/names.ts';
 import { describe, expect, it } from 'vitest';
 
-import { createBase, createTable, defaultViews, insertRows, type FieldSpec } from './actions.ts';
+import {
+	createBase,
+	createTable,
+	defaultViews,
+	deleteRecords,
+	insertRows,
+	type FieldSpec
+} from './actions.ts';
 import { Hlc } from './clock.ts';
 import type { Change, Value } from './model.ts';
-import { defaultSource, sourceOptions, startValue, valueFor } from './options.ts';
+import {
+	bestSource,
+	defaultSource,
+	repeatsRows,
+	sourceOptions,
+	startValue,
+	valueFor
+} from './options.ts';
 import { Workspace } from './workspace.ts';
 
 function workspace() {
@@ -27,13 +41,13 @@ function workspace() {
 		);
 		return made;
 	};
-	return { ws, table };
+	return { ws, table, apply };
 }
 
 const choices = (...list: string[]) => list.map((name) => ({ name, color: null }));
 
 function shopping(bought: Value[][] = []) {
-	const { ws, table } = workspace();
+	const { ws, table, apply } = workspace();
 	const list = table(
 		'Items',
 		[
@@ -59,7 +73,7 @@ function shopping(bought: Value[][] = []) {
 		],
 		bought
 	);
-	return { ws, list, log };
+	return { ws, list, log, apply };
 }
 
 describe('the options a source offers', () => {
@@ -83,6 +97,13 @@ describe('the options a source offers', () => {
 		expect(source.count).toBe(list.fieldIds[2]);
 		expect(source.starts?.map((start) => start.field)).toEqual([log.fieldIds[3]]);
 		expect(sourceOptions(ws, source, 'Market').map((o) => o.planned)).toEqual([2, 1]);
+	});
+
+	it('are all there once the field that narrowed them is gone', () => {
+		const { ws, list, log, apply } = shopping();
+		const source = defaultSource(ws, ws.field(log.fieldIds[0])!, list.id)!;
+		apply(deleteRecords(ws, [log.fieldIds[1]]));
+		expect(sourceOptions(ws, source, '').map((o) => o.name)).toEqual(['Milk', 'Bread', 'Eggs']);
 	});
 
 	it('are matched up by the names of the fields', () => {
@@ -124,5 +145,85 @@ describe('the value an option stands for', () => {
 		const link = { ...ws.field(tasks.fieldIds[0])!, type: 'link' as const, target: tasks.id };
 		expect(valueFor(ws, link, 'paint')).toBe(ws.rows(tasks.id)[0].id);
 		expect(valueFor(ws, link, 'Sand')).toBeNull();
+	});
+});
+
+it('an option spelled otherwise is the choice that exists', () => {
+	const { ws, log } = shopping();
+	const shop = ws.field(log.fieldIds[1])!;
+	expect(valueFor(ws, shop, 'MARKET')).toBe('Market');
+	expect(valueFor(ws, shop, 'Bakery')).toBe('Bakery');
+});
+
+it('the table proposed is the one that holds the values, and the field that names them', () => {
+	const { ws, table } = workspace();
+	const films = table('Films', [{ name: 'Item', type: 'text' }], [['Alien']]);
+	const stock = table(
+		'Stock',
+		[
+			{ name: 'Ref', type: 'text' },
+			{ name: 'Label', type: 'text' }
+		],
+		[['a1', 'Crème']]
+	);
+	const buys = table('Buys', [{ name: 'Item', type: 'choice', choices: choices('creme') }], []);
+	const item = ws.field(buys.fieldIds[0])!;
+	expect(bestSource(ws, item, [films.id, stock.id])).toBe(stock.id);
+	expect(defaultSource(ws, item, stock.id)?.name).toBe(stock.fieldIds[1]);
+});
+
+describe('a form that repeats rows', () => {
+	const day: FieldSpec = { name: 'Date', type: 'date' };
+	const kind: FieldSpec = { name: 'Kind', type: 'choice', choices: choices('A', 'B') };
+	const amount: FieldSpec = { name: 'Amount', type: 'number' };
+	const repeats = (fields: FieldSpec[], rows: Value[][]) => {
+		const { ws, table } = workspace();
+		return repeatsRows(ws, table('Log', fields, rows).id, {});
+	};
+
+	it.each([
+		[
+			'one row a day',
+			[day, amount],
+			[
+				['2026-01-04', 1],
+				['2026-01-05', 2]
+			],
+			false
+		],
+		[
+			'one row a day for each key',
+			[day, kind, amount],
+			[
+				['2026-01-04', 'A', 1],
+				['2026-01-04', 'B', 1],
+				['2026-01-05', 'A', 2]
+			],
+			false
+		],
+		[
+			'two rows of a key on one day only',
+			[day, kind, amount],
+			[
+				['2026-01-04', 'A', 1],
+				['2026-01-04', 'A', 1],
+				['2026-01-05', 'A', 2]
+			],
+			false
+		],
+		[
+			'several rows of a key most days',
+			[day, kind, amount],
+			[
+				['2026-01-04', 'A', 1],
+				['2026-01-04', 'A', 1],
+				['2026-01-05', 'A', 2],
+				['2026-01-05', 'A', 2]
+			],
+			true
+		],
+		['no rows', [day, kind, amount], [], false]
+	] as [string, FieldSpec[], Value[][], boolean][])('%s', (_, fields, rows, expected) => {
+		expect(repeats(fields, rows)).toBe(expected);
 	});
 });

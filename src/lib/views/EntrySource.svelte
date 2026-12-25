@@ -2,7 +2,7 @@
 	import { app } from '#lib/client/app.svelte.ts';
 	import type { ChoiceSource, FieldDef, ViewConfig } from '#lib/core/model.ts';
 	import { isNumeric } from '#lib/core/model.ts';
-	import { counterBy, defaultSource } from '#lib/core/options.ts';
+	import { bestSource, counterBy, defaultSource } from '#lib/core/options.ts';
 	import { home as homeWords } from '#lib/i18n/home.ts';
 	import { views as words } from '#lib/i18n/views.ts';
 	import Field from '#lib/ui/Field.svelte';
@@ -70,7 +70,9 @@
 			edit((next) => delete next.source);
 			return;
 		}
-		const table = source?.table ?? tables.at(0)?.id;
+		const own = app.ws.field(field);
+		const targets = tables.map((table) => table.id);
+		const table = source?.table ?? (own && bestSource(app.ws, own, targets));
 		if (table !== undefined) connect(field, table);
 	}
 
@@ -110,7 +112,7 @@
 				onchange={(name) => change((next) => (next.name = name))}
 			/>
 		</Field>
-		<Field label={words.sourceWhere}>
+		<Field label={words.sourceWhere(app.ws.table(source.table)?.name ?? '')}>
 			<Select
 				options={orNothing(theirs)}
 				value={source.where?.field ?? ''}

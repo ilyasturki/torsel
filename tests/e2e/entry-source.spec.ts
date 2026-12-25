@@ -42,6 +42,14 @@ async function addAgain(page: Page, then: string): Promise<void> {
 	}).toPass();
 }
 
+/** The next option, tapped until it opens: too close to the last add, a tap counts as its double. */
+async function goOn(page: Page, to: string, field: string, value: string): Promise<void> {
+	await expect(async () => {
+		if ((await box(page, field).inputValue()) !== value) await press(button(page, to).last());
+		await expect(box(page, field)).toHaveValue(value, { timeout: 1000 });
+	}).toPass();
+}
+
 /** The table's live rows as the server holds them, seeded history (by its day) left out. */
 async function stored(context: BrowserContext, table: string): Promise<Rec['data'][]> {
 	const response = await context.request.post('/api/sync', { data: { watermark: 0, push: [] } });
@@ -270,8 +278,7 @@ test('set by hand, a shop brings its articles, each at its price, and stays for 
 	await box(page, 'Price').fill('2.5');
 	await press(add(page));
 	await expect(progress(page, '1 of 1')).toHaveCount(1);
-	await press(button(page, 'Eggs'));
-	await expect(box(page, 'Price')).toHaveValue('4');
+	await goOn(page, 'Eggs', 'Price', '4');
 
 	await press(button(page, 'Another item'));
 	await page.getByRole('dialog').getByRole('textbox', { name: 'Item' }).fill('Olives');
@@ -310,8 +317,7 @@ test('tasks of a project are planned in blocks, and a new one stays with its pro
 	await expect(box(page, 'Minutes')).toHaveValue('30');
 	await addAgain(page, '2 of 2');
 	// Done: the next one to do takes the place of the add.
-	await press(button(page, /^Water$/u).last());
-	await expect(box(page, 'Minutes')).toHaveValue('10');
+	await goOn(page, 'Water', 'Minutes', '10');
 
 	await press(button(page, 'Another task'));
 	await page.getByRole('dialog').getByRole('textbox', { name: 'Task' }).fill('Prune');
@@ -320,6 +326,8 @@ test('tasks of a project are planned in blocks, and a new one stays with its pro
 		'aria-expanded',
 		'true'
 	);
+	await box(page, 'Minutes').fill('15');
+	await press(add(page));
 	await expect
 		.poll(async () =>
 			(await stored(context, seeded.tasks))

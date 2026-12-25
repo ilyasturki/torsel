@@ -1055,6 +1055,15 @@ const VIEW_CONFIG = z
 			.describe(
 				'entry: the options of one field are the rows of another table, in its order, with their progress through the day; what is left out is matched by field names; null removes it'
 			),
+		keep: z
+			.union([
+				z.boolean(),
+				z.null().describe('the rows decide: filled where they repeat within a day, as sets do')
+			])
+			.optional()
+			.describe(
+				'entry: whether the last numbers are filled in for the next row; false shows them as grey hints'
+			),
 		group: fieldOrNull('no groups')
 			.optional()
 			.describe(
@@ -1166,6 +1175,7 @@ function viewConfig(
 	if (input.source !== undefined) {
 		config.source = input.source === null ? undefined : choiceSource(ws, tableId, input.source);
 	}
+	if (input.keep !== undefined) config.keep = input.keep ?? undefined;
 	if (input.group !== undefined) {
 		config.group = id(input.group);
 		if (config.group !== null && ws.field(config.group)?.type === 'image')
@@ -1609,6 +1619,7 @@ const VIEW_OUT = z.strictObject({
 		match: z.array(z.string()).optional(),
 		daily: z.array(z.string()).optional(),
 		source: CHOICE_SOURCE.optional(),
+		keep: z.boolean().optional(),
 		group: fieldOrNull('no groups').optional(),
 		title: z.string().optional(),
 		show: z.array(z.string()).optional(),
@@ -1665,6 +1676,7 @@ export function describeView(ws: Workspace, view: ViewDef): z.infer<typeof VIEW_
 			Object.entries(config.totals).map(([id, total]) => [name(id), total])
 		);
 	if (config.tall === true) out.tall = true;
+	if (typeof config.keep === 'boolean') out.keep = config.keep;
 	if (config.kind !== undefined) out.kind = config.kind;
 	if (config.bucket !== undefined) out.bucket = config.bucket;
 	if (config.agg !== undefined) out.agg = config.agg;

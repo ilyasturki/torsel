@@ -15,6 +15,16 @@ import { expect, seed, tablePath, test, viewSettings } from './harness.ts';
 const onPhone = (): boolean => test.info().project.name === 'phone';
 const press = (target: Locator): Promise<void> => (onPhone() ? target.tap() : target.click());
 
+/** Adds again, tapping until it counts: a tap too close to the last counts as its double. */
+async function logAgain(page: Page, then: string): Promise<void> {
+	await expect(async () => {
+		if (!(await page.getByText(then).isVisible())) {
+			await press(page.getByRole('button', { name: 'Add', exact: true }));
+		}
+		await expect(page.getByText(then)).toBeVisible({ timeout: 1000 });
+	}).toPass();
+}
+
 /** Two sessions, push on Oct 30 and legs on Oct 31, logged in an Entry keyed by session then exercise. */
 function seedSessions(request: APIRequestContext, keys: 'two' | 'one' | 'none' = 'two') {
 	return seed(request, (ws, commit) => {
@@ -133,14 +143,12 @@ test('Entry repeats the last session, set by set, and moves to the next', async 
 
 	await press(page.getByRole('button', { name: 'Kg plus' }));
 	await expect(kg).toHaveValue('67.5');
-	await press(logSet);
-	await expect(page.getByText('6 rows')).toBeVisible();
+	await logAgain(page, '6 rows');
 	await expect(lines.nth(1)).toContainText('67.5');
 	await expect(lines.nth(2)).toHaveAttribute('aria-pressed', 'true');
 	await expect(reps).toHaveValue('10');
 
-	await press(logSet);
-	await expect(page.getByText('7 rows')).toBeVisible();
+	await logAgain(page, '7 rows');
 	await expect(plan(page).getByRole('button', { name: 'Pick another Exercise' })).toBeVisible();
 	// Past the plan the exercise stays, with its last numbers.
 	await expect(page.getByRole('button', { name: 'dips', pressed: true })).toBeVisible();
@@ -249,8 +257,7 @@ test('a set beyond the plan takes the next number, beside last time', async ({
 
 	await press(logSet);
 	await expect(page.getByText('5 rows')).toBeVisible();
-	await press(logSet);
-	await expect(page.getByText('6 rows')).toBeVisible();
+	await logAgain(page, '6 rows');
 	await expect(page.getByText('Set 3', { exact: true })).toBeVisible();
 	await expect(lines.nth(1)).toContainText('62');
 
@@ -455,7 +462,8 @@ test('a name brings what was said of it and its last numbers, never a score', as
 	await expect(name).toHaveValue('Porridge');
 	await expect(page.getByTestId('entry-filled')).toContainText('3 High Street');
 	await expect(box(page, 'kcal')).toHaveValue('350');
-	await expect(box(page, 'Price')).toHaveValue('12');
+	await expect(box(page, 'Price')).toHaveAttribute('placeholder', '12');
+	await expect(box(page, 'Price')).toHaveValue('');
 	await expect(page.getByRole('slider', { name: 'Score' })).not.toHaveAttribute('aria-valuenow');
 
 	await press(page.getByRole('button', { name: 'Price plus' }));
@@ -670,8 +678,7 @@ test('a set log folds what nobody changes, and keeps the exercise after leaving'
 	// Cleared once, it stays cleared for the next set, in sight though folded.
 	await expect(chip('Grip')).toBeVisible();
 	for (const total of [14, 15, 16]) {
-		await press(logSet);
-		await expect(page.getByText(`${String(total)} rows`)).toBeVisible();
+		await logAgain(page, `${String(total)} rows`);
 	}
 	await page.reload();
 	await expect(chip('dips')).toHaveAttribute('aria-pressed', 'true');

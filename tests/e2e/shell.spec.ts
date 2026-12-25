@@ -641,13 +641,13 @@ test('entry hints the last row done for the picked key, past rows planned and le
 		'what was done comes before what was only planned'
 	).toHaveText('Squat');
 	await squat.click();
-	await expect(kg).toHaveValue('102.5');
-	await expect(reps).toHaveValue('5');
+	await expect(kg).toHaveAttribute('placeholder', '102.5');
+	await expect(reps).toHaveAttribute('placeholder', '5');
 	await expect(page.getByRole('button', { name: 'Oct 22: 102.5 × 5' })).toBeVisible();
 
 	await reps.fill('6');
 	await page.getByRole('button', { name: 'Bench', exact: true }).click();
-	await expect(kg).toHaveValue('70');
+	await expect(kg).toHaveAttribute('placeholder', '70');
 	await expect(reps, 'what was typed stays').toHaveValue('6');
 
 	await page.getByRole('button', { name: 'Oct 21: 70 × 8' }).click();

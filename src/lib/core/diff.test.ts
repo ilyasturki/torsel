@@ -113,6 +113,22 @@ describe('diffOf', () => {
 		]);
 	});
 
+	it('names the table a form takes its choices from', () => {
+		const { ws, act, table, title } = movies();
+		const view = createView(ws, table.id, { name: 'Add', type: 'entry', config: {} });
+		act('add', view.changes);
+		const source = { field: title, table: table.id, name: title };
+		const set = act(
+			'Change view',
+			updateRecord(ws, view.id, { config: { source, daily: [title], keep: true } })
+		);
+		expect(diffOf(ws, set).edits[0].lines).toEqual([
+			{ label: 'source', before: { none: true }, after: 'Movies' },
+			{ label: 'daily', before: { none: true }, after: 'Title' },
+			{ label: 'keep', before: { none: true }, after: { flag: true } }
+		]);
+	});
+
 	it('words a renamed field and its new choices', () => {
 		const { ws, act, title } = movies();
 		const renamed = act(

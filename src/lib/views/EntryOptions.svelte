@@ -58,6 +58,8 @@
 		panel: Snippet;
 	} = $props();
 
+	const MOST_SQUARES = 12;
+
 	let picking = $state(false);
 	let seeking = $state(false);
 	let search = $state('');
@@ -112,10 +114,16 @@
 							role="img"
 							aria-label={words.progress(option.done, option.planned)}
 						>
-							{#each { length: Math.max(option.planned, option.done) }, at (at)}
-								<span class="size-3 rounded-box {at < option.done ? 'bg-fill' : 'bg-button'}"
-								></span>
-							{/each}
+							{#if Math.max(option.planned, option.done) > MOST_SQUARES}
+								<span class="text-ink-3 tabular-nums">
+									{formatNumber(option.done)} / {formatNumber(option.planned)}
+								</span>
+							{:else}
+								{#each { length: Math.max(option.planned, option.done) }, at (at)}
+									<span class="size-3 rounded-box {at < option.done ? 'bg-fill' : 'bg-button'}"
+									></span>
+								{/each}
+							{/if}
 						</span>
 					{/snippet}
 				</Row>

@@ -2,6 +2,7 @@
 	import { tick, type Snippet } from 'svelte';
 
 	import { declineMove, followMove, move } from '#lib/client/move.svelte.ts';
+	import { shell } from '#lib/client/shell.svelte.ts';
 	import { sync } from '#lib/client/sync.svelte.ts';
 	import { notice, runToastAction, toast } from '#lib/client/toast.svelte.ts';
 	import { common } from '#lib/i18n/common.ts';
@@ -9,6 +10,7 @@
 	import Icon from '#lib/ui/Icon.svelte';
 	import { keys } from '#lib/ui/keys.ts';
 	import { pop } from '#lib/ui/motion.ts';
+	import { roomy } from '#lib/ui/media.svelte.ts';
 	import { focus } from '#lib/ui/styles.ts';
 	import Tooltip from '#lib/ui/Tooltip.svelte';
 
@@ -24,6 +26,9 @@
 		/** It lies over the page: the toast takes its own room inside the panel. */
 		docked?: boolean;
 	} = $props();
+
+	// What one taps next in a form runs down the page to the bottom bar.
+	const high = $derived(shell.form !== null && !roomy.current);
 
 	let bar: HTMLElement | undefined = $state();
 
@@ -138,7 +143,7 @@
 			bind:this={bar}
 			class="pointer-events-none flex flex-col gap-2 {docked
 				? 'shrink-0 px-4 pb-2'
-				: `absolute inset-x-gutter bottom-toast z-60 items-center sm:left-auto sm:w-90 sm:max-w-full sm:items-stretch ${raised ? 'mb-16' : ''} ${aside ? 'xl:mr-ask-clear' : ''}`}"
+				: `absolute inset-x-gutter ${high ? 'top-toast-high' : 'bottom-toast'} z-60 items-center sm:left-auto sm:w-90 sm:max-w-full sm:items-stretch ${raised ? 'mb-16' : ''} ${aside ? 'xl:mr-ask-clear' : ''}`}"
 			transition:pop|global
 			{@attach docked ? undefined : dodge}
 		>

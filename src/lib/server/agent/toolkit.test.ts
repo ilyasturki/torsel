@@ -808,6 +808,33 @@ describe('assistant tools', () => {
 		expect(named(ws.view(id)?.config.fields)).toEqual(['kcal']);
 	});
 
+	it('keeps the numbers of a form filled or not, or lets its rows decide', async () => {
+		const { ctx, call } = session();
+		const made = (await call('create_table', {
+			name: 'Journal',
+			fields: [
+				{ name: 'Date', type: 'date' },
+				{ name: 'Mood', type: 'number' }
+			]
+		})) as { id: string; base: string };
+		const at = { base: made.base, table: 'Journal' };
+		const { id } = (await call('create_view', {
+			...at,
+			name: 'Add one',
+			type: 'entry',
+			config: { keep: true }
+		})) as { id: string };
+		expect(ctx.ws.view(id)?.config.keep).toBe(true);
+
+		const update = (keep: unknown): Promise<unknown> =>
+			call('update_view', { ...at, view: 'Add one', config: { keep } });
+		expect(await update(false)).toEqual({ updated: id });
+		expect(ctx.ws.view(id)?.config.keep).toBe(false);
+		expect(await update('often')).toEqual({ error: expect.any(String) });
+		expect(await update(null)).toEqual({ updated: id });
+		expect(ctx.ws.view(id)?.config.keep).toBeUndefined();
+	});
+
 	it('groups a grid by name, describes it by name, and refuses an image field', async () => {
 		const { call, ctx } = session();
 		const made = (await call('create_table', {
