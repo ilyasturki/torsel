@@ -11,6 +11,7 @@ import {
 import {
 	expect,
 	newView,
+	passwordSignIn,
 	seed,
 	showRows,
 	switchView,
@@ -159,6 +160,34 @@ test('an unknown address lands on the home with a word why', async ({ page, acco
 	await page.goto('/app/t/nothing-here');
 	await expect(page).toHaveURL(/\/app$/u);
 	await expect(page.getByRole('status').filter({ hasText: 'Table not found' })).toBeVisible();
+});
+
+test('signed out, a table’s address comes back after signing in', async ({
+	page,
+	context,
+	account
+}) => {
+	const { series } = await seedSeries(context.request);
+	await context.clearCookies();
+	const path = tablePath(series);
+
+	await page.goto(path);
+	await expect(page).toHaveURL(`/app/login?to=${encodeURIComponent(path)}`);
+	await passwordSignIn(page, account);
+	await expect(page.getByRole('heading', { name: 'Séries' })).toBeVisible();
+	await expect(page).toHaveURL(at('/app/t/series'));
+});
+
+test('signed out, going on without an account from a table’s address lands home', async ({
+	page,
+	context
+}) => {
+	await context.clearCookies();
+	await page.goto('/app/t/nothing-here');
+	await expect(page).toHaveURL(/\/app\/login\?to=/u);
+	await page.getByRole('link', { name: 'Keep using Torsel without an account' }).click();
+	await expect(page).toHaveURL(/\/app$/u);
+	await expect(page.getByRole('button', { name: 'New table' }).first()).toBeVisible();
 });
 
 test('a name in another script keeps its letters in the address', async ({

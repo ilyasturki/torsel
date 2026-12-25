@@ -8,8 +8,10 @@
 	import { tableBySlug, viewBySlug } from '#lib/client/directory.svelte.ts';
 	import { HOME, tableUrl } from '#lib/client/nav.ts';
 	import { shell } from '#lib/client/shell.svelte.ts';
-	import { caughtUp } from '#lib/client/sync.svelte.ts';
+	import { me } from '#lib/client/session.svelte.ts';
+	import { caughtUp, sync } from '#lib/client/sync.svelte.ts';
 	import { showToast } from '#lib/client/toast.svelte.ts';
+	import { signInPath } from '#lib/core/return-path.ts';
 	import { fields as fieldWords, problemText } from '#lib/i18n/fields.ts';
 	import { share as shareWords } from '#lib/i18n/share.ts';
 	import { table as words } from '#lib/i18n/table.ts';
@@ -61,8 +63,13 @@
 		} else if (segment === shown) {
 			lost = true;
 		} else if (app.ready && caughtUp()) {
-			untrack(() => showToast(words.notFound));
-			void goto(HOME, { replace: true });
+			// Signed out, it may be a table of an account: signing in brings this screen back.
+			if (me.account === null && sync.status !== 'offline') {
+				void goto(signInPath(page.url.pathname + page.url.search), { replace: true });
+			} else {
+				untrack(() => showToast(words.notFound));
+				void goto(HOME, { replace: true });
+			}
 		}
 	});
 

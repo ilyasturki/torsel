@@ -16,7 +16,8 @@
 		signUp,
 		verifyCode
 	} from '#lib/client/auth.ts';
-	import { INVITATION, SETTINGS } from '#lib/client/nav.ts';
+	import { tableBySlug } from '#lib/client/directory.svelte.ts';
+	import { HOME, INVITATION, SETTINGS } from '#lib/client/nav.ts';
 	import { reach } from '#lib/client/reach.ts';
 	import { adoptSession } from '#lib/client/sync.svelte.ts';
 	import { returnPath, returnTarget } from '#lib/core/return-path.ts';
@@ -43,6 +44,13 @@
 	const to = returnPath(rawTo);
 	const target = returnTarget(rawTo);
 	const invited = target.startsWith(INVITATION);
+	// A table this device lacks would send whoever goes on without an account straight back here.
+	const slug = /^\/app\/t\/([^/?#]+)/u.exec(target)?.[1];
+	const without = $derived(
+		slug !== undefined && tableBySlug(new URLSearchParams(`s=${slug}`).get('s') ?? '') === undefined
+			? HOME
+			: target
+	);
 	const googleHref = `/api/auth/google${to === null ? '' : `?to=${encodeURIComponent(to)}`}`;
 	const emailLabel = inApp ? words.emailCode : words.emailLink;
 
@@ -220,7 +228,7 @@
 					step = 'email';
 				}}
 			/>
-			<a class="text-ink-3 underline" href={target}>{words.keepOnPhone}</a>
+			<a class="text-ink-3 underline" href={without}>{words.keepOnPhone}</a>
 		{:else if step === 'email'}
 			<h1 class="text-title font-semibold tight">{words.signInOrUp}</h1>
 			{#if invited}<p class="text-ink-3">{shareWords.signInFor}</p>{/if}
@@ -254,7 +262,7 @@
 				{@render alert()}
 			</form>
 			{#if google}{@render googleButton()}{/if}
-			<a class="text-ink-3 underline" href={target}>{words.keepWithout}</a>
+			<a class="text-ink-3 underline" href={without}>{words.keepWithout}</a>
 			<p class="text-sm text-ink-3">
 				<Rich text={words.consent}>
 					{#snippet terms(label: string)}
@@ -353,7 +361,7 @@
 			<h1 class="text-title font-semibold tight">{words.noAccount}</h1>
 			{@render back()}
 			<p class="text-ink-3">{words.noNewAccounts}</p>
-			<a class="text-ink-3 underline" href={target}>{words.keepWithout}</a>
+			<a class="text-ink-3 underline" href={without}>{words.keepWithout}</a>
 		{/if}
 	</div>
 </main>
