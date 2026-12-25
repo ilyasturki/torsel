@@ -87,6 +87,8 @@ export function tableBySlug(segment: string): string | undefined {
 	return resolve('', segment, tables);
 }
 
+app.tableNamed = tableBySlug;
+
 export function viewSlug(tableId: string, viewId: string): string | undefined {
 	return views.get(tableId)?.slugs.get(viewId);
 }

@@ -41,7 +41,6 @@ import { Workspace } from '../core/workspace.ts';
 import { filteredRows } from '../views/grid.ts';
 import { formulaHits } from '../views/rules.ts';
 import { draftKeys, dropDraft, dropDrafts } from './drafts.ts';
-import { tableBySlug } from './directory.svelte.ts';
 import { HOME } from './paths.ts';
 import { beforeChange, took, undidStep } from './events.ts';
 import type { Decision, LocalDb } from './local.ts';
@@ -140,6 +139,9 @@ function computedRows(
 }
 
 class TorselApp {
+	// Set by the directory, which imports this module.
+	public tableNamed: (slug: string) => string | undefined = () => undefined;
+
 	public readonly ws = new Workspace();
 	public version = $state(0);
 	public ready = $state(false);
@@ -909,7 +911,7 @@ class TorselApp {
 	private leave(): void {
 		this.leaving = true;
 		const slug = /^\/app\/t\/([^/]+)/u.exec(location.pathname)?.[1];
-		const emptied = slug !== undefined && tableBySlug(decodeURIComponent(slug)) !== undefined;
+		const emptied = slug !== undefined && this.tableNamed(decodeURIComponent(slug)) !== undefined;
 		this.ws.records.clear();
 		dropDrafts();
 		// A table just emptied out of this device is not one to come back to.
