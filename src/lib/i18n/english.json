@@ -434,6 +434,7 @@
 	"src/lib/server/oauth/metadata.ts\tscope=\"{SCOPES.join(' ')}\"",
 	"src/lib/server/pages/host.ts\ttext/html, text/markdown, text/plain, */*;q=0.5",
 	"src/lib/server/pages/text.ts\taddress article aside blockquote body br dd details dialog div dl dt fieldset figcaption figure footer form header hr main nav ol p pre section summary table tr ul",
+	"src/lib/server/pages/text.ts\tarea base br col embed hr img input link meta source track wbr",
 	"src/lib/server/shares/grants.ts\tand theirs.rowid < ( select mine.rowid from records as mine where mine.user_id = {ownerId} and mine.id = theirs.id )",
 	"src/lib/server/shares/grants.ts\tjson_extract({records.record}, '$.kind')",
 	"src/lib/server/shares/grants.ts\tjson_extract({records.record}, '$.parent')",

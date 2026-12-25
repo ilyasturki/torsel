@@ -70,13 +70,28 @@ function hrefOf(tag: string, base: string): string | null {
 	return url.href.length > MAX_HREF ? null : url.href;
 }
 
-/** What a web page says, its headings, lists and links kept as Markdown writes them. */
+const VOID = new Set('area base br col embed hr img input link meta source track wbr'.split(' '));
+
+/** Whether the tag hides what it holds from whoever looks at the page; a style sheet can too, unseen here. */
+function hides(tag: string): boolean {
+	if (!/hidden|none/iu.test(tag)) return false;
+	const style = /\sstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/iu.exec(tag);
+	return (
+		/\shidden(?=[\s=/>])/iu.test(tag.replace(/"[^"]*"|'[^']*'/gu, '""')) ||
+		/(?:^|[;\s])(?:display\s*:\s*none|visibility\s*:\s*hidden)/iu.test(
+			style?.[1] ?? style?.[2] ?? ''
+		)
+	);
+}
+
+/** What a web page says, its headings, lists and links kept as Markdown writes them, and its hidden text marked. */
 export function pageText(html: string, base: string): { title: string; text: string } {
 	const out: string[] = [];
 	let size = 0;
 	let title = '';
 	let pre = false;
 	let link: { href: string; at: number } | null = null;
+	let hidden: { name: string; depth: number } | null = null;
 	let at = 0;
 
 	const put = (piece: string): void => {
@@ -124,6 +139,19 @@ export function pageText(html: string, base: string): { title: string; text: str
 		at = close + 1;
 		const ends = tag[1] === '/';
 		const name = (/^<\/?([a-z][a-z0-9-]*)/iu.exec(tag)?.[1] ?? '').toLowerCase();
+
+		if (hidden === null) {
+			if (!ends && !VOID.has(name) && !SKIPPED.has(name) && hides(tag)) {
+				hidden = { name, depth: 1 };
+				say(' [hidden on the page: ');
+			}
+		} else if (name === hidden.name) {
+			hidden.depth += ends ? -1 : 1;
+			if (hidden.depth === 0) {
+				hidden = null;
+				put(']');
+			}
+		}
 
 		if (!ends && (SKIPPED.has(name) || name === 'title')) {
 			if (tag.endsWith('/>')) continue;

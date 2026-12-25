@@ -18,7 +18,11 @@ it.each([
 		'Caf&eacute; &Agrave; &laquo;&nbsp;&#x20AC;5&nbsp;&raquo; &amp;eacute;',
 		'Café À « €5 » &eacute;'
 	],
-	['<script>never closed', '']
+	['<script>never closed', ''],
+	['a<div hidden>b<div>c</div>d</div>e', 'a [hidden on the page:\nb\nc\nd]\ne'],
+	['a <b style="color:red; display: none">b</b> c', 'a [hidden on the page: b] c'],
+	["a <i style='visibility:hidden'>b</i> c", 'a [hidden on the page: b] c'],
+	['a <b title="a hidden gem" class="none">b</b> <input type="hidden"> c', 'a b c']
 ])('reads %s', (html, text) => {
 	expect(read(html).text).toBe(text);
 });
@@ -28,14 +32,22 @@ it('keeps the first title, out of the text', () => {
 	expect(page).toEqual({ title: 'The API', text: 'Hi' });
 });
 
-it.each(['<', '<a href="', '<script>', '<!--', '<title>', '&eacute', ' ', '<a href="/x">'])(
-	'reads a megabyte of %s in no time',
-	(piece) => {
-		const start = performance.now();
-		read(piece.repeat(1_000_000 / piece.length));
-		expect(performance.now() - start).toBeLessThan(2000);
-	}
-);
+it.each([
+	'<',
+	'<a href="',
+	'<script>',
+	'<!--',
+	'<title>',
+	'&eacute',
+	' ',
+	'<a href="/x">',
+	'<p hidden>',
+	'<b style="none'
+])('reads a megabyte of %s in no time', (piece) => {
+	const start = performance.now();
+	read(piece.repeat(1_000_000 / piece.length));
+	expect(performance.now() - start).toBeLessThan(2000);
+});
 
 it('keeps only the words of a link whose address runs too long', () => {
 	const base = `https://a.example/${'d'.repeat(8000)}/p`;
