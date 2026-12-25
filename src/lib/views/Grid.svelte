@@ -3,6 +3,7 @@
 	import { flushSync, onDestroy, onMount, tick, untrack } from 'svelte';
 
 	import { app } from '#lib/client/app.svelte.ts';
+	import { backLayer } from '#lib/client/back.ts';
 	import { fillColumn } from '#lib/client/autofill.svelte.ts';
 	import { fresh } from '#lib/client/assistant.svelte.ts';
 	import { dropDraft, readDraft, writeDraft } from '#lib/client/drafts.ts';
@@ -67,6 +68,8 @@
 	import Button from '#lib/ui/Button.svelte';
 	import CalendarPopover from '#lib/ui/CalendarPopover.svelte';
 	import Drawer from '#lib/ui/Drawer.svelte';
+	import Checkbox from '#lib/ui/Checkbox.svelte';
+	import Dialog from '#lib/ui/Dialog.svelte';
 	import IconButton from '#lib/ui/IconButton.svelte';
 	import { nextChoice, rowTint, scaleStep } from '#lib/ui/colors.ts';
 	import Icon from '#lib/ui/Icon.svelte';
@@ -122,9 +125,12 @@
 	import GridColumnMenu from './GridColumnMenu.svelte';
 	import GridPicker from './GridPicker.svelte';
 	import GridRowMenu from './GridRowMenu.svelte';
-	import { newestFirst } from './row-look.ts';
+	import { newestFirst, rowLook } from './row-look.ts';
 	import RowList, { type Section } from './RowList.svelte';
+	import RowCompare from './RowCompare.svelte';
+	import RowIndex, { type RowSaid } from './RowIndex.svelte';
 	import RowSheet from './RowSheet.svelte';
+	import SharedValue from './SharedValue.svelte';
 	import { stampOf, stampText } from './stamp.ts';
 	import type { Suggestion } from './Suggest.svelte';
 	import SuggestList from './SuggestList.svelte';
@@ -133,10 +139,12 @@
 	import { choiceOf, choose } from './wide-choice.svelte.ts';
 	import {
 		blank,
+		blocksOf,
 		dateLines,
 		dateRuns,
 		narrowed,
 		noLayout,
+		sharing,
 		wideColumns,
 		wideLayout,
 		type Column,
@@ -148,6 +156,9 @@
 
 	// Matches the row-number column's `w-11`.
 	const NUMBER_WIDTH = 44;
+	const TICKED_WIDTH = 76;
+	/** More side by side than a screen can hold are no longer compared. */
+	const COMPARABLE = 12;
 	const ADD_WIDTH = 44;
 	// Small tables stay whole in the DOM, so the browser's own find still reaches every row.
 	const VIRTUAL_ABOVE = 100;
@@ -388,6 +399,156 @@
 		else choose(tableId, { open: without(choice.open, fold.lead) });
 	}
 
+	const allRows = $derived.by(() => {
+		void app.version;
+		return app.ws.rows(tableId);
+	});
+
+	let shared = $state<{ field: FieldDef; value: Value; rows: Rec[]; anchor: HTMLElement } | null>(
+		null
+	);
+
+	const sharable = (field: FieldDef): boolean =>
+		!readOnly && field.type !== 'formula' && field.type !== 'image' && !locked.has(field.id);
+
+	function editEverywhere(field: FieldDef, anchor: HTMLElement): void {
+		const all = app.ws.rows(tableId);
+		shared = { field, value: all[0]?.data[field.id] ?? null, rows: all, anchor };
+	}
+
+	function editDay(row: Rec, field: FieldDef, anchor: HTMLElement): void {
+		const date = lineDate as FieldDef;
+		const list = sharing(app.ws.rows(tableId), date, readCell(row, date), readCell);
+		shared = { field, value: row.data[field.id] ?? null, rows: list, anchor };
+	}
+
+	let picked = $state<string[]>([]);
+	/** Ticking rows on a phone, from a row's menu until they are compared. */
+	let ticking = $state(false);
+	let comparing = $state(false);
+	/** Whether the open row stands beside the list; settled as it opens. */
+	let beside = $state(false);
+
+	const compared = $derived(
+		picked.flatMap((id) => {
+			void app.version;
+			return app.ws.live(id) ?? [];
+		})
+	);
+	const blocks = $derived(blocksOf(seen, wideness));
+	const facing = $derived(
+		blocks.map((block) => block.filter((field) => field.id !== look?.title?.id))
+	);
+	const stands = $derived(folds && wide.current && !choice.plain);
+	const desk = $derived(
+		wide.current && ((rowOpen && beside) || (comparing && compared.length > 1))
+	);
+
+	let stood = false;
+	$effect(() => {
+		const now = desk;
+		untrack(() => {
+			// Back in the list, the row last read is the one selected.
+			if (stood && !now && rowId !== null && rowIndex.has(rowId)) {
+				selectPos(rowId, fields[0].id);
+				table?.focus({ preventScroll: true });
+			}
+			stood = now;
+		});
+	});
+
+	function openRow(id: string | null): void {
+		if (id === null) return;
+		beside = stands;
+		comparing = false;
+		picked = [];
+		rowId = id;
+		rowOpen = true;
+	}
+
+	function pick(id: string): void {
+		const from =
+			picked.length === 0 && rowOpen && beside && rowId !== null && rowId !== id ? [rowId] : picked;
+		picked = from.includes(id) ? without(from, id) : [...from, id];
+		if (!wide.current) return;
+		if (picked.length > 1) {
+			rowOpen = false;
+			comparing = true;
+		} else if (comparing) {
+			leaveOut();
+		}
+	}
+
+	/** One row left to compare is a row to read. */
+	function leaveOut(): void {
+		const [last] = picked;
+		stopComparing();
+		if (last !== undefined && wide.current) {
+			beside = true;
+			rowId = last;
+			rowOpen = true;
+		}
+	}
+
+	function stopComparing(): void {
+		comparing = false;
+		ticking = false;
+		picked = [];
+	}
+
+	function compareRange(): void {
+		const ids = rangeRows().map((row) => row.id);
+		picked = ids;
+		if (wide.current) comparing = true;
+		else ticking = true;
+	}
+
+	const look = $derived(
+		desk || comparing || !wide.current
+			? rowLook(
+					seen.filter((field) => !unsaid.has(field.id)),
+					allRows,
+					computed
+				)
+			: null
+	);
+	const product = $derived(
+		choice.plain ? undefined : wideness.folds.find((fold) => fold.pair !== undefined)
+	);
+	const productText = $derived.by(() => {
+		const field = seen.find((item) => item.id === product?.lead);
+		return field === undefined ? null : (row: Rec) => pairText(row, { field, fold: product });
+	});
+
+	function said(row: Rec): RowSaid {
+		const title = look?.title;
+		const text = (field: FieldDef): string => cellText(app.ws, field, readCell(row, field));
+		const about = (look?.values ?? [])
+			.filter((field) => !product?.members.includes(field.id))
+			.filter((field) => field.type !== 'check' && !blank(readCell(row, field)))
+			.map((field) =>
+				field.type === 'number' || field.type === 'formula' || field.type === 'rating'
+					? `${field.name} ${text(field)}`
+					: text(field)
+			);
+		if (lineDate !== undefined) about.unshift(text(lineDate));
+		return {
+			name: (title === undefined ? '' : text(title)) || viewWords.untitled,
+			about: about.slice(0, 2).join(', '),
+			figure: productText?.(row)?.factors ?? ''
+		};
+	}
+
+	/** What the rows leave to the lines above them. */
+	const unsaid = $derived(
+		new Set([
+			...onceSaid.same.map((field) => field.id),
+			...onceSaid.empty.map((field) => field.id),
+			...(lined?.members ?? []),
+			...(product?.members ?? [])
+		])
+	);
+
 	let lit = $state<string | null>(null);
 	let litFor: ReturnType<typeof setTimeout> | undefined;
 
@@ -516,11 +677,6 @@
 			: groups.map((group) => columnTotals(group.rows, seen, view.config.totals ?? {}, computed))
 	);
 
-	const allRows = $derived.by(() => {
-		void app.version;
-		return app.ws.rows(tableId);
-	});
-
 	const rowIndex = $derived(new Map(rows.map((row, index) => [row.id, index])));
 
 	// A published view's sort is not sent: its rows arrive already in order.
@@ -541,7 +697,17 @@
 						);
 			return readOnly || sortsOf(view.config).length > 0 ? kept : newestFirst(kept, seen, computed);
 		};
-		if (groups === null) return [{ group: null, folded: false, rows: found(rows) }];
+		if (groups === null) {
+			const list = found(rows);
+			if (lineDate === undefined) return [{ group: null, folded: false, rows: list }];
+			const starts = dateRuns(list, lineDate, readCell);
+			return starts.map((from, at) => ({
+				group: null,
+				day: list[from],
+				folded: false,
+				rows: list.slice(from, starts[at + 1])
+			}));
+		}
 		return groups.map((group) => ({
 			group,
 			folded: folded.has(group.key),
@@ -634,8 +800,10 @@
 
 	const widths = $derived(fields.map((field, index) => widthOf(field, index)));
 
+	const numberWidth = $derived(stands && !readOnly ? TICKED_WIDTH : NUMBER_WIDTH);
+
 	const lefts = $derived.by(() => {
-		const out = [NUMBER_WIDTH];
+		const out = [numberWidth];
 		for (const width of widths) out.push((out.at(-1) as number) + width);
 		return out;
 	});
@@ -752,6 +920,7 @@
 	function openBlank(): void {
 		if (!wide.current) {
 			rowId = null;
+			beside = false;
 			rowOpen = true;
 			return;
 		}
@@ -2442,13 +2611,19 @@
 					type="button"
 					class="absolute inset-0 flex items-center justify-end pr-2 text-sm text-ink-3 transition-colors motion group-hover:bg-tint hover:text-ink {coverRules}"
 					aria-label={words.openRow}
-					onclick={() => {
-						rowId = row.id;
-						rowOpen = true;
-					}}
+					onclick={() => openRow(row.id)}
 				>
 					{r + 1}
 				</button>
+				{#if stands}
+					<span class="absolute inset-y-0 left-0 grid w-9 place-items-center">
+						<Checkbox
+							aria-label={words.tickRow(String(r + 1))}
+							checked={picked.includes(row.id)}
+							onchange={() => pick(row.id)}
+						/>
+					</span>
+				{/if}
 			{/if}
 		</td>
 		{#each fields as field, c (field.id)}
@@ -2546,6 +2721,84 @@
 	{/if}
 {/snippet}
 
+{#snippet onceChip(field: FieldDef, empty: boolean)}
+	<Button
+		variant="ghost"
+		class="max-w-80 min-w-0 gap-1.5! px-2! font-normal! ring-1 ring-edge ring-inset sm:h-7!"
+		disabled={!wide.current && !sharable(field)}
+		onclick={(event) =>
+			sharable(field)
+				? editEverywhere(field, event.currentTarget as HTMLElement)
+				: showColumn(field.id)}
+	>
+		<span class={empty ? 'truncate' : 'shrink-0'}>{field.name}</span>
+		{#if !empty}
+			<span class="flex min-w-0 text-ink">
+				<CellValue {field} value={allRows[0] && readCell(allRows[0], field)} stars />
+			</span>
+		{/if}
+	</Button>
+{/snippet}
+
+{#snippet onceLine()}
+	{#if onceSaid.same.length + onceSaid.empty.length > 0}
+		<div
+			class="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-rule bg-band px-3 py-1.5 text-sm max-sm:px-4"
+			inert={desk}
+		>
+			{#if onceSaid.same.length > 0}
+				<span class="text-ink-3">{words.everyRow}</span>
+				{#each onceSaid.same as field (field.id)}{@render onceChip(field, false)}{/each}
+			{/if}
+			{#if onceSaid.empty.length > 0}
+				<span class="text-ink-3 {onceSaid.same.length > 0 ? 'sm:ml-2' : ''}">
+					{words.emptyColumns}
+				</span>
+				{#each onceSaid.empty as field (field.id)}{@render onceChip(field, true)}{/each}
+			{/if}
+		</div>
+	{/if}
+{/snippet}
+
+{#snippet daySaid(row: Rec)}
+	{@const day = lineDate as FieldDef}
+	{@const date = readCell(row, day)}
+	{#snippet dated()}
+		{date === null || date === undefined
+			? words.noDate
+			: formatValue({ ...day, dateStyle: 'weekday' }, date)}
+	{/snippet}
+	{#if sharable(day)}
+		<Button
+			variant="ghost"
+			class="-ml-2 h-7! shrink-0 px-2! text-sm font-semibold! text-ink! pointer-coarse:h-9!"
+			aria-label={day.name}
+			onclick={(event) => editDay(row, day, event.currentTarget as HTMLElement)}
+		>
+			{@render dated()}
+		</Button>
+	{:else}
+		<span class="shrink-0 font-semibold text-ink">{@render dated()}</span>
+	{/if}
+	{#each lineSaid.filter((field) => !blank(readCell(row, field))) as field (field.id)}
+		{#snippet value()}
+			<span class="text-ink-3">{field.name}</span>
+			<CellValue {field} value={readCell(row, field)} stars />
+		{/snippet}
+		{#if sharable(field)}
+			<Button
+				variant="ghost"
+				class="-mx-2 h-7! min-w-0 shrink-0 gap-1.5! px-2! text-sm font-normal! pointer-coarse:h-9!"
+				onclick={(event) => editDay(row, field, event.currentTarget as HTMLElement)}
+			>
+				{@render value()}
+			</Button>
+		{:else}
+			<span class="flex min-w-0 shrink-0 items-center gap-1.5">{@render value()}</span>
+		{/if}
+	{/each}
+{/snippet}
+
 {#snippet dayLine(first: number, line: number)}
 	{@const row = rows[first]}
 	{@const date = readCell(row, lineDate as FieldDef)}
@@ -2558,18 +2811,8 @@
 				class="sticky left-0 flex h-line items-center gap-5 pr-3 pl-3"
 				style="width: {viewWidth}px"
 			>
-				<span class="shrink-0 font-semibold text-ink">
-					{date === null || date === undefined
-						? words.noDate
-						: formatValue({ ...(lineDate as FieldDef), dateStyle: 'weekday' }, date)}
-				</span>
-				<span class="flex min-w-0 items-center gap-5 overflow-hidden">
-					{#each lineSaid.filter((field) => !blank(readCell(row, field))) as field (field.id)}
-						<span class="flex min-w-0 shrink-0 items-center gap-1.5">
-							<span class="text-ink-3">{field.name}</span>
-							<CellValue {field} value={readCell(row, field)} stars />
-						</span>
-					{/each}
+				<span class="-mx-2 flex min-w-0 items-center gap-5 overflow-hidden px-2">
+					{@render daySaid(row)}
 				</span>
 				<Button
 					variant="ghost"
@@ -2880,41 +3123,7 @@
 			<IconButton icon="x" label={common.close} class="sm:ml-auto" onclick={closeFind} />
 		</div>
 	{/if}
-	{#if wide.current && onceSaid.same.length + onceSaid.empty.length > 0}
-		<div
-			class="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-rule bg-band px-3 py-1.5 text-sm"
-		>
-			{#if onceSaid.same.length > 0}
-				<span class="text-ink-3">{words.everyRow}</span>
-				{#each onceSaid.same as field (field.id)}
-					<Button
-						variant="ghost"
-						class="h-7! max-w-80 min-w-0 gap-1.5! px-2! font-normal! ring-1 ring-edge ring-inset"
-						onclick={() => showColumn(field.id)}
-					>
-						<span class="shrink-0">{field.name}</span>
-						<span class="flex min-w-0 text-ink">
-							<CellValue {field} value={allRows[0] && readCell(allRows[0], field)} stars />
-						</span>
-					</Button>
-				{/each}
-			{/if}
-			{#if onceSaid.empty.length > 0}
-				<span class="text-ink-3 {onceSaid.same.length > 0 ? 'ml-2' : ''}">
-					{words.emptyColumns}
-				</span>
-				{#each onceSaid.empty as field (field.id)}
-					<Button
-						variant="ghost"
-						class="h-7! max-w-60 min-w-0 px-2! font-normal! ring-1 ring-edge ring-inset"
-						onclick={() => showColumn(field.id)}
-					>
-						<span class="truncate">{field.name}</span>
-					</Button>
-				{/each}
-			{/if}
-		</div>
-	{/if}
+	{#if wide.current}{@render onceLine()}{/if}
 	{#if wide.current}
 		<div
 			bind:this={scroller}
@@ -2922,6 +3131,7 @@
 			bind:clientWidth={viewWidth}
 			class="relative min-h-0 flex-1 overflow-auto text-cell"
 			style="scroll-padding-left: {stickyEnd}px"
+			inert={desk}
 			{onscroll}
 		>
 			<div class="relative">
@@ -2950,7 +3160,7 @@
 					oncontextmenu={onbodycontextmenu}
 				>
 					<colgroup>
-						<col style="width: {NUMBER_WIDTH}px" />
+						<col style="width: {numberWidth}px" />
 						{#each fields as field, index (field.id)}
 							<col style="width: {widths[index]}px" />
 						{/each}
@@ -3141,6 +3351,7 @@
 										aria-label={words.newRow}
 										onclick={() => {
 											rowId = null;
+											beside = false;
 											rowOpen = true;
 										}}
 									>
@@ -3170,6 +3381,7 @@
 										aria-label={words.newRow}
 										onclick={() => {
 											rowId = null;
+											beside = false;
 											rowOpen = true;
 										}}
 									>
@@ -3305,10 +3517,13 @@
 				? []
 				: fields.filter((field) => field.type === 'check' && !locked.has(field.id))}
 			oncheck={toggleCheck}
-			onopen={(id) => {
-				rowId = id;
-				rowOpen = true;
-			}}
+			{unsaid}
+			above={onceLine}
+			dayhead={daySaid}
+			pairOf={productText}
+			picked={ticking ? picked : null}
+			onpick={pick}
+			onopen={openRow}
 			onmenu={openListMenu}
 			onremove={adds
 				? (id) => applyWithUndo(deleteRecords(app.ws, [id]), words.rowDeleted(1))
@@ -3327,6 +3542,78 @@
 				}}
 			/>
 		{/if}
+	{/if}
+	<div class={desk ? 'absolute inset-0 z-50 flex bg-raised' : 'contents'}>
+		{#if desk}
+			<RowIndex
+				title={look?.title?.name ?? ''}
+				{rows}
+				current={comparing ? null : rowId}
+				{picked}
+				{said}
+				onopen={openRow}
+				onpick={pick}
+			/>
+		{/if}
+		<RowSheet
+			bind:open={rowOpen}
+			bind:rowId
+			{tableId}
+			{order}
+			docked={beside && wide.current}
+			blocks={folds ? blocks.map((block) => block.map((field) => field.id)) : undefined}
+			onadded={unfoldFor}
+		/>
+		{#if desk && comparing}
+			<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+			<div
+				role="region"
+				aria-label={words.rows(compared.length)}
+				tabindex={-1}
+				class="flex min-w-0 flex-1 flex-col bg-raised outline-none"
+				onkeydown={(event) => {
+					if (event.key === 'Escape' && !event.defaultPrevented) stopComparing();
+				}}
+				{@attach (node) => node.focus({ preventScroll: true })}
+				{@attach backLayer(stopComparing)}
+			>
+				<div class="flex shrink-0 items-center gap-2 border-b border-rule-strong py-1 pr-3 pl-2">
+					<IconButton icon="arrow-left" label={words.backToList} onclick={stopComparing} />
+					<h2 class="min-w-0 flex-1 truncate text-title font-semibold tight">
+						{words.rows(compared.length)}
+					</h2>
+				</div>
+				<div class="min-h-0 flex-1 overflow-y-auto">
+					<RowCompare
+						rows={compared}
+						blocks={facing}
+						read={readCell}
+						{said}
+						onopen={openRow}
+						ondrop={pick}
+					/>
+				</div>
+			</div>
+		{/if}
+	</div>
+	{#if !desk && picked.length > 0}
+		<div
+			class="flex shrink-0 items-center gap-2 p-2 sm:absolute sm:bottom-4 sm:left-1/2 sm:z-40 sm:-translate-x-1/2 sm:rounded-panel sm:bg-float sm:shadow-float {ticking
+				? 'border-t border-rule-strong bg-band'
+				: ''}"
+			role="toolbar"
+			aria-label={words.compare}
+		>
+			<Button variant="primary" disabled={compared.length < 2} onclick={() => (comparing = true)}>
+				{compared.length < 2 ? words.compare : words.compareRows(compared.length)}
+			</Button>
+			{#if compared.length < 2}
+				<span class="flex-1 px-1 text-ink-3" aria-live="polite">{words.tickAnother}</span>
+			{:else}
+				<span class="flex-1"></span>
+			{/if}
+			<IconButton icon="x" label={words.untick} onclick={stopComparing} />
+		</div>
 	{/if}
 </div>
 
@@ -3412,8 +3699,7 @@
 	rows={rangeRows().length}
 	cells={rangeRows().length * rangeFields().length}
 	onopen={() => {
-		rowId = rows[headRow]?.id ?? null;
-		rowOpen = rowId !== null;
+		openRow(rows[headRow]?.id ?? null);
 	}}
 	fixed={!adds}
 	maps={menuMaps}
@@ -3422,6 +3708,9 @@
 	onduplicate={duplicateRange}
 	ondelete={deleteRows}
 	oncopy={() => void copyRange()}
+	oncompare={rangeRows().length > (wide.current ? 1 : 0) && rangeRows().length <= COMPARABLE
+		? compareRange
+		: undefined}
 	onCloseAutoFocus={onmenuclosed}
 />
 {#if insertAt !== null}
@@ -3495,7 +3784,33 @@
 		</Drawer>
 	{/if}
 {/if}
-<RowSheet bind:open={rowOpen} {tableId} {rowId} {order} onadded={unfoldFor} />
+{#if !wide.current}
+	<Dialog
+		bind:open={() => comparing && compared.length > 1, (open) => !open && stopComparing()}
+		title={words.rows(compared.length)}
+		screen
+		wide
+		readFirst
+	>
+		<div class="-mx-4">
+			<RowCompare rows={compared} blocks={facing} read={readCell} {said} onopen={openRow} ondrop={pick} />
+		</div>
+	</Dialog>
+{/if}
+{#if shared !== null}
+	{@const { field, value, rows: list, anchor: from } = shared}
+	<SharedValue
+		anchor={from}
+		{field}
+		{value}
+		rows={list}
+		onshow={() => {
+			shared = null;
+			showColumn(field.id);
+		}}
+		onclose={() => (shared = null)}
+	/>
+{/if}
 <FieldSheet
 	bind:open={fieldOpen}
 	{tableId}

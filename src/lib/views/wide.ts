@@ -363,3 +363,46 @@ export function sharing(
 	const wanted = token(value);
 	return rows.filter((row) => token(read(row, lead)) === wanted);
 }
+
+const BLOCK = 8;
+
+/** A row's fields in the groups they fold into; those on their own go by eight. */
+export function blocksOf(fields: readonly FieldDef[], layout: WideLayout): FieldDef[][] {
+	const blocks: FieldDef[][] = [];
+	const placed = new Set<string>();
+	let loose: FieldDef[] | null = null;
+	for (const field of fields) {
+		if (placed.has(field.id)) continue;
+		const fold = layout.folds.find((item) => item.members.includes(field.id));
+		if (fold !== undefined) {
+			const block = fields.filter((other) => fold.members.includes(other.id));
+			for (const other of block) placed.add(other.id);
+			blocks.push(block);
+			loose = null;
+			continue;
+		}
+		if (loose === null || loose.length === BLOCK) {
+			loose = [];
+			blocks.push(loose);
+		}
+		loose.push(field);
+	}
+	return blocks;
+}
+
+export type Compared = { differing: FieldDef[][]; same: FieldDef[]; empty: FieldDef[] };
+
+export function compared(blocks: FieldDef[][], rows: readonly Rec[], read: Read): Compared {
+	const said = (field: FieldDef): Set<unknown> =>
+		new Set(rows.map((row) => token(read(row, field))));
+	const alike = (field: FieldDef): boolean => said(field).size === 1;
+	const isEmpty = (field: FieldDef): boolean => rows.every((row) => blank(read(row, field)));
+	const all = blocks.flat();
+	return {
+		differing: blocks
+			.map((block) => block.filter((field) => !alike(field)))
+			.filter((block) => block.length > 0),
+		same: all.filter((field) => alike(field) && !isEmpty(field)),
+		empty: all.filter((field) => alike(field) && isEmpty(field))
+	};
+}

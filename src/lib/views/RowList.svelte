@@ -11,6 +11,8 @@
 	import { grid as words } from '#lib/i18n/grid.ts';
 	import { rules as ruleWords } from '#lib/i18n/rules.ts';
 	import { views as viewWords } from '#lib/i18n/views.ts';
+	import type { Snippet } from 'svelte';
+
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import Chip from '#lib/ui/Chip.svelte';
@@ -27,7 +29,7 @@
 	import ImageThumb from './ImageThumb.svelte';
 	import { rowLook } from './row-look.ts';
 
-	export type Section = { group: RowGroup | null; folded: boolean; rows: Rec[] };
+	export type Section = { group: RowGroup | null; day?: Rec; folded: boolean; rows: Rec[] };
 
 	let {
 		fields,
@@ -44,6 +46,12 @@
 		filtered,
 		sorted,
 		ticks,
+		unsaid,
+		above,
+		dayhead,
+		pairOf,
+		picked,
+		onpick,
 		oncheck,
 		onopen,
 		onremove,
@@ -69,6 +77,15 @@
 		sorted: boolean;
 		/** The checkboxes a row is ticked by without opening it. */
 		ticks: FieldDef[];
+		/** The fields said once above the list or on a date's line: no row repeats them. */
+		unsaid: Set<string>;
+		above: Snippet;
+		dayhead: Snippet<[Rec]>;
+		/** « 44 × 4 = 176 », where the table has a product to say. */
+		pairOf: ((row: Rec) => { factors: string; total: string } | null) | null;
+		/** The rows ticked to be compared, while they are being ticked. */
+		picked: string[] | null;
+		onpick: (rowId: string) => void;
 		oncheck: (rowId: string, field: FieldDef) => void;
 		onopen: (rowId: string) => void;
 		onremove?: (rowId: string) => void;
@@ -80,6 +97,8 @@
 	// Only the rows around the screen are in the page: 10,000 of them stay as quick as 100.
 	const SPAN = 100;
 	const STEP = 20;
+	// A product at the end of the line leaves room for two values under the name.
+	const BESIDE_PAIR = 2;
 	const SHORT = new Set(['currency', 'percent', 'duration', 'choice']);
 	// Only words give way when a line is short of room: a figure or a tag cut in two says nothing.
 	const WORDS = new Set(['text', 'link', 'choices', 'formula']);
@@ -88,7 +107,13 @@
 	let rowHeight = $state(64);
 	let list = $state<HTMLElement>();
 
-	const look = $derived(rowLook(fields, all, computed));
+	const look = $derived(
+		rowLook(
+			fields.filter((field) => !unsaid.has(field.id)),
+			all,
+			computed
+		)
+	);
 
 	const listed = (): Rec[] => sections.flatMap((section) => (section.folded ? [] : section.rows));
 	const start = $derived(Math.max(0, Math.min(skipped, listed().length - SPAN)));
@@ -130,11 +155,13 @@
 		const line = list?.querySelector<HTMLElement>('[data-row]');
 		if (list === undefined || line === null || line === undefined) return;
 		rowHeight = line.offsetHeight;
-		const head = list.querySelector('h2')?.offsetHeight ?? 0;
+		// A date's line wraps when it says much: no one of them stands for the others.
+		const heads = [...list.querySelectorAll('h2')];
+		const head = heads.reduce((sum, item) => sum + item.offsetHeight, 0) / (heads.length || 1);
 		let y = list.scrollTop;
 		let index = 0;
 		for (const section of sections) {
-			if (section.group !== null) y -= head;
+			if (section.group !== null || section.day !== undefined) y -= head;
 			const count = section.folded ? 0 : section.rows.length;
 			if (y < count * rowHeight) {
 				index += Math.max(0, Math.floor(y / rowHeight));
@@ -212,9 +239,9 @@
 
 {#snippet line(row: Rec)}
 	{@const title = look.title}
-	{@const written = look.values.filter(
-		(field) => !ticks.includes(field) && !blank(valueOf(row, field))
-	)}
+	{@const written = look.values
+		.filter((field) => !ticks.includes(field) && !blank(valueOf(row, field)))
+		.slice(0, pairOf === null ? undefined : BESIDE_PAIR)}
 	{@const picture = look.pictures
 		.map((field) => ({ field, image: imagesOf(row.data[field.id])[0] }))
 		.find((found) => found.image !== undefined)}
@@ -222,7 +249,7 @@
 	{#snippet opener()}
 		<Row
 			tall
-			onclick={() => onopen(row.id)}
+			onclick={() => (picked === null ? onopen(row.id) : onpick(row.id))}
 			oncontextmenu={(event) => {
 				event.preventDefault();
 				onmenu(row.id);
@@ -239,6 +266,12 @@
 				</span>
 			{/if}
 			{#snippet end()}
+				{@const said = pairOf?.(row) ?? null}
+				{#if said !== null}
+					<span class="shrink-0 tabular-nums">
+						{said.factors} <span class="text-ink-3">= {said.total}</span>
+					</span>
+				{/if}
 				{#if alone && written.length === 1}
 					<span class="max-w-1/2 shrink-0 truncate" style={paint(row, written[0])}>
 						<CellValue field={written[0]} value={valueOf(row, written[0])} />
@@ -253,12 +286,23 @@
 		</Row>
 	{/snippet}
 	<div
-		{@attach swiped(onremove && (() => onremove(row.id)))}
+		{@attach swiped(picked === null && onremove ? () => onremove(row.id) : undefined)}
 		data-row={row.id}
 		data-fresh={fresh.has(row.id) || undefined}
 		style={tint(row)}
 	>
-		{#if ticks.length === 1}
+		{#if picked !== null}
+			<div class="flex items-center {picked.includes(row.id) ? 'bg-selected' : ''}">
+				<div class="min-w-0 flex-1">{@render opener()}</div>
+				<span class="grid shrink-0 place-items-center pr-4">
+					<Checkbox
+						aria-label={words.tickRow(heading)}
+						checked={picked.includes(row.id)}
+						onchange={() => onpick(row.id)}
+					/>
+				</span>
+			</div>
+		{:else if ticks.length === 1}
 			<div class="flex items-center">
 				<div class="min-w-0 flex-1">{@render opener()}</div>
 				<span class="grid shrink-0 place-items-center pr-4">
@@ -307,7 +351,15 @@
 	{/if}
 
 	<div bind:this={list} class="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]" {onscroll}>
-		{#each shown as section, at (section.group?.key ?? '')}
+		{@render above()}
+		{#each shown as section, at (section.group?.key ?? section.day?.id ?? '')}
+			{#if section.day !== undefined && section.count > 0}
+				<h2
+					class="sticky top-0 z-10 flex min-h-control flex-wrap items-center gap-x-4 gap-y-1 border-b border-rule bg-band px-4 py-2 text-sm font-normal"
+				>
+					{@render dayhead(section.day)}
+				</h2>
+			{/if}
 			{#if section.group !== null && groupField !== undefined && section.count > 0}
 				{@const group = section.group}
 				<h2 class="sticky top-0 z-10 border-b border-rule bg-band">

@@ -431,6 +431,11 @@
 	box-shadow: inset 2px 0 0 var(--accent);
 }
 
+@utility board-columns {
+	columns: 3 20rem;
+	column-gap: 0;
+}
+
 @utility grid-cols-props {
 	grid-template-columns: 9rem minmax(0, 1fr);
 }

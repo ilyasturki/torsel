@@ -20,6 +20,7 @@
 		onduplicate,
 		ondelete,
 		oncopy,
+		oncompare,
 		onCloseAutoFocus
 	}: {
 		open?: boolean;
@@ -35,6 +36,8 @@
 		onduplicate: () => void;
 		ondelete: () => void;
 		oncopy: () => void;
+		/** Compares the rows, or on a phone starts ticking from this one. */
+		oncompare?: () => void;
 		onCloseAutoFocus?: (event: Event) => void;
 	} = $props();
 
@@ -59,6 +62,9 @@
 			<MenuItem icon="arrow-up" onSelect={() => oninsert(false)}>{words.insertAbove}</MenuItem>
 			<MenuItem icon="arrow-down" onSelect={() => oninsert(true)}>{words.insertBelow}</MenuItem>
 			<MenuItem icon="plus" onSelect={onduplicate}>{words.duplicateRows(rows)}</MenuItem>
+		{/if}
+		{#if oncompare !== undefined}
+			<MenuItem icon="view-grid" onSelect={oncompare}>{words.compareRows(rows)}</MenuItem>
 		{/if}
 		<MenuItem icon="copy" shortcut={keys('mod', 'c')} onSelect={oncopy}>{copy}</MenuItem>
 		{#if !fixed}
@@ -90,6 +96,11 @@
 				</Button>
 				<Button variant="ghost" class="justify-start" onclick={() => run(onduplicate)}>
 					{words.duplicateRows(rows)}
+				</Button>
+			{/if}
+			{#if oncompare !== undefined}
+				<Button variant="ghost" class="justify-start" onclick={() => run(oncompare)}>
+					{words.compare}
 				</Button>
 			{/if}
 			<Button variant="ghost" class="justify-start" onclick={() => run(oncopy)}>{copy}</Button>

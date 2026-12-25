@@ -3,6 +3,7 @@
 
 	import { app } from '#lib/client/app.svelte.ts';
 	import { dropDraft, readDraft, writeDraft } from '#lib/client/drafts.ts';
+	import { backLayer } from '#lib/client/back.ts';
 	import { addedRow, openedForm, refused, typedIn } from '#lib/client/events.ts';
 	import {
 		bareText,
@@ -54,8 +55,10 @@
 	let {
 		open = $bindable(false),
 		tableId,
-		rowId = null,
+		rowId = $bindable(null),
 		order,
+		blocks,
+		docked = false,
 		onadded
 	}: {
 		open?: boolean;
@@ -63,6 +66,10 @@
 		rowId?: string | null;
 		/** The rows ↑ and ↓ walk through, as the view shows them; the table's order otherwise. */
 		order?: string[];
+		/** The fields' ids in the groups they are read in; one group otherwise. */
+		blocks?: string[][];
+		/** Stands beside the list, in the element around it, rather than over the page. */
+		docked?: boolean;
 		onadded?: (rowId: string) => void;
 	} = $props();
 
@@ -319,6 +326,10 @@
 	$effect.pre(() => {
 		if (open && !shown) load(rowId);
 		if (!open && shown) close();
+		if (open && shown && docked && rowId !== null && rowId !== current) {
+			untrack(close);
+			load(rowId);
+		}
 		shown = open;
 	});
 
@@ -483,8 +494,35 @@
 	function step(by: number): void {
 		const next = walk[at + by];
 		if (next === undefined) return;
+		if (docked) {
+			rowId = next;
+			return;
+		}
 		close();
 		load(next);
+	}
+
+	let board = $state<HTMLElement>();
+	$effect(() => {
+		board?.focus({ preventScroll: true });
+	});
+
+	// Beside the list there is no dialog to answer for the keys.
+	function onboardkeydown(event: KeyboardEvent): void {
+		if (event.defaultPrevented || event.isComposing) return;
+		const target = event.target as HTMLElement;
+		const typing = target.matches('input, textarea, [contenteditable="true"]');
+		if (event.key === 'Escape') {
+			event.preventDefault();
+			if (typing) board?.focus({ preventScroll: true });
+			else open = false;
+		} else if (event.key === 'Enter' && target instanceof HTMLInputElement) {
+			event.preventDefault();
+			board?.focus({ preventScroll: true });
+		} else if (target === board && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+			event.preventDefault();
+			step(event.key === 'ArrowDown' ? 1 : -1);
+		}
 	}
 
 	// A phone fills a column with one keyboard: Enter in a number goes on to the next row.
@@ -533,6 +571,16 @@
 		open = false;
 	}
 
+	const parts = $derived.by((): FieldDef[][] => {
+		const read = fields.filter((field) => !beside.moved.has(field.id));
+		if (blocks === undefined) return [read];
+		const known = new Set(blocks.flat());
+		return [
+			...blocks.map((ids) => read.filter((field) => ids.includes(field.id))),
+			read.filter((field) => !known.has(field.id))
+		].filter((part) => part.length > 0);
+	});
+
 	const title = $derived.by(() => {
 		void app.version;
 		const primary = app.ws.primaryField(tableId);
@@ -546,184 +594,220 @@
 	<Button variant="primary" onclick={submit}>{common.add}</Button>
 {/snippet}
 
-<Dialog
-	bind:open
-	{title}
-	{dirty}
-	wide
-	screen
-	readFirst={current !== null}
-	onsubmit={submit}
-	footer={current === null ? adding : undefined}
->
-	{#snippet actions()}
-		{#if current !== null}
-			{#if walk.length > 1}
-				<span class="text-sm text-ink-3 tabular-nums max-sm:hidden">
-					{words.position(at + 1, walk.length)}
-				</span>
-				<IconButton
-					icon="arrow-up"
-					label={words.previousRow}
-					disabled={at <= 0}
-					onclick={() => step(-1)}
-				/>
-				<IconButton
-					icon="arrow-down"
-					label={words.nextRow}
-					disabled={at === -1 || at >= walk.length - 1}
-					onclick={() => step(1)}
-				/>
-			{/if}
-			{#if !fixed || maps !== null}
-				<Menu bind:open={menu} label={words.row} align="end">
-					{#snippet trigger(props)}
-						<IconButton {...props} icon="more" label={common.more} tooltip={false} />
-					{/snippet}
-					{#if maps !== null}
-						<MenuItem icon="link" onSelect={() => window.open(maps, '_blank', 'noopener')}>
-							{gridWords.openMaps}
-						</MenuItem>
-					{/if}
-					{#if !fixed}<MenuItem icon="x" onSelect={remove}>{words.deleteRow}</MenuItem>{/if}
-				</Menu>
-			{/if}
+{#snippet tools()}
+	{#if current !== null}
+		{#if walk.length > 1}
+			<span class="text-sm text-ink-3 tabular-nums max-sm:hidden">
+				{words.position(at + 1, walk.length)}
+			</span>
+			<IconButton
+				icon="arrow-up"
+				label={words.previousRow}
+				disabled={at <= 0}
+				onclick={() => step(-1)}
+			/>
+			<IconButton
+				icon="arrow-down"
+				label={words.nextRow}
+				disabled={at === -1 || at >= walk.length - 1}
+				onclick={() => step(1)}
+			/>
 		{/if}
-	{/snippet}
+		{#if !fixed || maps !== null}
+			<Menu bind:open={menu} label={words.row} align="end">
+				{#snippet trigger(props)}
+					<IconButton {...props} icon="more" label={common.more} tooltip={false} />
+				{/snippet}
+				{#if maps !== null}
+					<MenuItem icon="link" onSelect={() => window.open(maps, '_blank', 'noopener')}>
+						{gridWords.openMaps}
+					</MenuItem>
+				{/if}
+				{#if !fixed}<MenuItem icon="x" onSelect={remove}>{words.deleteRow}</MenuItem>{/if}
+			</Menu>
+		{/if}
+	{/if}
+{/snippet}
 
-	<div class="-mx-4 flex flex-col divide-y divide-hair">
-		{#each fields.filter((field) => !beside.moved.has(field.id)) as field (`${current}-${field.id}-${redrawn[field.id] ?? 0}`)}
-			{@const row = current}
-			{@const typed = offerFor(field)}
-			{@const free = field.type !== 'formula' && !locked.has(field.id)}
-			{@const keyed = free && field.type === 'choice'}
-			{@const links = beside.found.get(field.id) ?? []}
-			{@const roomy = keyed || links.length > 0 || (free && ROOMY.has(field.type))}
-			<div
-				class="grid min-w-0 items-center gap-x-3 gap-y-1 px-4 py-2 {roomy
-					? ''
-					: 'grid-cols-sheet sm:grid-cols-props'}"
-				data-enters
-				onfocusout={(event) => leave(field, event)}
-				oninput={(event) => {
-					if (
-						event.target instanceof HTMLInputElement ||
-						event.target instanceof HTMLTextAreaElement
-					) {
-						texts[field.id] = event.target.value;
-						// Typed in again, it is this sheet's own.
-						if (event.isTrusted) {
-							delete restored[field.id];
-							if (current === null) typedIn('sheet');
-						}
-					}
-				}}
-			>
-				{#if !keyed}
-					<label for="row-{field.id}" class="line-clamp-2 min-w-0 text-sm text-ink-3">
-						{field.name}
-					</label>
-				{/if}
-				{#if field.type === 'formula'}
-					{@const value = computed?.[field.id] ?? null}
-					<div id="row-{field.id}" class="flex min-h-control min-w-0 items-center px-2">
-						{#if isAddress(value)}
-							<Button class="-ml-2" href={value}>{opens(value)}</Button>
-						{:else}
-							<span class="min-w-0 truncate"><CellValue {field} {value} /></span>
-						{/if}
-					</div>
-				{:else if locked.has(field.id)}
-					<p
-						id="row-{field.id}"
-						class="flex min-h-control min-w-0 items-center gap-3 px-2"
-						aria-readonly="true"
-					>
-						<span class="min-w-0 truncate">
-							<CellValue {field} value={stored?.data[field.id] ?? null} />
-						</span>
-						{#if edits}<Icon name="lock" class="ml-auto size-4 shrink-0 text-ink-3" />{/if}
-					</p>
+{#snippet controls(field: FieldDef)}
+	{@const row = current}
+	{@const typed = offerFor(field)}
+	{@const free = field.type !== 'formula' && !locked.has(field.id)}
+	{@const keyed = free && field.type === 'choice'}
+	{@const links = beside.found.get(field.id) ?? []}
+	{@const roomy = keyed || links.length > 0 || (free && ROOMY.has(field.type))}
+	<div
+		class="grid min-w-0 items-center gap-x-3 gap-y-1 px-4 py-2 {roomy
+			? ''
+			: 'grid-cols-sheet sm:grid-cols-props'}"
+		data-enters
+		onfocusout={(event) => leave(field, event)}
+		oninput={(event) => {
+			if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
+				texts[field.id] = event.target.value;
+				// Typed in again, it is this sheet's own.
+				if (event.isTrusted) {
+					delete restored[field.id];
+					if (current === null) typedIn('sheet');
+				}
+			}
+		}}
+	>
+		{#if !keyed}
+			<label for="row-{field.id}" class="line-clamp-2 min-w-0 text-sm text-ink-3">
+				{field.name}
+			</label>
+		{/if}
+		{#if field.type === 'formula'}
+			{@const value = computed?.[field.id] ?? null}
+			<div id="row-{field.id}" class="flex min-h-control min-w-0 items-center px-2">
+				{#if isAddress(value)}
+					<Button class="-ml-2" href={value}>{opens(value)}</Button>
 				{:else}
-					<div class="flex min-w-0 flex-col items-start gap-1">
-						<div
-							class="w-full min-w-0 {field.type === 'check'
-								? 'flex h-control items-center px-2'
-								: ''}"
-							id={keyed ? `row-${field.id}` : undefined}
-							role={keyed ? 'group' : undefined}
-							aria-label={keyed ? field.name : undefined}
-						>
-							{#if keyed}
-								<EntryKey
-									{field}
-									value={values[field.id] ?? null}
-									used={mostUsed(app.ws.rows(tableId).toReversed(), field)}
-									onpick={(next) => set(field, next)}
-								/>
-							{:else if STEPPED.has(field.type)}
-								<Stepper
-									id="row-{field.id}"
-									label={field.name}
-									text={boxed(field)}
-									unit={field.type === 'currency' || field.type === 'percent' || field.unit
-										? formatValue(field, 0).replace(/[\d\s., ]/gu, '')
-										: undefined}
-									inputmode={field.type === 'duration' ? 'text' : 'decimal'}
-									enterkeyhint={wide.current || at === -1 || at >= walk.length - 1
-										? undefined
-										: 'next'}
-									invalid={unreadable(field)}
-									oninput={(text) => {
-										// Another currency is named at once and never read as this one.
-										if (foreign(field, text)) showToast(foreignText(field));
-										else set(field, readValue(field, text) ?? null);
-									}}
-									onstep={(direction) => nudge(field, direction)}
-									onkeydown={(event) => {
-										if (field.type !== 'duration') return;
-										if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
-										event.preventDefault();
-										nudge(field, event.key === 'ArrowUp' ? 1 : -1);
-									}}
-								/>
-							{:else}
-								<FieldInput
-									id="row-{field.id}"
-									{field}
-									quiet
-									bind:value={() => values[field.id], (next) => set(field, next ?? null)}
-									onimages={(added, shown) => addImagesTo(row, field, added, shown)}
-									onfound={(found) => void pick(field, found)}
-								/>
-							{/if}
-							{#if offers[field.id] !== undefined}
-								<div class="pt-1">
-									<Offers
-										id={field.id}
-										names={offers[field.id]}
-										value={values[field.id]}
-										onpick={(next) => set(field, next)}
-									/>
-								</div>
-							{/if}
-						</div>
-						{#each links as link (link.id)}
-							{@const href = String(computed?.[link.id])}
-							<Button {href}>{opens(href)}</Button>
-						{/each}
-					</div>
-				{/if}
-				{#if typed !== null && row !== null}
-					<div class={roomy ? '' : 'col-start-2'}>
-						<TypedOffer
-							text={typed}
-							onreplace={() => takeOffer(field)}
-							ondismiss={() => dropOffer(row, field.id)}
-						/>
-					</div>
+					<span class="min-w-0 truncate"><CellValue {field} {value} /></span>
 				{/if}
 			</div>
-		{/each}
+		{:else if locked.has(field.id)}
+			<p
+				id="row-{field.id}"
+				class="flex min-h-control min-w-0 items-center gap-3 px-2"
+				aria-readonly="true"
+			>
+				<span class="min-w-0 truncate">
+					<CellValue {field} value={stored?.data[field.id] ?? null} />
+				</span>
+				{#if edits}<Icon name="lock" class="ml-auto size-4 shrink-0 text-ink-3" />{/if}
+			</p>
+		{:else}
+			<div class="flex min-w-0 flex-col items-start gap-1">
+				<div
+					class="w-full min-w-0 {field.type === 'check' ? 'flex h-control items-center px-2' : ''}"
+					id={keyed ? `row-${field.id}` : undefined}
+					role={keyed ? 'group' : undefined}
+					aria-label={keyed ? field.name : undefined}
+				>
+					{#if keyed}
+						<EntryKey
+							{field}
+							value={values[field.id] ?? null}
+							used={mostUsed(app.ws.rows(tableId).toReversed(), field)}
+							onpick={(next) => set(field, next)}
+						/>
+					{:else if STEPPED.has(field.type)}
+						<Stepper
+							id="row-{field.id}"
+							label={field.name}
+							text={boxed(field)}
+							unit={field.type === 'currency' || field.type === 'percent' || field.unit
+								? formatValue(field, 0).replace(/[\d\s., ]/gu, '')
+								: undefined}
+							inputmode={field.type === 'duration' ? 'text' : 'decimal'}
+							enterkeyhint={wide.current || at === -1 || at >= walk.length - 1 ? undefined : 'next'}
+							invalid={unreadable(field)}
+							oninput={(text) => {
+								// Another currency is named at once and never read as this one.
+								if (foreign(field, text)) showToast(foreignText(field));
+								else set(field, readValue(field, text) ?? null);
+							}}
+							onstep={(direction) => nudge(field, direction)}
+							onkeydown={(event) => {
+								if (field.type !== 'duration') return;
+								if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+								event.preventDefault();
+								nudge(field, event.key === 'ArrowUp' ? 1 : -1);
+							}}
+						/>
+					{:else}
+						<FieldInput
+							id="row-{field.id}"
+							{field}
+							quiet
+							bind:value={() => values[field.id], (next) => set(field, next ?? null)}
+							onimages={(added, shown) => addImagesTo(row, field, added, shown)}
+							onfound={(found) => void pick(field, found)}
+						/>
+					{/if}
+					{#if offers[field.id] !== undefined}
+						<div class="pt-1">
+							<Offers
+								id={field.id}
+								names={offers[field.id]}
+								value={values[field.id]}
+								onpick={(next) => set(field, next)}
+							/>
+						</div>
+					{/if}
+				</div>
+				{#each links as link (link.id)}
+					{@const href = String(computed?.[link.id])}
+					<Button {href}>{opens(href)}</Button>
+				{/each}
+			</div>
+		{/if}
+		{#if typed !== null && row !== null}
+			<div class={roomy ? '' : 'col-start-2'}>
+				<TypedOffer
+					text={typed}
+					onreplace={() => takeOffer(field)}
+					ondismiss={() => dropOffer(row, field.id)}
+				/>
+			</div>
+		{/if}
 	</div>
-</Dialog>
+{/snippet}
+
+{#snippet part(list: FieldDef[])}
+	{#each list as field (`${current}-${field.id}-${redrawn[field.id] ?? 0}`)}
+		{@render controls(field)}
+	{/each}
+{/snippet}
+
+{#if docked}
+	{#if open}
+		<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+		<div
+			bind:this={board}
+			role="region"
+			aria-label={title}
+			tabindex={-1}
+			class="flex min-w-0 flex-1 flex-col bg-raised outline-none"
+			onkeydown={onboardkeydown}
+			{@attach backLayer(() => (open = false))}
+		>
+			<div class="flex shrink-0 items-center gap-2 border-b border-rule-strong py-1 pr-3 pl-2">
+				<IconButton icon="arrow-left" label={gridWords.backToList} onclick={() => (open = false)} />
+				<h2 class="min-w-0 flex-1 truncate text-title font-semibold tight">{title}</h2>
+				{@render tools()}
+			</div>
+			<div class="min-h-0 flex-1 overflow-y-auto">
+				<div class="board-columns">
+					{#each parts as list, at (at)}
+						<div
+							class="flex break-inside-avoid flex-col divide-y divide-hair border-r border-b border-r-rule-col border-b-rule-strong"
+						>
+							{@render part(list)}
+						</div>
+					{/each}
+				</div>
+			</div>
+		</div>
+	{/if}
+{:else}
+	<Dialog
+		bind:open
+		{title}
+		{dirty}
+		wide
+		screen
+		readFirst={current !== null}
+		onsubmit={submit}
+		footer={current === null ? adding : undefined}
+		actions={tools}
+	>
+		<div class="-mx-4 flex flex-col divide-y divide-rule-strong">
+			{#each parts as list, at (at)}
+				<div class="flex flex-col divide-y divide-hair">{@render part(list)}</div>
+			{/each}
+		</div>
+	</Dialog>
+{/if}
