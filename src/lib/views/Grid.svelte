@@ -388,9 +388,6 @@
 
 	const rowIndex = $derived(new Map(rows.map((row, index) => [row.id, index])));
 
-	// Narrower, a total shows its figure alone; its calculation is in the title.
-	const LABELLED_TOTAL = 120;
-
 	const paintOf = $derived.by((): ((row: Rec) => Paint) | null => {
 		void app.version;
 		const rules = view.config.colors ?? [];
@@ -640,10 +637,13 @@
 		sample: Rec[],
 		measure: { body: (text: string) => number; header: (text: string) => number }
 	): number {
+		const total = view.config.totals?.[field.id];
+		const figure = totals.get(field.id);
 		return fitWidth(
 			field,
 			sample.map((row) => cellText(app.ws, field, cellValue(row, field, computed))),
-			measure
+			measure,
+			total === undefined || figure === undefined ? [] : [ruleWords.totals[total], String(figure)]
 		);
 	}
 
@@ -2640,18 +2640,22 @@
 											>
 												{#if field.type === 'formula'}<span>ƒ</span>{/if}
 												{#if edits && locked.has(field.id)}<Icon name="lock" class="size-3" />{/if}
-												<span class="min-w-0 truncate">{field.name}</span>
-												{#if sortKey !== null}
-													<Icon
-														name={sortKey.dir === 'asc' ? 'arrow-up' : 'arrow-down'}
-														class="size-3 shrink-0"
-													/>
-													{#if sortKeys.length > 1}
-														<span aria-hidden="true" class="text-sm text-ink-3 tabular-nums">
-															{sortKey.level + 1}
+												<span class="flex min-w-0 items-center">
+													<span class="min-w-0 truncate">{field.name}</span>
+													{#if sortKey !== null}
+														<span class="-mr-3 flex shrink-0 items-center">
+															<Icon
+																name={sortKey.dir === 'asc' ? 'arrow-up' : 'arrow-down'}
+																class="size-3"
+															/>
+															{#if sortKeys.length > 1}
+																<span aria-hidden="true" class="text-sm text-ink-3 tabular-nums">
+																	{sortKey.level + 1}
+																</span>
+															{/if}
 														</span>
 													{/if}
-												{/if}
+												</span>
 											</button>
 										{/snippet}
 									</Tooltip>
@@ -2803,10 +2807,21 @@
 										}}
 									>
 										{#if total !== undefined && figure !== undefined}
-											{#if widths[index] >= LABELLED_TOTAL}<span class="truncate">
+											<!-- Reversed and wrapping: a label with no room drops out of sight whole. -->
+											<span
+												class="flex h-full min-w-0 flex-1 flex-row-reverse flex-wrap content-start gap-x-1.5 overflow-hidden {numeric
+													? 'justify-start'
+													: 'justify-end'}"
+											>
+												<span
+													class="flex h-full max-w-full items-center font-medium whitespace-nowrap text-ink tabular-nums"
+												>
+													{figure}
+												</span>
+												<span class="flex h-full items-center whitespace-nowrap">
 													{ruleWords.totals[total]}
-												</span>{/if}
-											<span class="font-medium text-ink tabular-nums">{figure}</span>
+												</span>
+											</span>
 										{:else}
 											<span
 												class="flex items-center gap-1 opacity-0 group-hover/total:opacity-100 group-focus-visible/total:opacity-100 pointer-coarse:opacity-100"

@@ -603,6 +603,7 @@ const CHIP_MARK = 16;
 // A small star and the pixel after it.
 const STAR = 15;
 const HEADER_MARKS = 18;
+const TOTAL_GAP = 6;
 const FORMULA_MARK = 12;
 const FLOOR: Record<FieldDef['type'], { empty: number; filled: number }> = {
 	text: { empty: 180, filled: 96 },
@@ -629,7 +630,9 @@ const FIT_CEILING = 320;
 export function fitWidth(
 	field: FieldDef,
 	texts: string[],
-	measure: { body: (text: string) => number; header: (text: string) => number }
+	measure: { body: (text: string) => number; header: (text: string) => number },
+	/** The words its total reads as, under the column. */
+	total: string[] = []
 ): number {
 	const marks = (text: string): number =>
 		field.type === 'choices'
@@ -652,5 +655,11 @@ export function fitWidth(
 		CELL_PADDING +
 		HEADER_MARKS +
 		(field.type === 'formula' ? FORMULA_MARK : 0);
-	return Math.ceil(Math.min(FIT_CEILING, Math.max(FLOOR[field.type].filled, body, header)));
+	const foot = total.reduce((width, text) => width + measure.header(text) + TOTAL_GAP, 0);
+	return Math.ceil(
+		Math.min(
+			FIT_CEILING,
+			Math.max(FLOOR[field.type].filled, body, header, foot && foot + CELL_PADDING)
+		)
+	);
 }

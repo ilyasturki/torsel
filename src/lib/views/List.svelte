@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { app } from '#lib/client/app.svelte.ts';
 	import { fresh } from '#lib/client/assistant.svelte.ts';
-	import { formatDate, formatMonth } from '#lib/client/format.ts';
+	import { affixes, formatDate, formatMonth } from '#lib/client/format.ts';
 	import { shell } from '#lib/client/shell.svelte.ts';
 	import { applyWithUndo } from '#lib/client/toast.svelte.ts';
 	import { listLayout, updateRow } from '#lib/core/actions.ts';
@@ -81,6 +81,16 @@
 		return field.type === 'formula'
 			? (computed.get(row.id)?.[field.id] ?? null)
 			: row.data[field.id];
+	}
+
+	/** A number with no unit says nothing without its field's name. */
+	function bare(field: FieldDef, value: Value | undefined): boolean {
+		return (
+			typeof value === 'number' &&
+			(field.type === 'number' ||
+				(field.type === 'formula' && (field.result ?? 'number') === 'number')) &&
+			affixes({ ...field, type: 'number' }).suffix === ''
+		);
 	}
 
 	function groupLabel(key: string): string {
@@ -191,7 +201,11 @@
 		/>
 	{:else if !blank(current)}
 		<span class="inline-flex min-w-0 items-center gap-1.5">
-			{#if !wide.current && !BARE.has(field.type)}<span class="text-ink-3">{field.name}</span>{/if}
+			{#if !BARE.has(field.type) && (!wide.current || bare(field, current))}<span
+					class="text-ink-3"
+				>
+					{field.name}
+				</span>{/if}
 			<span class="min-w-0 text-ink"><CellValue {field} value={current} /></span>
 		</span>
 	{/if}
