@@ -212,7 +212,7 @@ test('the row dialog fills from a pick, and its undo stays undone', async ({
 	await press(page.getByRole('button', { name: 'Open row' }).first());
 	const dialog = page.getByRole('dialog');
 	const name = dialog.getByRole('combobox', { name: 'Name' });
-	const address = dialog.getByRole('textbox', { name: 'Address' });
+	const address = dialog.getByRole('combobox', { name: 'Address' });
 	await name.fill('Chez Nou');
 	await press(outside(page));
 	await expect(address).toHaveValue('4 rue Neuve');
@@ -333,4 +333,91 @@ test('a field’s settings turn suggestions on, guess the targets and keep a pla
 
 	await press(page.getByRole('dialog').getByRole('button', { name: 'Close' }));
 	await expect(page.getByRole('columnheader', { name: 'Website' })).toBeVisible();
+});
+
+const STREET = '33 Rue Neuve';
+
+/** Address suggestions alone: nothing else is answered. */
+async function fakeStreets(page: Page): Promise<void> {
+	await page.route('**/api/lookup**', (route) => {
+		const url = new URL(route.request().url());
+		if (url.searchParams.get('provider') !== 'address') return route.fulfill({ status: 400 });
+		return route.fulfill({
+			json: url.pathname.endsWith('/item')
+				? { item: { title: STREET, values: { city: 'Lille' } }, attribution: [] }
+				: { items: [{ id: 's1', title: STREET, subtitle: '59000 Lille' }], attribution: [] }
+		});
+	});
+}
+
+const street = (page: Page): Locator => page.getByRole('option', { name: /^33 Rue Neuve/u });
+
+test('a field named as an address suggests streets in the form, the row and the grid', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const { path, entry } = await seedPlaces(context.request, false);
+	await fakeStreets(page);
+
+	await page.goto(entry);
+	const typed = page.getByRole('combobox', { name: 'Address' });
+	await typed.pressSequentially('33 ru');
+	await press(street(page));
+	await expect(typed).toHaveValue(STREET);
+	await expect(
+		page.getByRole('textbox', { name: 'City' }).or(page.getByRole('combobox', { name: 'City' }))
+	).toHaveValue('Lille');
+
+	await page.goto(path);
+	await press(page.getByRole('button', { name: 'Open row' }).first());
+	const dialog = page.getByRole('dialog');
+	const inRow = dialog.getByRole('combobox', { name: 'Address' });
+	await inRow.fill('33 ru');
+	await press(street(page));
+	await expect(dialog.getByRole('textbox', { name: 'City' })).toHaveValue('Lille');
+	await press(dialog.getByRole('button', { name: 'Close' }));
+	await expect(gridText(page, STREET)).toBeVisible();
+
+	await press(toastButton(page, 'Undo'));
+	const target = gridText(page, '1 rue Vieille');
+	if (onPhone()) await target.tap();
+	else await target.dblclick();
+	const inCell = page.getByRole('combobox', { name: 'Address' });
+	await inCell.fill('33 ru');
+	await expect(street(page)).toBeVisible();
+	await inCell.press('ArrowDown');
+	await inCell.press('Enter');
+	await expect(gridText(page, STREET)).toBeVisible();
+	await expect(gridText(page, 'Lille')).toBeVisible();
+});
+
+test('a row with an address opens it on Google Maps', async ({ page, context, account }) => {
+	void account;
+	const { path } = await seedPlaces(context.request, false);
+	await context.route('https://www.google.com/**', (route) => route.fulfill({ body: '' }));
+	await page.goto(path);
+	const where = async (target: Locator): Promise<string> => {
+		const opened = page.waitForEvent('popup');
+		await press(target);
+		const popup = await opened;
+		const query = new URL(popup.url()).searchParams.get('query') ?? '';
+		await popup.close();
+		return query;
+	};
+
+	// A long press is this event on a phone.
+	if (onPhone()) await gridText(page, 'Chez Ancien').dispatchEvent('contextmenu');
+	else await gridText(page, 'Chez Ancien').click({ button: 'right' });
+	const role = onPhone() ? 'button' : 'menuitem';
+	expect(await where(page.getByRole(role, { name: 'Open in Maps' }))).toBe(
+		'Chez Ancien 1 rue Vieille'
+	);
+
+	await press(page.getByRole('button', { name: 'Open row' }).first());
+	await press(page.getByRole('dialog').getByRole('button', { name: 'More' }));
+	expect(await where(page.getByRole('menuitem', { name: 'Open in Maps' }))).toBe(
+		'Chez Ancien 1 rue Vieille'
+	);
 });
