@@ -1316,3 +1316,31 @@ test('a double tap on Delete in a correction deletes one set and adds none', asy
 	await pause(page);
 	expect(await stored(context, seeded.table)).toHaveLength(0);
 });
+
+test('a value typed in all fields during a correction stays', async ({ page, context }) => {
+	const seeded = await correcting(page, context.request);
+	await press(button(page, 'All fields'));
+	const sheet = page.getByRole('dialog');
+	await sheet.getByRole('textbox', { name: 'Reps' }).fill('7');
+	await sheet.getByRole('textbox', { name: 'Reps' }).press('Tab');
+	await press(sheet.getByRole('button', { name: 'Close' }));
+	await expect(sheet).toHaveCount(0);
+	const done = button(page, 'Done').filter({ visible: true });
+	if ((await done.count()) > 0) await press(done.last());
+	await expect.poll(() => sets(context, seeded)).toEqual(['40 × 7']);
+});
+
+test('another lift picked during a correction leaves the logged set alone', async ({
+	page,
+	context
+}) => {
+	const seeded = await correcting(page, context.request);
+	await press(button(page, 'Another lift'));
+	await press(page.getByRole('dialog').getByRole('button', { name: /Curl/u }).first());
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+	await pause(page);
+	await box(page, 'Kg').fill('22');
+	await box(page, 'Reps').fill('7');
+	await press(add(page));
+	await expect.poll(() => sets(context, seeded)).toEqual(['22 × 7', '40 × 10']);
+});
