@@ -60,7 +60,7 @@
 				data-chart-mini
 				class="inline-flex h-control w-20 shrink-0 items-center justify-center rounded-box transition-colors motion {secondary} {focus}"
 			>
-				{#if chart.values.length > 0}
+				{#if chart.values.length > 1}
 					<span class="contents" aria-hidden="true">
 						<Spark kind={chart.kind} values={chart.values} {label} width={60} />
 					</span>
