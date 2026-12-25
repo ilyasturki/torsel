@@ -87,17 +87,17 @@ export function dismissEarlierToast(): void {
 	}
 }
 
-let actedAt = 0;
+// The toast an action put up, and when: the second of a double tap lands on it.
+let answer = { seq: 0, at: 0 };
 
 export function runToastAction(): void {
 	const action = toast.action;
-	// The second of a double tap lands on the action that just took this one's place.
-	if (action === null || Date.now() - actedAt < 300) return;
-	actedAt = Date.now();
+	if (action === null || (toast.seq === answer.seq && Date.now() - answer.at < 300)) return;
 	if ('run' in action) {
 		toast.text = '';
 		toast.action = null;
 		action.run();
 	} else if (action.kind === 'undo') undoChange(action.group);
 	else redoChange();
+	answer = { seq: toast.seq, at: Date.now() };
 }
