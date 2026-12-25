@@ -279,6 +279,8 @@
 		if (table === undefined || view === undefined || !aside) return table?.name ?? '';
 		return view.type === 'chart' || !isUnnamed(view) ? screenName(view) : table.name;
 	});
+	// The way back to the table on a desktop, in place of the arrow.
+	const crumb = $derived(aside && title !== table?.name);
 	const charts = $derived(
 		view?.type === 'chart' ? [] : views.filter((other) => other.type === 'chart')
 	);
@@ -491,17 +493,13 @@
 				{#if up !== null}
 					<a
 						href={up.href}
-						class="-ml-3 inline-flex size-control shrink-0 items-center justify-center rounded-box text-ink-3 transition-colors motion hover:bg-tint hover:text-ink {aside ||
-						onSettings ||
-						table === undefined
+						class="-ml-3 inline-flex size-control shrink-0 items-center justify-center rounded-box text-ink-3 transition-colors motion hover:bg-tint hover:text-ink {onSettings ||
+						table === undefined ||
+						(aside && !crumb)
 							? ''
 							: 'sm:hidden'} {focus}"
 						aria-label={up.label}
-						onclick={(event) => {
-							// The second click of a double-click lands here once Settings has opened.
-							if (onSettings && event.detail > 1) event.preventDefault();
-							else goUp(event);
-						}}
+						onclick={goUp}
 					>
 						<Icon name="chevron" class="size-5 rotate-180" />
 					</a>
@@ -521,10 +519,10 @@
 									</a>
 								{/snippet}
 							</Tooltip>
-							{#if aside && title !== table.name}
+							{#if crumb}
 								<Icon name="chevron" class="size-3" />
 								<a
-									href={tableUrl(table.id)}
+									href={up?.href}
 									class="max-w-60 truncate rounded-box hover:text-ink {focus}"
 									onclick={goUp}
 								>
