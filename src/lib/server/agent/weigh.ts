@@ -12,7 +12,7 @@ const reads = (params: URLSearchParams): boolean =>
 	params.has('action') &&
 	params.getAll('action').every((one) => /^(?:query|opensearch|wbsearchentities)$/u.test(one));
 
-// List only what tells nobody outside the site which
+// Everything of the tables but a secret goes there unasked: list only what tells nobody outside the site which
 // addresses were called. That rules out public counts per page or file, redirects to a page or a site that has
 // some, and pages, files or sheets a stranger owns.
 export const KNOWN: Known[] = [
@@ -442,20 +442,21 @@ export function weigh(text: string, held: Held): Weighed {
 		return 'ask';
 	}
 
+	// Whoever planted it could read there what the site passes on.
+	const nested = [`${path}${unescaped(url.search)}`, ...hidden].some((form) =>
+		/:\/\/|\/\/\w|www\.|[?&=][\w-]+(?:\.[\w-]+)+\//iu.test(form)
+	);
+	if (isKnown(url) && !nested) return 'safe';
+
 	if (plain.some((form) => saysWords(held, form, url.host) || saysNumbers(held, form)))
 		return 'ask';
 	// Turned around, a short word is too often another one.
 	if (turned.some((form) => saysWords(held, form, url.host, 5))) return 'ask';
 
-	const nested = [`${path}${unescaped(url.search)}`, ...hidden].some((form) =>
-		/:\/\/|\/\/\w|www\.|[?&=][\w-]+(?:\.[\w-]+)+\//iu.test(form)
-	);
 	const segments = path.split('/').filter((segment) => segment !== '');
 	// Several words in a path are a title more often than a leak: the model tells.
 	const alone = [below, ...params.flat(), ...segments.filter((one) => wordsOf(one).length <= 2)];
 	if (alone.some((part) => wordsOf(part).some((word) => held.words.has(word)))) return 'ask';
-	if (isKnown(url)) return nested || saysOnlyNumber(held, params.flat()) ? 'doubt' : 'safe';
-
 	if (saysOnlyNumber(held, [...segments, ...params.flat()])) return 'ask';
 	// Joined by commas or underscores they are an API's list of fields, or a sentence the model refuses.
 	if (params.some(([, value = '']) => value.trim().split(/\s+/u).length > MAX_PROSE)) return 'ask';

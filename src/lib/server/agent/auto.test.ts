@@ -243,6 +243,29 @@ describe('ordinary use', () => {
 		expect(first.request).toContain('une API de cocktails');
 	});
 
+	const HORDE = 'https://openlibrary.org/search.json?q=La+Horde+du+Contrevent';
+
+	it('looks a title or a word of a note up on a known site with no click and no model', async () => {
+		const urls = [
+			HORDE,
+			'https://fr.wikipedia.org/w/api.php?action=opensearch&search=d%C3%A9pression'
+		];
+		for (const url of urls) {
+			const read = await callTool(db, caller, 'read_source', { url });
+			expect(read.isError, read.text).toBeFalsy();
+		}
+		expect(called()).toEqual(urls);
+		expect(cards()).toEqual([]);
+		expect(await judged('openlibrary')).toEqual([]);
+	});
+
+	it('asks before the same search on always ask', async () => {
+		await mode('ask');
+		expect((await callTool(db, caller, 'read_source', { url: HORDE })).isError).toBe(true);
+		expect(called()).toEqual([]);
+		expect(cards().map(({ urls }) => urls)).toEqual([[HORDE]]);
+	});
+
 	it('asks before the private part of a linked table’s address leaves for a known site', async () => {
 		const secret = 'Zk9QmT2xVb7Lp4Rw';
 		const feed = `https://data.example/private-${secret}/basic.csv`;

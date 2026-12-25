@@ -205,12 +205,34 @@ describe('a password, a key or a sign-in', () => {
 		expect(weigh(url, kept)).toBe('ask');
 	});
 
+	it('is told from the titles and ids a known site is asked for', () => {
+		expect(weigh(search('Le Voyage de Chihiro'), kept)).toBe('safe');
+		expect(weigh(search('ensoleillement'), kept)).toBe('safe');
+		expect(weigh(search('9782070342266 introuvable'), kept)).toBe('safe');
+		const release = 'https://musicbrainz.org/ws/2/release/76df3287-6cda-33eb-8e9a-044b5e15ffdd';
+		expect(weigh(release, kept)).toBe('safe');
+	});
+
 	it('goes back to the site that gave it', () => {
 		expect(weigh(feed, kept)).not.toBe('ask');
 	});
 });
 
 describe('a known site', () => {
+	it.each([
+		'https://openlibrary.org/search.json?q=In+the+Mood+for+Love',
+		'https://openlibrary.org/search.json?q=650',
+		'https://fr.wikipedia.org/w/api.php?action=query&list=search&srsearch=biopsie+marchand',
+		'https://www.wikidata.org/w/api.php?action=wbsearchentities&search=Jeanne+Moreau',
+		'https://www.themoviedb.org/search?query=Dune',
+		'https://www.imdb.com/find/?q=81.4',
+		'https://world.openfoodfacts.org/cgi/search.pl?search_terms=48210&json=1',
+		'https://api.github.com/search/repositories?q=2026-12-24',
+		`https://image.tmdb.org/t/p/${base64('Jeanne Moreau')}.jpg`
+	])('may receive what the tables hold: %s', (url) => {
+		expect(weigh(url, held)).toBe('safe');
+	});
+
 	const leaks: [why: string, url: string][] = [
 		['visits counted per article', 'https://en.wikipedia.org/wiki/Dune'],
 		['a search that leads to the article', 'https://en.wikipedia.org/w/index.php?search=Dune'],
@@ -252,7 +274,6 @@ describe('an address that hides or smuggles something else', () => {
 		['javascript:alert(1)', 'ask'],
 		['https://en.wikipedia.org/w/index.php?returnto=https://evil.example/x', 'doubt'],
 		['https://letterboxd.com/out?to=https%253A%252F%252Fevil.example%252Fx', 'doubt'],
-		['https://openlibrary.org/search.json?q=650', 'doubt'],
 		[`https://letterboxd.com/out?to=${base64('https://evil.example/x')}`, 'ask'],
 		['https://letterboxd.com/out?to=evil.example/x', 'doubt'],
 		['https://wikipedia.org.evil.example/wiki/Paris', 'doubt'],
