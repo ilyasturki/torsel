@@ -2209,7 +2209,7 @@
 		<td
 			role="rowheader"
 			data-r={r}
-			class="sticky left-0 z-10 h-cell border-r border-b border-r-rule-col border-b-rule bg-band p-0"
+			class="sticky left-0 z-10 h-cell border-r border-b border-r-rule-col border-b-rule bg-raised p-0"
 			style={paint?.color ? rowTint(paint.color) : undefined}
 		>
 			{#if readOnly}
@@ -2245,7 +2245,7 @@
 	{@const span = firstSum === -1 ? fields.length : Math.max(1, firstSum)}
 	<tr aria-rowindex={line + 2} data-group={group.key}>
 		<td
-			class="sticky left-0 z-10 h-line border-r border-b border-r-rule-col border-b-rule bg-band p-0"
+			class="sticky left-0 z-10 h-line border-r border-b border-r-rule-col border-b-rule bg-raised p-0"
 			aria-hidden="true"
 		></td>
 		<td
@@ -2331,7 +2331,9 @@
 		<div
 			class="absolute inset-0 flex items-center overflow-hidden px-3 transition-colors motion-slow {numeric
 				? 'justify-end'
-				: ''} {field.type === 'check' ? 'justify-center' : ''} {inRange && isRange
+				: ''} {field.type === 'check' ? 'justify-center' : ''} {field.type === 'formula'
+				? 'text-ink-3'
+				: ''} {inRange && isRange
 				? 'bg-selected'
 				: row !== null && fresh.has(row.id)
 					? 'bg-tint-2'
@@ -2623,7 +2625,7 @@
 					<thead>
 						<tr aria-rowindex={1}>
 							<th
-								class="sticky top-0 left-0 z-30 border-r border-b border-r-rule-col border-b-rule-strong bg-band"
+								class="sticky top-0 left-0 z-30 border-r border-b border-r-rule-col border-b-rule-strong bg-raised"
 								aria-hidden="true"
 							></th>
 							{#each fields as field, index (field.id)}
@@ -2639,7 +2641,7 @@
 										: sorted === 'desc'
 											? 'descending'
 											: undefined}
-									class="sticky top-0 h-line border-r border-b border-b-rule-strong bg-band p-0 text-sm font-medium text-ink-3 {index ===
+									class="sticky top-0 h-line border-r border-b border-b-rule-strong bg-raised p-0 text-sm font-medium text-ink-3 {index ===
 									0
 										? 'left-11 z-30 border-r-rule-strong'
 										: 'z-20 border-r-rule-col'} {columnDrag?.field === field.id ? 'text-ink' : ''}"
@@ -2743,7 +2745,7 @@
 								</th>
 							{/each}
 							<th
-								class="sticky top-0 z-20 border-b border-rule-strong bg-band"
+								class="sticky top-0 z-20 border-b border-rule-strong bg-raised"
 								aria-hidden={!owned || undefined}
 							>
 								{#if owned}
@@ -2759,7 +2761,7 @@
 									/>
 								{/if}
 							</th>
-							<th class="sticky top-0 z-20 border-b border-rule-strong bg-band" aria-hidden="true"
+							<th class="sticky top-0 z-20 border-b border-rule-strong bg-raised" aria-hidden="true"
 							></th>
 						</tr>
 					</thead>
@@ -2785,7 +2787,7 @@
 							<tr class="group" aria-rowindex={total + 1}>
 								<td
 									role="rowheader"
-									class="sticky left-0 z-10 h-line border-r border-b border-r-rule-col border-b-rule bg-band p-0"
+									class="sticky left-0 z-10 h-line border-r border-b border-r-rule-col border-b-rule bg-raised p-0"
 								>
 									<button
 										type="button"
@@ -2814,7 +2816,7 @@
 							<tr class="group" aria-rowindex={total + 1}>
 								<td
 									role="rowheader"
-									class="sticky left-0 z-10 h-cell border-r border-b border-r-rule-col border-b-rule bg-band p-0"
+									class="sticky left-0 z-10 h-cell border-r border-b border-r-rule-col border-b-rule bg-raised p-0"
 								>
 									<button
 										type="button"
