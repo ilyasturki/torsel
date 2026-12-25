@@ -17,6 +17,29 @@ export async function post(url: string, data: unknown, token?: string): Promise<
 	return answer;
 }
 
+/** Says yes on every card waiting on an address, as the account's owner: a token for agents is refused here. */
+export async function approveCards(origin: string, device: string): Promise<void> {
+	const headers = { authorization: `Bearer ${device}` };
+	const read = async (path: string) => {
+		const answer = await fetch(`${origin}${path}`, { headers });
+		if (!answer.ok) throw new Error(`reading ${path}: ${answer.status} ${await answer.text()}`);
+		return answer.json();
+	};
+	for (const { id } of (await read('/api/ai/threads')) as { id: string }[]) {
+		const { actions } = (await read(`/api/ai/threads/${id}`)) as {
+			actions: { id: string; connection: { ask: string; approved?: boolean } | null }[];
+		};
+		for (const { id: action, connection } of actions) {
+			if (connection?.ask !== 'reach' || connection.approved === true) continue;
+			const answer = await fetch(`${origin}/api/ai/threads/${id}/actions/${action}`, {
+				method: 'POST',
+				headers
+			});
+			if (!answer.ok) throw new Error(`card not approved: ${answer.status} ${await answer.text()}`);
+		}
+	}
+}
+
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 export type Fill = { prompt: string; web: boolean; new_rows: boolean };

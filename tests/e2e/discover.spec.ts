@@ -2,12 +2,12 @@ import { randomUUID } from 'node:crypto';
 
 import type { APIRequestContext, BrowserContext } from '@playwright/test';
 
-import { mcp } from '../../scripts/discover/client.ts';
+import { approveCards, mcp } from '../../scripts/discover/client.ts';
 import type { Call, Client } from '../../scripts/discover/client.ts';
 import { make, remove } from '../../scripts/discover/make.ts';
 
 import type { Account } from './harness.ts';
-import { expect, signIn, test } from './harness.ts';
+import { expect, ownerToken, signIn, test } from './harness.ts';
 
 const LINKS = process.env.TORSEL_TEST_SOURCES ?? '';
 
@@ -33,7 +33,13 @@ async function setUp(context: BrowserContext, account: Account, baseURL: string,
 			}
 		}
 	});
-	const options = { holidays: `${LINKS}/${key}/holidays`, species: false, record };
+	const device = await ownerToken(context.request, account);
+	const options = {
+		holidays: `${LINKS}/${key}/holidays`,
+		species: false,
+		record,
+		approve: () => approveCards(baseURL, device)
+	};
 	return { call: await token(context.request, baseURL), options };
 }
 
@@ -114,6 +120,49 @@ test('the showcase space is made once by a token, and removed without touching t
 	await again('delete', { base: 'Découvrir', id: left.tables[0]!.id });
 	await remove(again, options);
 	expect(await spaces(again)).toEqual(before);
+});
+
+test('a token alone is told what to approve, can’t approve it, and run again finishes', async ({
+	context,
+	account,
+	baseURL
+}, info) => {
+	const { call, options } = await setUp(context, account, baseURL!, info.outputPath('made.json'));
+	const { approve, ...mine } = options;
+	const hosts = ['api.inaturalist.org', new URL(mine.holidays).host];
+
+	// Refused before anything is called, so no real site hears of this run.
+	expect(await make(call, 'fr', { ...mine, species: true })).toMatchObject({
+		approve: hosts,
+		problems: []
+	});
+	const left = ALL.filter((name) => name !== 'Jours fériés');
+	expect((await named(call, 'Découvrir')).tables.map((table) => table.name)).toEqual(left);
+
+	const minted = await context.request.post('/api/auth/tokens', {
+		data: { label: 'Agent', access: 'write', expiresInDays: 1 }
+	});
+	const { token: agent } = (await minted.json()) as { token: string };
+	const threads = (await (await context.request.get('/api/ai/threads')).json()) as { id: string }[];
+	let cards = 0;
+	for (const { id } of threads) {
+		const { actions } = (await (await context.request.get(`/api/ai/threads/${id}`)).json()) as {
+			actions: { id: string; connection: { ask: string } | null }[];
+		};
+		for (const card of actions.filter((one) => one.connection?.ask === 'reach')) {
+			const tried = await context.request.post(`/api/ai/threads/${id}/actions/${card.id}`, {
+				headers: { authorization: `Bearer ${agent}` }
+			});
+			expect(tried.status()).toBe(403);
+			cards += 1;
+		}
+	}
+	expect(cards).toBe(2);
+	expect(await make(call, 'fr', mine)).toMatchObject({ approve: [hosts[1]] });
+
+	await approve();
+	expect(await make(call, 'fr', mine)).toMatchObject({ approve: [], problems: [] });
+	expect((await named(call, 'Découvrir')).tables.map((table) => table.name)).toEqual(ALL);
 });
 
 test('a space of that name that the script did not make is never written to nor removed', async ({

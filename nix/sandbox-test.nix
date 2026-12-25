@@ -66,9 +66,10 @@ in
         if token is not None:
             headers.append(f"authorization: Bearer {token}")
         flags = " ".join(f"-H {shlex.quote(header)}" for header in headers)
+        data = "" if body is None else f"-d {shlex.quote(json.dumps(body))}"
         out = app.succeed(
             f"curl -sS --max-time 60 -w '\\n%{{http_code}}' {flags} "
-            f"-d {shlex.quote(json.dumps(body))} http://127.0.0.1:3000{path}"
+            f"{data} http://127.0.0.1:3000{path}"
         )
         answer, _, status = out.rpartition("\n")
         return int(status), answer
@@ -78,7 +79,15 @@ in
         assert status == expect, f"{path}: {status} {answer}"
         return json.loads(answer)
 
-    def tool(name, arguments, token):
+    def approve_cards(device):
+        for thread in call("/api/ai/threads", None, device):
+            at = f"/api/ai/threads/{thread['id']}"
+            for action in call(at, None, device)["actions"]:
+                if (action["connection"] or {}).get("ask") == "reach":
+                    status, answer = request(f"{at}/actions/{action['id']}", {}, device)
+                    assert status == 204, f"approval: {status} {answer}"
+
+    def tool(name, arguments, token, held=False):
         status, answer = request(
             "/api/mcp",
             {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": arguments}},
@@ -89,6 +98,9 @@ in
         if not answer.startswith("{"):
             answer = next(line[len("data: "):] for line in answer.splitlines() if line.startswith("data: "))
         result = json.loads(answer)["result"]
+        if held:
+            assert "a card in Torsel asks them first" in result["content"][0]["text"], f"{name}: {result}"
+            return None
         assert not result.get("isError"), f"{name}: {result}"
         return result["structuredContent"]
 
@@ -141,11 +153,11 @@ in
         tool("create_base", {"name": "Sandbox"}, token)
         fields = [{"name": "Title", "type": "text"}, {"name": "Poster", "type": "image"}]
         tool("create_table", {"base": "Sandbox", "name": "Films", "fields": fields}, token)
-        tool(
-            "add_rows",
-            {"base": "Sandbox", "table": "Films", "rows": [{"Title": "Heat", "Poster": "http://site.example/poster.png"}]},
-            token,
-        )
+        rows = [{"Title": "Heat", "Poster": "http://site.example/poster.png"}]
+        film = {"base": "Sandbox", "table": "Films", "rows": rows}
+        tool("add_rows", film, token, held=True)
+        approve_cards(device)
+        tool("add_rows", film, token)
         web.wait_until_succeeds("journalctl -u site.service | grep -q 'GET /poster.png'", timeout=10)
         assert sql("select count(*) from blobs") == "1"
 

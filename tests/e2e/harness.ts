@@ -694,6 +694,18 @@ export async function mint(request: APIRequestContext, label = 'e2e'): Promise<s
 	return ((await minted.json()) as { token: string }).token;
 }
 
+/** The account's owner signed in on a device: what may say yes on a card. */
+export async function ownerToken(
+	request: APIRequestContext,
+	{ email, password }: Account
+): Promise<string> {
+	const login = await request.post('/api/auth/login', {
+		data: { email, password, client: 'device', label: 'Owner' }
+	});
+	expect(login.ok(), await login.text()).toBe(true);
+	return ((await login.json()) as { token: string }).token;
+}
+
 /** One MCP tool call with `token`, as a connected tool makes it. */
 export async function rpc(
 	request: APIRequestContext,

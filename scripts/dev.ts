@@ -6,7 +6,7 @@ import { parseArgs } from 'node:util';
 
 import { createServer } from 'vite';
 
-import { mcp, post } from './discover/client.ts';
+import { approveCards, mcp, post } from './discover/client.ts';
 import { make } from './discover/make.ts';
 import { account, seed } from './sample.ts';
 
@@ -60,7 +60,8 @@ if (!own) {
 	});
 	const { token: device } = (await login.json()) as { token: string };
 	const { waiting, problems } = await make(mcp(origin, device), 'en', {
-		record: join(work, 'discover.json')
+		record: join(work, 'discover.json'),
+		approve: () => approveCards(origin, device)
 	});
 	if (waiting !== null) {
 		const approval = await fetch(`${origin}/api/connectors/${waiting}`, {

@@ -28,6 +28,8 @@ export type Made = {
 	already: boolean;
 	/** The connected service still waiting for the person's yes. */
 	waiting: string | null;
+	/** The hosts whose addresses wait for the person's yes on a card. */
+	approve: string[];
 	problems: string[];
 };
 
@@ -53,7 +55,27 @@ export type Options = {
 	/** What it reads outside the server, which a test stands in for. */
 	holidays?: string;
 	species?: boolean;
+	/** Says yes on the cards that wait, for a caller signed in as the account's owner. */
+	approve?: () => Promise<void>;
 };
+
+/** Runs a step the server may hold back until the person says yes to the address it calls. */
+async function allowed<T>(step: () => Promise<T>, { approve }: Options): Promise<T> {
+	try {
+		return await step();
+	} catch (error) {
+		if (approve === undefined || !isHeld(error)) throw error;
+		await approve();
+		return step();
+	}
+}
+
+const isHeld = (error: unknown) => String(error).includes('a card in Torsel asks them first');
+
+function note(error: unknown, url: string, { approve, problems }: Made): void {
+	if (isHeld(error)) approve.push(new URL(url).host);
+	else problems.push(String(error));
+}
 
 /** Makes the space, or nothing: it only ever writes into one it created itself. */
 export async function make(call: Call, lang: Lang, options: Options): Promise<Made> {
@@ -89,7 +111,9 @@ export async function make(call: Call, lang: Lang, options: Options): Promise<Ma
 				`some tables of "${spec.space}" are missing: restore them in Torsel, or run with --remove and delete what it leaves, then run again`
 			);
 		}
-		if (earlier.failed === undefined) return { already: true, waiting: null, problems: [] };
+		if (earlier.failed === undefined) {
+			return { already: true, waiting: null, approve: [], problems: [] };
+		}
 		const [base] = Object.entries(ledger).find(([, entry]) => entry === earlier)!;
 		return retry(call, spec, base, earlier, () => writeLedger(options.record, ledger), options);
 	}
@@ -145,7 +169,7 @@ async function build(
 	save: () => void,
 	outside: Options
 ): Promise<Made> {
-	const problems: string[] = [];
+	const made: Made = { already: false, waiting: null, approve: [], problems: [] };
 	const mine = (id: string) => {
 		entry.tables[id] = null;
 		save();
@@ -186,12 +210,12 @@ async function build(
 	const shaped = await tables();
 	for (const table of spec.tables) {
 		const { views } = shaped.get(table.name)!;
-		let first = views.find((made) => made.name === table.first)?.name;
+		let first = views.find((one) => one.name === table.first)?.name;
 		for (const view of table.views) {
 			const builtIn = view.type === 'grid' || view.type === 'entry';
 			// Grid and Entry come with the table, named in the server's language.
-			const there = views.find((made) =>
-				builtIn ? made.type === view.type : made.name === view.name
+			const there = views.find((one) =>
+				builtIn ? one.type === view.type : one.name === view.name
 			);
 			if (there === undefined) {
 				await call('create_view', { base, table: table.name, ...view });
@@ -241,25 +265,24 @@ async function build(
 		fill: { prompt: assistant.prompt, new_rows: false }
 	}).catch(unlessUnchanged);
 
-	let waiting: string | null = null;
 	const failed: NonNullable<Entry['failed']> = [];
 	if (outside.species !== false)
 		try {
-			waiting = await suggest(call, spec, base, entry);
+			made.waiting = await allowed(() => suggest(call, spec, base, entry), outside);
 		} catch (error) {
-			problems.push(String(error));
+			note(error, spec.suggestions.service.url, made);
 			failed.push('species');
 		}
 
 	try {
-		mine(await connectHolidays(call, spec, base, outside));
+		mine(await allowed(() => connectHolidays(call, spec, base, outside), outside));
 	} catch (error) {
-		problems.push(String(error));
+		note(error, outside.holidays ?? spec.source.url, made);
 		failed.push('holidays');
 	}
 	if (failed.length > 0) entry.failed = failed;
 
-	return { already: false, waiting, problems };
+	return made;
 }
 
 /** Sets the suggestions of the plants up; the service still waiting for a yes, if it is. */
@@ -308,9 +331,8 @@ async function retry(
 	save: () => void,
 	options: Options
 ): Promise<Made> {
-	const problems: string[] = [];
+	const made: Made = { already: false, waiting: null, approve: [], problems: [] };
 	const failed: NonNullable<Entry['failed']> = [];
-	let waiting: string | null = null;
 	const stateNow = async (name: string) => {
 		const table = (await describeTables(call, base)).find((one) => one.name === name);
 		return table && { id: table.id, state: await stateOf(call, base, table) };
@@ -318,7 +340,7 @@ async function retry(
 	for (const part of entry.failed!) {
 		try {
 			if (part === 'holidays') {
-				const id = await connectHolidays(call, spec, base, options);
+				const id = await allowed(() => connectHolidays(call, spec, base, options), options);
 				entry.tables[id] = null;
 				save();
 				entry.tables[id] = (await stateNow(spec.source.name))!.state;
@@ -331,11 +353,13 @@ async function retry(
 						`"${spec.suggestions.table}" changed since it was made: set its suggestions up in Torsel`
 					);
 				}
-				waiting = await suggest(call, spec, base, entry);
+				made.waiting = await allowed(() => suggest(call, spec, base, entry), options);
 				entry.tables[before.id] = (await stateNow(spec.suggestions.table))!.state;
 			}
 		} catch (error) {
-			problems.push(String(error));
+			const url =
+				part === 'species' ? spec.suggestions.service.url : (options.holidays ?? spec.source.url);
+			note(error, url, made);
 			failed.push(part);
 		}
 		save();
@@ -343,7 +367,7 @@ async function retry(
 	if (failed.length > 0) entry.failed = failed;
 	else delete entry.failed;
 	save();
-	return { already: false, waiting, problems };
+	return made;
 }
 
 function unlessUnchanged(error: Error): void {

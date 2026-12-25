@@ -17,6 +17,7 @@ import { Hlc } from '../../src/lib/core/clock.ts';
 import type { Change, Rec } from '../../src/lib/core/model.ts';
 import { Workspace } from '../../src/lib/core/workspace.ts';
 
+import { approveCards } from '../../scripts/discover/client.ts';
 import {
 	RETRY_RESET,
 	askPanel,
@@ -27,6 +28,7 @@ import {
 	newAccount,
 	openAsk,
 	openRowButtons,
+	ownerToken,
 	pick,
 	rpc,
 	seed,
@@ -846,19 +848,26 @@ test.describe('image links', () => {
 	test('a connected tool adds a poster to a row by its link', async ({
 		context,
 		account,
+		baseURL,
 		isMobile
 	}) => {
 		test.skip(isMobile, 'the server answers every viewport alike');
-		void account;
 		const url = await servePosters(context.request);
 		await seedMovies(context.request);
 		const token = await mint(context.request);
+		const add = () =>
+			rpc(context.request, token, 'add_rows', {
+				base: 'Films',
+				table: 'Movies',
+				rows: [{ Title: 'Heat', Poster: url('/dune.jpg') }]
+			});
 
-		const answer = await rpc(context.request, token, 'add_rows', {
-			base: 'Films',
-			table: 'Movies',
-			rows: [{ Title: 'Heat', Poster: url('/dune.jpg') }]
-		});
+		// A picture on a site nobody knows waits for the person.
+		const held = await add();
+		expect(held.content[0].text).toContain('a card in Torsel asks them first');
+		await approveCards(baseURL!, await ownerToken(context.request, account));
+
+		const answer = await add();
 		expect(answer.isError, answer.content[0].text).toBeFalsy();
 		const { added } = JSON.parse(answer.content[0].text) as { added: string[] };
 		await expect
