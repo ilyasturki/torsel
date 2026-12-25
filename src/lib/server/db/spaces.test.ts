@@ -13,6 +13,8 @@ import { Hlc } from '../../core/clock.ts';
 import { deletedItems, restoreDeleted } from '../../core/deleted.ts';
 import type { Change, Rec } from '../../core/model.ts';
 import { Workspace } from '../../core/workspace.ts';
+import type { McpCaller } from '../agent/mcp.ts';
+import { readChanges } from '../api/changes.ts';
 import { createUser } from '../auth/accounts.ts';
 import { sharedHome } from '../shares/grants.ts';
 import { createDatabase } from './client.ts';
@@ -94,9 +96,17 @@ describe('spaces changed by two devices apart', () => {
 		laptop.act(made.changes);
 
 		const [early, late] = first === 'the deletion' ? [phone, laptop] : [laptop, phone];
+		const feed = (since?: string) =>
+			readChanges(db, { userId, tokenId: 't' } as McpCaller, { base: home.base, since });
 		early.sync();
+		const read = await feed();
 		late.sync();
 		early.sync();
+
+		// A mirror that read in between is told the table is there, row included.
+		expect((await feed(read.cursor)).changes).toContainEqual(
+			expect.objectContaining({ kind: 'row', table: home.table, deleted: false })
+		);
 
 		const fresh = device('tablet');
 		fresh.sync();

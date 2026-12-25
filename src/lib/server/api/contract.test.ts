@@ -450,10 +450,29 @@ describe('the REST API', () => {
 			createTable(ws, to.id, 'Trunks', [{ name: 'Label', type: 'text' }], () => []).changes
 		);
 		const start = await call('GET', '/api/v1/changes?base=Attic');
+		const shed = await call('GET', '/api/v1/changes?base=Shed');
 		writeChanges(db, actor, ws, moveTable(ws, table.id, to.id).changes);
 		const after = await call('GET', `/api/v1/changes?base=Attic&since=${start.body.cursor}`);
 		const kinds = after.body.changes.map((change: { kind: string }) => change.kind);
 		expect(kinds).toEqual(expect.arrayContaining(['table', 'field', 'row']));
+
+		const gone = async (base: string, cursor: string) => {
+			const feed = await call('GET', `/api/v1/changes?base=${base}&since=${cursor}`);
+			return feed.body.changes.filter((change: { table: string }) => change.table === table.id);
+		};
+		const told = (where: string) =>
+			expect.arrayContaining([
+				expect.objectContaining({ kind: 'table', deleted: true, movedTo: where }),
+				expect.objectContaining({ kind: 'row', deleted: true, movedTo: where })
+			]);
+		expect(await gone('Shed', shed.body.cursor)).toEqual(told(to.id));
+
+		const cellar = createBase(ws, 'Cellar');
+		writeChanges(db, actor, ws, cellar.changes);
+		const attic = await call('GET', '/api/v1/changes?base=Attic');
+		writeChanges(db, actor, loadWorkspace(db, userId), moveTable(ws, table.id, cellar.id).changes);
+		expect(await gone('Attic', attic.body.cursor)).toEqual(told(cellar.id));
+		expect(await gone('Shed', shed.body.cursor)).toEqual(told(cellar.id));
 	});
 
 	it('names a formula it could not work out, rather than answer an empty cell', async () => {

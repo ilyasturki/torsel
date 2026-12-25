@@ -145,6 +145,17 @@ function outranking(writer: Writer, existing: Rec | undefined, incoming: Rec): R
 
 type Merged = { rec: Rec; refused: string[]; created: boolean };
 
+/** The table with the space it just left on record: that space's change feed owes its mirrors the news. */
+function leaving(writer: Writer, table: Rec, from: string): Rec {
+	const left = Array.isArray(table.data.formerly) ? table.data.formerly : [];
+	const clock = clockOf(writer.account).tick(latestClock(table, ['formerly']));
+	return {
+		...table,
+		data: { ...table.data, formerly: [...new Set([...left, from])] },
+		clocks: { ...table.clocks, formerly: clock }
+	};
+}
+
 // The changes feed of the space a table arrives in reads past its cursor: its records go out again.
 function resend(writer: Writer, table: Rec): void {
 	const whole = { ownerId: writer.account, home: table.base, table: table.id };
@@ -210,14 +221,15 @@ function mergeOwn(writer: Writer, pushed: Rec): Merged {
 	if (existing !== undefined && sameRec(existing, rec)) {
 		return { rec, refused, created: false };
 	}
-	store(writer, rec);
-	if (
+	const from =
 		existing !== undefined &&
 		rec.kind === 'table' &&
 		(existing.data.space ?? null) !== (rec.data.space ?? null)
-	) {
-		resend(writer, rec);
-	}
+			? spaceOf(existing, writer.get)
+			: undefined;
+	if (from !== undefined) rec = leaving(writer, rec, from);
+	store(writer, rec);
+	if (from !== undefined) resend(writer, rec);
 
 	return { rec, refused, created: existing === undefined && !isDeleted(rec) };
 }

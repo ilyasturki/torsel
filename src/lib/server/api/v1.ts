@@ -345,6 +345,12 @@ export const OPERATIONS: Operation[] = [
 					id: z.string(),
 					table: z.string().nullable().describe('the id of the table, for a field, view or row'),
 					deleted: z.boolean(),
+					movedTo: z
+						.string()
+						.optional()
+						.describe(
+							'the base its table moved to: it is deleted from this one, and lives on there'
+						),
 					row: ROW.optional().describe('the row as it is now, unless deleted')
 				})
 			),

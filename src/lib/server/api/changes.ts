@@ -21,7 +21,14 @@ export const CHANGES = z.strictObject({
 	limit: z.number().int().min(1).max(100).optional().describe('changes per answer, 100 by default')
 });
 
-type Change = { kind: Kind; id: string; table: string | null; deleted: boolean; row?: Row };
+type Change = {
+	kind: Kind;
+	id: string;
+	table: string | null;
+	deleted: boolean;
+	movedTo?: string;
+	row?: Row;
+};
 
 // Bound to its base, so a feed keeps working once a base's changes are counted per base.
 function cursorOf(base: string, seq: number): string {
@@ -54,10 +61,12 @@ export async function readChanges(
 	const grant = isSharedBase(base) ? grantOf(db, userId, base) : null;
 	let scope = grant === null ? undefined : within(grant);
 	if (scope === undefined) {
-		// A moved table stays in its first base's feed too, so no mirror takes it for deleted.
-		const shown = loadWorkspace(db, userId)
-			.everTables(base)
-			.map((table) => table.id);
+		// A table that left stays in the feed, which says where it went.
+		const own = loadWorkspace(db, userId);
+		const left = own
+			.shape()
+			.filter(({ data }) => Array.isArray(data.formerly) && data.formerly.includes(base));
+		const shown = [...own.everTables(base), ...left].map((table) => table.id);
 		const table = sql`case json_extract(${records.record}, '$.kind') when 'table' then ${records.id} else json_extract(${records.record}, '$.parent') end`;
 		scope = and(eq(records.userId, userId), or(eq(records.baseId, base), inArray(table, shown)));
 	}
@@ -73,15 +82,26 @@ export async function readChanges(
 	// Read after the changes, so no row they name is newer than what shapes it.
 	const ws = grant === null ? loadWorkspace(db, userId) : openShared(db, userId, base);
 
-	const changes: Change[] = page.map(({ record }) => ({
-		kind: record.kind,
-		id: record.id,
-		table: tableOf(record),
-		deleted:
-			isDeleted(record) ||
-			(grant !== null && ws.live(record.id) === undefined) ||
-			(record.kind === 'row' && ws.table(record.parent) === undefined)
-	}));
+	const movedTo = (table: string | null): string | undefined => {
+		const held = grant !== null || table === null ? undefined : ws.get(table);
+		const space = held?.kind === 'table' ? ws.spaceOf(held) : base;
+		return space === base ? undefined : space;
+	};
+	const changes: Change[] = page.map(({ record }) => {
+		const table = tableOf(record);
+		const to = movedTo(table);
+		return {
+			kind: record.kind,
+			id: record.id,
+			table,
+			deleted:
+				to !== undefined ||
+				isDeleted(record) ||
+				(grant !== null && ws.live(record.id) === undefined) ||
+				(record.kind === 'row' && ws.table(record.parent) === undefined),
+			...(to !== undefined && { movedTo: to })
+		};
+	});
 
 	const byTable = new Map<string, Rec[]>();
 	for (const change of changes) {
