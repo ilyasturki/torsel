@@ -186,6 +186,49 @@ test('another server gets no key, and coming back finds the account', async ({ p
 	await expect(page.getByText(account.email)).toBeVisible();
 });
 
+test('an older server put back while the app stays open is synced with again', async ({
+	page,
+	context,
+	pageErrors
+}) => {
+	await connectAndSignIn(page, newAccount());
+	const headers = await deviceHeaders(page);
+	const named = page.waitForRequest((request) => 'x-torsel-owner' in request.headers());
+	await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+	await named;
+
+	// The older server: its preflight refuses the header, and it says nothing of taking it.
+	await page.route(`${SERVER}/api/**`, async (route) => {
+		if ('x-torsel-owner' in route.request().headers()) return route.abort('failed');
+		if (!route.request().url().endsWith('/api/auth/session')) return route.continue();
+		const response = await route.fetch();
+		const { takesOwner: _, ...older } = await response.json();
+		await route.fulfill({ response, json: older });
+	});
+	// Without leaving the page: a reload would ask who it is first, and never send the header.
+	await page.getByRole('button', { name: 'New space' }).click();
+	await page.getByRole('dialog').getByRole('textbox').fill('TEST rollback');
+	await page.getByRole('dialog').getByRole('textbox').press('Enter');
+	const status = page.getByRole('status').filter({ hasText: 'to send' });
+	await expect(status).toContainText('to send');
+	// The next try, the minute's own brought forward.
+	await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+	await expect(status).toHaveCount(0);
+
+	await expect
+		.poll(async () => {
+			const response = await context.request.post(`${SERVER}/api/sync`, {
+				...RETRY_RESET,
+				headers,
+				data: { watermark: 0, push: [] }
+			});
+			return JSON.stringify(await response.json());
+		})
+		.toContain('TEST rollback');
+	// What the older server refused is logged by the browser itself.
+	pageErrors.splice(0, pageErrors.length, ...pageErrors.filter((one) => !one.includes('ERR_FAILED')));
+});
+
 test('a revoked device asks to sign in again and shows no e-mail', async ({ page, context }) => {
 	const account = newAccount();
 	await connectAndSignIn(page, account);

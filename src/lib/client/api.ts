@@ -422,6 +422,8 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 	try {
 		response = await (method === 'GET' ? send() : written(send));
 	} catch {
+		// An older server put back refuses the owner header in its preflight, which reads as offline; the app's token pins the account anyway.
+		if (import.meta.env.APP_BUILD) takeOwner(false);
 		throw new ApiError(OFFLINE, words.unreachable);
 	}
 
