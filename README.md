@@ -64,14 +64,14 @@ Claude, ChatGPT or any other MCP client can read and write your tables. Each cha
 
 ## Get started
 
-**In the browser:** sign up at [torsel.ilyasturki.com](https://torsel.ilyasturki.com).
+**In the browser:** sign up at [torsel.app](https://torsel.app).
 
 **On Android:** in [Obtainium](https://obtainium.imranr.dev), add an app with the address `https://github.com/ilyasturki/torsel`. To use your own server, Settings, Server.
 
 **From Claude Code:**
 
 ```sh
-claude mcp add --transport http torsel https://torsel.ilyasturki.com/api/mcp
+claude mcp add --transport http torsel https://torsel.app/api/mcp
 ```
 
 Then `/mcp` opens the sign-in and consent page. Claude.ai and ChatGPT take the same URL.

@@ -1,13 +1,13 @@
 <script lang="ts">
-	import { CONTACT, LEGAL_NAME } from '../site.ts';
+	import { CONTACT, LEGAL_NAME, SITE_HOST } from '../site.ts';
 	import LegalSection from './LegalSection.svelte';
 
 	const link = 'text-ink underline underline-offset-2';
 </script>
 
 <p class="max-w-prose text-lg text-ink-2">
-	This page covers torsel.ilyasturki.com, run by {LEGAL_NAME}. A server you host yourself is yours
-	to run, and this page does not apply to it.
+	This page covers {SITE_HOST}, run by {LEGAL_NAME}. A server you host yourself is yours to run, and
+	this page does not apply to it.
 </p>
 
 <LegalSection title="With no account">

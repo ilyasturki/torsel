@@ -23,7 +23,7 @@ On every push to `main` and pull request, CI runs those checks and the app build
 
 ## Android
 
-Install it with [Obtainium](https://obtainium.imranr.dev): add an app with the address `https://github.com/ilyasturki/torsel`. It opens on torsel.ilyasturki.com and signs in with a password or a 6-digit emailed code; Settings, Server, points it at another instance. Every change to the app publishes a new release.
+Install it with [Obtainium](https://obtainium.imranr.dev): add an app with the address `https://github.com/ilyasturki/torsel`. It opens on torsel.app and signs in with a password or a 6-digit emailed code; Settings, Server, points it at another instance. Every change to the app publishes a new release.
 
 To build it yourself, with the Android SDK and a phone over adb: `bun install && bun run app:install` (a debug build that starts local; uninstall the released app first, the signatures differ).
 

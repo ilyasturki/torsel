@@ -1,8 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, RETRY_RESET, test } from './harness.ts';
-
-const ORIGIN = 'https://torsel.ilyasturki.com';
+import { SITE_ORIGIN as ORIGIN } from '../../src/lib/site/site.ts';
 
 test('serves robots.txt with the app kept out', async ({ request }) => {
 	const response = await request.get('/robots.txt', RETRY_RESET);

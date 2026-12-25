@@ -134,9 +134,13 @@ jobs:
       - name: Build the app
         if: steps.version.outputs.name
         env:
-          DEFAULT_SERVER: ${{ github.repository == 'ilyasturki/torsel' && 'https://torsel.ilyasturki.com' || '' }}
+          OFFICIAL: ${{ github.repository == 'ilyasturki/torsel' }}
         run: |
           bun install --frozen-lockfile
+          if [ "$OFFICIAL" = true ]; then
+              DEFAULT_SERVER=$(node -p "require('./src/lib/site/site.ts').SITE_ORIGIN")
+              export DEFAULT_SERVER
+          fi
           bun run app:sync
 
       - name: Assemble the signed APK

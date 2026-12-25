@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { CONTACT, LEGAL_NAME, LEGAL_REGISTRATION, REPOSITORY } from '../site.ts';
+	import { CONTACT, LEGAL_NAME, LEGAL_REGISTRATION, REPOSITORY, SITE_HOST } from '../site.ts';
 	import LegalSection from './LegalSection.svelte';
 
 	const link = 'text-ink underline underline-offset-2';
 </script>
 
 <p class="max-w-prose text-lg text-ink-2">
-	These terms cover the service at torsel.ilyasturki.com. The code is a separate matter: it is
+	These terms cover the service at {SITE_HOST}. The code is a separate matter: it is
 	<a class={link} href={REPOSITORY}>open source under the MIT license</a>, and you can run your own
 	server under that license alone.
 </p>

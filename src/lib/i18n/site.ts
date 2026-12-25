@@ -1,5 +1,6 @@
 import { plural } from './locale.ts';
 import { area } from './runtime.ts';
+import { SITE_HOST } from '../site/site.ts';
 
 const en = {
 	home: 'Torsel home',
@@ -41,7 +42,7 @@ const en = {
 	logoAlt: 'The Torsel logo',
 	privacyDescription:
 		'What stays on your device when you use Torsel, what leaves it, and who receives it.',
-	termsDescription: 'The terms for using Torsel at torsel.ilyasturki.com, and who runs it.',
+	termsDescription: `The terms for using Torsel at ${SITE_HOST}, and who runs it.`,
 	updated: 'Last updated',
 	api: 'API',
 	apiDescription: 'Read and change your Torsel tables from any script or service, with a token.',
@@ -96,8 +97,7 @@ const fr: typeof en = {
 	logoAlt: 'Le logo de Torsel',
 	privacyDescription:
 		'Ce qui reste sur ton appareil quand tu utilises Torsel, ce qui en sort et qui le reçoit.',
-	termsDescription:
-		'Les conditions d’utilisation de Torsel sur torsel.ilyasturki.com et qui l’édite.',
+	termsDescription: `Les conditions d’utilisation de Torsel sur ${SITE_HOST} et qui l’édite.`,
 	updated: 'Mis à jour le',
 	api: 'API',
 	apiDescription:

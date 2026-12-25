@@ -14,6 +14,7 @@ import type { Change, Rec } from '../../src/lib/core/model.ts';
 import { Workspace } from '../../src/lib/core/workspace.ts';
 import type { UmamiHit } from './fake-umami.ts';
 import { expect, freshEmail, mailTo, mint, RETRY_RESET, seedLifts, test } from './harness.ts';
+import { SITE_HOST } from '../../src/lib/site/site.ts';
 
 const UMAMI = process.env.TORSEL_TEST_UMAMI ?? '';
 const GOOGLE = process.env.TORSEL_TEST_GOOGLE ?? '';
@@ -66,7 +67,7 @@ test('an email sign-up from the app counts once, with no email in it', async ({ 
 		type: 'event',
 		payload: {
 			website: '5835393c-f7c8-4233-9adc-7a69a5205b2a',
-			hostname: 'torsel.ilyasturki.com',
+			hostname: SITE_HOST,
 			url: '/app',
 			name: 'signup',
 			data: { method: 'email', client: 'app', accountId: account }

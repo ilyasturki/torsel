@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { track } from './track.ts';
+import { SITE_HOST } from '../site/site.ts';
 
 afterEach(() => {
 	vi.unstubAllEnvs();
@@ -33,7 +34,7 @@ describe('track', () => {
 			type: 'event',
 			payload: {
 				website: '5835393c-f7c8-4233-9adc-7a69a5205b2a',
-				hostname: 'torsel.ilyasturki.com',
+				hostname: SITE_HOST,
 				url: '/app',
 				name: 'rows_added',
 				data: { via: 'device', accountId: 'account-1' }

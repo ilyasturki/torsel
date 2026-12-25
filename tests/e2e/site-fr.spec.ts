@@ -1,7 +1,6 @@
 import { LEGAL_UPDATED } from '../../src/lib/site/site.ts';
 import { expect, RETRY_RESET, test } from './harness.ts';
-
-const ORIGIN = 'https://torsel.ilyasturki.com';
+import { SITE_ORIGIN as ORIGIN } from '../../src/lib/site/site.ts';
 
 test('a french browser stays on the english page and finds french in the footer', async ({
 	request
