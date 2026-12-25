@@ -3,7 +3,7 @@ import type { Attachment } from 'svelte/attachments';
 const HELD_MS = 500;
 const SLACK = 8;
 
-/** A long press or a right click. iOS fires no `contextmenu` on a long press, hence the timer. */
+// iOS fires no `contextmenu` on a long press, hence the timer.
 export function hold(act: (node: HTMLElement) => void): Attachment<HTMLElement> {
 	return (node) => {
 		let timer: ReturnType<typeof setTimeout> | undefined;
@@ -33,6 +33,7 @@ export function hold(act: (node: HTMLElement) => void): Attachment<HTMLElement> 
 			if (!held) fire();
 		};
 		// The lift that ends a long press is not a tap.
+		const key = () => (held = false);
 		const click = (event: Event) => {
 			if (!held) return;
 			held = false;
@@ -44,6 +45,7 @@ export function hold(act: (node: HTMLElement) => void): Attachment<HTMLElement> 
 		node.addEventListener('pointerup', drop);
 		node.addEventListener('pointercancel', drop);
 		node.addEventListener('contextmenu', menu);
+		node.addEventListener('keydown', key);
 		node.addEventListener('click', click, { capture: true });
 		return () => {
 			drop();
@@ -52,6 +54,7 @@ export function hold(act: (node: HTMLElement) => void): Attachment<HTMLElement> 
 			node.removeEventListener('pointerup', drop);
 			node.removeEventListener('pointercancel', drop);
 			node.removeEventListener('contextmenu', menu);
+			node.removeEventListener('keydown', key);
 			node.removeEventListener('click', click, { capture: true });
 		};
 	};

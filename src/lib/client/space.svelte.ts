@@ -9,7 +9,6 @@ export const DRAGGED_TABLE = 'application/x-torsel-table';
 
 const picked = $state({ space: null as string | null });
 
-/** The space the home shows and a new table goes to: the one last picked or visited. */
 export function shownSpace(): string | undefined {
 	void app.version;
 	const spaces = app.ws.bases();
@@ -50,7 +49,6 @@ export function moveToNewSpace(tableId: string, name: string): void {
 	applyWithUndo([...made.changes, ...moved], said.moveTable(table.name, name));
 }
 
-/** Puts a table at another's place among its space's, or `by` places along. */
 export function placeTable(tableId: string, to: { at: string } | { by: number }): void {
 	const table = app.ws.table(tableId);
 	if (table === undefined) return;

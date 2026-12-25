@@ -15,7 +15,6 @@
 	import MenuItem from './MenuItem.svelte';
 	import Row from './Row.svelte';
 
-	/** What can be done with one thing: a menu on it at a desk, a sheet on a phone. */
 	let {
 		open = $bindable(false),
 		anchor = null,

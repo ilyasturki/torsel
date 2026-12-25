@@ -16,7 +16,6 @@
 		current: string | undefined;
 		label: string;
 		onpick: (id: string) => void;
-		/** A long press or a right click on a tab. */
 		onhold?: (id: string, node: HTMLElement) => void;
 		/** What is dragged of this type can be dropped on a tab other than the current one. */
 		accepts?: string;

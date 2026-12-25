@@ -4,7 +4,6 @@
 	import type { FieldDef } from '#lib/core/model.ts';
 	import { home as words } from '#lib/i18n/home.ts';
 
-	/** A table's row on the home says its last value, or else the day it was last written in. */
 	let { figure, last, today }: { figure: Figure | null; last: string | null; today: string } =
 		$props();
 
@@ -27,12 +26,7 @@
 		if (figure?.kind === 'value') return said(figure.field, figure.value);
 		if (figure?.kind === 'day') {
 			const total = said(figure.field, figure.total);
-			return figure.goal === null
-				? total
-				: words.outOf(
-						formatValue(shownAs(figure.field), figure.total),
-						said(figure.field, figure.goal)
-					);
+			return figure.goal === null ? total : `${total} / ${said(figure.field, figure.goal)}`;
 		}
 		if (last === null) return '';
 		return last === today ? words.today : formatDate(last);

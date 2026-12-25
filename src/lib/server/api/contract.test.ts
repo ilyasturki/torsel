@@ -3,7 +3,14 @@ import names from '#lib/i18n/names.ts';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
-import { createBase, createTable, defaultViews, updateRecord } from '../../core/actions.ts';
+import {
+	createBase,
+	createTable,
+	defaultViews,
+	updateRecord,
+	insertRows,
+	moveTable
+} from '../../core/actions.ts';
 import { createUser, issueToken } from '../auth/accounts.ts';
 import type { Database } from '../db/client.ts';
 import { createDatabase } from '../db/client.ts';
@@ -419,6 +426,32 @@ describe('the REST API', () => {
 		).toBe(400);
 		expect((await call('GET', '/api/v1/changes')).status).toBe(400);
 		expect((await call('GET', '/api/v1/changes?base=Nope')).status).toBe(404);
+	});
+
+	it('feeds a table that moved into a base whole, past the cursor read there', async () => {
+		const actor = { user: userId, path: 'device' as const };
+		const ws = loadWorkspace(db, userId);
+		const from = createBase(ws, 'Shed');
+		writeChanges(db, actor, ws, from.changes);
+		const to = createBase(ws, 'Attic');
+		writeChanges(db, actor, ws, to.changes);
+		const table = createTable(ws, from.id, 'Boxes', [{ name: 'Label', type: 'text' }], () =>
+			defaultViews(names.en)
+		);
+		writeChanges(db, actor, ws, table.changes);
+		writeChanges(db, actor, ws, insertRows(ws, table.id, [{ [table.fieldIds[0]]: 'a' }]).changes);
+
+		writeChanges(
+			db,
+			actor,
+			ws,
+			createTable(ws, to.id, 'Trunks', [{ name: 'Label', type: 'text' }], () => []).changes
+		);
+		const start = await call('GET', '/api/v1/changes?base=Attic');
+		writeChanges(db, actor, ws, moveTable(ws, table.id, to.id).changes);
+		const after = await call('GET', `/api/v1/changes?base=Attic&since=${start.body.cursor}`);
+		const kinds = after.body.changes.map((change: { kind: string }) => change.kind);
+		expect(kinds).toEqual(expect.arrayContaining(['table', 'field', 'row']));
 	});
 
 	it('deletes rows by id', async () => {

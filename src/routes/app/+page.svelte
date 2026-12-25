@@ -9,9 +9,10 @@
 	import { isTyping, shell, startTable } from '#lib/client/shell.svelte.ts';
 	import { DRAGGED_TABLE, placeTable, shownSpace } from '#lib/client/space.svelte.ts';
 	import { currentDay } from '#lib/client/today.svelte.ts';
-	import { applyWithUndo } from '#lib/client/toast.svelte.ts';
+	import { applyWithUndo, showToast } from '#lib/client/toast.svelte.ts';
 	import { updateRecord } from '#lib/core/actions.ts';
 	import { lastEntry, tableFigure } from '#lib/core/figure.ts';
+	import { nameTaken } from '#lib/core/names.ts';
 	import { signInPath } from '#lib/core/return-path.ts';
 	import { assistant as said } from '#lib/i18n/assistant.ts';
 	import { common } from '#lib/i18n/common.ts';
@@ -108,6 +109,11 @@
 	function rename(name: string): void {
 		const before = renaming === null ? undefined : app.ws.table(renaming);
 		if (before === undefined) return;
+		const holder = nameTaken(app.ws.tables(before.space), name, before.id);
+		if (holder !== undefined) {
+			showToast(tableWords.nameTaken(holder.name));
+			return;
+		}
 		applyWithUndo(updateRecord(app.ws, before.id, { name }), said.renameTable(before.name, name));
 	}
 
@@ -162,7 +168,7 @@
 				aria-current="true"
 				data-home-row
 				data-table={table.id}
-				draggable={mine && wide.current}
+				draggable={mine && wide.current && !touch.current}
 				style="-webkit-touch-callout: none"
 				onkeydown={step}
 				ondragstart={(event) => event.dataTransfer?.setData(DRAGGED_TABLE, table.id)}

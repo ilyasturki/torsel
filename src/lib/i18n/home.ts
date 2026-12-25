@@ -26,7 +26,6 @@ const en = {
 	tableCount: (count: number, shown: string) =>
 		count === 1 ? `${shown} table` : `${shown} tables`,
 	today: 'today',
-	outOf: (value: string, goal: string) => `${value} of ${goal}`,
 	table: 'Table',
 	newTable: 'New table',
 	importFile: 'Import',
@@ -68,7 +67,6 @@ const fr: typeof en = {
 	tableCount: (count, shown) =>
 		plural('fr', count, { one: `${shown} table`, other: `${shown} tables` }),
 	today: 'aujourd’hui',
-	outOf: (value, goal) => `${value} sur ${goal}`,
 	table: 'Table',
 	newTable: 'Nouvelle table',
 	importFile: 'Importer',

@@ -142,7 +142,9 @@ export function rivalOf(
 }
 
 /** The records of the shared table and nothing else of its base. */
-export function within({ ownerId, home, table }: Grant): SQL | undefined {
+type Scope = Pick<Grant, 'ownerId' | 'home' | 'table'>;
+
+export function within({ ownerId, home, table }: Scope): SQL | undefined {
 	return and(
 		eq(records.userId, ownerId),
 		eq(records.baseId, home),
@@ -150,7 +152,7 @@ export function within({ ownerId, home, table }: Grant): SQL | undefined {
 	);
 }
 
-export function recordsIn(tx: Executor, grant: Grant, kind?: Kind): Rec[] {
+export function recordsIn(tx: Executor, grant: Scope, kind?: Kind): Rec[] {
 	return tx
 		.select({ record: records.record })
 		.from(records)

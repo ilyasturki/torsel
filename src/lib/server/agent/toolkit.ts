@@ -363,7 +363,6 @@ export function locate(
 	return { base: findBase(ws, table.space), table };
 }
 
-/** A link's target: a table of the same base first, else of any. */
 function linkTarget(ws: Workspace, baseId: string, ref: string): TableDef {
 	const near = ws.tables(baseId);
 	return findTable(ws, baseId, ref, near.some(namedBy(ref)) ? near : ws.reach(baseId));
@@ -2609,13 +2608,9 @@ const ALL: Tool[] = [
 				ctx.commit({ summary: words.restore(sheet.name), changes });
 				return { restored: sheet.records.length };
 			}
-			const base =
-				input.base === undefined
-					? homeBase(ctx.ws, names)
-					: { id: findBase(ctx.ws, input.base).id, changes: [] };
 			const columns = guessColumns(sheet.rows, names);
 			if (input.table !== undefined) {
-				const table = findTable(ctx.ws, base.id, input.table);
+				const { table } = locate(ctx.ws, input.base, input.table);
 				const targets = guessTargets(columns, ctx.ws.fields(table.id));
 				const made = appendRows(ctx.ws, names, table.id, sheet.rows, columns, targets);
 				ctx.commit({
@@ -2624,6 +2619,10 @@ const ALL: Tool[] = [
 				});
 				return { added: made.count, unread: made.unread, tooLong: made.long };
 			}
+			const base =
+				input.base === undefined
+					? homeBase(ctx.ws, names)
+					: { id: findBase(ctx.ws, input.base).id, changes: [] };
 			const tables = ctx.ws.tables(base.id);
 			const name =
 				input.name === undefined
@@ -2865,9 +2864,7 @@ const ALL: Tool[] = [
 		) => {
 			const { provider } = input;
 			const table =
-				input.table === undefined
-					? undefined
-					: findTable(ctx.ws, findBase(ctx.ws, input.base).id, input.table);
+				input.table === undefined ? undefined : locate(ctx.ws, input.base, input.table).table;
 			const language = tableLanguage(ctx.ws, table?.id);
 			if (overLookupLimit(ctx.actor.user))
 				throw new ToolError('too many lookups in the last minute; wait and call again');

@@ -52,7 +52,9 @@ const tables = $derived.by(() => {
 		app.ws
 			.everChildren('', 'base')
 			.flatMap((base) =>
-				app.ws.everChildren(base.id, 'table').map((rec) => dated(rec, tableDef(rec), base))
+				app.ws
+					.everChildren(base.id, 'table')
+					.map((rec) => dated(rec, tableDef(rec), app.ws.get(app.ws.spaceOf(rec))))
 			)
 	);
 });

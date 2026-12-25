@@ -140,7 +140,16 @@ describe('assistant tools', () => {
 	});
 
 	it('moves a table to another base, where its link and the total reading it still work', async () => {
-		const { ctx, call } = session();
+		const { ctx, call } = session({
+			more: {
+				kind: 'table',
+				name: 'more.csv',
+				rows: [
+					['What', 'Amount'],
+					['bus', '5']
+				]
+			}
+		});
 		await call('create_base', { name: 'Home' });
 		await call('create_base', { name: 'Away' });
 		await call('create_table', {
@@ -196,13 +205,21 @@ describe('assistant tools', () => {
 			sql: 'select "Trip" from "Costs" where "What" = \'hotel\''
 		});
 		expect(linked).toMatchObject({ rows: [['Lisbon']] });
+		const joined = await call('query', {
+			base: 'Away',
+			sql: 'select distinct "Trips"."Trip" from "Costs" join "Trips" on "Trips"."Trip" = "Costs"."Trip"'
+		});
+		expect(joined).toMatchObject({ rows: [['Lisbon']] });
+		expect(await call('import_file', { file: 'more', table: 'Costs' })).toMatchObject({
+			added: 1
+		});
 		// The base a caller learnt before the move still reaches it.
 		expect(await call('delete_rows', { base: 'Home', table: 'Costs', ids: ['r_none'] })).toEqual({
 			error: expect.not.stringContaining('table "Costs"')
 		});
 
 		await call('delete', { id: ctx.ws.bases()[0].id });
-		expect(await listed()).toEqual([['Away', [['Costs', 2]]]]);
+		expect(await listed()).toEqual([['Away', [['Costs', 3]]]]);
 	});
 
 	it('numbers a moved table whose name is taken there, and reorders tables and bases', async () => {

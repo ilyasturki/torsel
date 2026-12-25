@@ -144,6 +144,14 @@ function outranking(writer: Writer, existing: Rec | undefined, incoming: Rec): R
 
 type Merged = { rec: Rec; refused: string[]; created: boolean };
 
+// The changes feed of the space a table arrives in reads past its cursor: its records go out again.
+function resend(writer: Writer, table: Rec): void {
+	const whole = { ownerId: writer.account, home: table.base, table: table.id };
+	for (const rec of recordsIn(writer.tx, whole)) {
+		if (rec.id !== table.id) store(writer, rec);
+	}
+}
+
 function store({ tx, account, held }: Writer, rec: Rec): void {
 	const seq = claimSeq(tx, account);
 	const values = { userId: account, id: rec.id, baseId: rec.base, seq, record: rec };
@@ -202,6 +210,13 @@ function mergeOwn(writer: Writer, pushed: Rec): Merged {
 		return { rec, refused, created: false };
 	}
 	store(writer, rec);
+	if (
+		existing !== undefined &&
+		rec.kind === 'table' &&
+		(existing.data.space ?? null) !== (rec.data.space ?? null)
+	) {
+		resend(writer, rec);
+	}
 
 	return { rec, refused, created: existing === undefined && !isDeleted(rec) };
 }

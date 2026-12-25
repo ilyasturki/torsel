@@ -491,10 +491,17 @@ function primaryColumn(ws: Workspace, tableId: string): string {
  * Views named as the person reads them — `"Sets"."Weight"` — over the `v_` views, for SQL
  * written by an assistant. A link reads as the linked row's first text field.
  */
-export function createNamedViews(engine: Engine, ws: Workspace, baseId: string): void {
+export function createNamedViews(
+	engine: Engine,
+	ws: Workspace,
+	baseId: string,
+	linked: Iterable<string> = []
+): void {
 	const used = new Set<string>();
 
-	for (const table of ws.tables(baseId)) {
+	for (const id of new Set([...ws.tables(baseId).map((table) => table.id), ...linked])) {
+		const table = ws.table(id);
+		if (table === undefined) continue;
 		let name = table.name;
 		for (let n = 2; used.has(name.toLowerCase()); n += 1) {
 			name = `${table.name} (${n})`;
@@ -550,7 +557,7 @@ export function materializeBase(
 	}
 
 	if (named) {
-		createNamedViews(engine, ws, baseId);
+		createNamedViews(engine, ws, baseId, ids);
 	}
 
 	return out;
