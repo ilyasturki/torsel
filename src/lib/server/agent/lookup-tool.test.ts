@@ -28,7 +28,7 @@ async function restaurants() {
 	const ctx: ToolContext = {
 		ws,
 		actor: { user: 'u_test', path: 'assistant' },
-		mayReach: () => true,
+		reach: () => () => true,
 		commit(action) {
 			for (const change of action.changes) ws.stamp(change, hlc.tick());
 		}

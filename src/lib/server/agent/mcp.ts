@@ -227,7 +227,7 @@ export async function execute(
 			upload: uploadFrom(caller),
 			attach: (image) => attached?.push(image),
 			// A script of the person's own calls what it was written to; an MCP client has a model choose.
-			mayReach: path === 'api' ? () => true : reachFor(db, caller.userId),
+			reach: path === 'api' ? () => () => true : reachFor(db, caller.userId),
 			sources: sourceHost(db, caller.userId),
 			connectors: connectorHost(db, caller.userId),
 			images: inTurn ? images.host : host,

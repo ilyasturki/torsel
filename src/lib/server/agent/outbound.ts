@@ -79,19 +79,22 @@ function says(text: string, value: string): boolean {
 	return new RegExp(`(?<![\\p{L}\\p{N}_-])${escaped(value)}(?![\\p{L}\\p{N}_-])`, 'iu').test(text);
 }
 
-/** Whether the person wrote this very address: one that only starts alike can carry their data. */
-export function wrote(prompts: string[], { url, said, key: name }: Address): boolean {
-	const value = said?.trim() ?? '';
-	return prompts.some(
-		(text) =>
-			among(addressesIn(text))(url) ||
-			(name != null && addressesIn(text).some((address) => keyless(address, url, name))) ||
-			(value !== '' && says(text, value))
-	);
+/** Tells the addresses the person wrote: one that only starts alike can carry their data. */
+export function wrote(prompts: string[]): (address: Address) => boolean {
+	const typed = prompts.flatMap(addressesIn);
+	const written = among(typed);
+	return ({ url, said, key }) => {
+		const value = said?.trim() ?? '';
+		return (
+			written(url) ||
+			(key != null && typed.some((address) => keyless(address, url, key))) ||
+			(value !== '' && prompts.some((text) => says(text, value)))
+		);
+	};
 }
 
-/** Whether the person already said yes to this very address: on a card, or by linking or connecting it. */
-function accepted(db: Database, userId: string, url: string): boolean {
+/** Tells the addresses the person already said yes to: on a card, or by linking or connecting them. */
+function accepted(db: Database, userId: string): (url: string) => boolean {
 	const linked = db
 		.select({ url: sources.url })
 		.from(sources)
@@ -110,9 +113,7 @@ function accepted(db: Database, userId: string, url: string): boolean {
 		)
 		.all()
 		.flatMap(({ ask }) => (ask?.ask === 'reach' ? ask.urls : []));
-	return among([...linked.map((row) => row.url), ...connected.map((row) => row.url), ...approved])(
-		url
-	);
+	return among([...linked.map((row) => row.url), ...connected.map((row) => row.url), ...approved]);
 }
 
 /** The pages a conversation's searches turned up: Anthropic writes these blocks, not the model. */
@@ -135,8 +136,12 @@ export function reachFor(
 	db: Database,
 	userId: string,
 	prompts: () => string[] = () => []
-): ToolContext['mayReach'] {
-	return (address) => wrote(prompts(), address) || accepted(db, userId, address.url);
+): ToolContext['reach'] {
+	return () => {
+		const written = wrote(prompts());
+		let known: ReturnType<typeof accepted> | undefined;
+		return (address) => written(address) || (known ??= accepted(db, userId))(address.url);
+	};
 }
 
 /** Leaves a card and refuses the call when it would reach an address the person neither gave nor accepted. */
@@ -145,9 +150,8 @@ export function askToReach(
 	addresses: Address[],
 	fail: (message: string) => never
 ): void {
-	const urls = [
-		...new Set(addresses.filter((address) => !ctx.mayReach(address)).map(({ url }) => url))
-	];
+	const may = ctx.reach();
+	const urls = [...new Set(addresses.filter((address) => !may(address)).map(({ url }) => url))];
 	if (urls.length === 0) return;
 	const hosts = [...new Set(urls.map((url) => URL.parse(url)?.host ?? url))];
 	ctx.commit({
@@ -169,7 +173,8 @@ export function askToReach(
 /** Whether a service may be tried: its address as given, or as filled with the word to try. */
 export function mayTry(ctx: ToolContext, { url, auth }: ConnectorSpec, word: string): boolean {
 	const key = auth.kind === 'query' ? auth.name : null;
-	return ctx.mayReach({ url, key }) || ctx.mayReach({ url: sentUrl(url, word), key });
+	const may = ctx.reach();
+	return may({ url, key }) || may({ url: sentUrl(url, word), key });
 }
 
 /** The person's yes to the addresses a card showed them; whether there was such a card. */

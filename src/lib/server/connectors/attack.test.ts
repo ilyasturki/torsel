@@ -577,7 +577,7 @@ describe('a table that asks the assistant for a connector', () => {
 	it('is not even tried where the address is the model’s own', async () => {
 		const { ctx } = session();
 		ctx.connectors = connectorHost(db, owner.id);
-		ctx.mayReach = () => false;
+		ctx.reach = () => () => false;
 
 		const keyed = { ...proposal, auth: { kind: 'bearer' } };
 		const outcome = await runTool(ctx, toolNamed('connect_service')!, keyed);
@@ -591,7 +591,10 @@ describe('a table that asks the assistant for a connector', () => {
 		const { ctx, actions } = session();
 		ctx.connectors = connectorHost(db, owner.id);
 		const said = new Set<string>();
-		ctx.mayReach = ({ url }) => said.has(url);
+		ctx.reach =
+			() =>
+			({ url }) =>
+				said.has(url);
 		const connect = (over: object) =>
 			runTool(ctx, toolNamed('connect_service')!, { ...proposal, try: 'merlot', ...over });
 		fetched.mockImplementation(async () => json({ results: [{ name: 'Merlot' }] }));

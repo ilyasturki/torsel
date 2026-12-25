@@ -168,8 +168,9 @@ export type ToolContext = {
 	ws: Workspace;
 	actor: Actor;
 	commit(action: Action): void;
-	// Whether the server may call this address: a model can be talked into putting the person's data in one.
-	mayReach(address: Address): boolean;
+	// Tells the addresses the server may call: a model can be talked into putting the person's data in one.
+	// Read once for all those of a call, a column of links being hundreds.
+	reach(): (address: Address) => boolean;
 	// What the app shows for the person; absent where there is no screen, as over MCP.
 	show?(effect: Effect): void;
 	// Tables created through this context, so in this turn.

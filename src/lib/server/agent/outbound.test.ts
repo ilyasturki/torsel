@@ -190,8 +190,8 @@ describe('an address the model chose', () => {
 		const secure = 'https://a.example/log';
 		await callTool(db, caller, 'read_source', { url: secure });
 		await approve();
-		expect(reachFor(db, userId)({ url: secure })).toBe(true);
-		expect(reachFor(db, userId)({ url: 'http://a.example/log' })).toBe(false);
+		expect(reachFor(db, userId)()({ url: secure })).toBe(true);
+		expect(reachFor(db, userId)()({ url: 'http://a.example/log' })).toBe(false);
 
 		const block = { type: 'web_search_tool_result', content: [{ url: secure }] };
 		const found = foundBy([{ role: 'assistant', content: [block] }]);
@@ -202,6 +202,24 @@ describe('an address the model chose', () => {
 		await callTool(db, caller, 'read_source', { url: stolen() });
 		expect(await approve(await account('other@example.com'))).toBe(404);
 		expect((await callTool(db, caller, 'read_source', { url: stolen() })).isError).toBe(true);
+	});
+
+	it('is looked up in one reading of the account, however many a call holds', async () => {
+		const at = { base: 'Films', table: 'Films' };
+		const reads = async (count: number): Promise<number> => {
+			const rows = Array.from({ length: count }, (_, row) => ({
+				Title: `${row}`,
+				Poster: `${site}/${count}-${row}.png`
+			}));
+			const select = vi.spyOn(db, 'select');
+			const answer = await callTool(db, caller, 'add_rows', { ...at, rows });
+			expect(answer.text).toContain('these addresses');
+			const calls = select.mock.calls.length;
+			select.mockRestore();
+			return calls;
+		};
+		await reads(2);
+		expect(await reads(50)).toBe(await reads(2));
 	});
 
 	it('is asked about for all the pictures of a call at once, then they are stored', async () => {
@@ -381,7 +399,7 @@ describe('an address the person gave', () => {
 		['https://a.example/x.csv', 'https://secret.a.example/x.csv', false],
 		['a.example', 'https://a.example/x.csv', false]
 	])('in "%s" makes %s given: %s', (text, url, given) => {
-		expect(wrote([text], { url })).toBe(given);
+		expect(wrote([text])({ url })).toBe(given);
 	});
 
 	it.each([
@@ -392,8 +410,8 @@ describe('an address the person gave', () => {
 		['https://a.example/d?api_key=K', 'https://a.example/d?q=secret', false],
 		['https://a.example/d?q=a&api_key=K', 'https://a.example/d', false]
 	])('pasted with its key, "%s", makes %s given: %s', (text, url, given) => {
-		expect(wrote([text], { url, key: 'api_key' })).toBe(given);
-		expect(wrote([text], { url })).toBe(false);
+		expect(wrote([text])({ url, key: 'api_key' })).toBe(given);
+		expect(wrote([text])({ url })).toBe(false);
 	});
 
 	it('is read without asking when the call leaves out the key they pasted in it', async () => {
@@ -408,8 +426,8 @@ describe('an address the person gave', () => {
 
 	it('is a preset’s name they wrote, not one that only holds it', () => {
 		const url = 'https://letterboxd.com/marie/rss/';
-		expect(wrote(['link my Letterboxd, I am marie'], { url, said: 'marie' })).toBe(true);
-		expect(wrote(['link my Letterboxd, I am marie'], { url, said: 'marie_81kg' })).toBe(false);
-		expect(wrote(['I am marie_81kg'], { url, said: 'marie' })).toBe(false);
+		expect(wrote(['link my Letterboxd, I am marie'])({ url, said: 'marie' })).toBe(true);
+		expect(wrote(['link my Letterboxd, I am marie'])({ url, said: 'marie_81kg' })).toBe(false);
+		expect(wrote(['I am marie_81kg'])({ url, said: 'marie' })).toBe(false);
 	});
 });

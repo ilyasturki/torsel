@@ -167,7 +167,7 @@ export function session(sheets: Record<string, Sheet> = {}): Session {
 			});
 			actions.push(action);
 		},
-		mayReach: () => true,
+		reach: () => () => true,
 		history: {
 			last: () => {
 				const undone = new Set(made.map((action) => action.undoes));
