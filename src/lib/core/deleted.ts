@@ -127,7 +127,7 @@ export function restoreDeleted(ws: Workspace, id: string): Change[] {
 	if (rec === undefined || !isDeleted(rec)) return [];
 	if (rec.kind === 'base') {
 		return [
-			...revive(rec),
+			...revive(rec, { held: null }),
 			...kept(ws.everTables(rec.id), rec).flatMap((table) => reviveTable(ws, table))
 		];
 	}
@@ -138,7 +138,7 @@ export function restoreDeleted(ws: Workspace, id: string): Change[] {
 		rec.data.name as string
 	);
 	return [
-		...(base === undefined ? [] : revive(base)),
+		...(base === undefined ? [] : revive(base, { held: null })),
 		...reviveTable(ws, rec, name === rec.data.name ? {} : { name })
 	];
 }

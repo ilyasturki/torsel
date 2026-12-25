@@ -173,6 +173,35 @@ function resend({ tx, account }: Writer, table: Rec): void {
 	`);
 }
 
+/** The space a table shows in: for one left out of a deleted space, only the whole account tells. */
+function shownSpace(writer: Writer, table: Rec): string {
+	const space = spaceOf(table, writer.get);
+	const held = writer.get(space);
+	return held !== undefined && leftOut(held, table)
+		? loadWorkspace(writer.tx, writer.account).spaceOf(table)
+		: space;
+}
+
+/** Tables shown elsewhere while their space was deleted go back to it: both change feeds are told. */
+function recall(writer: Writer, deleted: Rec): void {
+	const ws = loadWorkspace(writer.tx, writer.account);
+	const back = ws
+		.shape()
+		.filter(
+			(table) =>
+				table.kind === 'table' &&
+				!isDeleted(table) &&
+				spaceOf(table, (id) => ws.get(id)) === deleted.id &&
+				leftOut(deleted, table)
+		);
+	// As it was, to know where each one showed.
+	ws.replace(deleted);
+	for (const table of back) {
+		store(writer, leaving(writer, table, ws.spaceOf(table)));
+		resend(writer, table);
+	}
+}
+
 function store({ tx, account, held }: Writer, rec: Rec): void {
 	const seq = claimSeq(tx, account);
 	const values = { userId: account, id: rec.id, baseId: rec.base, seq, record: rec };
@@ -234,11 +263,12 @@ function mergeOwn(writer: Writer, pushed: Rec): Merged {
 		existing !== undefined &&
 		rec.kind === 'table' &&
 		(existing.data.space ?? null) !== (rec.data.space ?? null)
-			? spaceOf(existing, writer.get)
+			? shownSpace(writer, existing)
 			: undefined;
 	if (from !== undefined) rec = leaving(writer, rec, from);
 	store(writer, rec);
 	if (from !== undefined) resend(writer, rec);
+	if (existing?.kind === 'base' && isDeleted(existing) && !isDeleted(rec)) recall(writer, existing);
 
 	return { rec, refused, created: existing === undefined && !isDeleted(rec) };
 }
@@ -246,8 +276,12 @@ function mergeOwn(writer: Writer, pushed: Rec): Merged {
 /** Devices apart can delete the last two spaces between them, or move a table into one being deleted. */
 function settleSpaces(writer: Writer, deleted: Rec[]): void {
 	const ws = loadWorkspace(writer.tx, writer.account);
-	const last = deleted[deleted.length - 1];
 	if (ws.bases().length === 0) {
+		// Only a space still holding a table is brought back: undoing the first one leaves none.
+		const last = deleted.findLast((base) =>
+			ws.everTables(base.id).some((table) => !isDeleted(table))
+		);
+		if (last === undefined) return;
 		const clock = clockOf(writer.account).tick(latestClock(last, [DELETED]));
 		store(writer, {
 			...last,
@@ -260,7 +294,7 @@ function settleSpaces(writer: Writer, deleted: Rec[]): void {
 	for (const table of ws.shape()) {
 		if (table.kind !== 'table' || isDeleted(table)) continue;
 		const space = ws.get(spaceOf(table, (id) => ws.get(id)));
-		if (space === undefined || !gone.has(space.id) || !leftOut(space, table.id)) continue;
+		if (space === undefined || !gone.has(space.id) || !leftOut(space, table)) continue;
 		store(writer, table);
 		resend(writer, table);
 	}

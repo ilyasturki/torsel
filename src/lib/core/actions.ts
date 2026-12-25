@@ -14,8 +14,9 @@ import type {
 	ViewConfig,
 	ViewType
 } from './model.ts';
-import { CREATED, DELETED, FORMAT_OF, hasChoices, isDated, isNumeric } from './model.ts';
+import { CREATED, DELETED, FORMAT_OF, hasChoices, isDated, isDeleted, isNumeric } from './model.ts';
 import { coerce, isDay, typeOfValues } from './values.ts';
+import { spaceOf } from './workspace.ts';
 import type { Workspace } from './workspace.ts';
 
 export type FieldSpec = {
@@ -561,12 +562,18 @@ export function moveTable(
 }
 
 export function deleteRecords(ws: Workspace, ids: string[]): Change[] {
-	return ids.flatMap((id) =>
-		updateRecord(ws, id, {
-			[DELETED]: true,
-			...(ws.get(id)?.kind === 'base' && { held: ws.everTables(id).map((table) => table.id) })
-		})
-	);
+	return ids.flatMap((id) => {
+		if (ws.get(id)?.kind !== 'base') return updateRecord(ws, id, { [DELETED]: true });
+		const tables = ws.everTables(id);
+		// One shown here since its own space was deleted is settled here, to go with this one.
+		const settled = tables
+			.filter((table) => !isDeleted(table) && spaceOf(table, (at) => ws.get(at)) !== id)
+			.flatMap((table) => updateRecord(ws, table.id, { space: table.base === id ? null : id }));
+		return [
+			...settled,
+			...updateRecord(ws, id, { [DELETED]: true, held: tables.map((table) => table.id) })
+		];
+	});
 }
 
 export function shifted(ids: string[], id: string, by: number): string[] {

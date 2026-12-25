@@ -7,11 +7,13 @@ import {
 	defaultViews,
 	deleteRecords,
 	insertRows,
-	moveTable
+	moveTable,
+	updateRecord
 } from '../../core/actions.ts';
 import { Hlc } from '../../core/clock.ts';
 import { deletedItems, restoreDeleted } from '../../core/deleted.ts';
 import type { Change, Rec } from '../../core/model.ts';
+import { DELETED } from '../../core/model.ts';
 import { Workspace } from '../../core/workspace.ts';
 import type { McpCaller } from '../agent/mcp.ts';
 import { readChanges } from '../api/changes.ts';
@@ -21,8 +23,8 @@ import { createDatabase } from './client.ts';
 import { runMigrations } from './migrate.ts';
 import { loadWorkspace, syncExchange } from './records.ts';
 
-/** A server holding two spaces of one table each, and two devices that have both. */
-async function account() {
+/** An empty server account, and what makes its devices. */
+async function server() {
 	const db = createDatabase(':memory:');
 	runMigrations(db);
 	const { id: userId } = await createUser(db, 'me@example.com', 'correct horse');
@@ -33,11 +35,15 @@ async function account() {
 		let watermark = 0;
 		return {
 			ws,
-			act(changes: Change[]): void {
-				for (const change of changes) {
-					const { rec } = ws.stamp(change, hlc.tick());
-					pending.set(rec.id, rec);
-				}
+			/** Returns what undoes it, in the order to apply. */
+			act(changes: Change[]): Change[] {
+				return changes
+					.map((change) => {
+						const { rec, inverse } = ws.stamp(change, hlc.tick());
+						pending.set(rec.id, rec);
+						return inverse;
+					})
+					.reverse();
 			},
 			sync(): void {
 				const push = [...pending.values()];
@@ -48,6 +54,12 @@ async function account() {
 			}
 		};
 	};
+	return { db, userId, device };
+}
+
+/** A server holding two spaces of one table each, and two devices that have both. */
+async function account() {
+	const { db, userId, device } = await server();
 	const phone = device('phone');
 	const laptop = device('laptop');
 	const made = ['Home', 'Work'].map((name) => {
@@ -156,6 +168,130 @@ describe('spaces changed by two devices apart', () => {
 		const undo = side.changes.map((change) => phone.ws.stamp(change, new Hlc('p').tick()).inverse);
 		phone.act(moveTable(phone.ws, home.table, side.id).changes);
 		phone.act(undo);
+		expect(shown(phone.ws)).toEqual({ Home: ['Home list'] });
+	});
+
+	it('lists an undone space and its table together as deleted', async () => {
+		const { phone } = await account();
+		const side = createBase(phone.ws, 'Side');
+		const undoSpace = phone.act(side.changes);
+		const scratch = createTable(phone.ws, side.id, 'Scratch', [], () => []);
+		const undoTable = phone.act(scratch.changes);
+		phone.act(undoTable);
+		phone.act(undoSpace);
+
+		expect(deletedItems(phone.ws)).toEqual([
+			expect.objectContaining({ kind: 'base', name: 'Side', holds: 1 })
+		]);
+	});
+
+	it('leaves the first space undone once synced', async () => {
+		const { db, userId, device } = await server();
+		const phone = device('phone');
+		const base = createBase(phone.ws, 'Home');
+		const undoSpace = phone.act(base.changes);
+		const table = createTable(phone.ws, base.id, 'List', [], () => []);
+		const undoTable = phone.act(table.changes);
+		phone.sync();
+		phone.act(undoTable);
+		phone.act(undoSpace);
+		phone.sync();
+
+		expect(loadWorkspace(db, userId).bases()).toEqual([]);
+		expect(phone.ws.bases()).toEqual([]);
+	});
+
+	it('deletes with a space what it shows from a space deleted earlier', async () => {
+		const { db, userId, phone, laptop, home, work } = await account();
+		phone.act(deleteRecords(phone.ws, [work.base]));
+		laptop.act(moveTable(laptop.ws, home.table, work.base).changes);
+		laptop.act(createTable(laptop.ws, work.base, 'Fresh', [], () => []).changes);
+		phone.sync();
+		laptop.sync();
+		phone.sync();
+		const side = createBase(phone.ws, 'Side');
+		phone.act(side.changes);
+
+		phone.act(deleteRecords(phone.ws, [home.base]));
+		phone.sync();
+
+		for (const ws of [phone.ws, loadWorkspace(db, userId)]) {
+			expect(shown(ws)).toEqual({ Side: [] });
+		}
+		phone.act(restoreDeleted(phone.ws, home.base));
+		expect(shown(phone.ws)).toEqual({ Side: [], Home: ['Home list', 'Fresh'] });
+	});
+
+	it('tells both change feeds when a restored space takes its tables back', async () => {
+		const { db, userId, phone, laptop, home, work } = await account();
+		const feed = (base: string, since?: string) =>
+			readChanges(db, { userId, tokenId: 't' } as McpCaller, { base, since });
+		phone.act(deleteRecords(phone.ws, [work.base]));
+		laptop.act(moveTable(laptop.ws, home.table, work.base).changes);
+		const fresh = createTable(laptop.ws, work.base, 'Fresh', [], () => []);
+		laptop.act(fresh.changes);
+		phone.sync();
+		laptop.sync();
+		phone.sync();
+		const read = await feed(home.base);
+
+		phone.act(restoreDeleted(phone.ws, work.base));
+		phone.sync();
+
+		const after = (await feed(home.base, read.cursor)).changes;
+		for (const table of [home.table, fresh.id]) {
+			expect(after).toContainEqual(
+				expect.objectContaining({ kind: 'table', id: table, deleted: true, movedTo: work.base })
+			);
+		}
+		expect((await feed(work.base, undefined)).changes).toContainEqual(
+			expect.objectContaining({ kind: 'row', table: home.table, deleted: false })
+		);
+	});
+
+	it('tells the showing space when a table left out of a deleted one moves on', async () => {
+		const { db, userId, phone, laptop, home, work } = await account();
+		const feed = (since?: string) =>
+			readChanges(db, { userId, tokenId: 't' } as McpCaller, { base: home.base, since });
+		const side = createBase(phone.ws, 'Side');
+		phone.act(side.changes);
+		phone.act(deleteRecords(phone.ws, [work.base]));
+		const fresh = createTable(laptop.ws, work.base, 'Fresh', [], () => []);
+		laptop.act(fresh.changes);
+		phone.sync();
+		laptop.sync();
+		phone.sync();
+		const read = await feed();
+
+		phone.act(moveTable(phone.ws, fresh.id, side.id).changes);
+		phone.sync();
+
+		expect((await feed(read.cursor)).changes).toContainEqual(
+			expect.objectContaining({ kind: 'table', id: fresh.id, deleted: true, movedTo: side.id })
+		);
+	});
+
+	it('names no destination once the space a table moved to is deleted', async () => {
+		const { db, userId, phone, home, work } = await account();
+		phone.act(moveTable(phone.ws, home.table, work.base).changes);
+		phone.act(deleteRecords(phone.ws, [work.base]));
+		phone.sync();
+
+		const { changes } = await readChanges(db, { userId, tokenId: 't' } as McpCaller, {
+			base: home.base
+		});
+		const table = changes.find((change) => change.id === home.table);
+		expect(table).toMatchObject({ deleted: true });
+		expect(table).not.toHaveProperty('movedTo');
+	});
+
+	it('keeps a table made since a restore when an app older than `held` deletes again', async () => {
+		const { phone, work } = await account();
+		phone.act(deleteRecords(phone.ws, [work.base]));
+		phone.act(restoreDeleted(phone.ws, work.base));
+		phone.act(createTable(phone.ws, work.base, 'Since', [], () => []).changes);
+		phone.act(updateRecord(phone.ws, work.base, { [DELETED]: true }));
+
 		expect(shown(phone.ws)).toEqual({ Home: ['Home list'] });
 	});
 });

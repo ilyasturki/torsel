@@ -48,7 +48,7 @@ export function sharedHome(tx: Executor, ownerId: string, table: string): string
 		ownerId,
 		spaceOf(rec, (id) => storedRecord(tx, ownerId, id))
 	);
-	return space?.kind === 'base' && (!isDeleted(space) || leftOut(space, rec.id)) ? rec.base : null;
+	return space?.kind === 'base' && (!isDeleted(space) || leftOut(space, rec)) ? rec.base : null;
 }
 
 /** The base a guest of this owner knows the table by. */

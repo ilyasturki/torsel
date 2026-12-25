@@ -106,8 +106,11 @@ export function spaceOf(rec: Rec, get: (id: string) => Rec | undefined): string 
 }
 
 /** Whether a space was deleted without seeing this table in it: they crossed between devices, and it shows elsewhere. */
-export function leftOut(space: Rec, table: string): boolean {
-	return isDeleted(space) && Array.isArray(space.data.held) && !space.data.held.includes(table);
+export function leftOut(space: Rec, table: Rec): boolean {
+	if (!isDeleted(space) || !Array.isArray(space.data.held)) return false;
+	// One deleted before its space stays with it: undoing a creation takes them one by one.
+	if (isDeleted(table) && table.clocks[DELETED] <= space.clocks[DELETED]) return false;
+	return !space.data.held.includes(table.id);
 }
 
 export function tableDef(rec: Rec, space = rec.base): TableDef {
@@ -371,7 +374,7 @@ export class Workspace {
 	public spaceOf(table: Rec): string {
 		const space = spaceOf(table, (id) => this.records.get(id));
 		const held = this.records.get(space);
-		if (held === undefined || !leftOut(held, table.id)) return space;
+		if (held === undefined || !leftOut(held, table)) return space;
 		return this.live(table.base) !== undefined ? table.base : (this.bases()[0]?.id ?? space);
 	}
 

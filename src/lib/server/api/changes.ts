@@ -99,7 +99,7 @@ export async function readChanges(
 				isDeleted(record) ||
 				(grant !== null && ws.live(record.id) === undefined) ||
 				(record.kind === 'row' && ws.table(record.parent) === undefined),
-			...(to !== undefined && { movedTo: to })
+			...(to !== undefined && ws.base(to) !== undefined && { movedTo: to })
 		};
 	});
 
