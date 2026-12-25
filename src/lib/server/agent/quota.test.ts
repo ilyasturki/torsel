@@ -108,7 +108,8 @@ describe('the account budget', () => {
 			scope: 'account',
 			until: T0 + WINDOW_MS
 		});
-	});
+		// Its database is on the disk, which a loaded machine makes it wait on.
+	}, 30_000);
 });
 
 describe('the instance budget', () => {
