@@ -13,6 +13,7 @@
 		title,
 		confirm,
 		erases,
+		exports = true,
 		onconfirm
 	}: {
 		open?: boolean;
@@ -20,6 +21,8 @@
 		confirm: string;
 		/** Whether leaving destroys what was never sent. */
 		erases: boolean;
+		/** False where whoever is asked must not read what is stored. */
+		exports?: boolean;
 		onconfirm: () => void;
 	} = $props();
 
@@ -46,7 +49,9 @@
 		{/if}
 	</p>
 	{#snippet footer()}
-		<Button class="flex-1" onclick={downloadBackup}>{settingsWords.export}</Button>
+		{#if exports}
+			<Button class="flex-1" onclick={downloadBackup}>{settingsWords.export}</Button>
+		{/if}
 		<Button class="flex-1" variant="primary" onclick={onconfirm}>{confirm}</Button>
 	{/snippet}
 </Dialog>

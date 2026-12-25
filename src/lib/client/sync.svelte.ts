@@ -476,7 +476,6 @@ async function settleSession(): Promise<void> {
 	}
 
 	await app.setMeta(SIGNED_IN, true);
-	await app.setMeta(EMAIL, account.email);
 	// That account's session ended while this tab was still asking about it.
 	if (signOuts !== signedOutElsewhere) {
 		await app.setMeta(SIGNED_IN, false);
@@ -490,6 +489,7 @@ async function settleSession(): Promise<void> {
 	void navigator.storage?.persist?.();
 	await readCursors();
 	if (await claimOwner(account.id)) {
+		await app.setMeta(EMAIL, account.email);
 		startSync();
 	}
 }

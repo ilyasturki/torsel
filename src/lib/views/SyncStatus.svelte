@@ -9,13 +9,9 @@
 	import { common } from '#lib/i18n/common.ts';
 	import { images as imageWords } from '#lib/i18n/images.ts';
 	import Rich from '#lib/i18n/Rich.svelte';
-	import { settings as settingsWords } from '#lib/i18n/settings.ts';
 	import { shell as words } from '#lib/i18n/shell.ts';
 
-	import LeaveDialog from './LeaveDialog.svelte';
-
 	const action = 'underline';
-	let erasing = $state(false);
 
 	const offline = $derived(sync.status === 'offline');
 	const unsent = $derived(app.pending + outbox.waiting);
@@ -66,12 +62,6 @@
 			<button type="button" class="ml-2 {action}" onclick={() => void dropRefused()}>
 				{imageWords.drop}
 			</button>
-		{:else if sync.status === 'other-account'}
-			<Rich text={words.otherAccount}>
-				{#snippet erase(label: string)}
-					<button type="button" class={action} onclick={() => (erasing = true)}>{label}</button>
-				{/snippet}
-			</Rich>
 		{:else}
 			{asideText()}
 		{/if}
@@ -79,11 +69,3 @@
 {:else if offline && unsent > 0}
 	<p role="status" class="shrink-0 text-ink-3">{words.offline(unsent)}</p>
 {/if}
-
-<LeaveDialog
-	bind:open={erasing}
-	title={words.eraseOtherTitle}
-	confirm={settingsWords.eraseForGood}
-	erases
-	onconfirm={() => void app.reset()}
-/>
