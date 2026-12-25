@@ -70,7 +70,14 @@
 	<Dialog bind:open title={words.rows(rows)} {onCloseAutoFocus}>
 		<div class="-mx-2 flex flex-col items-stretch">
 			{#if maps !== null}
-				<Button variant="ghost" class="justify-start" onclick={() => run(openMaps)}>
+				<Button
+					variant="ghost"
+					class="justify-start"
+					onclick={() => {
+						openMaps();
+						open = false;
+					}}
+				>
 					{words.openMaps}
 				</Button>
 			{/if}
