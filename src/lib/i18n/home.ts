@@ -6,6 +6,8 @@ const en = {
 	noTables: 'No tables yet. Drop a CSV here or paste cells.',
 	noTablesApp: 'No tables yet.',
 	signIn: 'Sign in',
+	accountAsks: 'With an account, ask in your own words and find your tables on every device.',
+	accountFinds: 'With an account, find your tables on every device.',
 	spaces: 'Spaces',
 	newSpace: 'New space',
 	spacePlaceholder: 'Health, Money, Reading',
@@ -47,6 +49,9 @@ const fr: typeof en = {
 	noTables: 'Aucune table. Dépose un CSV ici ou colle des cellules.',
 	noTablesApp: 'Aucune table.',
 	signIn: 'Se connecter',
+	accountAsks:
+		'Avec un compte, demande avec tes mots et retrouve tes tables sur tous tes appareils.',
+	accountFinds: 'Avec un compte, retrouve tes tables sur tous tes appareils.',
 	spaces: 'Espaces',
 	newSpace: 'Nouvel espace',
 	spacePlaceholder: 'Santé, Argent, Lecture',

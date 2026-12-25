@@ -2,9 +2,12 @@
 	import { MediaQuery } from 'svelte/reactivity';
 
 	import { app } from '#lib/client/app.svelte.ts';
+	import { assistant } from '#lib/client/assistant.svelte.ts';
+	import { authConfig } from '#lib/client/auth.ts';
 	import { HOME, SETTINGS, tableUrl } from '#lib/client/nav.ts';
 	import { hold } from '#lib/client/hold.ts';
 	import { lastTable } from '#lib/client/place.ts';
+	import { reach } from '#lib/client/reach.ts';
 	import { me } from '#lib/client/session.svelte.ts';
 	import { isTyping, shell, startTable } from '#lib/client/shell.svelte.ts';
 	import { DRAGGED_TABLE, placeTable, shownSpace } from '#lib/client/space.svelte.ts';
@@ -79,7 +82,19 @@
 		const spaces = app.ws.bases();
 		return spaces.length <= 1 && own.length === 0 && shared.length === 0;
 	});
-	const signingIn = $derived(inApp && me.account === null);
+	// Its place is held until the session answers, so nothing beside it moves.
+	const signingIn = $derived(me.account === null || (me.account === undefined && !me.asked));
+
+	let signUp = $state(false);
+
+	$effect(() => {
+		if (!empty || me.account !== null) return;
+		return reach(
+			authConfig,
+			(config) => (signUp = config.signUp),
+			() => (signUp = false)
+		);
+	});
 
 	let held = $state<string | null>(null);
 	let renaming = $state<string | null>(null);
@@ -198,7 +213,10 @@
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 				<a
 					href={signInPath(HOME)}
-					class="inline-flex h-control items-center rounded-box bg-accent px-3 font-medium text-on-accent hover:opacity-90 {focus}"
+					class="inline-flex h-control items-center rounded-box bg-accent px-3 font-medium text-on-accent hover:opacity-90 {focus} {me.account ===
+					null
+						? ''
+						: 'invisible'}"
 				>
 					{words.signIn}
 				</a>
@@ -208,6 +226,11 @@
 			</Button>
 			<Button onclick={() => (shell.importing = { into: null })}>{words.importFile}</Button>
 			<a href={SETTINGS} class={linkButton}>{shellWords.settings}</a>
+			{#if signUp && me.account === null}
+				<p class="w-full text-ink-3">
+					{assistant.available ? words.accountAsks : words.accountFinds}
+				</p>
+			{/if}
 		</Empty>
 	{:else}
 		<ul aria-label={shellWords.tables}>
