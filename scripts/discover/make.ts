@@ -66,6 +66,11 @@ export async function make(call: Call, lang: Lang, options: Options): Promise<Ma
 				`"${spec.space}" was left half made by a run that stopped: delete that space in Torsel, then run again`
 			);
 		}
+		if (earlier.partlyRemoved) {
+			throw new Error(
+				`part of "${spec.space}" was removed and the rest kept: delete the tables it left in Torsel, then run again`
+			);
+		}
 		return { already: true, waiting: null, problems: [] };
 	}
 
@@ -94,13 +99,12 @@ export async function make(call: Call, lang: Lang, options: Options): Promise<Ma
 		save();
 		return made;
 	} catch (error) {
-		await undo(call, base, ledger, empty === undefined && own.length > 0);
+		await undo(call, base, ledger, empty === undefined && own.length > 0).catch(console.warn);
 		save();
 		throw error;
 	}
 }
 
-/** Takes back a making that failed. */
 async function undo(call: Call, base: string, ledger: Ledger, dropSpace: boolean) {
 	const entry = ledger[base]!;
 	const tables = (await listBases(call)).find((item) => item.id === base)?.tables ?? [];
@@ -229,11 +233,11 @@ async function build(
 			let service: { id: string; approved: boolean } | undefined = services.find(
 				(made) => made.name === suggestions.service.name
 			);
-			service ??= {
-				...((await call('connect_service', suggestions.service)) as { id: string }),
-				approved: false
-			};
-			entry.service ??= service.id;
+			if (service === undefined) {
+				const { id } = (await call('connect_service', suggestions.service)) as { id: string };
+				service = { id, approved: false };
+				entry.service = id;
+			}
 			await call('update_field', {
 				base,
 				table: suggestions.table,
@@ -312,6 +316,11 @@ export async function remove(call: Call, { record }: Pick<Options, 'record'>): P
 		await call('delete', { base, id: table.id });
 		for (const entry of Object.values(ledger)) delete entry.tables[table.id];
 	}
+	for (const entry of Object.values(ledger)) {
+		if (gone.length > 0 && kept.some((item) => item.table.id in entry.tables)) {
+			entry.partlyRemoved = true;
+		}
+	}
 	for (const base of spaces) {
 		if (ledger[base.id] === undefined || found.some((item) => item.base === base.id && item.keep)) {
 			continue;
@@ -327,8 +336,13 @@ export async function remove(call: Call, { record }: Pick<Options, 'record'>): P
 	writeLedger(record, ledger);
 
 	// A token can't remove a connected service, only ask: the person does it in Settings.
+	const used = new Set(
+		found
+			.filter((item) => item.keep)
+			.flatMap((item) => item.table.fields.map((field) => field.lookup?.provider))
+	);
 	const connected = ((await call('list_services', {})) as { services: Service[] }).services.find(
-		(one) => services.includes(one.id)
+		(one) => services.includes(one.id) && !used.has(one.id)
 	);
 	return {
 		removed: gone.map((item) => item.table.name),

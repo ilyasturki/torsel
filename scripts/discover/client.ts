@@ -19,7 +19,6 @@ export async function post(url: string, data: unknown, token?: string): Promise<
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-/** The tools of a server's MCP endpoint, called with a token. */
 export function mcp(origin: string, token: string): Call {
 	return async (name, args) => {
 		for (;;) {

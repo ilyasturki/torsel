@@ -173,6 +173,7 @@ test('a table the person added to is left, with the tables it reads', async ({
 	]);
 	expect(removed).toEqual(['Plantes', 'Jours fériés']);
 	expect((await named(call, 'Découvrir')).tables.map((table) => table.name)).toEqual(kept);
+	await expect(make(call, 'fr', options)).rejects.toThrow(/removed and the rest kept/u);
 });
 
 test('when it is the only space, its tables go and it stays', async ({

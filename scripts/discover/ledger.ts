@@ -9,6 +9,7 @@ import type { Lang } from './data.ts';
 export type Entry = {
 	lang: Lang;
 	done: boolean;
+	partlyRemoved?: boolean;
 	/** The connected service `make` set up itself. */
 	service?: string;
 	/** Each table's state as made, null while the making goes on. */
@@ -33,7 +34,14 @@ export function writeLedger(file: string, ledger: Ledger): void {
 	renameSync(`${file}.tmp`, file);
 }
 
-export type Field = { id: string; name: string; type: string; target?: string; formula?: string };
+export type Field = {
+	id: string;
+	name: string;
+	type: string;
+	target?: string;
+	formula?: string;
+	lookup?: { provider: string };
+};
 export type Described = {
 	id: string;
 	name: string;
