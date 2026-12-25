@@ -31,7 +31,9 @@ import {
 	test,
 	openAccount,
 	newRowFields,
-	showRows
+	showRows,
+	switchView,
+	viewSettings
 } from './harness.ts';
 import type { Account } from './harness.ts';
 
@@ -165,6 +167,15 @@ async function withTable(page: Page, origin: string, account: Account): Promise<
 	await nameTable(page);
 	await addRow(page, 'Already there');
 	return new URL(page.url()).pathname;
+}
+
+// A phone adds through the table's form: only a formless table keeps a new row in its sheet there.
+async function dropForm(page: Page): Promise<void> {
+	if (test.info().project.name !== 'phone') return;
+	await switchView(page, 'Entry');
+	await viewSettings(page);
+	await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
+	await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 
 async function held(request: APIRequestContext, origin: string): Promise<string> {
@@ -829,6 +840,7 @@ moving(
 		await site.move();
 		await withTable(page, site.former, account);
 		await expect.poll(() => held(page.context().request, site.former)).toContain('Already there');
+		await dropForm(page);
 		await typeRow(page, 'Half typed');
 		await page.goto(`${site.former}/app`);
 
@@ -848,6 +860,7 @@ moving('discarding the row the offer showed brings the offer back', async ({ pag
 	await site.move();
 	await withTable(page, site.former, account);
 	await expect.poll(() => held(page.context().request, site.former)).toContain('Already there');
+	await dropForm(page);
 	await typeRow(page, 'Half typed');
 	await page.goto(`${site.former}/app`);
 
