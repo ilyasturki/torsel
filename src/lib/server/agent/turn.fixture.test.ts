@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import type { FakeStep } from '../../../../tests/e2e/fake-anthropic.ts';
+import type { FakeJudge, FakeStep } from '../../../../tests/e2e/fake-anthropic.ts';
 import { startFake } from '../../../../tests/e2e/fake-anthropic.ts';
 import type { TurnEvent } from '../../core/thread.ts';
 import type { Database } from '../db/client.ts';
@@ -18,6 +18,10 @@ export type Assistant = {
 		kind?: 'send' | 'edit'
 	): Promise<Results>;
 	thread(): string;
+	/** What the check of an address answers. */
+	judge: FakeJudge;
+	/** What the last message's checks sent the model. */
+	judged(): Promise<{ system: string; messages: { content: string }[] }[]>;
 	/** What the last message's requests sent the model. */
 	sent(): Promise<{ tools: { name: string }[]; messages: unknown[] }[]>;
 	close(): void;
@@ -31,8 +35,13 @@ export async function assistantFor(db: () => Database, user: () => string): Prom
 	let last = '';
 	// The fake finds its script by the key in the whole conversation: one per thread.
 	const keys = new Map<string, string>();
-	return {
+	const assistant: Assistant = {
 		thread: () => last,
+		judge: {},
+		async judged() {
+			const seen = await fetch(`${fake.url}/__seen?key=${keys.get(last)}`);
+			return ((await seen.json()) as { judges: never[] }).judges;
+		},
 		async sent() {
 			const seen = await fetch(`${fake.url}/__seen?key=${keys.get(last)}`);
 			const { requests } = (await seen.json()) as {
@@ -47,6 +56,7 @@ export async function assistantFor(db: () => Database, user: () => string): Prom
 			await fetch(`${fake.url}/__script?key=${key}`, {
 				method: 'POST',
 				body: JSON.stringify({
+					judge: assistant.judge,
 					steps: [
 						...steps.map((blocks) => ({ blocks })),
 						{ blocks: [{ type: 'text', text: 'Done.' }] }
@@ -86,4 +96,5 @@ export async function assistantFor(db: () => Database, user: () => string): Prom
 			}
 		}
 	};
+	return assistant;
 }

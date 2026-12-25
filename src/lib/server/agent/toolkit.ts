@@ -138,6 +138,7 @@ import type { SqlResult, SqlTask } from '../sql/jobs.ts';
 import { SQL_LIMITS, SqlRefusal, sqlPool } from '../sql/pool.ts';
 import type { Sheet } from './files.ts';
 import type { Address } from './outbound.ts';
+import type { Doing } from './judge.ts';
 import { askToReach } from './outbound.ts';
 import type { SourceHost } from './source-tools.ts';
 import { Hlc } from '../../core/clock.ts';
@@ -171,6 +172,9 @@ export type ToolContext = {
 	// Tells the addresses the server may call: a model can be talked into putting the person's data in one.
 	// Read once for all those of a call, a column of links being hundreds.
 	reach(): (address: Address) => boolean;
+	// Among addresses the person neither gave nor accepted, those the server lets through on its own;
+	// null when it could not tell yet, and the whole call is to run again. Absent, none.
+	clear?(doing: Doing, urls: string[]): Promise<Set<string> | null>;
 	// Whether a card the person can still see already asks about all these addresses.
 	asked?(urls: string[]): boolean;
 	// What the app shows for the person; absent where there is no screen, as over MCP.
@@ -1506,8 +1510,9 @@ async function storedImages(
 			`a call fetches up to ${MAX_FETCHES} image links; split the rest into further calls`
 		);
 	}
-	askToReach(
+	await askToReach(
 		ctx,
+		'image',
 		links.map((url) => ({ url })),
 		refuse
 	);
@@ -2310,8 +2315,9 @@ const ALL: Tool[] = [
 						);
 					}
 					const host = links.length === 0 ? null : imageHostOf(ctx);
-					askToReach(
+					await askToReach(
 						ctx,
+						'image',
 						links.map((url) => ({ url })),
 						refuse
 					);

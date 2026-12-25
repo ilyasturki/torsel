@@ -1,3 +1,4 @@
+import type { LinkMode } from '../../core/links.ts';
 import type { AuthToken, User } from '../db/schema.ts';
 
 export type PublicToken = {
@@ -12,14 +13,21 @@ export type PublicToken = {
 	current: boolean;
 };
 
-export type PublicUser = { id: string; email: string; createdAt: number; hasPassword: boolean };
+export type PublicUser = {
+	id: string;
+	email: string;
+	createdAt: number;
+	hasPassword: boolean;
+	links: LinkMode;
+};
 
 export function publicUser(user: User): PublicUser {
 	return {
 		id: user.id,
 		email: user.email,
 		createdAt: user.createdAt.getTime(),
-		hasPassword: user.passwordHash !== null
+		hasPassword: user.passwordHash !== null,
+		links: user.links
 	};
 }
 

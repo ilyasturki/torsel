@@ -526,7 +526,7 @@ describe('between accounts', () => {
 				items: 'results',
 				try: 'x1'
 			},
-			() => true
+			async () => true
 		);
 		const waiting = listConnectors(db, owner.id).find((row) => row.name === 'Mine');
 

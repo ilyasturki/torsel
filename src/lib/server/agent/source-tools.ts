@@ -235,7 +235,7 @@ export function sourceTools(
 			) => {
 				const sources = host(ctx, fail);
 				const link = linkOf(input, fail);
-				askToReach(ctx, [{ ...link, key: keyName(input.auth) }], fail);
+				await askToReach(ctx, 'table', [{ ...link, key: keyName(input.auth) }], fail);
 				try {
 					const preview = await sources.preview({
 						url: link.url,
@@ -336,7 +336,7 @@ export function sourceTools(
 					if (found === undefined) fail(`no base "${input.base}"`);
 					base = found.id;
 				}
-				askToReach(ctx, [{ ...link, key: keyName(input.auth) }], fail);
+				await askToReach(ctx, 'table', [{ ...link, key: keyName(input.auth) }], fail);
 				let columns: Column[] | undefined =
 					input.fields?.map((field) => ({
 						path: field.from,

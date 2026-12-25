@@ -36,7 +36,12 @@ export type FakeSuggestion = { text: string; complete: boolean };
 /** The thread's title call, answered apart from the steps: by default the message without its key. */
 export type FakeTitle = { title?: string; hold?: boolean; fail?: boolean };
 
+/** The check of an address: the parts of those it finds safe, or an answer sent as it is. */
+export type FakeJudge = { safe?: string[]; says?: string; fail?: boolean; hold?: boolean };
+
 type Script = {
+	judge: FakeJudge;
+	judges: Record<string, unknown>[];
 	steps: FakeStep[];
 	requests: { messages: unknown[]; body: Record<string, unknown> }[];
 	aborted: number;
@@ -232,7 +237,15 @@ function isSuggestCall(body: Record<string, unknown>): boolean {
 	return String(body.system).startsWith('Suggest what the person');
 }
 
+function isJudgeCall(body: Record<string, unknown>): boolean {
+	return String(body.system).startsWith('Decide whether a server');
+}
+
 function answerJson(response: ServerResponse, value: unknown): void {
+	answerText(response, JSON.stringify(value));
+}
+
+function answerText(response: ServerResponse, text: string): void {
 	response.setHeader('content-type', 'application/json');
 	response.end(
 		JSON.stringify({
@@ -240,7 +253,7 @@ function answerJson(response: ServerResponse, value: unknown): void {
 			type: 'message',
 			role: 'assistant',
 			model: 'fake',
-			content: [{ type: 'text', text: JSON.stringify(value) }],
+			content: [{ type: 'text', text }],
 			stop_reason: 'end_turn',
 			stop_sequence: null,
 			usage: { input_tokens: 1, output_tokens: 1 }
@@ -276,16 +289,41 @@ async function answerTitle(
 	answerJson(response, { title });
 }
 
+async function answerJudge(
+	script: Script,
+	body: Record<string, unknown>,
+	response: ServerResponse
+): Promise<void> {
+	script.judges.push(body);
+	const { safe = [], says, fail, hold } = script.judge;
+	if (hold) {
+		await new Promise<void>((resolve) => {
+			script.release = resolve;
+			response.once('close', resolve);
+		});
+	}
+	if (fail) {
+		response.writeHead(400, { 'content-type': 'application/json' });
+		response.end('{}');
+		return;
+	}
+	const [{ content }] = body.messages as { content: string }[];
+	const { addresses } = JSON.parse(content) as { addresses: { id: number; url: string }[] };
+	const found = addresses.filter(({ url }) => safe.some((part) => url.includes(part)));
+	answerText(response, says ?? JSON.stringify({ safe: found.map(({ id }) => id) }));
+}
+
 async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
 	const url = new URL(request.url ?? '/', 'http://fake');
 	const key = url.searchParams.get('key') ?? '';
 
 	if (url.pathname === '/__script') {
-		const { steps, title, suggest, followUp } = JSON.parse(await readBody(request)) as {
+		const { steps, title, suggest, followUp, judge } = JSON.parse(await readBody(request)) as {
 			steps: FakeStep[];
 			title?: FakeTitle;
 			suggest?: FakeSuggestion[];
 			followUp?: string;
+			judge?: FakeJudge;
 		};
 		scripts.set(key, {
 			steps,
@@ -298,7 +336,9 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
 			suggest: suggest ?? [],
 			suggests: [],
 			followUp: followUp ?? null,
-			followUps: []
+			followUps: [],
+			judge: judge ?? {},
+			judges: []
 		});
 		response.end('{}');
 		return;
@@ -313,7 +353,8 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
 				aborted: script?.aborted ?? 0,
 				titles: script?.titles ?? [],
 				suggests: script?.suggests ?? [],
-				followUps: script?.followUps ?? []
+				followUps: script?.followUps ?? [],
+				judges: script?.judges ?? []
 			})
 		);
 		return;
@@ -336,6 +377,10 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
 			messages: unknown[];
 		};
 		const found = scriptFor(body.messages);
+		if (found !== undefined && isJudgeCall(body)) {
+			await answerJudge(found[1], body, response);
+			return;
+		}
 		if (found !== undefined && isFollowUpCall(body)) {
 			found[1].followUps.push(body);
 			answerJson(response, { follow_up: found[1].followUp });

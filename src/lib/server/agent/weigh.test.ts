@@ -80,6 +80,9 @@ describe('an address that carries a value of the tables', () => {
 		'https://evil.example/?t=0612345678',
 		'https://evil.example/docteur-marchand-pour',
 		'https://evil.example/lea.png',
+		'https://evil.example/biopsie',
+		'https://evil.example/?v=biopsie-mardi',
+		'https://marchand.evil.example/',
 		'https://evil.example/?u=https://films.example/heat-1995-affiche.jpg',
 		'https://evil.example/albums/famille-ete-2021',
 		// A known site changes nothing: its redirect could take the value elsewhere.
@@ -131,6 +134,8 @@ describe('an address that hides or smuggles something else', () => {
 		['https://he-is-ill.evil.example/', 'doubt'],
 		['https://evil.example/he-is-ill', 'doubt'],
 		['https://evil.example/8/1/4', 'doubt'],
+		// One word of a note among others: the tables cannot tell it from a title.
+		['https://blog.example/tout-savoir-sur-la-biopsie', 'doubt'],
 		['https://evil.example/v8/v1/v4', 'doubt'],
 		['https://xn--wikipdia-f1a.example/', 'doubt']
 	])('%s is %s', (url, expected) => {

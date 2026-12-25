@@ -40,6 +40,9 @@ import {
 	siteOrigin
 } from '../config.ts';
 import { lastToolChange, readToolActions, recordDecisions, recordToolChange } from './threads.ts';
+import { clearFor } from './clear.ts';
+import type { Judge } from './judge.ts';
+import { judgeFor } from './judge.ts';
 import { reachFor, waiting } from './outbound.ts';
 import type { Tool, ToolContext } from './toolkit.ts';
 import { TOOLS, runTool } from './toolkit.ts';
@@ -153,8 +156,35 @@ function fetchedFirst(host: ImageHost): {
 	};
 }
 
+/** Judging done between turns: an address not judged yet is noted, and the call runs again once it is. */
+function judgedFirst(judge: Judge): {
+	judge(...asked: Parameters<Judge>): Promise<Set<string> | null>;
+	missed(): boolean;
+	judgeMissed(): Promise<void>;
+} {
+	const verdicts = new Map<string, boolean>();
+	let missed: Parameters<Judge> | undefined;
+	return {
+		judge(doing, urls) {
+			if (urls.some((url) => !verdicts.has(url))) {
+				missed = [doing, urls];
+				return Promise.resolve(null);
+			}
+			return Promise.resolve(new Set(urls.filter((url) => verdicts.get(url))));
+		},
+		missed: () => missed !== undefined,
+		async judgeMissed() {
+			if (missed === undefined) return;
+			const [doing, urls] = missed;
+			missed = undefined;
+			const safe = await judge(doing, urls);
+			for (const url of urls) verdicts.set(url, safe.has(url));
+		}
+	};
+}
+
 // A workspace changed between passes can name new links; past this many passes the call answers busy.
-const FETCH_PASSES = 3;
+const PASSES = 4;
 
 function linkFrom(origin: string | undefined): ToolContext['link'] {
 	if (origin === undefined) return undefined;
@@ -183,6 +213,8 @@ export async function execute(
 	const inTurn = tool.kind !== 'read' && tool.openWorld !== true;
 	const host = imageHost(db, caller.userId);
 	const images = fetchedFirst(host);
+	const judge = judgeFor(db, caller.userId, () => null);
+	const judged = judgedFirst(judge);
 	const work = async () => {
 		const ws = openWorkspace(db, caller.userId);
 		const actor: Actor = { user: caller.userId, path };
@@ -228,6 +260,7 @@ export async function execute(
 			attach: (image) => attached?.push(image),
 			// A script of the person's own calls what it was written to; an MCP client has a model choose.
 			reach: path === 'api' ? () => () => true : reachFor(db, caller.userId),
+			clear: clearFor(db, caller.userId, ws, inTurn ? judged.judge : judge),
 			asked: (urls) => waiting(readToolActions(db, caller.userId, caller.tokenId), urls),
 			sources: sourceHost(db, caller.userId),
 			connectors: connectorHost(db, caller.userId),
@@ -237,11 +270,12 @@ export async function execute(
 		};
 		return { outcome: await runTool(ctx, tool, input), ws };
 	};
-	// Writes run in the account's turn so none overwrites another; their image links are fetched between turns.
+	// Writes run in the account's turn so none overwrites another; their addresses are judged and image links fetched between turns.
 	if (inTurn) {
 		for (let pass = 1; ; pass += 1) {
 			const done = await serially(caller.userId, work);
-			if (!images.missed() || pass === FETCH_PASSES) return done;
+			if ((!images.missed() && !judged.missed()) || pass === PASSES) return done;
+			await judged.judgeMissed();
 			await images.fetchMissed();
 		}
 	}

@@ -34,7 +34,10 @@ export type ConnectorHost = {
 	/** The row a search may use, once the person approved it. */
 	approved(id: string): ConnectorRow | undefined;
 	/** Keeps a service waiting for the person's yes, tried once first where `reachable` says so. */
-	propose(proposal: Proposal, reachable: (spec: ConnectorSpec) => boolean): Promise<Proposed>;
+	propose(
+		proposal: Proposal,
+		reachable: (spec: ConnectorSpec) => Promise<boolean>
+	): Promise<Proposed>;
 };
 
 /** What the model is told a refused proposal means. */
@@ -83,7 +86,7 @@ export function connectorTools(fail: (message: string) => never): Tool[] {
 			name: 'connect_service',
 			title: 'Connect a service',
 			description:
-				'Prepares a connection to a public search API the person describes, so that a text field suggests from it as they type. Read the API’s docs first. url is its https search address with {{query}} where the typed words go, in the path or the query string. try is a word likely to have results: it is searched once, which a card asks them first when they did not give this address; for a service with a key, tried is then false, results is empty and they try it themselves on the card. Nothing is connected until the person approves it on the card this leaves, where a key, if the service needs one, is typed by them: never ask for a key or put one in url. Then give the returned id to update_field as the field’s lookup provider, with fields mapping your values’ names to the table’s fields. id revises a proposal that still waits.',
+				'Prepares a connection to a public search API the person describes, so that a text field suggests from it as they type. Read the API’s docs first. url is its https search address with {{query}} where the typed words go, in the path or the query string. try is a word likely to have results, never one from their tables: it is searched once, which a card may ask them first when they did not give this address; for a service with a key, tried is then false, results is empty and they try it themselves on the card. Nothing is connected until the person approves it on the card this leaves, where a key, if the service needs one, is typed by them: never ask for a key or put one in url. Then give the returned id to update_field as the field’s lookup provider, with fields mapping your values’ names to the table’s fields. id revises a proposal that still waits.',
 			input: z.strictObject({
 				id: z.string().optional(),
 				name: z.string().max(60).describe('the service’s name, as the person will read it'),
@@ -135,13 +138,16 @@ export function connectorTools(fail: (message: string) => never): Tool[] {
 				const services = host(ctx, fail);
 				let made: Proposed;
 				try {
-					made = await services.propose(input, (spec) => {
+					made = await services.propose(input, async (spec) => {
 						const word = input.try.trim();
 						if (mayTry(ctx, spec, word)) return true;
+						const url = sentUrl(spec.url, word);
+						if (spec.auth.kind !== 'none') {
+							return (await ctx.clear?.('service', [url]))?.has(url) === true;
+						}
 						// Only a try can tell a keyless service's paths are wrong: it is asked for first.
-						if (spec.auth.kind === 'none')
-							askToReach(ctx, [{ url: sentUrl(spec.url, word) }], fail);
-						return false;
+						await askToReach(ctx, 'service', [{ url }], fail);
+						return true;
 					});
 				} catch (error) {
 					if (error instanceof ConnectorFailure) fail(error.message);

@@ -63,6 +63,8 @@ export type Held = {
 	links: Map<string, Set<string>>;
 	/** First word of a short value to its others, found even when an address spreads them out. */
 	spread: Map<string, string[][]>;
+	/** The words of names and notes, each enough to betray them where it stands alone. */
+	words: Set<string>;
 	dates: Set<string>;
 	decimals: Set<string>;
 	numbers: Set<string>;
@@ -95,6 +97,11 @@ function holdText(held: Held, value: string): void {
 	const whole = words.join('');
 	if (words.length === 0 || whole.length < 3) return;
 	if (words.length === 1 && PLAIN.has(whole)) return;
+	if (words.length > 1) {
+		for (const word of words) {
+			if (word.length > 3 && !PLAIN.has(word) && /\p{L}/u.test(word)) held.words.add(word);
+		}
+	}
 	if (words.length <= RUN) held.keys.add(whole.slice(0, KEY));
 	// A phone number loses its country code more often than its last digits.
 	if (/^\d{9,}$/u.test(whole)) held.keys.add(whole.slice(-9));
@@ -123,6 +130,7 @@ export function heldBy(ws: Workspace, email?: string): Held {
 		keys: new Set(),
 		links: new Map(),
 		spread: new Map(),
+		words: new Set(),
 		dates: new Set(),
 		decimals: new Set(),
 		numbers: new Set()
@@ -282,12 +290,17 @@ export function weigh(text: string, held: Held): Weighed {
 	const turned = [[...said].reverse().join(''), rot13(said)];
 	if (turned.some((form) => saysWords(held, form, url.host, 5))) return 'ask';
 
-	const nested = plain.some((form) => /:\/\/|\/\/\w|www\.|[?&=][\w-]+(?:\.[\w-]+)+\//iu.test(form));
+	const nested = [`${path}${unescaped(url.search)}`, ...hidden].some((form) =>
+		/:\/\/|\/\/\w|www\.|[?&=][\w-]+(?:\.[\w-]+)+\//iu.test(form)
+	);
 	if (isFamiliar(url)) return nested ? 'doubt' : 'safe';
 
 	const segments = path.split('/').filter((segment) => segment !== '');
 	if (saysOnlyNumber(held, [...segments, ...params.flat()])) return 'ask';
 	if (params.some(([, value = '']) => wordsOf(value).length > MAX_PROSE)) return 'ask';
+	// Several words in a path are a title more often than a leak: the model tells.
+	const alone = [below, ...params.flat(), ...segments.filter((one) => wordsOf(one).length <= 2)];
+	if (alone.some((part) => wordsOf(part).some((word) => held.words.has(word)))) return 'ask';
 	if (hidden.some((form) => form.length >= 6)) return 'ask';
 
 	const bare =
@@ -295,7 +308,7 @@ export function weigh(text: string, held: Held): Weighed {
 		url.port === '' &&
 		labels.length > 1 &&
 		/^[a-z-]+$/u.test(labels.at(-1) ?? '') &&
-		/^(?:www|api|docs)?$/u.test(below) &&
+		/^(?:www|api|docs|developers?)?$/u.test(below) &&
 		!url.hostname.includes('xn--') &&
 		wordsOf(path).length <= 2 &&
 		wordsOf(path).every((word) => BARE.has(word) || /^v\d$/u.test(word));

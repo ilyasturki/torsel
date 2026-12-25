@@ -9,6 +9,7 @@ import { listConnectors } from '../connectors/store.ts';
 import type { Database } from '../db/client.ts';
 import { WRITER } from '../db/client.ts';
 import { sources, threadActions, threads } from '../db/schema.ts';
+import type { Doing } from './judge.ts';
 import type { ToolContext } from './toolkit.ts';
 
 /** An address a tool would call. */
@@ -95,10 +96,11 @@ export function wrote(prompts: string[]): (address: Address) => boolean {
 	};
 }
 
-/** The cards whose addresses the person approved, in every conversation of the account, deleted ones included. */
-function approvals(
+/** The cards that asked about addresses, approved or not, in every conversation of the account, deleted ones included. */
+function reachCards(
 	db: Database,
-	userId: string
+	userId: string,
+	approved: boolean
 ): { thread: string; action: string; ask: ReachAsk; deleted: boolean }[] {
 	return db
 		.select({
@@ -112,7 +114,8 @@ function approvals(
 		.where(
 			and(
 				eq(threads.userId, userId),
-				sql`json_extract(${threadActions.connection}, '$.approved') = 1`
+				sql`json_extract(${threadActions.connection}, '$.ask') = 'reach'`,
+				sql`coalesce(json_extract(${threadActions.connection}, '$.approved'), 0) = ${approved ? 1 : 0}`
 			)
 		)
 		.all()
@@ -129,8 +132,17 @@ function accepted(db: Database, userId: string): (url: string) => boolean {
 		.where(eq(sources.userId, userId))
 		.all();
 	const connected = listConnectors(db, userId).filter((row) => row.approvedAt !== null);
-	const approved = approvals(db, userId).flatMap(({ ask, deleted }) => (deleted ? [] : ask.urls));
+	const approved = reachCards(db, userId, true).flatMap(({ ask, deleted }) =>
+		deleted ? [] : ask.urls
+	);
 	return among([...linked.map((row) => row.url), ...connected.map((row) => row.url), ...approved]);
+}
+
+/** Tells the addresses a card waits on, or whose yes was taken back: only the person lets those through. */
+export function questioned(db: Database, userId: string): (url: string) => boolean {
+	return among(
+		reachCards(db, userId, false).flatMap(({ ask, deleted }) => (deleted ? [] : ask.urls))
+	);
 }
 
 /** The pages a conversation's searches turned up: Anthropic writes these blocks, not the model. */
@@ -169,17 +181,23 @@ export function waiting(cards: Pick<ThreadAction, 'connection'>[], urls: string[
 	);
 }
 
-/** Leaves a card, unless one already waits, and refuses the call when it would reach an address the person neither gave nor accepted. */
-export function askToReach(
+/** Refuses the call when it would reach an address the person neither gave nor accepted and the server doubts, leaving a card unless one already waits. */
+export async function askToReach(
 	ctx: ToolContext,
+	doing: Doing,
 	addresses: Address[],
 	fail: (message: string) => never
-): void {
+): Promise<void> {
 	const may = ctx.reach();
-	const urls = [...new Set(addresses.filter((address) => !may(address)).map(({ url }) => url))];
+	const unknown = [...new Set(addresses.filter((address) => !may(address)).map(({ url }) => url))];
+	if (unknown.length === 0) return;
+	const waits = ctx.asked?.(unknown) === true;
+	const cleared = waits ? new Set<string>() : await (ctx.clear?.(doing, unknown) ?? new Set());
+	if (cleared === null) fail('the server is busy checking this address: call again');
+	const urls = unknown.filter((url) => !cleared.has(url));
 	if (urls.length === 0) return;
 	const hosts = [...new Set(urls.map((url) => URL.parse(url)?.host ?? url))];
-	if (ctx.asked?.(urls) !== true) {
+	if (!waits && ctx.asked?.(urls) !== true) {
 		ctx.commit({
 			summary: words.reach(hosts.join(', ')),
 			changes: [],
@@ -193,7 +211,7 @@ export function askToReach(
 			? 'open Torsel in a browser, where the card has it'
 			: 'paste the address in this conversation, which counts as their yes: give it to them in full';
 	fail(
-		`not called yet, and nothing was written: the person did not give ${urls.length === 1 ? 'this address' : 'these addresses'}, so a card in Torsel asks them first. Tell them so in a line and stop there; once they approve, make this same call again. If they see no button on the card, they can ${buttonless}`
+		`not called yet, and nothing was written: the person did not give ${urls.length === 1 ? 'this address' : 'these addresses'}, and the server does not let ${urls.length === 1 ? 'it' : 'them'} through on its own, so a card in Torsel asks them first. Tell them so in a line and stop there; once they approve, make this same call again. If they see no button on the card, they can ${buttonless}`
 	);
 }
 
@@ -239,7 +257,7 @@ export function withdrawReach(
 	threadId: string,
 	actionId: string
 ): boolean {
-	const given = approvals(db, userId);
+	const given = reachCards(db, userId, true);
 	const card = given.find(({ thread, action }) => thread === threadId && action === actionId);
 	if (card === undefined) return false;
 	db.transaction((tx) => {

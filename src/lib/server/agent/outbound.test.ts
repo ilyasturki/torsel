@@ -314,10 +314,13 @@ describe('an address the model chose', () => {
 
 	it('is looked up in one reading of the account, however many a call holds', async () => {
 		const at = { base: 'Films', table: 'Films' };
+		let call = 0;
 		const reads = async (count: number): Promise<number> => {
+			call += 1;
 			const rows = Array.from({ length: count }, (_, row) => ({
 				Title: `${row}`,
-				Poster: `${site}/${count}-${row}.png`
+				// Never asked about yet: a card that waits is answered with fewer readings.
+				Poster: `${site}/${call}-${row}.png`
 			}));
 			const select = vi.spyOn(db, 'select');
 			const answer = await callTool(db, caller, 'add_rows', { ...at, rows });

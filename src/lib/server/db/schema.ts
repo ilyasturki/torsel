@@ -11,6 +11,7 @@ import { sql } from 'drizzle-orm';
 
 import type { Change, Rec } from '../../core/model.ts';
 import type { ConnectorAuth, ConnectorValue, Sample } from '../../core/connector.ts';
+import { LINK_MODES } from '../../core/links.ts';
 import type { ActionStatus, CardAsk, RowMeta } from '../../core/thread.ts';
 
 export const users = sqliteTable(
@@ -23,6 +24,7 @@ export const users = sqliteTable(
 		googleSub: text('google_sub').unique(),
 		claimNonceHash: text('claim_nonce_hash'),
 		timeZone: text('time_zone'),
+		links: text('links', { enum: LINK_MODES }).notNull().default('auto'),
 		createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull()
 	},
 	(table) => [primaryKey({ columns: [table.id] })]
