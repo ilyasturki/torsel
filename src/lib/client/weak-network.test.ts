@@ -61,26 +61,20 @@ const silent = async (_: unknown, init?: RequestInit): Promise<Response> => {
 
 const server = vi.fn(taken);
 
-let giveUp = new AbortController();
-const limits: number[] = [];
+const fakeTimers = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
 beforeAll(async () => {
 	vi.stubGlobal('fetch', server);
-	vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
-		limits.push(ms);
-		return giveUp.signal;
-	});
 	await app.load();
 	me.account = { id: 'u', email: 'me@example.com' } as unknown as Account;
 });
 
 beforeEach(async () => {
+	vi.useRealTimers();
 	server.mockImplementation(taken);
 	vi.mocked(flushOutbox).mockImplementation(async () => undefined);
-	giveUp = new AbortController();
 	await syncNow();
 	pushes.length = 0;
-	limits.length = 0;
 });
 
 const type = (id: string): void => {
@@ -99,25 +93,47 @@ it('an empty answer meant to be empty is not a failure', async () => {
 
 it('the session request is given up after 30 s', async () => {
 	server.mockImplementation(silent);
-	const asked = session();
-	expect(limits).toEqual([30_000]);
-	giveUp.abort();
-	await expect(asked).rejects.toMatchObject({ status: OFFLINE });
+	fakeTimers();
+	const refused = expect(session()).rejects.toMatchObject({ status: OFFLINE });
+	await vi.advanceTimersByTimeAsync(30_000);
+	await refused;
+});
+
+it('an answer still coming is not given up, however long the whole takes', async () => {
+	server.mockImplementation(async (_, init) => {
+		const parts = ['{"records"', ':', '[]}'];
+		const slow = new ReadableStream<Uint8Array>({
+			start(to) {
+				init?.signal?.addEventListener('abort', () => to.error(new Error('aborted')));
+			},
+			async pull(to) {
+				await new Promise((done) => setTimeout(done, 20_000));
+				const part = parts.shift();
+				if (part === undefined) to.close();
+				else to.enqueue(new TextEncoder().encode(part));
+			}
+		});
+		return new Response(slow);
+	});
+	fakeTimers();
+	const asked = request('/api/sync', { timeout: 30_000 });
+	await vi.advanceTimersByTimeAsync(80_000);
+	await expect(asked).resolves.toEqual({ records: [] });
 });
 
 it('a sync given up leaves the row to go once, with the next one', async () => {
 	server.mockImplementation(silent);
 	type('b_late');
+	fakeTimers();
 	const stuck = syncNow();
 	await vi.waitFor(() => expect(pushes).toHaveLength(1));
-	expect(limits).toEqual([30_000]);
-	giveUp.abort();
+	await vi.advanceTimersByTimeAsync(31_000);
 	await stuck;
+	vi.useRealTimers();
 	expect(sync.status).toBe('offline');
 	expect(app.pending).toBe(1);
 
 	server.mockImplementation(taken);
-	giveUp = new AbortController();
 	await syncNow();
 	expect(pushes).toEqual([['b_late'], ['b_late']]);
 	expect(app.pending).toBe(0);
