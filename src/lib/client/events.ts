@@ -305,6 +305,7 @@ export function actionOf(path: string): Action {
 		publications: 'publish',
 		sources: 'source',
 		lookup: 'lookup',
+		connectors: 'lookup',
 		blobs: 'image'
 	};
 	return (first === 'v1' ? named[second] : named[first]) ?? 'other';

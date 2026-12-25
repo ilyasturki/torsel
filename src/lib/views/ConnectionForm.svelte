@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { refusedOffline } from '#lib/client/events.ts';
 	import { ApiError } from '#lib/client/api.ts';
 	import { connectors, trySpec } from '#lib/client/connectors.svelte.ts';
 	import { CONNECTOR_AUTH, MAX_VALUES, QUERY_SLOT, VALUE_TYPES } from '#lib/core/connector.ts';
@@ -54,6 +55,7 @@
 		try {
 			await work();
 		} catch (error) {
+			refusedOffline('lookup', error);
 			problem = error instanceof ApiError ? error.message : '';
 		} finally {
 			busy = false;

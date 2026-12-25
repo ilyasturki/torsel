@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { refusedOffline } from '#lib/client/events.ts';
 	import { ApiError } from '#lib/client/api.ts';
 	import { connectors } from '#lib/client/connectors.svelte.ts';
 	import { showToast } from '#lib/client/toast.svelte.ts';
@@ -21,6 +22,7 @@
 			await connectors.remove(id);
 			showToast(words.removed);
 		} catch (error) {
+			refusedOffline('lookup', error);
 			problem = error instanceof ApiError ? error.message : '';
 		}
 	}

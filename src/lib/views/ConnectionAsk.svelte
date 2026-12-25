@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { refusedOffline } from '#lib/client/events.ts';
 	import { ApiError } from '#lib/client/api.ts';
 	import { connectors, trySpec } from '#lib/client/connectors.svelte.ts';
 	import { showToast } from '#lib/client/toast.svelte.ts';
@@ -37,6 +38,7 @@
 		try {
 			await work();
 		} catch (error) {
+			refusedOffline('lookup', error);
 			problem = error instanceof ApiError ? error.message : '';
 			// It may have been revised since this card read it.
 			await connectors.load();
