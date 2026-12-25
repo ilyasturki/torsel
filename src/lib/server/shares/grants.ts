@@ -5,7 +5,7 @@ import { and, asc, eq, or, sql } from 'drizzle-orm';
 
 import { PATH, SOURCE, hasPath, hasSource } from '../../core/access.ts';
 import type { Kind, Rec, Value } from '../../core/model.ts';
-import { spaceOf } from '../../core/workspace.ts';
+import { leftOut, spaceOf } from '../../core/workspace.ts';
 import { CREATED, DELETED, isDeleted } from '../../core/model.ts';
 import { isSqlName } from '../../core/ids.ts';
 import type { Role } from '../../core/shared.ts';
@@ -48,7 +48,7 @@ export function sharedHome(tx: Executor, ownerId: string, table: string): string
 		ownerId,
 		spaceOf(rec, (id) => storedRecord(tx, ownerId, id))
 	);
-	return space?.kind === 'base' && !isDeleted(space) ? rec.base : null;
+	return space?.kind === 'base' && (!isDeleted(space) || leftOut(space, rec.id)) ? rec.base : null;
 }
 
 /** The base a guest of this owner knows the table by. */

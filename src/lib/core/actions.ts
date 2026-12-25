@@ -561,7 +561,12 @@ export function moveTable(
 }
 
 export function deleteRecords(ws: Workspace, ids: string[]): Change[] {
-	return ids.flatMap((id) => updateRecord(ws, id, { [DELETED]: true }));
+	return ids.flatMap((id) =>
+		updateRecord(ws, id, {
+			[DELETED]: true,
+			...(ws.get(id)?.kind === 'base' && { held: ws.everTables(id).map((table) => table.id) })
+		})
+	);
 }
 
 export function shifted(ids: string[], id: string, by: number): string[] {

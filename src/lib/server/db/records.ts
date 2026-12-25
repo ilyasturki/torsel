@@ -28,7 +28,7 @@ import {
 } from '../../core/shared.ts';
 import { fitsCell, outgrows } from '../../core/shown.ts';
 import { MAX_CELL } from '../../core/values.ts';
-import { Workspace } from '../../core/workspace.ts';
+import { Workspace, leftOut, spaceOf } from '../../core/workspace.ts';
 import type { Grant, Shown } from '../shares/grants.ts';
 import {
 	baseOf,
@@ -222,6 +222,29 @@ function mergeOwn(writer: Writer, pushed: Rec): Merged {
 	return { rec, refused, created: existing === undefined && !isDeleted(rec) };
 }
 
+/** Devices apart can delete the last two spaces between them, or move a table into one being deleted. */
+function settleSpaces(writer: Writer, deleted: Rec[]): void {
+	const ws = loadWorkspace(writer.tx, writer.account);
+	const last = deleted[deleted.length - 1];
+	if (ws.bases().length === 0) {
+		const clock = clockOf(writer.account).tick(latestClock(last, [DELETED]));
+		store(writer, {
+			...last,
+			data: { ...last.data, [DELETED]: null },
+			clocks: { ...last.clocks, [DELETED]: clock }
+		});
+		return;
+	}
+	const gone = new Set(deleted.map((base) => base.id));
+	for (const table of ws.shape()) {
+		if (table.kind !== 'table' || isDeleted(table)) continue;
+		const space = ws.get(spaceOf(table, (id) => ws.get(id)));
+		if (space === undefined || !gone.has(space.id) || !leftOut(space, table.id)) continue;
+		store(writer, table);
+		resend(writer, table);
+	}
+}
+
 type Guest = { grant: Grant; writer: Writer; get: Lookup; images: GuestImages; shown(): Shown };
 
 function guestOf(tx: Executor, actor: Actor, base: string): Guest | null {
@@ -351,7 +374,7 @@ export function openToGuests(tx: Executor, ownerId: string, tableId: string): vo
 
 /** The one way a record reaches an account: the writer's own, or the owner's for a table shared with them. */
 class Router {
-	private readonly own: Writer;
+	readonly own: Writer;
 	private readonly guests = new Map<string, Guest | null>();
 
 	constructor(
@@ -491,8 +514,13 @@ export function syncExchange(db: Database, actor: Actor, request: RawSyncRequest
 		const refused: Refusal[] = [];
 		const pushed = new Map(push.map((rec) => [rec.id, rec]));
 
+		const deleted: Rec[] = [];
 		for (const incoming of push) {
 			const merged = router.merge(incoming);
+
+			if (merged.rec?.kind === 'base' && !isSharedBase(incoming.base) && isDeleted(merged.rec)) {
+				deleted.push(merged.rec);
+			}
 
 			if (merged.created) {
 				created.push(incoming.kind);
@@ -508,6 +536,8 @@ export function syncExchange(db: Database, actor: Actor, request: RawSyncRequest
 				out.set(merged.rec.id, merged.rec);
 			}
 		}
+
+		if (deleted.length > 0) settleSpaces(router.own, deleted);
 
 		const given = request.watermark > 0 ? markOf(tx, actor.user, request.watermark) : undefined;
 		// An app older than marks sends none: its watermark stands if this history gave it.

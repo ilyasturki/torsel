@@ -105,6 +105,11 @@ export function spaceOf(rec: Rec, get: (id: string) => Rec | undefined): string 
 		: rec.base;
 }
 
+/** Whether a space was deleted without seeing this table in it: they crossed between devices, and it shows elsewhere. */
+export function leftOut(space: Rec, table: string): boolean {
+	return isDeleted(space) && Array.isArray(space.data.held) && !space.data.held.includes(table);
+}
+
 export function tableDef(rec: Rec, space = rec.base): TableDef {
 	return {
 		id: rec.id,
@@ -252,6 +257,8 @@ export class Workspace {
 
 		if (existing === undefined) {
 			previous[DELETED] = true;
+			// Undoing a space's creation takes nothing with it that came from elsewhere.
+			if (change.kind === 'base') previous.held = [];
 		} else {
 			for (const key of Object.keys(change.set)) {
 				previous[key] = existing.data[key] ?? null;
@@ -338,7 +345,12 @@ export class Workspace {
 	public everyBase(): BaseDef[] {
 		return this.liveChildren('', 'base')
 			.map(baseDef)
-			.sort((a, b) => Number(a.role !== null) - Number(b.role !== null) || byOrder(a, b));
+			.sort(
+				(a, b) =>
+					Number(a.role !== null) - Number(b.role !== null) ||
+					byOrder(a, b) ||
+					a.id.localeCompare(b.id)
+			);
 	}
 
 	public tables(spaceId: string): TableDef[] {
@@ -357,7 +369,10 @@ export class Workspace {
 	}
 
 	public spaceOf(table: Rec): string {
-		return spaceOf(table, (id) => this.records.get(id));
+		const space = spaceOf(table, (id) => this.records.get(id));
+		const held = this.records.get(space);
+		if (held === undefined || !leftOut(held, table.id)) return space;
+		return this.live(table.base) !== undefined ? table.base : (this.bases()[0]?.id ?? space);
 	}
 
 	/** The tables a link or a formula in this space can name, its own first: a shared table only itself. */
