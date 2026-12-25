@@ -159,17 +159,33 @@
 		country, never your IP address. Inside the app, a page is recorded as the kind of screen, never
 		with a table’s name.
 	</p>
+	<p>With an account, the app, on the web and on Android, also counts how it is used:</p>
+	<ul class="list-disc pl-5">
+		<li>each kind of screen opened;</li>
+		<li>
+			each row added: from the form, a new row’s sheet or the grid, the number of taps, the seconds
+			before the first one and from it to Add;
+		</li>
+		<li>a row edited, deleted or undone within a minute of being added;</li>
+		<li>
+			a form left with something typed or chosen and no row added, with the same taps and seconds;
+		</li>
+		<li>a list of choices or a calendar closed without picking;</li>
+		<li>the assistant opened, the seconds it took to answer, or why it refused;</li>
+		<li>a refused action: which kind, and for what kind of reason;</li>
+		<li>an action that took more than a second: which kind, and how long;</li>
+		<li>an error in Torsel’s own code: its type, and the file, line and column.</li>
+	</ul>
 	<p>
-		With an account, the app, on the web and on Android, also counts how it is used: the kind of
-		screen opened, a row added with the number of taps and seconds it took, a row corrected or
-		undone, a form left without adding a row, a list of choices closed without picking, the
-		assistant opened, answering or refusing, a refused or slow action, and the place in Torsel’s own
-		code where an error happened.
+		Each one is sent with its time and its order, a random identifier made at each launch of the
+		app, the kind of screen, web or Android, and the app’s version. Never a name, a value, a table’s
+		title or what you type. With no connection, they wait on your device for up to a week.
 	</p>
 	<p>
-		Never a name, a value, a table’s title or what you type. With no connection these counts wait on
-		your device. Torsel’s server sends them to Umami, with events such as an account or a table
-		created, tied to a random account identifier and never to your email or IP address.
+		Torsel’s server sends them to Umami, and adds its own: an account created (by Google or email,
+		from the web or the app), a table created and rows added, each with what did it (your devices,
+		the assistant, an MCP client, the API or a linked address). All are tied to a random account
+		identifier, never to your email or IP address.
 	</p>
 </LegalSection>
 

@@ -169,18 +169,35 @@
 		ton pays, jamais ton adresse IP. Dans l’app, une page est retenue par son type d’écran, jamais
 		avec le nom d’une table.
 	</p>
+	<p>Avec un compte, l’app, sur le web et sur Android, compte aussi comment elle est utilisée :</p>
+	<ul class="list-disc pl-5">
+		<li>chaque type d’écran ouvert ;</li>
+		<li>
+			chaque ligne ajoutée : depuis le formulaire, la fiche d’une nouvelle ligne ou la grille, le
+			nombre d’appuis, les secondes avant le premier, puis de celui-ci à « Ajouter » ;
+		</li>
+		<li>une ligne modifiée, supprimée ou annulée dans la minute qui suit son ajout ;</li>
+		<li>
+			un formulaire quitté avec quelque chose de tapé ou de choisi mais sans ligne ajoutée, avec les
+			mêmes appuis et secondes ;
+		</li>
+		<li>une liste de choix ou un calendrier fermés sans rien choisir ;</li>
+		<li>l’assistant ouvert, les secondes qu’il a mises à répondre, ou pourquoi il a refusé ;</li>
+		<li>une action refusée : de quel type, et pour quel type de raison ;</li>
+		<li>une action qui a pris plus d’une seconde : de quel type, et combien de temps ;</li>
+		<li>une erreur dans le code de Torsel : son type, et le fichier, la ligne et la colonne.</li>
+	</ul>
 	<p>
-		Avec un compte, l’app, sur le web et sur Android, compte aussi comment elle est utilisée : le
-		type d’écran ouvert, une ligne ajoutée avec le nombre d’appuis et de secondes qu’elle a
-		demandés, une ligne corrigée ou annulée, un formulaire quitté sans rien ajouter, une liste de
-		choix fermée sans rien choisir, l’assistant ouvert, sa réponse ou son refus, une action refusée
-		ou lente, et l’endroit du code de Torsel où une erreur s’est produite.
+		Chacun part avec son heure et son ordre, un identifiant aléatoire tiré à chaque lancement de
+		l’app, le type d’écran, web ou Android, et la version de l’app. Jamais un nom, une valeur, le
+		titre d’une table ni ce que tu tapes. Sans connexion, ils attendent sur ton appareil, une
+		semaine au plus.
 	</p>
 	<p>
-		Jamais un nom, une valeur, le titre d’une table ni ce que tu tapes. Sans connexion, ces comptes
-		attendent sur ton appareil. Le serveur de Torsel les envoie à Umami, avec des événements comme
-		un compte ou une table créés, liés à un identifiant de compte aléatoire et jamais à ton adresse
-		e-mail ni à ton adresse IP.
+		Le serveur de Torsel les envoie à Umami et y ajoute les siens : un compte créé (avec Google ou
+		un e-mail, depuis le web ou l’app), une table créée et des lignes ajoutées, chaque fois avec ce
+		qui l’a fait (tes appareils, l’assistant, un client MCP, l’API ou une adresse liée). Tous sont
+		liés à un identifiant de compte aléatoire, jamais à ton adresse e-mail ni à ton adresse IP.
 	</p>
 </LegalSection>
 
