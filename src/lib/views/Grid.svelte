@@ -622,7 +622,7 @@
 		const root = getComputedStyle(document.documentElement);
 		const family = styles.fontFamily;
 		const bodyFont = `${styles.fontSize} ${family}`;
-		const headerFont = `500 ${root.getPropertyValue('--size-sm')} ${family}`;
+		const headerFont = `500 ${root.getPropertyValue('--text-sm')} ${family}`;
 		return {
 			body: (text) => {
 				context.font = bodyFont;
