@@ -288,6 +288,14 @@
 		}
 	});
 
+	function keepEnd(node: HTMLElement): () => void {
+		const resized = new ResizeObserver(() => {
+			if (pinned) node.scrollTop = node.scrollHeight;
+		});
+		resized.observe(node);
+		return () => resized.disconnect();
+	}
+
 	// A screen the assistant opened has to be seen, and on a phone the panel covers it.
 	let moved = assistant.moved;
 	$effect(() => {
@@ -637,6 +645,7 @@
 		<div
 			bind:this={scroller}
 			{onscroll}
+			{@attach keepEnd}
 			class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 pb-3"
 			data-testid="thread"
 		>

@@ -18,6 +18,7 @@ import {
 	openAsk,
 	openTable,
 	askPanel,
+	askAddsDeadlift,
 	RETRY_RESET,
 	seed,
 	seedLifts,
@@ -225,7 +226,8 @@ test('the assistant stays out of the way until it is opened', async ({
 
 	await openAsk(page);
 	await expect(input).toBeVisible();
-	await expect(input).toBeFocused();
+	// On touch, opening leaves the keyboard down.
+	if (test.info().project.name !== 'phone') await expect(input).toBeFocused();
 	await expect(page.getByText('On Lifts, Rows')).toBeVisible();
 
 	await page.keyboard.press('Escape');
@@ -745,6 +747,34 @@ test('the assistant laid over the page takes the toast inside, clear of its fiel
 	for (const covered of [field, panel.getByRole('button', { name: 'Send', exact: true })]) {
 		expect((await covered.boundingBox())!.y).toBeGreaterThanOrEqual(over.y + over.height);
 	}
+});
+
+test('a toast inside the assistant leaves the end of the thread in sight', async ({
+	page,
+	context,
+	account
+}) => {
+	test.skip(test.info().project.name === 'phone', 'a phone has no header beside the panel');
+	void account;
+	const lifts = await seedLifts(context.request);
+	await page.setViewportSize({ width: 1024, height: 340 });
+	await page.goto(lifts);
+	await askAddsDeadlift(page, context.request);
+	const thread = page.getByTestId('thread');
+	const below = (): Promise<number> =>
+		thread.evaluate((node) => node.scrollHeight - node.scrollTop - node.clientHeight);
+	// The assistant's own toast has gone, and the thread has more than it shows.
+	await expect(askPanel(page).getByRole('status')).toHaveCount(0);
+	expect(await thread.evaluate((node) => node.scrollHeight - node.clientHeight)).toBeGreaterThan(0);
+	expect(await below()).toBeLessThan(2);
+
+	// A toast that comes with no change to the thread.
+	await thread.click();
+	await page.keyboard.press('Control+Shift+z');
+
+	await expect(askPanel(page).getByRole('status')).toBeVisible();
+	// Short of the toast's own lifetime, after which the thread has its room again.
+	await expect.poll(below, { timeout: 2000 }).toBeLessThan(2);
 });
 
 test('opening Ask puts the cursor in its field, and leaves a touch keyboard down', async ({

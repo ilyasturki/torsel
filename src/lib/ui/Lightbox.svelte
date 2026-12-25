@@ -5,6 +5,7 @@
 
 <script lang="ts">
 	import { backLayer } from '#lib/client/back.ts';
+	import { holdSheet } from '#lib/client/toast.svelte.ts';
 	import { Dialog } from 'bits-ui';
 
 	import { images as words } from '#lib/i18n/images.ts';
@@ -20,6 +21,10 @@
 
 	const shown = $derived(items[Math.min(at, items.length - 1)] as Shown | undefined);
 	const many = $derived(items.length > 1);
+
+	$effect(() => {
+		if (open) return holdSheet();
+	});
 
 	function step(by: number): void {
 		if (many) at = (at + by + items.length) % items.length;
