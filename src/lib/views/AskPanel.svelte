@@ -79,12 +79,14 @@
 	import Tooltip from '#lib/ui/Tooltip.svelte';
 
 	import ChangeCard from './ChangeCard.svelte';
+	import Toast from './Toast.svelte';
 
 	let {
 		open = $bindable(false),
+		docked,
 		table,
 		view
-	}: { open?: boolean; table: TableDef | null; view: ViewDef | null } = $props();
+	}: { open?: boolean; docked: boolean; table: TableDef | null; view: ViewDef | null } = $props();
 
 	type Pending = {
 		key: string;
@@ -630,6 +632,7 @@
 				<li class="px-2 text-ink-3">{unlisted ? common.offline : words.noThreads}</li>
 			{/each}
 		</ul>
+		{#if docked}<Toast docked />{/if}
 	{:else}
 		<div
 			bind:this={scroller}
@@ -787,6 +790,8 @@
 				</p>
 			{/if}
 		</div>
+
+		{#if docked}<Toast docked />{/if}
 
 		{#if assistant.kind !== 'tool'}
 			{#if !roomy.current && next !== ''}

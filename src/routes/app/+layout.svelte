@@ -25,9 +25,9 @@
 		shell,
 		startTable
 	} from '#lib/client/shell.svelte.ts';
-	import { considerMove, move } from '#lib/client/move.svelte.ts';
+	import { considerMove, move, retractMove } from '#lib/client/move.svelte.ts';
 	import { caughtUp, followOtherTabs, sendOnLeaving, sync } from '#lib/client/sync.svelte.ts';
-	import { redoChange, showToast, undoChange } from '#lib/client/toast.svelte.ts';
+	import { redoChange, sheets, showToast, undoChange } from '#lib/client/toast.svelte.ts';
 	import { common } from '#lib/i18n/common.ts';
 	import { markDocumentLocale } from '#lib/i18n/runtime.ts';
 	import { shell as words } from '#lib/i18n/shell.ts';
@@ -40,7 +40,7 @@
 	import Icon from '#lib/ui/Icon.svelte';
 	import IconButton from '#lib/ui/IconButton.svelte';
 	import { keys } from '#lib/ui/keys.ts';
-	import { wide } from '#lib/ui/media.svelte.ts';
+	import { spacious, wide } from '#lib/ui/media.svelte.ts';
 	import Popover from '#lib/ui/Popover.svelte';
 	import { focus } from '#lib/ui/styles.ts';
 	import Tooltip from '#lib/ui/Tooltip.svelte';
@@ -353,6 +353,11 @@
 		if (asking) untrack(() => record('assistant_opened', {}));
 	});
 
+	// Where the panel lies over the page, anywhere else the toast covers one of its fields or buttons.
+	// Behind a sheet's scrim it would not be seen there.
+	const docked = $derived(
+		asking && !spacious.current && !!assistant.available && !!me.account && sheets.open === 0
+	);
 	let menuOpen = $state(false);
 	let menuAnchor = $state<HTMLElement | null>(null);
 	let menuPlace = $state<HTMLElement>();
@@ -601,7 +606,7 @@
 				{@render children()}
 			</main>
 			{#if assistant.available && me.account}
-				<AskPanel bind:open={asking} table={table ?? null} view={view ?? null} />
+				<AskPanel bind:open={asking} {docked} table={table ?? null} view={view ?? null} />
 			{/if}
 		</div>
 
@@ -631,7 +636,7 @@
 			</div>
 		{/if}
 
-		<Toast raised={answering} aside={asking} />
+		{#if !docked}<Toast raised={answering} aside={asking} />{/if}
 	</div>
 
 	<ImportSheet />

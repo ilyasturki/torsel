@@ -4,7 +4,7 @@
 	import { flushSync } from 'svelte';
 	import type { Snippet } from 'svelte';
 
-	import { dismissEarlierToast } from '#lib/client/toast.svelte.ts';
+	import { dismissEarlierToast, holdSheet } from '#lib/client/toast.svelte.ts';
 	import { common } from '#lib/i18n/common.ts';
 	import { ui as words } from '#lib/i18n/ui.ts';
 
@@ -61,6 +61,7 @@
 		if (open) {
 			confirming = false;
 			dismissEarlierToast();
+			return holdSheet();
 		}
 	});
 

@@ -14,12 +14,15 @@
 
 	let {
 		raised = false,
-		aside = false
+		aside = false,
+		docked = false
 	}: {
 		/** The assistant's answer has its bar above the bottom one. */
 		raised?: boolean;
 		/** The assistant is open at the right. */
 		aside?: boolean;
+		/** It lies over the page: the toast takes its own room inside the panel. */
+		docked?: boolean;
 	} = $props();
 
 	let bar: HTMLElement | undefined = $state();
@@ -133,11 +136,11 @@
 	{#key `${toast.seq} ${notice.text}`}
 		<div
 			bind:this={bar}
-			class="pointer-events-none absolute inset-x-gutter bottom-toast z-60 flex flex-col items-center gap-2 sm:left-auto sm:w-90 sm:max-w-full sm:items-stretch {raised
-				? 'mb-16'
-				: ''} {aside ? 'xl:mr-ask-clear' : ''}"
+			class="pointer-events-none flex flex-col gap-2 {docked
+				? 'shrink-0 px-4 pb-2'
+				: `absolute inset-x-gutter bottom-toast z-60 items-center sm:left-auto sm:w-90 sm:max-w-full sm:items-stretch ${raised ? 'mb-16' : ''} ${aside ? 'xl:mr-ask-clear' : ''}`}"
 			transition:pop|global
-			{@attach dodge}
+			{@attach docked ? undefined : dodge}
 		>
 			{#if move.offered && sync.movedTo !== null}
 				{@render pill(words.moved(new URL(sync.movedTo).host), carryOn, declineMove)}

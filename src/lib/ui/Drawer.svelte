@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { backLayer } from '#lib/client/back.ts';
+	import { holdSheet } from '#lib/client/toast.svelte.ts';
 	import { Dialog } from 'bits-ui';
 	import type { Snippet } from 'svelte';
 
@@ -28,7 +29,9 @@
 	let start = { y: 0, at: 0 };
 
 	$effect(() => {
-		if (open) drag = 0;
+		if (!open) return;
+		drag = 0;
+		return holdSheet();
 	});
 
 	function dismiss(): void {

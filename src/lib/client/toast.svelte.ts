@@ -1,3 +1,5 @@
+import { untrack } from 'svelte';
+
 import type { Change } from '../core/model.ts';
 import type { Group } from './app.svelte.ts';
 import { shell as words } from '../i18n/shell.ts';
@@ -14,6 +16,14 @@ export const notice = $state({ text: '' });
 
 export function keepNotice(text: string): void {
 	notice.text = notice.text === '' ? text : `${notice.text} ${text}`;
+}
+
+export const sheets = $state({ open: 0 });
+
+/** Counts a sheet while it is open, from an effect: the returned function gives it back. */
+export function holdSheet(): () => void {
+	untrack(() => (sheets.open += 1));
+	return () => untrack(() => (sheets.open -= 1));
 }
 
 let timer: ReturnType<typeof setTimeout> | undefined;
