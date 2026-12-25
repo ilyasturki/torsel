@@ -1198,3 +1198,22 @@ test('the button naming the next lift shows when it takes a tap, and then takes 
 	await page.clock.resume();
 	await expect.poll(async () => (await stored(context, seeded.table)).length).toBe(3);
 });
+
+test('a table with nothing to match on offers no "Last time" line in Display', async ({
+	page,
+	context
+}) => {
+	const seeded = await seedTable(
+		context.request,
+		'Weight',
+		[
+			{ name: 'Date', type: 'date' },
+			{ name: 'Kg', type: 'number' }
+		],
+		[['2026-01-04', 80]]
+	);
+	await page.goto(seeded.path);
+	await viewSettings(page);
+	await expect(page.getByRole('group', { name: 'Fields to fill in' })).toBeVisible();
+	await expect(page.getByRole('group', { name: '"Last time" matches on' })).toHaveCount(0);
+});

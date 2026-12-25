@@ -266,7 +266,7 @@
 					</label>
 				{/each}
 			</fieldset>
-			{#if config.source === undefined}
+			{#if config.source === undefined && keyCandidates.length > 0}
 				<fieldset class="flex flex-col gap-1">
 					<legend class={legend}>{words.lastTimeMatches}</legend>
 					{#each keyCandidates as field (field.id)}
