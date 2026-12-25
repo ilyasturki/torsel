@@ -8,6 +8,8 @@ export type Cursor = { watermark: number; mark?: string };
 export type SyncRequest = Cursor & {
 	push: Rec[];
 	now?: number;
+	// Whose rows the device holds; an installed app from before says nothing.
+	owner?: string;
 	// By shared base, how far this device has seen each; left out when it holds none.
 	shares?: Record<string, Cursor>;
 };
@@ -21,6 +23,9 @@ export type SharedTable = {
 
 /** As it arrives: each pushed item is checked on its own. */
 export type RawSyncRequest = Omit<SyncRequest, 'push'> & { push: unknown[] };
+
+/** A device holding another account's rows: nothing is taken from it nor sent to it. */
+export const OTHER_OWNER = 412;
 
 // Past this a device's clock is off, not its network slow, and its unsent edits are dated wrong.
 export const MAX_SKEW_MS = 60_000;
@@ -105,12 +110,13 @@ export function isSyncRequest(value: unknown): value is RawSyncRequest {
 		return false;
 	}
 
-	const { push, now, shares } = value as Record<string, unknown>;
+	const { push, now, owner, shares } = value as Record<string, unknown>;
 
 	return (
 		isCursor(value) &&
 		(shares === undefined || isShares(shares)) &&
 		(now === undefined || typeof now === 'number') &&
+		(owner === undefined || typeof owner === 'string') &&
 		Array.isArray(push) &&
 		push.length <= MAX_PUSH
 	);

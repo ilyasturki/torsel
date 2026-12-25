@@ -5,7 +5,7 @@ import { request as httpRequest } from 'node:http';
 import type { IncomingHttpHeaders } from 'node:http';
 import { join } from 'node:path';
 
-import type { APIRequestContext, Page } from '@playwright/test';
+import type { APIRequestContext, BrowserContext, Page } from '@playwright/test';
 
 import {
 	createBase,
@@ -27,6 +27,7 @@ import {
 	tablePath,
 	test
 } from './harness.ts';
+import type { Account } from './harness.ts';
 
 const BUILD = join(import.meta.dirname, '../../build/server');
 const GOOGLE = process.env.TORSEL_TEST_GOOGLE ?? '';
@@ -115,6 +116,40 @@ async function addRow(page: Page, name: string): Promise<void> {
 	await page.getByRole('dialog').getByLabel('Name').fill(name);
 	await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
 	await expect(page.getByRole('gridcell', { name })).toBeVisible();
+}
+
+async function googleProfile(context: BrowserContext, email: string): Promise<void> {
+	const profile = Buffer.from(JSON.stringify({ sub: email, email, email_verified: true })).toString(
+		'base64url'
+	);
+	await context.addCookies([{ name: 'profile', value: profile, url: GOOGLE }]);
+}
+
+async function signedInAs(request: APIRequestContext, origin: string): Promise<string | undefined> {
+	const response = await request.get(`${origin}/api/auth/session`);
+	const { user } = (await response.json()) as { user: { id: string; email: string } | null };
+	return user?.email;
+}
+
+async function apiSignIn(
+	request: APIRequestContext,
+	origin: string,
+	account: Account
+): Promise<void> {
+	const response = await request.post(`${origin}/api/auth/login`, {
+		data: { email: account.email, password: account.password, client: 'web' }
+	});
+	expect(response.status()).toBe(204);
+}
+
+/** Signed in, with a table of one row. */
+async function withTable(page: Page, origin: string, account: Account): Promise<string> {
+	await page.goto(`${origin}/app/login`);
+	await passwordSignIn(page, account);
+	await page.getByRole('button', { name: 'New table' }).first().click();
+	await nameTable(page);
+	await addRow(page, 'Already there');
+	return new URL(page.url()).pathname;
 }
 
 async function held(request: APIRequestContext, origin: string): Promise<string> {
@@ -546,10 +581,7 @@ moving(
 	async ({ page, context, site }) => {
 		await site.move();
 		const email = `${randomBytes(8).toString('hex')}@e2e.test`;
-		const profile = Buffer.from(
-			JSON.stringify({ sub: email, email, email_verified: true })
-		).toString('base64url');
-		await context.addCookies([{ name: 'profile', value: profile, url: GOOGLE }]);
+		await googleProfile(context, email);
 
 		await page.goto(`${site.former}/app/login`);
 		await page.getByRole('link', { name: 'Continue with Google' }).click();
@@ -573,3 +605,53 @@ moving('with no former address, any Host is answered as before', async ({ site }
 		expect(JSON.parse(metadata.body), host).toMatchObject({ resource: `${site.former}/api/mcp` });
 	}
 });
+
+moving(
+	'Google sign-in at the former address leaves another account’s session at the new one',
+	async ({ page, context, site }) => {
+		const theirs = newAccount(site.database);
+		const email = `${randomBytes(8).toString('hex')}@e2e.test`;
+		await site.move();
+		await apiSignIn(context.request, site.current, theirs);
+		await googleProfile(context, email);
+
+		await page.goto(`${site.former}/app/login`);
+		await page.getByRole('link', { name: 'Continue with Google' }).click();
+		await expect(page).toHaveURL(`${site.former}/app`);
+
+		expect(await signedInAs(context.request, site.former)).toBe(email);
+		expect(await signedInAs(context.request, site.current)).toBe(theirs.email);
+	}
+);
+
+moving(
+	'a tab whose browser changed account sends none of its rows into the other one',
+	async ({ page, context, site }) => {
+		moving.slow();
+		const mine = newAccount(site.database);
+		const theirs = newAccount(site.database);
+		await site.move();
+		const table = await withTable(page, site.current, mine);
+		await expect.poll(() => held(context.request, site.current)).toContain('Already there');
+		const session = await context.request.get(`${site.current}/api/auth/session`);
+		const { user } = (await session.json()) as { user: { id: string } };
+
+		// Another tab, or a link, signs the browser in as someone else: this one is not told.
+		await apiSignIn(context.request, site.current, theirs);
+		await addRow(page, 'Mine alone');
+
+		await expect(page.getByText('This device holds another account’s data')).toBeVisible();
+		expect(await held(context.request, site.current)).not.toContain('Mine alone');
+		const push = (data: object) =>
+			context.request.post(`${site.current}/api/sync`, {
+				data: { watermark: 0, push: [], ...data }
+			});
+		expect((await push({ owner: user.id })).status()).toBe(412);
+		// An app installed before says nothing of whose rows it holds.
+		expect((await push({})).status()).toBe(200);
+
+		await apiSignIn(context.request, site.current, mine);
+		await page.goto(`${site.current}${table}`);
+		await expect.poll(() => held(context.request, site.current)).toContain('Mine alone');
+	}
+);

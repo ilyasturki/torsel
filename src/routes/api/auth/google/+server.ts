@@ -109,7 +109,11 @@ async function callback(event: RequestEvent, code: string): Promise<never> {
 		track('signup', result.user.id, { method: 'google', client: 'web' });
 	}
 
-	grantCredential(db, result.user, { kind: 'web' }, event);
+	// Sent here from an older address, this one may be signed in as someone else, who stays.
+	const held = event.locals.credential;
+	if (from === null || held?.token.kind !== 'web' || held.user.id === result.user.id) {
+		grantCredential(db, result.user, { kind: 'web' }, event);
+	}
 	if (from === null) {
 		redirect(303, returnTarget(path));
 	}

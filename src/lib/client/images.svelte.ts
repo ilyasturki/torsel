@@ -8,6 +8,7 @@ import {
 	imagesValue,
 	isImageType
 } from '../core/images.ts';
+import { OTHER_OWNER } from '../core/protocol.ts';
 import { UPLOAD_PART } from '../core/thread.ts';
 import { images as words } from '../i18n/images.ts';
 import { ApiError, OFFLINE, apiBase, request, requestBlob, sentence } from './api.ts';
@@ -362,6 +363,7 @@ export async function flushOutbox(): Promise<void> {
 			for (let offset = 0; offset < blob.size; offset += UPLOAD_PART) {
 				const bytes = new Uint8Array(await blob.slice(offset, offset + UPLOAD_PART).arrayBuffer());
 				const query = new URLSearchParams({ size: String(blob.size), offset: String(offset) });
+				if (app.actor.user) query.set('owner', app.actor.user);
 				const answer = await request<{ ref?: ImageRef }>(`/api/blobs/${base}/${ref.id}?${query}`, {
 					method: 'POST',
 					bytes
@@ -369,7 +371,7 @@ export async function flushOutbox(): Promise<void> {
 				if (answer.ref !== undefined) break;
 			}
 		} catch (error) {
-			if (error instanceof ApiError && (error.status === OFFLINE || error.status === 401)) {
+			if (error instanceof ApiError && [OFFLINE, 401, OTHER_OWNER].includes(error.status)) {
 				throw error;
 			}
 			// One image the server can't take waits without holding back the rest.

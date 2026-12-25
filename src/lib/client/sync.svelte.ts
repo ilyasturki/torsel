@@ -1,7 +1,7 @@
 import { wallTime } from '../core/clock.ts';
 import { latestClock } from '../core/merge.ts';
 import type { Rec } from '../core/model.ts';
-import { pushBatch } from '../core/protocol.ts';
+import { OTHER_OWNER, pushBatch } from '../core/protocol.ts';
 import type { Cursor, SyncAnswer } from '../core/protocol.ts';
 import { refused } from './events.ts';
 import { ApiError, NO_SERVER, OFFLINE, deviceToken, request } from './api.ts';
@@ -103,7 +103,7 @@ export function asideText(): string | null {
 /** An image the server can't take yet holds no record back. */
 async function sendImages(): Promise<void> {
 	await flushOutbox().catch((error: unknown) => {
-		if (error instanceof ApiError && (error.status === OFFLINE || error.status === 401)) {
+		if (error instanceof ApiError && [OFFLINE, 401, OTHER_OWNER].includes(error.status)) {
 			throw error;
 		}
 	});
@@ -117,6 +117,9 @@ async function readCursors(): Promise<void> {
 /** The cursors a request carries: an account nothing is shared with sends its own alone. */
 const cursors = (): Cursor & { shares?: Record<string, Cursor> } =>
 	Object.keys(shares).length === 0 ? cursor : { ...cursor, shares };
+
+/** Read from this tab's memory: another tab may have handed the store to another account. */
+const holding = (): { owner?: string } => (app.actor.user ? { owner: app.actor.user } : {});
 
 /** One entry per table, a later round's count added to the earlier one's. */
 function added(before: Unsent[], more: Unsent[]): Unsent[] {
@@ -198,7 +201,7 @@ async function rounds(taken: TakenBack): Promise<void> {
 		const asked = Date.now();
 		const response = await request<SyncAnswer>('/api/sync', {
 			method: 'POST',
-			body: { ...cursors(), push, now: checked ? undefined : wallTime() }
+			body: { ...cursors(), ...holding(), push, now: checked ? undefined : wallTime() }
 		}).catch((error: unknown) => {
 			if (error instanceof ApiError && error.status === 413 && push.length > 0) return null;
 			throw error;
@@ -266,6 +269,10 @@ export async function syncNow(): Promise<void> {
 					sync.status = 'error';
 					throw error;
 				}
+				if (error.status === OTHER_OWNER) {
+					changedAccount();
+					break;
+				}
 				if (error.status === 401) {
 					me.account = null;
 				}
@@ -280,6 +287,14 @@ export async function syncNow(): Promise<void> {
 	});
 
 	return running;
+}
+
+/** The browser is signed in as someone else: a fresh page claims the store, or says whose it is. */
+function changedAccount(): void {
+	blocked = true;
+	// A reload would lose what only this tab's memory holds.
+	if (app.saveFailed) sync.status = 'other-account';
+	else window.location.reload();
 }
 
 /** What fits of the unsent changes goes now, in a request that outlives the page. */
@@ -303,7 +318,7 @@ export function sendOnLeaving(): void {
 	const named = Object.keys(shares);
 	void request<SyncAnswer>('/api/sync', {
 		method: 'POST',
-		body: { ...cursors(), push, now: wallTime() },
+		body: { ...cursors(), ...holding(), push, now: wallTime() },
 		fetch: (input, init) => fetch(input, { ...init, keepalive: true })
 	}).then(
 		(response) => {
@@ -449,6 +464,8 @@ async function settleSession(): Promise<void> {
 		await app.setMeta(SIGNED_IN, false);
 		return;
 	}
+	// Nothing goes up before the store is known to be this account's.
+	blocked = true;
 	me.account = account;
 	sync.status = 'idle';
 	// Kept through a shortage of disk, where the browser would otherwise evict unsent changes.

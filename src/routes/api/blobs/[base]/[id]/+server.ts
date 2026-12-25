@@ -1,7 +1,9 @@
 import { error, json } from '@sveltejs/kit';
 
 import { MAX_IMAGE_BYTES, isImageId } from '#lib/core/images.ts';
+import { OTHER_OWNER } from '#lib/core/protocol.ts';
 import { UPLOAD_PART } from '#lib/core/thread.ts';
+import { errors } from '#lib/i18n/errors.ts';
 import { images as words } from '#lib/i18n/images.ts';
 import { storageLimit } from '#lib/server/config.ts';
 import { getDatabase } from '#lib/server/db/client.ts';
@@ -53,6 +55,10 @@ export const GET: RequestHandler = ({ locals, params }) => {
 /** One part of an image at `offset`; the last one stores it, under its sha-256, once its bytes prove to be an image. */
 export const POST: RequestHandler = async ({ locals, params, request, url }) => {
 	const { user } = requireCredential(locals);
+	const owner = url.searchParams.get('owner');
+	if (owner !== null && owner !== user.id) {
+		error(OTHER_OWNER, errors.otherAccount);
+	}
 	const db = getDatabase();
 	const at = target(() => storingIn(db, user.id, params.base), params.id);
 	const size = Number(url.searchParams.get('size'));
