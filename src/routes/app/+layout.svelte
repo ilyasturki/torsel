@@ -245,6 +245,8 @@
 	const askOff = $derived(sync.status === 'offline');
 	// A server last seen with an assistant draws Ask while the session is still being asked.
 	const booting = $derived(me.account === undefined && sync.status === 'idle');
+	// A form that has nothing to add yet takes no Add, and no empty bar for it.
+	const formHidden = $derived(view?.type === 'entry' && shell.form?.hidden === true);
 	const askShown = $derived(
 		(assistant.available === true && (!!me.account || booting)) ||
 			(askOff && assistant.available === null && !!me.account)
@@ -615,14 +617,14 @@
 				data-testid="dock"
 			>
 				{#if answering}<AnswerBar onopen={() => (asking = true)} />{/if}
-				{#if adds || askShown || askHeld}
+				{#if (adds && !formHidden) || askShown || askHeld}
 					<div class="flex justify-end gap-2 px-gutter py-3">
 						{#if view?.type === 'entry' && shell.form?.remove}
 							<Button variant="secondary" onclick={() => shell.form?.remove?.()}>
 								{common.delete}
 							</Button>
 						{/if}
-						{#if adds && !(view?.type === 'entry' && shell.form?.hidden)}
+						{#if adds && !formHidden}
 							<Button
 								variant="primary"
 								class="min-w-0 flex-1"

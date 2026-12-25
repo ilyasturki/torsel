@@ -42,7 +42,7 @@
 		day: string;
 		rowsHref?: string;
 		rowsCount: number;
-		date?: Snippet;
+		date?: Snippet<[close: () => void]>;
 		other: { name: string; names: string[]; onpick: (name: string) => void };
 		options: { name: string; done: number; planned: number; target: string }[];
 		openName: string | null;
@@ -166,7 +166,7 @@
 				{/each}
 			</div>
 		{/if}
-		{@render date?.()}
+		{@render date?.(() => (picking = false))}
 		<div class="-mx-4 flex flex-col">{@render rows()}</div>
 	</div>
 </Drawer>

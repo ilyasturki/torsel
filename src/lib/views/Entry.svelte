@@ -171,7 +171,14 @@
 	});
 	const dateField = $derived(
 		fields.find((field) => field.id === dayOfRows?.id && !keyIds.has(field.id)) ??
-			fields.find((field) => isDated(field.type) && !keyIds.has(field.id))
+			fields.find((field) => isDated(field.type) && !keyIds.has(field.id)) ??
+			// Options from another table follow the day: it is picked there even when the form hides it.
+			(source !== undefined &&
+			dayOfRows !== undefined &&
+			isDated(dayOfRows.type) &&
+			!app.lockedFields(tableId).has(dayOfRows.id)
+				? dayOfRows
+				: undefined)
 	);
 	const readDay = $derived(dayOfRows ?? dateField);
 	const others = $derived(
@@ -282,9 +289,14 @@
 			if (value !== null) write({ [dateField.id]: value });
 			return;
 		}
+		const under = scopeField && (edits[scopeField.id] ?? carried(scopeField));
 		if (value === null) delete edits[dateField.id];
 		else edits[dateField.id] = value;
 		pickedOn = value === null ? '' : todayIso();
+		// What was picked goes to the day chosen, unless that day already has its own.
+		if (scopeField && !blank(under) && blank(carried(scopeField))) {
+			picks = { day: formDay, values: { [scopeField.id]: under ?? null } };
+		}
 	}
 
 	/** Where the planned value moved under a restored one, it shows and the typed one waits beside it. */
@@ -978,7 +990,12 @@
 		}
 		const primary = sourceField.target && app.ws.primaryField(sourceField.target);
 		if (value === null && sourceField.target !== null && primary) {
-			const { changes, ids } = insertRows(app.ws, sourceField.target, [{ [primary.id]: name }]);
+			const made: Record<string, Value> = { [primary.id]: name };
+			// Made where the options come from, the row has to be offered there again.
+			const where = source?.table === sourceField.target ? source.where : undefined;
+			const under = where && app.ws.field(where.field);
+			if (under && scope !== '') made[under.id] = valueFor(app.ws, under, scope);
+			const { changes, ids } = insertRows(app.ws, sourceField.target, [made]);
 			applyWithUndo(changes, tableWords.rowAdded);
 			value = ids[0] ?? null;
 		}
@@ -1564,14 +1581,16 @@
 	{/if}
 {/snippet}
 
-{#snippet dayPanel()}
+{#snippet dayPanel(close: () => void)}
 	{#if dateField !== undefined}
 		<DatePanel
 			field={dateField}
 			label={dateField.name}
 			value={edits[dateField.id] ?? stamp(dateField)}
-			quick
-			onchoose={pickDay}
+			onchoose={(next) => {
+				pickDay(next);
+				close();
+			}}
 		/>
 	{/if}
 {/snippet}
