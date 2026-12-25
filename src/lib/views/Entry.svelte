@@ -141,7 +141,9 @@
 		void app.version;
 		const source = view.config.source;
 		if (source === undefined || app.ws.table(source.table) === undefined) return undefined;
-		return all.some((field) => field.id === source.field) ? source : undefined;
+		if (!all.some((field) => field.id === source.field)) return undefined;
+		const gone = !all.some((field) => field.id === source.where?.equals);
+		return source.where !== undefined && gone ? { ...source, where: undefined } : source;
 	});
 	const sourceField = $derived(all.find((field) => field.id === source?.field));
 	const scopeField = $derived(all.find((field) => field.id === source?.where?.equals));
@@ -865,7 +867,8 @@
 		picking = asked;
 		void focusAfter(field);
 		const item = await fetchPicked(field, found);
-		if (picking !== asked) return;
+		// A logged row under correction holds the boxes: the new row gets its values when added.
+		if (picking !== asked || editing !== null) return;
 		picking = null;
 		if (item === null || shown(field) !== found.title) return;
 		const held = Object.fromEntries(fields.map((one) => [one.id, shown(one)]));
@@ -897,7 +900,9 @@
 
 	// What a suggestion filled that the form has no field for: said under the name, stored with the row.
 	const unseen = $derived(
-		all.filter((field) => field.id in filled && !fields.some((other) => other.id === field.id))
+		all.filter(
+			(field) => !edited && field.id in filled && !fields.some((other) => other.id === field.id)
+		)
 	);
 
 	// The default argument reads `today`, so a shown date turns over at midnight.
@@ -1259,6 +1264,7 @@
 		finish();
 		if (again) return;
 		editing = row.id;
+		offers = {};
 		await tick();
 		form?.scrollIntoView({ block: 'nearest' });
 	}
