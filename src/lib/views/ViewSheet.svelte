@@ -215,6 +215,7 @@
 <Dialog
 	bind:open
 	title={words.display}
+	typeOnOpen={false}
 	onsubmit={() => (open = false)}
 	footer={owned ? deleting : undefined}
 >

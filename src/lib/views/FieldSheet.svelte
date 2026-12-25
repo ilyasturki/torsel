@@ -456,6 +456,7 @@
 	bind:open
 	title={existing === undefined ? words.newField : words.field}
 	{dirty}
+	typeOnOpen={existing === undefined}
 	onsubmit={submit}
 	{onCloseAutoFocus}
 >
