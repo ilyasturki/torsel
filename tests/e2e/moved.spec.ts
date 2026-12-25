@@ -22,6 +22,7 @@ import {
 	nameTable,
 	newAccount,
 	newRowButton,
+	openAgents,
 	passwordSignIn,
 	seed,
 	serveBuild,
@@ -466,8 +467,9 @@ moving('the former address’s settings name the new one to agents', async ({ pa
 	await expect(page.getByRole('button', { name: 'New table' }).first()).toBeVisible();
 
 	await page.goto(`${site.former}/app/settings`);
-	await expect(page.getByRole('main')).toContainText(`${site.current}/api/mcp`);
-	await expect(page.getByRole('main')).not.toContainText(`${site.former}/api/`);
+	const agents = await openAgents(page);
+	await expect(agents).toContainText(`${site.current}/api/mcp`);
+	await expect(agents).not.toContainText(`${site.former}/api/`);
 });
 
 moving('a sync that fails under Continue is not called offline', async ({ page, site }) => {
