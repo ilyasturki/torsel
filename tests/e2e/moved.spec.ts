@@ -352,6 +352,37 @@ moving('the former address’s settings name the new one to agents', async ({ pa
 	await expect(page.getByRole('main')).not.toContainText(`${site.former}/api/`);
 });
 
+moving('the offer closed while Continue waits is not taken up', async ({ page, site }) => {
+	const account = newAccount(site.database);
+	const offer = page.getByText(`Torsel is now at ${new URL(site.current).host}`);
+	await site.move();
+	await page.goto(`${site.former}/app/login`);
+	await passwordSignIn(page, account);
+	await expect(offer).toBeVisible();
+
+	const held = Promise.withResolvers<void>();
+	await page.route('**/api/sync', async (route) => {
+		await held.promise;
+		await route.continue();
+	});
+	let asked = 0;
+	page.on('request', (request) => {
+		if (request.url().endsWith('/api/auth/move')) asked += 1;
+	});
+	const sent = page.waitForRequest('**/api/sync');
+	await page.getByRole('button', { name: 'Continue', exact: true }).click();
+	await sent;
+	await page.getByRole('button', { name: 'Close' }).click();
+	const answered = page.waitForResponse('**/api/sync');
+	held.resolve();
+	await answered;
+	await page.waitForTimeout(1000);
+
+	expect(asked).toBe(0);
+	await expect(offer).toHaveCount(0);
+	expect(new URL(page.url()).origin).toBe(site.former);
+});
+
 moving('the offer, once closed, stays closed', async ({ page, site }) => {
 	const account = newAccount(site.database);
 	const offer = page.getByText(`Torsel is now at ${new URL(site.current).host}`);

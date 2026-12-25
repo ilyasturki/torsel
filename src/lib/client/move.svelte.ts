@@ -14,7 +14,6 @@ const ANSWERED = 'torsel.moved';
 /** `left`: what Continue found still to save, which keeps the offer up. */
 export const move = $state({ offered: false, left: null as string | null });
 
-/** The tables that typed, unsaved drafts belong to. */
 function draftedTables(keys: string[]): string[] {
 	const names = keys.map((key) => {
 		const [kind, id] = key.split('.');
@@ -41,7 +40,8 @@ async function leftHere(): Promise<string | null> {
 	) {
 		return words.movedUnsent;
 	}
-	return sync.status === 'idle' ? null : common.offline;
+	if (sync.status === 'idle') return null;
+	return sync.status === 'offline' ? common.offline : words.movedSyncFailed;
 }
 
 export async function considerMove(): Promise<void> {
@@ -60,8 +60,11 @@ export function retractMove(): void {
 	move.left = null;
 }
 
+let declined = 0;
+
 /** Offered once: taken or closed, this browser is not asked again. */
 export function declineMove(): void {
+	declined += 1;
 	if (sync.movedTo !== null) localStorage.setItem(ANSWERED, sync.movedTo);
 	move.offered = false;
 	move.left = null;
@@ -69,12 +72,15 @@ export function declineMove(): void {
 
 export async function followMove(): Promise<void> {
 	const { movedTo } = sync;
+	const before = declined;
 	await syncNow();
 	if (movedTo === null || !me.account) {
 		move.offered = false;
 		return;
 	}
 	const left = await leftHere();
+	// Closed, or already followed, while this one waited.
+	if (declined !== before) return;
 	if (left !== null) {
 		// The sync just asked for may have taken the offer back meanwhile.
 		move.offered = true;
