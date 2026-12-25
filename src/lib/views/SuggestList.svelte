@@ -79,6 +79,7 @@
 
 <Popover
 	open={true}
+	still
 	{anchor}
 	onback={onclose}
 	role="presentation"

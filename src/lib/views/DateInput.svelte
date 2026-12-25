@@ -148,8 +148,9 @@
 			{onkeydown}
 		/>
 	</span>
-	{#if open && wrap}
+	{#if wrap}
 		<CalendarPopover
+			{open}
 			anchor={wrap}
 			value={typeof read === 'string' ? read : typeof value === 'string' ? value : null}
 			onpick={(day) => choose(dayPicked(field, value, day))}

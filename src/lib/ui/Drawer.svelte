@@ -25,27 +25,16 @@
 	let sheet = $state<HTMLElement | null>(null);
 	let drag = $state(0);
 	let dragging = $state(false);
-	let leaving = $state(false);
 	let start = { y: 0, at: 0 };
 
 	$effect(() => {
-		if (open) {
-			drag = 0;
-			leaving = false;
-		}
+		if (open) drag = 0;
 	});
 
 	function dismiss(): void {
-		if (leaving) return;
-		leaving = true;
-		const ms = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--slow'));
-		setTimeout(
-			() => {
-				open = false;
-				onclose?.();
-			},
-			Number.isFinite(ms) ? ms : 0
-		);
+		if (!open) return;
+		open = false;
+		onclose?.();
 	}
 
 	function ondown(event: PointerEvent): void {
@@ -70,16 +59,14 @@
 
 <Dialog.Root bind:open>
 	<Dialog.Portal>
-		<Dialog.Overlay
-			class="fixed inset-0 z-50 bg-scrim transition-opacity motion {leaving ? 'opacity-0' : ''}"
-		/>
+		<Dialog.Overlay class="fades fixed inset-0 z-50 bg-scrim" />
 		<Dialog.Content
-			{@attach backLayer(dismiss)}
+			{@attach open ? backLayer(dismiss) : undefined}
 			bind:ref={sheet}
-			class="fixed inset-x-0 bottom-0 z-50 flex max-h-sheet-max rise flex-col rounded-panel bg-float pb-safe shadow-float outline-none {dragging
-				? ''
-				: 'transition-[translate] motion-slow'}"
-			style="translate: 0 {leaving ? '100%' : `${drag}px`}"
+			class="rises fixed inset-x-0 bottom-0 z-50 flex max-h-sheet-max flex-col rounded-panel bg-float pb-safe shadow-float outline-none {dragging
+				? 'transition-none'
+				: ''}"
+			style="translate: 0 {drag}px"
 			onOpenAutoFocus={(event) => {
 				event.preventDefault();
 				sheet?.focus();

@@ -892,6 +892,4 @@
 		{/each}
 	</ul>
 </Dialog>
-{#if rowOpen}
-	<RowSheet bind:open={() => rowOpen, setRowOpen} {tableId} {rowId} order={listed.ids} />
-{/if}
+<RowSheet bind:open={() => rowOpen, setRowOpen} {tableId} {rowId} order={listed.ids} />

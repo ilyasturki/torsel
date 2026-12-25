@@ -8,6 +8,7 @@
 	import { shell as words } from '#lib/i18n/shell.ts';
 	import Icon from '#lib/ui/Icon.svelte';
 	import { keys } from '#lib/ui/keys.ts';
+	import { pop } from '#lib/ui/motion.ts';
 	import { focus } from '#lib/ui/styles.ts';
 	import Tooltip from '#lib/ui/Tooltip.svelte';
 
@@ -69,7 +70,7 @@
 
 {#snippet pill(text: string, action: Snippet | null, close: (() => void) | null = null)}
 	<div
-		class="pointer-events-auto flex min-h-control max-w-full enter items-center gap-3 rounded-panel bg-fill pl-3 text-on-fill shadow-float {action ||
+		class="pointer-events-auto flex min-h-control max-w-full items-center gap-3 rounded-panel bg-fill pl-3 text-on-fill shadow-float {action ||
 		close
 			? 'pr-1'
 			: 'pr-3'}"
@@ -123,6 +124,7 @@
 		<div
 			bind:this={bar}
 			class="pointer-events-none absolute inset-x-gutter bottom-toast z-60 flex flex-col items-center gap-2"
+			transition:pop|global
 			{@attach dodge}
 		>
 			{#if move.offered && sync.movedTo !== null}

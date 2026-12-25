@@ -33,7 +33,7 @@
 				role="tooltip"
 				sideOffset={6}
 				collisionPadding={8}
-				class="z-50 flex enter gap-2 rounded-box bg-fill px-2 py-1 text-sm font-medium text-on-fill shadow-float"
+				class="pops z-50 flex gap-2 rounded-box bg-fill px-2 py-1 text-sm font-medium text-on-fill shadow-float"
 			>
 				{#if text}<span>{text}</span>{/if}
 				{#if shortcut}<kbd class="font-sans text-ink-3">{shortcut}</kbd>{/if}

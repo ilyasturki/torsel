@@ -38,14 +38,14 @@
 	{/if}
 	<DropdownMenu.Portal>
 		<DropdownMenu.Content
-			{@attach backLayer(() => (open = false))}
+			{@attach open ? backLayer(() => (open = false)) : undefined}
 			customAnchor={trigger ? undefined : anchor}
 			aria-label={label}
 			{side}
 			{align}
 			sideOffset={4}
 			collisionPadding={8}
-			class="{popup} flex min-w-48 enter flex-col"
+			class="{popup} pops flex min-w-48 flex-col"
 			onInteractOutside={(event) => {
 				if (anchor !== null && event.target instanceof Node && anchor.contains(event.target)) {
 					event.preventDefault();

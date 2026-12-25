@@ -64,7 +64,7 @@
 	--ease: cubic-bezier(0.2, 0, 0, 1);
 	--fast: 120ms;
 	--mid: 160ms;
-	--slow: 180ms;
+	--slow: 260ms;
 
 	--d-gray-fg: #3f3f46;
 	--d-gray-bg: #e4e4e7;
@@ -456,14 +456,49 @@
 	animation: enter var(--mid) var(--ease);
 }
 
-@keyframes rise {
-	from {
-		translate: 0 100%;
+/* How a layer opens and closes, the same move both ways: bits-ui marks its two ends with these attributes, and unmounts it once its transitions are over. */
+@utility pops {
+	transition:
+		opacity var(--mid) var(--ease),
+		transform var(--mid) var(--ease);
+
+	&[data-starting-style],
+	&[data-ending-style] {
+		opacity: 0;
+		transform: translateY(4px);
+	}
+
+	&[data-ending-style] {
+		pointer-events: none;
 	}
 }
 
-@utility rise {
-	animation: rise var(--slow) var(--ease);
+@utility rises {
+	transition:
+		transform var(--slow) var(--ease),
+		translate var(--slow) var(--ease);
+
+	&[data-starting-style],
+	&[data-ending-style] {
+		transform: translateY(100%);
+	}
+
+	&[data-ending-style] {
+		pointer-events: none;
+	}
+}
+
+@utility fades {
+	transition: opacity var(--slow) var(--ease);
+
+	&[data-starting-style],
+	&[data-ending-style] {
+		opacity: 0;
+	}
+
+	&[data-ending-style] {
+		pointer-events: none;
+	}
 }
 
 @utility translate-x-ask-out {

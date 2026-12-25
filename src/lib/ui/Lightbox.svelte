@@ -57,10 +57,10 @@
 
 <Dialog.Root bind:open>
 	<Dialog.Portal>
-		<Dialog.Overlay class="fixed inset-0 z-40 bg-shade" />
+		<Dialog.Overlay class="fades fixed inset-0 z-40 bg-shade" />
 		<Dialog.Content
-			{@attach backLayer(() => (open = false))}
-			class="fixed inset-0 z-50 pt-safe pb-safe outline-none"
+			{@attach open ? backLayer(() => (open = false)) : undefined}
+			class="fades fixed inset-0 z-50 pt-safe pb-safe outline-none"
 			aria-label={label}
 			{onkeydown}
 			{onpointerdown}

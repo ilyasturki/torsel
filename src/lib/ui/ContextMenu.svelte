@@ -27,10 +27,10 @@
 	</ContextMenu.Trigger>
 	<ContextMenu.Portal>
 		<ContextMenu.Content
-			{@attach backLayer(() => (open = false))}
+			{@attach open ? backLayer(() => (open = false)) : undefined}
 			aria-label={label}
 			collisionPadding={8}
-			class="{popup} flex min-w-48 enter flex-col"
+			class="{popup} pops flex min-w-48 flex-col"
 		>
 			{@render children()}
 		</ContextMenu.Content>

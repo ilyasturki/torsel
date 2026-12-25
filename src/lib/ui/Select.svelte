@@ -157,10 +157,10 @@
 	</span>
 	<Combobox.Portal>
 		<Combobox.Content
-			{@attach backLayer(() => (open = false))}
+			{@attach open ? backLayer(() => (open = false)) : undefined}
 			sideOffset={4}
 			collisionPadding={8}
-			class="{popup} flex max-h-(--bits-combobox-content-available-height) w-(--bits-combobox-anchor-width) min-w-48 flex-col"
+			class="{popup} pops flex max-h-(--bits-combobox-content-available-height) w-(--bits-combobox-anchor-width) min-w-48 flex-col"
 		>
 			<Combobox.Viewport class="max-h-80">
 				{#each groups as group, at (group.name ?? at)}

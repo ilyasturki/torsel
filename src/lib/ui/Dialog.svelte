@@ -124,20 +124,20 @@
 <Dialog.Root bind:open>
 	<Dialog.Portal>
 		<Dialog.Overlay
-			class="fixed inset-0 z-40 bg-scrim"
+			class="fades fixed inset-0 z-40 bg-scrim"
 			onmousedown={(event) => {
 				event.preventDefault();
 				repeatedClick = event.detail > 1;
 			}}
 		/>
 		<Dialog.Content
-			{@attach backLayer(() => (confirming ? keepEditing() : close()))}
-			class="fixed inset-x-0 bottom-0 z-50 flex max-h-sheet-max enter flex-col rounded-panel bg-float pb-safe shadow-float outline-none sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-w-[calc(100vw-2rem)] {wide ===
+			{@attach open ? backLayer(() => (confirming ? keepEditing() : close())) : undefined}
+			class="rises fixed inset-x-0 bottom-0 z-50 flex max-h-sheet-max flex-col rounded-panel bg-float pb-safe shadow-float outline-none sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-w-[calc(100vw-2rem)] {wide ===
 			'people'
 				? 'sm:w-sheet-people'
 				: wide
 					? 'sm:w-sheet-wide'
-					: 'sm:w-sheet'} sm:-translate-x-1/2 sm:-translate-y-1/2 sm:pb-0"
+					: 'sm:w-sheet'} sm:pops sm:-translate-x-1/2 sm:-translate-y-1/2 sm:pb-0"
 			onOpenAutoFocus={focusFirstControl}
 			{onCloseAutoFocus}
 			onEscapeKeydown={guard}

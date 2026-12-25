@@ -11,6 +11,7 @@
 		trigger,
 		onOpenChange,
 		onback,
+		still = false,
 		class: extra = '',
 		children,
 		...rest
@@ -23,6 +24,8 @@
 		onOpenChange?: (open: boolean) => void;
 		/** What Back does while it is on screen, where closing is not just `open = false`. */
 		onback?: () => void;
+		/** No motion either way, for a list under a box being typed in. */
+		still?: boolean;
 		class?: string;
 		children: Snippet;
 	} = $props();
@@ -38,12 +41,12 @@
 	{/if}
 	<Popover.Portal>
 		<Popover.Content
-			{@attach backLayer(() => (onback ? onback() : (open = false)))}
+			{@attach open ? backLayer(() => (onback ? onback() : (open = false))) : undefined}
 			bind:ref
 			customAnchor={anchor}
 			sideOffset={4}
 			collisionPadding={8}
-			class="rounded-panel bg-float shadow-float outline-none {extra}"
+			class="rounded-panel bg-float shadow-float outline-none {still ? '' : 'pops'} {extra}"
 			{...rest}
 		>
 			{@render children()}

@@ -25,7 +25,7 @@
 			strategy="fixed"
 			sideOffset={4}
 			collisionPadding={8}
-			class="{popup} flex min-w-48 enter flex-col"
+			class="{popup} pops flex min-w-48 flex-col"
 		>
 			{@render children()}
 		</DropdownMenu.SubContent>

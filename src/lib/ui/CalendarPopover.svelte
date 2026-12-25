@@ -5,11 +5,14 @@
 	import Calendar from './Calendar.svelte';
 
 	let {
+		open,
 		anchor,
 		value,
 		onpick,
 		onoutside
 	}: {
+		/** Left out, it is on screen while mounted and comes and goes at once, as in a cell being edited. */
+		open?: boolean;
 		/** The field the date is typed in: it keeps the focus while the month is clicked. */
 		anchor: HTMLElement;
 		value: string | null;
@@ -18,10 +21,10 @@
 	} = $props();
 </script>
 
-<Popover.Root open={true}>
+<Popover.Root open={open ?? true}>
 	<Popover.Portal>
 		<Popover.Content
-			{@attach backLayer(() => onoutside?.(null))}
+			{@attach open === false ? undefined : backLayer(() => onoutside?.(null))}
 			customAnchor={anchor}
 			side="bottom"
 			align="start"
@@ -35,7 +38,9 @@
 				if (!anchor.contains(event.target as Node)) onoutside?.(event.target);
 			}}
 			onEscapeKeydown={(event) => event.preventDefault()}
-			class="z-50 w-72 rounded-panel bg-float p-2 shadow-float outline-none"
+			class="z-50 w-72 rounded-panel bg-float p-2 shadow-float outline-none {open === undefined
+				? ''
+				: 'pops'}"
 			onmousedown={(event) => event.preventDefault()}
 		>
 			<Calendar {value} {onpick} />
