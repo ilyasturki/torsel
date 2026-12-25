@@ -341,8 +341,23 @@ export function retryRefused(): void {
 	refused.clear();
 }
 
+let flushing: Promise<void> | undefined;
+let more = false;
+
 /** Sends every image waiting here; one the server does not take stays queued. */
-export async function flushOutbox(): Promise<void> {
+export function flushOutbox(): Promise<void> {
+	more = true;
+	// One run at a time: two would send the same image's parts over each other.
+	flushing ??= (async () => {
+		while (more) {
+			more = false;
+			await sendOutbox();
+		}
+	})().finally(() => (flushing = undefined));
+	return flushing;
+}
+
+async function sendOutbox(): Promise<void> {
 	const db = await app.store();
 	if (db === undefined) return;
 	let flushed = false;

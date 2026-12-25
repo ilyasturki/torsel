@@ -1,5 +1,6 @@
 import { shell as words } from '../i18n/shell.ts';
 import {
+	ANSWER_WAIT_MS,
 	DEFAULT_SERVER,
 	accountAt,
 	apiBase,
@@ -65,7 +66,8 @@ export async function session(): Promise<{ user: Account | null; movedTo: string
 		movedTo = null,
 		takesOwner = false
 	} = await request<{ user: Account | null; movedTo?: string; takesOwner?: boolean }>(
-		'/api/auth/session'
+		'/api/auth/session',
+		{ timeout: ANSWER_WAIT_MS }
 	);
 	// A key stored for this server since the address changed was not asked about.
 	if (user === null && sent !== null && sent === deviceToken()) {
