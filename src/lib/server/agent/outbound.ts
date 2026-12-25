@@ -25,10 +25,12 @@ function addressKey(text: string): string | null {
 
 /** The addresses written in what a person typed, without the punctuation around them. */
 function addressesIn(text: string): string[] {
-	return text.split(/[\s<>"«»“”]+/u).flatMap((token) => {
+	const tokens = text.split(/[\s<>"«»“”]+/u);
+	const listed = tokens.flatMap((token) => token.split(/,(?=https?:\/\/)/iu));
+	return [...new Set([...tokens, ...listed])].flatMap((token) => {
 		const from = token.search(/https?:\/\//iu);
-		const bare = from > 0 ? token.slice(from) : token.replace(/^[([{'‘’]+/u, '');
-		return bare.includes('.') ? [bare, bare.replace(/[.,;:!?…)\]}'‘’]+$/u, '')] : [];
+		const bare = from > 0 ? token.slice(from) : token.replace(/^[([{'‘’`*]+/u, '');
+		return bare.includes('.') ? [bare, bare.replace(/[.,;:!?…)\]}'‘’`*]+$/u, '')] : [];
 	});
 }
 
