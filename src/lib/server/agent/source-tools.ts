@@ -71,6 +71,7 @@ const PROBLEMS: Record<string, string> = {
 	scheme: 'not an http(s) link',
 	url: 'not an http(s) link',
 	address: 'the link points at a private or local address, which the server never fetches',
+	port: 'a page is only read on the ports of the web, 80 and 443',
 	timeout: 'the link took too long to answer',
 	network: 'the link could not be reached',
 	size: 'the answer is over 10 MB',

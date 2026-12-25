@@ -97,4 +97,45 @@ describe('read_page', () => {
 		expect(calls()).toHaveLength(5);
 		expect(typeof (await turn(docs)(docs[5]))).toBe('object');
 	});
+
+	it('calls no port but those of the web, on a redirect either', async () => {
+		const moved = 'https://a.example/moved';
+		sites[moved] = { location: 'https://b.example:22/' };
+		const given = ['https://b.example:8443/', moved, 'http://b.example:443/', 'http://b.example/'];
+		const read = turn(given);
+		const answers = [];
+		for (const url of given) answers.push(await read(url));
+
+		expect(answers.map((answer) => typeof answer)).toEqual([
+			'string',
+			'string',
+			'object',
+			'object'
+		]);
+		expect(answers[0]).toContain('80 and 443');
+		expect(answers[1]).toBe(answers[0]);
+		expect(calls()).toEqual(given.slice(1));
+	});
+
+	it('calls one site 60 times a minute at most, all accounts together', async () => {
+		vi.useFakeTimers();
+		try {
+			const url = 'https://target.example/';
+			const refused = [];
+			for (let at = 0; at < 80; at += 1) {
+				const answer = await turn([url], `crowd-${at % 4}`)(url);
+				if (typeof answer === 'string') refused.push(answer);
+			}
+			expect(calls()).toHaveLength(60);
+			expect(refused).toHaveLength(20);
+			expect(refused[0]).toContain('wait a minute');
+			expect(typeof (await turn([doc], 'crowd-0')(doc))).toBe('object');
+
+			// What was refused did not count: the site opens again a minute after the calls it took.
+			vi.advanceTimersByTime(60_000);
+			expect(typeof (await turn([url], 'crowd-0')(url))).toBe('object');
+		} finally {
+			vi.useRealTimers();
+		}
+	});
 });

@@ -1,8 +1,9 @@
 import type { Page, PageHost } from '../agent/page-tools.ts';
 import { SourceFailure } from '../agent/source-tools.ts';
+import { fetchesPrivate } from '../config.ts';
 import { FetchRefused, guardedFetch } from '../net/guard.ts';
 import { PullFailed, page } from '../sources/fetch.ts';
-import { overLimit } from '../sources/limits.ts';
+import { overLimit, siteBusy } from '../sources/limits.ts';
 import { detectFormat } from '../sources/read.ts';
 import { pageText } from './text.ts';
 
@@ -12,8 +13,17 @@ const MAX_BYTES = 2 * 1024 * 1024;
 const TURN_TEXT = 300_000;
 const NONE = { kind: 'none', name: null } as const;
 
-const asPage: typeof guardedFetch = (url, request) =>
-	guardedFetch(url, { ...request, accept: 'text/html, text/markdown, text/plain, */*;q=0.5' });
+const WEB_PORTS = new Set(['', '80', '443']);
+
+const asPage: typeof guardedFetch = async (target, request) => {
+	const url = new URL(target);
+	if (!WEB_PORTS.has(url.port) && !fetchesPrivate()) throw new SourceFailure('port');
+	if (siteBusy(url.hostname)) throw new SourceFailure('busy');
+	return guardedFetch(url, {
+		...request,
+		accept: 'text/html, text/markdown, text/plain, */*;q=0.5'
+	});
+};
 
 function charsetOf(body: Buffer, type: string): string {
 	const head = body.subarray(0, 2048).toString('latin1');

@@ -16,3 +16,13 @@ export type Limited = keyof typeof windows;
 export function overLimit(kind: Limited, userId: string): boolean {
 	return windows[kind].hit(userId);
 }
+
+const sites = slidingWindow(60, MINUTE_MS);
+
+/** Whether a site already had its calls of the minute, all accounts together. A refused call counts for nothing. */
+export function siteBusy(hostname: string): boolean {
+	const site = hostname.replace(/\.$/u, '');
+	if (sites.wait(site) > 0) return true;
+	sites.hit(site);
+	return false;
+}

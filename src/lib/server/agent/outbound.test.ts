@@ -420,7 +420,8 @@ describe('a web page', () => {
 
 		delete process.env.TORSEL_FETCH_PRIVATE;
 		try {
-			const [inside] = await assistant.say(`read ${site}/docs`, [[read(`${site}/docs`)]]);
+			const url = 'http://127.0.0.1/docs';
+			const [inside] = await assistant.say(`read ${url}`, [[read(url)]]);
 			expect(inside.content).toContain('private or local address');
 		} finally {
 			process.env.TORSEL_FETCH_PRIVATE = '1';

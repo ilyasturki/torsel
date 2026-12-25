@@ -162,6 +162,7 @@
 	"src/lib/server/agent/source-tools.ts\tLink a table to a source",
 	"src/lib/server/agent/source-tools.ts\tRead a link",
 	"src/lib/server/agent/source-tools.ts\tRefresh a linked table",
+	"src/lib/server/agent/source-tools.ts\ta page is only read on the ports of the web, 80 and 443",
 	"src/lib/server/agent/source-tools.ts\tfields needs at least one column",
 	"src/lib/server/agent/source-tools.ts\tgive url, or preset and value",
 	"src/lib/server/agent/source-tools.ts\tlinked tables are not available here",
