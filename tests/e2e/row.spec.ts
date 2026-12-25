@@ -8,6 +8,9 @@ import {
 	defaultViews,
 	insertRows
 } from '../../src/lib/core/actions.ts';
+import { Hlc } from '../../src/lib/core/clock.ts';
+import { DELETED } from '../../src/lib/core/model.ts';
+import type { Rec } from '../../src/lib/core/model.ts';
 import {
 	cell,
 	expect,
@@ -16,6 +19,7 @@ import {
 	test,
 	toastButton,
 	writtenElsewhere,
+	RETRY_RESET,
 	newRowButton,
 	openRowButtons,
 	newRowFields,
@@ -193,6 +197,44 @@ test('a value written elsewhere survives a sheet left open on the row', async ({
 
 	await expect(cell(page, 'Dune')).toBeVisible();
 	await expect(cell(page, '5')).toBeVisible();
+});
+
+async function deletedElsewhere(request: APIRequestContext, title: string): Promise<void> {
+	const sync = async (push: Rec[]) =>
+		(await (
+			await request.post('/api/sync', { ...RETRY_RESET, data: { watermark: 0, push } })
+		).json()) as { records: Rec[] };
+	const rec = (await sync([])).records.find(
+		(one) => one.kind === 'row' && Object.values(one.data).includes(title)
+	)!;
+	await sync([
+		{ ...rec, data: { [DELETED]: true }, clocks: { [DELETED]: new Hlc('other').tick() } }
+	]);
+}
+
+test('a row deleted elsewhere under its typed sheet is said, not dropped in silence', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	await page.goto(await seedFilms(context.request));
+	await openerOf(page, 'Dune').click();
+	await page.getByRole('dialog', { name: 'Dune' }).getByLabel('Title').fill('Dune, part two');
+
+	await deletedElsewhere(context.request, 'Dune');
+	await page.evaluate(() => window.dispatchEvent(new Event('online')));
+	await expect(
+		onPhone()
+			? cell(page, 'Dune')
+			: page.getByRole('gridcell', { name: 'Dune', exact: true, includeHidden: true })
+	).toHaveCount(0);
+	await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+
+	await expect(
+		page.getByText('The row “Dune” was deleted in the meantime. Your change to it wasn’t kept.')
+	).toBeVisible();
+	console.log('PROBE', await page.getByText(/was deleted in the meantime/u).allTextContents());
 });
 
 test('a tick, a searched link and a new row’s photo are saved from the sheet', async ({

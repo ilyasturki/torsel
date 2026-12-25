@@ -91,7 +91,7 @@ function accepted(push: Rec[], rejected: number[] = []): Rec[] {
 
 const TITLE_LENGTH = 40;
 
-const short = (title: string): string =>
+export const short = (title: string): string =>
 	title.length > TITLE_LENGTH ? `${title.slice(0, TITLE_LENGTH)}…` : title;
 
 /** The first record set aside, named as the person knows it, and how many more there are; null when all that is left is deleted. */

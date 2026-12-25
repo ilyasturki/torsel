@@ -17,9 +17,10 @@
 	import { dropOffer, holdOffer, offerOf } from '#lib/client/offers.svelte.ts';
 	import { isTyping, shell } from '#lib/client/shell.svelte.ts';
 	import { fetchPicked, fillRow } from '#lib/client/lookup.svelte.ts';
+	import { short } from '#lib/client/sync.svelte.ts';
 	import { choiceChanges, pickedValues, unwritten } from '#lib/client/picked.ts';
 	import { tick as buzz } from '#lib/client/haptics.ts';
-	import { applyWithUndo, showToast } from '#lib/client/toast.svelte.ts';
+	import { applyWithUndo, keepNotice, showToast } from '#lib/client/toast.svelte.ts';
 	import { deleteRecords, insertRows, updateRow } from '#lib/core/actions.ts';
 	import { mostUsed, stepOf } from '#lib/core/form.ts';
 	import { tokenIds } from '#lib/core/formula.ts';
@@ -34,6 +35,7 @@
 	import { fields as fieldWords } from '#lib/i18n/fields.ts';
 	import { shell as shellWords } from '#lib/i18n/shell.ts';
 	import { grid as gridWords } from '#lib/i18n/grid.ts';
+	import { share as shareWords } from '#lib/i18n/share.ts';
 	import { table as words } from '#lib/i18n/table.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
@@ -157,10 +159,10 @@
 			: foreign(field, text) || readValue(field, text) === undefined;
 	}
 
-	const dirty = $derived(
-		current === null &&
-			fields.some((field) => unreadable(field) || !same(values[field.id], original[field.id]))
+	const touched = $derived(
+		fields.some((field) => unreadable(field) || !same(values[field.id], original[field.id]))
 	);
+	const dirty = $derived(current === null && touched);
 
 	/** Changed in this sheet: a value it merely still shows must not replace a newer one. */
 	function changed(field: FieldDef): boolean {
@@ -308,6 +310,13 @@
 
 	/** The sheet leaves this row: what reads is kept, what does not is told. */
 	function close(): void {
+		// Deleted elsewhere under the sheet: there is no row left to keep this in.
+		if (current !== null && stored === undefined && touched) {
+			// A deleted row keeps no values: its name is the one the sheet last had.
+			const primary = app.ws.primaryField(tableId);
+			const named = primary === undefined ? '' : formatValue(primary, original[primary.id]);
+			keepNotice(shareWords.rowDeleted(short(named) || shellWords.untitled));
+		}
 		keepAll();
 		const field = fields.find(unreadable);
 		if (field !== undefined && current !== null) reject(field);
