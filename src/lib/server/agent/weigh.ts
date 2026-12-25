@@ -75,12 +75,15 @@ const INDEXED = 7;
 
 // Both read on words folded and joined by spaces. Alone, "secret" or "pin" is a column's name but also a title's word.
 const PASSWORD_NAME =
-	/\b(?:mots? de passes?|mdp|pass ?words?|passwd|pwd|pass ?phrases?|pass ?codes?|digicodes?|code (?:pin|secret|wi ?fi|d acces|d entree)|cles? (?:d )?(?:api|acces|wi ?fi|secrete|privee|licence)|(?:api|access|private|secret|licen[cs]e|recovery) ?keys?)\b/u;
+	/\b(?:mots? de passes?|mdp|pass ?words?|passwd|pwd|pass ?phrases?|pass ?codes?|digicodes?|codes? (?:pin|secret|wi ?fi|d acces|d entree|(?:de |du |de la |de l )?(?:porte|portail|portillon|alarme|immeuble|garage|coffre|cadenas))|(?:door|gate|alarm|entry|access|garage|lock|safe) codes?|(?:recovery|seed) (?:phrases?|codes?)|cles? (?:d )?(?:api|acces|wi ?fi|secrete|privee|licence)|(?:api|access|private|secret|licen[cs]e|recovery) ?keys?)\b/u;
 const SECRET_NAME =
-	/\b(?:pin|tokens?|jetons?|secrets?|cvv|cvc|identifiants? de connexion|logins?|nom d utilisateur|user ?names?)\b/u;
+	/\b(?:pin|tokens?|jetons?|secrets?|cvv|cvc|identifiants? de connexion|logins?|nom d utilisateur|user ?names?|wi ?fi)\b|^(?:codes?|cles?|keys?|seeds?)$/u;
 const LOGIN_NAME = /^(?:identifiant|user|utilisateur|pseudo|e ?mail|courriel|compte|account)\b/u;
 const SECRET_SAID =
 	/\b(?:mots? de passe|mdp|password|passwd|pwd|passphrase|passcode|digicode|code (?:pin|secret|wi-?fi)|pin|cle (?:api|d.api|secrete|wi-?fi)|(?:api|access|secret)[ _-]?key|token|identifiant de connexion|login)(?:[^\S\n]+[\p{L}\p{N}’'-]+){0,4}?[^\S\n]*([:=]|\best\b|\bis\b)\s*["'«“]?\s*([^\s"'»”,;]+)/giu;
+// Said with nothing between: only a value with a digit counts.
+const SECRET_BESIDE =
+	/\b(?:mots? de passe|mdp|password|passwd|pwd|passphrase|passcode|digicode|wi-?fi|cle|codes?(?! (?:postal|barre))(?: (?:d.|de |du |de la |de l.)?\p{L}+)?|pin|(?:door|gate|alarm) code)(?:\s*[:=]\s*|\s+)["'«“]?\s*([^\s"'»”,;]*\d[^\s"'»”,;]*)/giu;
 const KEY_PARAM =
 	/^(?:key|(?:api|app|access|auth|secret|private|subscription)key|(?:access|auth|api|refresh|id|session)?token|auth|authorization|bearer|password|passwd|pwd|pass|mdp|motdepasse|secret|clientsecret|session|sessionid|sid)$/u;
 const ISSUED_KEY =
@@ -161,6 +164,7 @@ function holdText(held: Held, value: string): void {
 		// "The password is lost" gives none.
 		if (/[:=]/u.test(link) || /\d/u.test(said)) holdSecret(held, said);
 	}
+	for (const [, said] of unaccented.matchAll(SECRET_BESIDE)) holdSecret(held, said);
 	for (const [key] of text.matchAll(ISSUED_KEY)) holdSecret(held, key);
 	for (const token of text.split(/[^\w.-]+/u)) {
 		const file = /\.(?:jpe?g|png|webp|gif|svg|avif|pdf)$/iu.test(token);

@@ -205,6 +205,33 @@ describe('a password, a key or a sign-in', () => {
 		expect(weigh(url, kept)).toBe('ask');
 	});
 
+	it.each([
+		'Code',
+		'Code porte',
+		'Code du portail',
+		'Code alarme',
+		'Wifi',
+		'Clé',
+		'Recovery phrase',
+		'Seed',
+		'Door code'
+	])('never leaves from a column named %s', (name) => {
+		table(name, ['Lieu', name], [['Cave', 'brume 58A12 lilas']]);
+		expect(weigh(search('brume 58A12 lilas'), heldBy(ws))).toBe('ask');
+	});
+
+	it.each([
+		['mdp Girouette7', 'Girouette7'],
+		['digicode 4589B', '4589B'],
+		['code porte : 58A12', '58A12'],
+		['2e étage, code 7731', '7731'],
+		['Portail code:9914K', '9914K'],
+		['Wifi : Livebox-4F2', 'Livebox-4F2']
+	])('never leaves from a note saying %s', (note, secret) => {
+		table(note, ['Texte'], [[note]]);
+		expect(weigh(search(secret), heldBy(ws))).toBe('ask');
+	});
+
 	it('is told from the titles and ids a known site is asked for', () => {
 		expect(weigh(search('Le Voyage de Chihiro'), kept)).toBe('safe');
 		expect(weigh(search('ensoleillement'), kept)).toBe('safe');
