@@ -14,6 +14,8 @@ import { typedTables } from './typed.ts';
 const ANSWERED = 'torsel.moved';
 const TOLD = 'torsel.onlyHere';
 
+let declined = 0;
+
 /** `left`: what is still to save, which keeps the offer up. `draft`: the row sheet it sits in. */
 export const move = $state({
 	offered: false,
@@ -44,8 +46,10 @@ export async function considerMove(): Promise<void> {
 	if (sync.movedTo === null || localStorage.getItem(ANSWERED) === sync.movedTo || !me.account) {
 		return;
 	}
+	const before = declined;
 	const aside = move.left !== null;
 	const left = await leftHere(aside);
+	if (declined !== before) return;
 	if (move.left !== null) {
 		// Begun before Continue, it did not look at texts set aside: it has nothing to say.
 		if (aside) move.left = left;
@@ -87,8 +91,6 @@ export async function considerOnlyHere(): Promise<void> {
 export function toldOnlyHere(): void {
 	if (sync.movedTo !== null) localStorage.setItem(TOLD, sync.movedTo);
 }
-
-let declined = 0;
 
 /** Offered once: taken or closed, this browser is not asked again. */
 export function declineMove(): void {

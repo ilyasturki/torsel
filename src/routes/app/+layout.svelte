@@ -93,6 +93,8 @@
 	});
 	$effect(() => {
 		void sync.at;
+		// A discarded draft changes no record, so no sync follows.
+		void shell.rowSheets.length;
 		if (sync.pulled && sync.movedTo !== null && sync.status === 'idle' && me.account)
 			void considerMove();
 	});
