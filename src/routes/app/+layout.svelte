@@ -556,7 +556,7 @@
 							<IconButton
 								icon="more"
 								label={common.more}
-								class="text-ink"
+								variant="ink"
 								onclick={(event) => {
 									menuAnchor = event.currentTarget;
 									menuOpen = !menuOpen;

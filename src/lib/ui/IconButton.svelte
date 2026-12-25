@@ -17,7 +17,8 @@
 	}: Omit<HTMLButtonAttributes, 'aria-label' | 'aria-pressed'> & {
 		icon: IconName;
 		label: string;
-		variant?: 'ghost' | 'secondary' | 'primary';
+		/** `ink` is a ghost in full ink, for the one action of its place. */
+		variant?: 'ghost' | 'ink' | 'secondary' | 'primary';
 		tooltip?: boolean;
 		pressed?: boolean;
 	} = $props();
@@ -26,7 +27,8 @@
 		primary: 'bg-accent text-on-accent hover:opacity-90 disabled:bg-tint-2 disabled:text-ink-3',
 		secondary: `${secondary} disabled:text-ink-3`,
 		ghost:
-			'text-ink-3 hover:bg-tint hover:text-ink disabled:text-ink-3 aria-pressed:bg-tint-2 aria-pressed:text-ink'
+			'text-ink-3 hover:bg-tint hover:text-ink disabled:text-ink-3 aria-pressed:bg-tint-2 aria-pressed:text-ink',
+		ink: 'text-ink hover:bg-tint disabled:text-ink-3 aria-pressed:bg-tint-2'
 	};
 
 	const own = $derived({
