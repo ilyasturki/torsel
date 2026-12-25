@@ -482,7 +482,11 @@ describe('the REST API', () => {
 		writeChanges(db, actor, ws, base.changes);
 		const table = createTable(ws, base.id, 'Jobs', [{ name: 'Hours', type: 'number' }], () => []);
 		writeChanges(db, actor, ws, table.changes);
-		const double = { name: 'Double', type: 'formula', expr: `{{${table.fieldIds[0]}}} * 2` } as const;
+		const double = {
+			name: 'Double',
+			type: 'formula',
+			expr: `{{${table.fieldIds[0]}}} * 2`
+		} as const;
 		writeChanges(db, actor, ws, addField(ws, table.id, double).changes);
 		writeChanges(db, actor, ws, insertRows(ws, table.id, [{ [table.fieldIds[0]]: 4 }]).changes);
 		const path = '/api/v1/bases/Workshop/tables/Jobs/rows';
