@@ -8,7 +8,7 @@ import {
 	insertRows,
 	updateRecord
 } from '../../src/lib/core/actions.ts';
-import type { Value } from '../../src/lib/core/model.ts';
+import type { Rec, Value } from '../../src/lib/core/model.ts';
 import names from '../../src/lib/i18n/names.ts';
 import { columnMenu, expect, pick, seed, tablePath, test, toastButton, undo } from './harness.ts';
 
@@ -466,3 +466,104 @@ test('turned on for an arrival, address suggestions fill its town and leave the 
 	await expect(dialog.getByRole('textbox', { name: 'Ville d’arrivée' })).toHaveValue('Lille');
 	await expect(dialog.getByRole('textbox', { name: 'Ville de départ' })).toHaveValue('Nantes');
 });
+
+/** Two places of Paris: one whose address says so, one whose town was typed beside it. */
+function seedTowns(request: APIRequestContext) {
+	return seed(request, (ws, commit) => {
+		const base = createBase(ws, 'Outings');
+		commit(base.changes);
+		const table = createTable(
+			ws,
+			base.id,
+			'Restaurants',
+			[
+				{ name: 'Name', type: 'text' },
+				{ name: 'Address', type: 'text' },
+				{ name: 'City', type: 'text' }
+			],
+			() => defaultViews(names.en)
+		);
+		commit(table.changes);
+		const [name, address, city] = table.fieldIds;
+		const places = [
+			['Copied', '5 rue Basse, 75001 Paris'],
+			['Typed', '7 rue de Paris']
+		];
+		commit(
+			insertRows(
+				ws,
+				table.id,
+				places.map(([at, street]) => ({ [name]: at, [address]: street, [city]: 'Paris' }))
+			).changes
+		);
+		const view = createView(ws, table.id, { name: 'Add', type: 'entry', config: {} });
+		commit(view.changes);
+		return {
+			path: tablePath(table.id),
+			entry: tablePath(table.id, view.id),
+			table: table.id,
+			name,
+			address,
+			city
+		};
+	});
+}
+
+for (const surface of ['grid', 'row sheet', 'form'] as const) {
+	test(`in the ${surface}, a new address takes the town along only if it held it`, async ({
+		page,
+		context,
+		account
+	}) => {
+		void account;
+		const seeded = await seedTowns(context.request);
+		await fakeStreets(page);
+		await page.goto(surface === 'form' ? seeded.entry : seeded.path);
+
+		for (const [at, [place, old]] of [
+			['Copied', '5 rue Basse, 75001 Paris'],
+			['Typed', '7 rue de Paris']
+		].entries()) {
+			if (surface === 'grid') {
+				const held = gridText(page, old!);
+				if (onPhone()) await held.tap();
+				else await held.dblclick();
+			} else if (surface === 'row sheet') {
+				await press(page.getByRole('button', { name: 'Open row' }).nth(at));
+			} else {
+				await press(page.getByRole('button', { name: new RegExp(place!, 'u') }));
+			}
+			await page.getByRole('combobox', { name: 'Address' }).fill('33 ru');
+			const answered = page.waitForResponse((response) => response.url().includes('/lookup/item'));
+			await press(page.getByRole('option', { name: /^33 Rue Neuve.*59000/u }));
+			await (await answered).finished();
+			if (surface !== 'grid') {
+				await expect(
+					page
+						.getByRole('textbox', { name: 'City' })
+						.or(page.getByRole('combobox', { name: 'City' }))
+						.first()
+				).toHaveValue(place === 'Copied' ? 'Lille' : 'Paris');
+			}
+			if (surface === 'row sheet') {
+				await press(page.getByRole('dialog').getByRole('button', { name: 'Close' }));
+			}
+			if (surface === 'form') await press(page.getByRole('button', { name: 'Done' }).first());
+		}
+
+		const towns = async () => {
+			const response = await context.request.post('/api/sync', {
+				data: { watermark: 0, push: [] }
+			});
+			const { records } = (await response.json()) as { records: Rec[] };
+			return records
+				.filter((rec) => rec.kind === 'row' && rec.parent === seeded.table)
+				.map(
+					(rec) =>
+						`${rec.data[seeded.name]}: ${rec.data[seeded.address]} / ${rec.data[seeded.city]}`
+				)
+				.sort();
+		};
+		await expect.poll(towns).toEqual([`Copied: ${STREET} / Lille`, `Typed: ${STREET} / Paris`]);
+	});
+}

@@ -222,6 +222,7 @@
 		}
 		editing = null;
 		const last = app.history.at(-1);
+		const was = app.ws.live(target.row)?.data[field.id];
 		const made = writeCell(target.row, field, found.title);
 		const group = app.history.at(-1) === last ? null : (app.history.at(-1) ?? null);
 		flushSync();
@@ -230,7 +231,7 @@
 		const rowId = made ?? target.row;
 		if (rowId === BLANK) return;
 		const label = target.row === BLANK ? words.rowAdded : words.cellChanged(field.name);
-		void fillRow(group, label, rowId, field, found);
+		void fillRow(group, label, rowId, field, found, was);
 	}
 
 	let rowOpen = $state(false);

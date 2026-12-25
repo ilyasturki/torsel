@@ -312,9 +312,10 @@
 		const row = current;
 		if (row !== null) {
 			const last = app.history.at(-1);
+			const was = original[field.id];
 			keep(field);
 			const group = app.history.at(-1) === last ? null : (app.history.at(-1) ?? null);
-			const wrote = await fillRow(group, words.rowChanged, row, field, found);
+			const wrote = await fillRow(group, words.rowChanged, row, field, found, was);
 			if (current === row && wrote !== null) offers = wrote.offers;
 			return;
 		}

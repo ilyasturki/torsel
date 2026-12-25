@@ -250,6 +250,8 @@
 	let editing = $state<string | null>(null);
 	let editTexts = $state<Record<string, string>>({});
 	let editGroup: number | null = null;
+	// The row under correction before anything was typed: a picked address is compared with it.
+	let editFrom: Rec['data'] = {};
 	const edited = $derived.by((): Rec | undefined => {
 		void app.version;
 		return editing === null ? undefined : app.ws.live(editing);
@@ -897,13 +899,16 @@
 	}
 
 	async function pickedOutside(field: FieldDef, found: Found): Promise<void> {
+		// Not what the box shows: that is what was typed to find the suggestion.
+		const was = edited ? editFrom[field.id] : (filled[field.id] ?? untouched(field));
 		set(field, found.title);
 		if (edited) {
 			const row = edited.id;
 			void focusAfter(field);
 			const item = await fetchPicked(field, found);
 			if (item === null || app.ws.live(row)?.data[field.id] !== found.title) return;
-			const { values } = pickedValues(app.ws, field, item);
+			const held = { ...app.ws.live(row)?.data, [field.id]: was ?? null };
+			const { values } = pickedValues(app.ws, field, item, held);
 			if (editing === row) bring(values);
 			else applyWithUndo(updateRow(app.ws, row, values), tableWords.rowChanged);
 			return;
@@ -918,7 +923,11 @@
 		picking = null;
 		if (item === null || shown(field) !== found.title) return;
 		const held = Object.fromEntries(fields.map((one) => [one.id, shown(one)]));
-		const picked = pickedValues(app.ws, field, item, { ...filled, ...held });
+		const picked = pickedValues(app.ws, field, item, {
+			...filled,
+			...held,
+			[field.id]: was
+		});
 		offers = picked.offers;
 		set(field, picked.values[field.id]);
 		for (const [id, value] of Object.entries(picked.values)) {
@@ -1358,6 +1367,7 @@
 		const again = editing === row.id;
 		finish();
 		if (again) return;
+		editFrom = { ...row.data };
 		editing = row.id;
 		offers = {};
 		await tick();
