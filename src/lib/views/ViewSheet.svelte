@@ -5,7 +5,6 @@
 
 	import { app } from '#lib/client/app.svelte.ts';
 	import { gridJump } from '#lib/client/grid.svelte.ts';
-	import { shell } from '#lib/client/shell.svelte.ts';
 	import { tableUrl } from '#lib/client/nav.ts';
 	import { applyWithUndo, showToast } from '#lib/client/toast.svelte.ts';
 	import {
@@ -19,7 +18,6 @@
 	import { isDated, isNumeric } from '#lib/core/model.ts';
 	import { repeatsRows } from '#lib/core/options.ts';
 	import { common } from '#lib/i18n/common.ts';
-	import { fields as fieldWords } from '#lib/i18n/fields.ts';
 	import { duplicateView } from '#lib/core/duplicate.ts';
 	import { isUnnamed, names, screens, viewName } from '#lib/i18n/names.ts';
 	import { views as words } from '#lib/i18n/views.ts';
@@ -255,18 +253,6 @@
 						{/if}
 					</div>
 				{/each}
-				{#if owned && !wide.current}
-					<Button
-						variant="ghost"
-						class="self-start"
-						onclick={() => {
-							open = false;
-							shell.addingField = true;
-						}}
-					>
-						<Icon name="plus" />{fieldWords.addField}
-					</Button>
-				{/if}
 			</fieldset>
 		{:else if type === 'entry'}
 			<fieldset class="flex flex-col gap-1">

@@ -2939,6 +2939,10 @@
 			searching={finding}
 			filtered={filters.length > 0}
 			sorted={sortKeys.length > 0}
+			ticks={readOnly
+				? []
+				: fields.filter((field) => field.type === 'check' && !locked.has(field.id))}
+			oncheck={toggleCheck}
 			onopen={(id) => {
 				rowId = id;
 				rowOpen = true;
@@ -3112,7 +3116,7 @@
 		</Drawer>
 	{/if}
 {/if}
-<RowSheet bind:open={rowOpen} {tableId} {rowId} {order} />
+<RowSheet bind:open={rowOpen} {tableId} {rowId} {order} onadded={unfoldFor} />
 <FieldSheet
 	bind:open={fieldOpen}
 	{tableId}
