@@ -137,7 +137,8 @@ function seedSets(
 	request: APIRequestContext,
 	lifts: string[] = ['Row', 'Curl'],
 	more: string[] = [],
-	planned = 2
+	planned = 2,
+	extra: Value[][] = []
 ): Promise<Seeded & { view: string }> {
 	return seed(request, (ws, commit) => {
 		const base = createBase(ws, 'Gym');
@@ -174,11 +175,14 @@ function seedSets(
 				{ name: 'Kg', type: 'number' },
 				{ name: 'Reps', type: 'number' }
 			],
-			['2026-01-04', '2026-01-05'].flatMap((day) =>
-				lifts.flatMap((lift, at) =>
-					[1, 2].map((set) => [day, lift, 'Pull', set, 40 - at * 30, 10 + at * 2])
-				)
-			)
+			[
+				...['2026-01-04', '2026-01-05'].flatMap((day) =>
+					lifts.flatMap((lift, at) =>
+						[1, 2].map((set) => [day, lift, 'Pull', set, 40 - at * 30, 10 + at * 2])
+					)
+				),
+				...extra
+			]
 		);
 		const [, lift, day, , kg, reps] = log.fieldIds;
 		const entry = createView(ws, log.id, {
@@ -1038,4 +1042,98 @@ test('choices narrowed by a field their table leaves empty are all offered', asy
 	await page.goto(seeded.path);
 	await expect(option(page, /^Mow/u)).toBeVisible();
 	await expect(option(page, /^Dust/u)).toBeVisible();
+});
+
+const yesterday = (): string => new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+
+/** The header's drawer, and yesterday in it. */
+async function onYesterday(page: Page, session: RegExp): Promise<void> {
+	await press(option(page, session).first());
+	await press(page.getByRole('dialog').getByRole('button', { name: 'Yesterday', exact: true }));
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+}
+
+for (const from of ['the form', 'a correction']) {
+	test(`another day, picked from ${from}, opens on its own session`, async ({ page, context }) => {
+		const seeded = await seedSets(context.request, ['Row', 'Curl'], [], 2, [
+			[yesterday(), 'Press', 'Push', 1, 50, 6]
+		]);
+		await startPull(page, seeded.path);
+		await press(option(page, /^Curl/u));
+		await expect(box(page, 'Kg')).toHaveValue('10');
+		await press(add(page));
+		await expect(progress(page, '1 of 2')).toBeVisible();
+		if (from === 'a correction') {
+			await press(option(page, /10 × 12/u));
+			await expect(button(page, 'Done').last()).toBeVisible();
+		}
+
+		await onYesterday(page, /^Pull/u);
+		await expect(option(page, /^Push/u)).toBeVisible();
+		await expect(option(page, /^Press/u)).toHaveAttribute('aria-expanded', 'true');
+		await expect(option(page, /^Curl/u)).toHaveCount(0);
+		await expect(box(page, 'Kg')).toHaveValue('50');
+		await pause(page);
+		await press(add(page));
+		await expect
+			.poll(async () =>
+				(await records(context))
+					.filter((rec) => rec.parent === seeded.table && rec.data[seeded.ids[0]] === yesterday())
+					.map((rec) => [rec.data[seeded.ids[1]], rec.data[seeded.ids[2]]])
+			)
+			.toEqual([
+				['Press', 'Push'],
+				['Press', 'Push']
+			]);
+	});
+}
+
+test('the same session on another day keeps the lift open, at what that day knew', async ({
+	page,
+	context
+}) => {
+	const seeded = await seedSets(context.request);
+	await startPull(page, seeded.path);
+	await press(option(page, /^Curl/u));
+	await box(page, 'Kg').fill('16');
+	await press(add(page));
+	await expect(progress(page, '1 of 2')).toBeVisible();
+
+	await onYesterday(page, /^Pull/u);
+	await expect(option(page, /^Curl/u)).toHaveAttribute('aria-expanded', 'true');
+	// Today's 16 is not yet known on that day.
+	await expect(box(page, 'Kg')).toHaveValue('10');
+});
+
+test('a plan turned to another day shows that day’s session', async ({ page, context }) => {
+	const seeded = await seedTable(
+		context.request,
+		'Rounds',
+		[
+			{ name: 'Date', type: 'date' },
+			{ name: 'Tour', type: 'choice', choices: choices(['North', 'South']) },
+			{ name: 'Stop', type: 'choice', choices: choices(['Farm', 'Mill']) },
+			{ name: 'Crates', type: 'number' }
+		],
+		[
+			['2026-01-04', 'North', 'Farm', 10],
+			['2026-01-04', 'North', 'Farm', 20],
+			['2026-01-03', 'South', 'Mill', 25],
+			[yesterday(), 'South', 'Mill', 30]
+		],
+		([, tour, stop]) => ({ match: [tour, stop] })
+	);
+	await page.goto(seeded.path);
+	await press(button(page, 'North'));
+	await press(add(page));
+	await expect.poll(async () => (await stored(context, seeded.table)).length).toBe(1);
+
+	await press(button(page, /^Date:/u));
+	await press(page.getByRole('button', { name: 'Yesterday', exact: true }));
+	await expect(button(page, 'South')).toHaveAttribute('aria-pressed', 'true');
+	await expect(button(page, 'Mill')).toHaveAttribute('aria-pressed', 'true');
+	// The plan is South's of Jan 3, beside what that day logged.
+	await expect(
+		page.getByRole('group', { name: 'Last time' }).getByRole('button', { name: /25\s*30/u })
+	).toBeVisible();
 });

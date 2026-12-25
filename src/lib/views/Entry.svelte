@@ -333,13 +333,34 @@
 		}
 		touch();
 		const under = scopeField && (edits[scopeField.id] ?? carried(scopeField));
+		const before = fields
+			.filter((field) => field.id === grouping?.id || daily.has(field.id))
+			.map((field) => ({
+				field,
+				value: keyIds.has(field.id) ? keyValue(field) : (edits[field.id] ?? carried(field))
+			}));
 		if (value === null) delete edits[dateField.id];
 		else edits[dateField.id] = value;
 		pickedOn = value === null ? '' : todayIso();
+		const other = before.some(({ field, value }) => {
+			const own = field.id in held ? held[field.id] : dayValue(field);
+			if (blank(value) || blank(own)) return false;
+			return !sameName(nameOf(app.ws, field, own), nameOf(app.ws, field, value));
+		});
+		if (other) leaveDay();
 		// What was picked goes to the day chosen, unless that day already has its own.
-		if (scopeField && !blank(under) && blank(carried(scopeField))) {
+		else if (scopeField && !blank(under) && blank(carried(scopeField))) {
 			picks = { day: formDay, values: { [scopeField.id]: under ?? null } };
 		}
+	}
+
+	/** Drops what was open and filled for another day's session. */
+	function leaveDay(): void {
+		for (const field of [...keys, scopeField]) if (field !== undefined) delete edits[field.id];
+		sticky = {};
+		chosen = null;
+		fresh = '';
+		dropNumbers();
 	}
 
 	/** Where the planned value moved under a restored one, it shows and the typed one waits beside it. */
@@ -377,6 +398,16 @@
 		else set(field, offer.value);
 	}
 
+	const formDay = $derived.by((): string => {
+		const picked = dateField === undefined ? undefined : edits[dateField.id];
+		return typeof picked === 'string' ? picked.slice(0, 10) : today;
+	});
+	const held = $derived(picks.day === formDay ? picks.values : {});
+	// What the form's day could know: a past one knows nothing of the days after it.
+	const known = $derived(
+		formDay < today ? ordered.filter((row) => dayOf(row) <= formDay) : ordered
+	);
+
 	// The session a plan repeats: the one key chosen for you, since the plan carries it over.
 	const latestGroup = $derived.by(() => {
 		if (grouping === undefined) return null;
@@ -392,12 +423,12 @@
 			? null
 			: grouping.id in edits
 				? (edits[grouping.id] ?? null)
-				: (sticky[grouping.id] ?? latestGroup)
+				: (sticky[grouping.id] ?? (formDay === today ? null : dayValue(grouping)) ?? latestGroup)
 	);
 
 	function planOf(value: Value): Plan | null {
 		if (grouping === undefined || blank(value)) return null;
-		return entryPlan(logged, { group: grouping, value, items, dayOf, today, done });
+		return entryPlan(logged, { group: grouping, value, items, dayOf, today: formDay, done });
 	}
 
 	const plan = $derived(planOf(groupValue));
@@ -423,7 +454,7 @@
 		if (!sets || line !== undefined) return undefined;
 		return ordered.find(
 			(row) =>
-				dayOf(row) === today &&
+				dayOf(row) === formDay &&
 				done(row) &&
 				(grouping === undefined || sameValue(row.data[grouping.id], groupValue))
 		);
@@ -451,12 +482,6 @@
 			return blank(value) ? [] : [{ field, value }];
 		})
 	);
-
-	const formDay = $derived.by((): string => {
-		const picked = dateField === undefined ? undefined : edits[dateField.id];
-		return typeof picked === 'string' ? picked.slice(0, 10) : today;
-	});
-	const held = $derived(picks.day === formDay ? picks.values : {});
 
 	function planValue(field: FieldDef): Value {
 		return NOT_CARRIED.has(field.type) ? null : (line?.planned?.data[field.id] ?? null);
@@ -609,7 +634,7 @@
 		}
 		const matched = items.map((field) => ({ field, value: keyValue(field) }));
 		const newest = lastLike(
-			ordered,
+			known,
 			done,
 			matched,
 			source !== undefined || title === undefined
@@ -618,7 +643,7 @@
 		);
 		// With a source, a day's first row starts as the last day's first did.
 		if (source === undefined || newest === undefined || dayOf(newest) === formDay) return newest;
-		const day = ordered.filter((row) => dayOf(row) === dayOf(newest));
+		const day = known.filter((row) => dayOf(row) === dayOf(newest));
 		return lastLike(day.reverse(), done, matched);
 	});
 
@@ -1944,7 +1969,7 @@
 								class="flex h-row items-center border-b border-l border-rule px-2 text-sm font-medium text-ink"
 								style="grid-column: span {wide.length}"
 							>
-								{words.today}
+								{dayName(formDay)}
 							</span>
 							<span class="border-b border-rule"></span>
 							{#each [...wide, ...wide] as field, at (`${field.id}-${at}`)}
@@ -1971,7 +1996,7 @@
 							<span
 								class="flex h-row items-center justify-end border-b border-l border-rule bg-band px-4 text-sm font-medium text-ink"
 							>
-								{words.today}
+								{dayName(formDay)}
 							</span>
 						{/if}
 					</div>
