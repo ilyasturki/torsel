@@ -286,6 +286,41 @@ describe('a published grid', () => {
 		]);
 	});
 
+	it('keeps a link and a formula over a table of another space', async () => {
+		const garden = plant();
+		const plants = ws.view(garden.grid)?.table ?? '';
+		const shed = createBase(ws, 'Shed');
+		commit(shed.changes);
+		const bins = createTable(ws, shed.id, 'Bins', [{ name: 'Name', type: 'text' }], () => []);
+		commit(bins.changes);
+		const bin = insertRows(ws, bins.id, [{ [bins.fieldIds[0]]: 'Blue bin' }]);
+		commit(bin.changes);
+		const link = addField(ws, plants, { name: 'Bin', type: 'link', target: bins.id });
+		commit(link.changes);
+		for (const row of ws.rows(plants)) {
+			commit(updateRecord(ws, row.id, { [link.id]: bin.ids[0] }));
+		}
+		commit(
+			addField(ws, plants, {
+				name: 'In',
+				type: 'formula',
+				expr: `{{${link.id}}}.{{${bins.fieldIds[0]}}}`
+			}).changes
+		);
+
+		const { text } = await fetchPublished(await publishView(garden.grid));
+		const published = JSON.parse(text) as Published;
+		const { computed } = openPublished(published);
+		const inField = published.fields.find((field) => field.data.name === 'In')?.id ?? '';
+		expect([...computed.values()].map((values) => values[inField])).toEqual([
+			'Blue bin',
+			'Blue bin'
+		]);
+		expect(published.targets.flatMap((target) => target.rows.map((row) => row.title))).toContain(
+			'Blue bin'
+		);
+	});
+
 	it('serves an image only a shown cell holds', async () => {
 		const garden = plant();
 		const token = await publishView(garden.grid);

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
-import { and, eq, gt, max } from 'drizzle-orm';
+import type { SQL } from 'drizzle-orm';
+import { and, eq, gt, inArray, max, ne, sql } from 'drizzle-orm';
 
 import type { Actor, Lookup } from '../../core/access.ts';
 import { canWrite, lockedKeys } from '../../core/access.ts';
@@ -573,6 +574,29 @@ export function loadWorkspace(db: Executor, userId: string, baseId?: string): Wo
 		ws.put(row.record);
 	}
 
+	return ws;
+}
+
+/** The account's records but its rows, then the rows of the tables `reached` names from them. */
+export function loadReached(
+	db: Executor,
+	userId: string,
+	reached: (ws: Workspace) => Iterable<string>
+): Workspace {
+	const kind = sql`json_extract(${records.record}, '$.kind')`;
+	const parent = sql`json_extract(${records.record}, '$.parent')`;
+	const ws = new Workspace();
+	const load = (where: SQL): void => {
+		const found = db
+			.select({ record: records.record })
+			.from(records)
+			.where(and(eq(records.userId, userId), where));
+		for (const row of found.all()) ws.put(row.record);
+	};
+	load(ne(kind, 'row'));
+	const tables = [...reached(ws)];
+	const homes = [...new Set(tables.flatMap((id) => ws.get(id)?.base ?? []))];
+	load(and(inArray(records.baseId, homes), eq(kind, 'row'), inArray(parent, tables)) as SQL);
 	return ws;
 }
 

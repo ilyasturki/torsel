@@ -4,6 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import {
+	addField,
 	createBase,
 	createTable,
 	defaultViews,
@@ -21,6 +22,7 @@ import { storeImage } from '../images/ingest.ts';
 import type { Tool } from '../agent/toolkit.ts';
 import { toolNamed } from '../agent/toolkit.ts';
 import { createHandle } from '../http/handle.ts';
+import { SQL_LIMITS } from '../sql/pool.ts';
 import { OPERATIONS } from './v1.ts';
 
 const shared = vi.hoisted(() => ({ db: undefined as unknown }));
@@ -452,6 +454,37 @@ describe('the REST API', () => {
 		const after = await call('GET', `/api/v1/changes?base=Attic&since=${start.body.cursor}`);
 		const kinds = after.body.changes.map((change: { kind: string }) => change.kind);
 		expect(kinds).toEqual(expect.arrayContaining(['table', 'field', 'row']));
+	});
+
+	it('names a formula it could not work out, rather than answer an empty cell', async () => {
+		const actor = { user: userId, path: 'device' as const };
+		const ws = loadWorkspace(db, userId);
+		const base = createBase(ws, 'Workshop');
+		writeChanges(db, actor, ws, base.changes);
+		const table = createTable(ws, base.id, 'Jobs', [{ name: 'Hours', type: 'number' }], () => []);
+		writeChanges(db, actor, ws, table.changes);
+		const double = { name: 'Double', type: 'formula', expr: `{{${table.fieldIds[0]}}} * 2` } as const;
+		writeChanges(db, actor, ws, addField(ws, table.id, double).changes);
+		writeChanges(db, actor, ws, insertRows(ws, table.id, [{ [table.fieldIds[0]]: 4 }]).changes);
+		const path = '/api/v1/bases/Workshop/tables/Jobs/rows';
+
+		const fine = await call('GET', path);
+		expect(fine.body.rows[0]).toMatchObject({ fields: { Double: 8 } });
+		expect(fine.body.rows[0]).not.toHaveProperty('uncomputed');
+
+		const limits = { ...SQL_LIMITS };
+		// No time at all: the worker is stopped before it answers.
+		Object.assign(SQL_LIMITS, { backstop: 0 });
+		try {
+			const late = await call('GET', path);
+			expect(late.status).toBe(200);
+			expect(late.body.rows[0]).toMatchObject({
+				fields: { Hours: 4, Double: null },
+				uncomputed: ['Double']
+			});
+		} finally {
+			Object.assign(SQL_LIMITS, limits);
+		}
 	});
 
 	it('deletes rows by id', async () => {

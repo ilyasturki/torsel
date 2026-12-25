@@ -125,6 +125,7 @@ import {
 import { imageLinksOf, retypeField } from '../../core/retype.ts';
 import { sourceMark } from '../../core/source.ts';
 import type { SqlValue } from '../../core/sql.ts';
+import { computeRecords } from '../../core/sql.ts';
 import { MAX_CELL, cellLength, coerce, parseCheck, ratingScale } from '../../core/values.ts';
 import type { Effect } from '../../core/thread.ts';
 import { Workspace } from '../../core/workspace.ts';
@@ -537,7 +538,13 @@ async function inWorker<K extends SqlTask['kind']>(
 	refusal: (message: string) => string
 ): Promise<SqlResult[K]> {
 	try {
-		return await sqlPool.run(ws.reachRecords(baseId), baseId, task);
+		const records = computeRecords(
+			ws,
+			baseId,
+			'table' in task ? [task.table] : [],
+			'stored' in task ? task : undefined
+		);
+		return await sqlPool.run(records, baseId, task);
 	} catch (error) {
 		throw error instanceof SqlRefusal ? new ToolError(refusal(error.message)) : error;
 	}

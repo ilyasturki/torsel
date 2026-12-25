@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { IMAGE_TYPES, imagesOf } from '../../core/images.ts';
 import type { FieldDef, Rec, Value } from '../../core/model.ts';
 import type { SqlValue } from '../../core/sql.ts';
+import { computeRecords } from '../../core/sql.ts';
 import type { Workspace } from '../../core/workspace.ts';
 import { createdAt } from '../../core/workspace.ts';
 import { serially } from '../db/serial.ts';
@@ -30,7 +31,13 @@ export const ROW = z
 	.strictObject({
 		id: z.string(),
 		createdAt: z.string().describe('ISO 8601'),
-		fields: z.record(z.string(), CELL_OUT).describe('every field of the table, by name (or id)')
+		fields: z.record(z.string(), CELL_OUT).describe('every field of the table, by name (or id)'),
+		uncomputed: z
+			.array(z.string())
+			.optional()
+			.describe(
+				'the formula fields, keyed as in fields, whose value could not be worked out this time (too slow, or refused): their null is not an empty cell; only on rows that have some'
+			)
 	})
 	.meta({ id: 'Row' });
 
@@ -52,37 +59,44 @@ function cell(field: FieldDef, value: Value | undefined): Row['fields'][string] 
 	return typeof value === 'object' ? null : value;
 }
 
-/** The computed formula values of these rows, by row id then field id; empty when the worker refuses. */
+type Computed = {
+	/** By row id, then field id. */
+	values: Map<string, Map<string, SqlValue>>;
+	/** The fields that could not be worked out. */
+	failed: Set<string>;
+};
+
 export async function formulas(
 	ws: Workspace,
 	table: string,
 	fields: FieldDef[],
 	rows: Rec[],
 	sqlTurn: string
-): Promise<Map<string, Map<string, SqlValue>>> {
+): Promise<Computed> {
 	const computed = fields.filter((field) => field.type === 'formula');
-	const out = new Map<string, Map<string, SqlValue>>();
+	const values = new Map<string, Map<string, SqlValue>>();
 	const space = ws.table(table)?.space;
 	if (computed.length === 0 || rows.length === 0 || space === undefined) {
-		return out;
+		return { values, failed: new Set() };
 	}
 	const ids = computed.map((field) => field.id);
 	try {
-		const cells = await serially(sqlTurn, () =>
-			sqlPool.run(ws.reachRecords(space), space, {
+		const { cells, failed } = await serially(sqlTurn, () =>
+			sqlPool.run(computeRecords(ws, space, [table]), space, {
 				kind: 'formula-cells',
 				table,
 				fields: ids,
 				rows: rows.map((row) => row.id)
 			})
 		);
-		for (const [row, values] of cells) {
-			out.set(row, new Map(ids.map((id, index) => [id, values[index]])));
+		for (const [row, found] of cells) {
+			values.set(row, new Map(ids.map((id, index) => [id, found[index]])));
 		}
+		return { values, failed: new Set(failed) };
 	} catch (error) {
 		if (!(error instanceof SqlRefusal)) throw error;
+		return { values, failed: new Set(ids) };
 	}
-	return out;
 }
 
 export async function shapeRows(
@@ -93,16 +107,23 @@ export async function shapeRows(
 	picked: FieldDef[] = ws.fields(table),
 	keys: Keys = 'name'
 ): Promise<Row[]> {
-	const computed = await formulas(ws, table, picked, rows, sqlTurn);
+	const { values, failed } = await formulas(ws, table, picked, rows, sqlTurn);
+	const keyOf = (field: FieldDef): string => (keys === 'id' ? field.id : field.name);
+	const uncomputed = picked.filter((field) => failed.has(field.id)).map(keyOf);
 	return rows.map((row) => {
 		const fields: Row['fields'] = {};
 		for (const field of picked) {
-			fields[keys === 'id' ? field.id : field.name] =
+			fields[keyOf(field)] =
 				field.type === 'formula'
-					? (computed.get(row.id)?.get(field.id) ?? null)
+					? (values.get(row.id)?.get(field.id) ?? null)
 					: cell(field, row.data[field.id]);
 		}
-		return { id: row.id, createdAt: new Date(createdAt(row)).toISOString(), fields };
+		return {
+			id: row.id,
+			createdAt: new Date(createdAt(row)).toISOString(),
+			fields,
+			...(uncomputed.length > 0 && { uncomputed })
+		};
 	});
 }
 

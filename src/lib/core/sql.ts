@@ -2,7 +2,7 @@ import type { Rollup } from './formula.ts';
 import { BARE_AGGREGATE, FormulaError, isOneExpression, rollupsOf } from './formula.ts';
 import { isSqlName } from './ids.ts';
 import type { FieldDef, Rec, Value } from './model.ts';
-import { CREATED, isNumeric } from './model.ts';
+import { CREATED, isDeleted, isNumeric } from './model.ts';
 import { INTERRUPTED } from './patience.ts';
 import { isSharedBase } from './shared.ts';
 import type { Workspace } from './workspace.ts';
@@ -534,14 +534,7 @@ export function createNamedViews(
 }
 
 /** A space's tables, those of `also`, and whatever any of them links to from another space. */
-export function materializeBase(
-	engine: Engine,
-	ws: Workspace,
-	baseId: string,
-	named = false,
-	also: string[] = []
-): Map<string, FormulaProblems> {
-	const out = new Map<string, FormulaProblems>();
+function linkedTables(ws: Workspace, baseId: string, also: string[]): Set<string> {
 	const ids = new Set([...ws.tables(baseId).map((table) => table.id), ...also]);
 
 	// A set grows while it is walked, so a target's own links follow.
@@ -552,6 +545,50 @@ export function materializeBase(
 			}
 		}
 	}
+	return ids;
+}
+
+/** The tables computing in a space reads: those `materializeBase` loads, those their formulas read, and those `unsaved` reads. */
+export function reachedTables(
+	ws: Workspace,
+	baseId: string,
+	also: string[] = [],
+	unsaved?: { table: string; stored: string }
+): Set<string> {
+	const reached = linkedTables(ws, baseId, also);
+	for (const id of [...reached]) {
+		for (const read of formulaColumns(ws, id).tables) reached.add(read);
+	}
+	if (unsaved !== undefined) {
+		for (const read of tablesRead(ws, unsaved.table, unsaved.stored)) reached.add(read);
+	}
+	return reached;
+}
+
+/** What the SQL worker is sent: the account's shape and the rows in reach. A shared table only reads itself. */
+export function computeRecords(
+	ws: Workspace,
+	baseId: string,
+	also: string[] = [],
+	unsaved?: { table: string; stored: string }
+): Rec[] {
+	if (isSharedBase(baseId)) return ws.baseRecords(baseId);
+	const rows = [...reachedTables(ws, baseId, also, unsaved)].flatMap((id) =>
+		ws.everChildren(id, 'row')
+	);
+	return [...ws.shape(), ...rows.filter((rec) => !isDeleted(rec))];
+}
+
+export function materializeBase(
+	engine: Engine,
+	ws: Workspace,
+	baseId: string,
+	named = false,
+	also: string[] = []
+): Map<string, FormulaProblems> {
+	const out = new Map<string, FormulaProblems>();
+	const ids = linkedTables(ws, baseId, also);
+
 	for (const id of ids) {
 		if (ws.table(id) !== undefined) out.set(id, materializeTable(engine, ws, id));
 	}

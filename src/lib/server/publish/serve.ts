@@ -1,9 +1,10 @@
 import { eq } from 'drizzle-orm';
 
+import { computeRecords, reachedTables } from '../../core/sql.ts';
 import type { Workspace } from '../../core/workspace.ts';
 import type { Database } from '../db/client.ts';
 import type { Publication } from '../db/schema.ts';
-import { loadWorkspace } from '../db/records.ts';
+import { loadReached } from '../db/records.ts';
 import { syncCounters } from '../db/schema.ts';
 import { sqlPool } from '../sql/pool.ts';
 import { inZone, zoneOf } from '../zone.ts';
@@ -32,8 +33,8 @@ function seqOf(db: Database, userId: string): number {
 	);
 }
 
-function poolFor(ws: Workspace, baseId: string): Compute {
-	const records = ws.reachRecords(baseId);
+function poolFor(ws: Workspace, baseId: string, viewTable: string): Compute {
+	const records = computeRecords(ws, baseId, [viewTable]);
 	return {
 		computed: async (table) =>
 			new Map(await sqlPool.run(records, baseId, { kind: 'computed', table })),
@@ -47,10 +48,12 @@ function poolFor(ws: Workspace, baseId: string): Compute {
 async function build(db: Database, publication: Publication): Promise<Served | null> {
 	const view = publishableView(db, publication.userId, publication.viewId);
 	if (view === undefined) return null;
-	const ws = loadWorkspace(db, publication.userId);
-	const space = ws.table(view.parent)?.space ?? view.base;
+	const spaceOf = (ws: Workspace): string => ws.table(view.parent)?.space ?? view.base;
+	const ws = loadReached(db, publication.userId, (shape) =>
+		reachedTables(shape, spaceOf(shape), [view.parent])
+	);
 	const built = await inZone(zoneOf(db, publication.userId), () =>
-		buildPublished(ws, view.id, poolFor(ws, space))
+		buildPublished(ws, view.id, poolFor(ws, spaceOf(ws), view.parent))
 	);
 	return built === null ? null : { ...built, userId: publication.userId, baseId: view.base };
 }

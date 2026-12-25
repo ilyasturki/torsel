@@ -366,11 +366,13 @@ export class Workspace {
 		return [...new Set([spaceId, ...others])].flatMap((id) => this.tables(id));
 	}
 
-	/** What a computation in this space may read, tombstones included. */
-	public reachRecords(spaceId: string): Rec[] {
-		return isSharedBase(spaceId)
-			? this.baseRecords(spaceId)
-			: [...this.records.values()].filter((rec) => !isSharedBase(rec.base));
+	/** The account's own bases, tables and fields, tombstones included: all of it but what tables hold. */
+	public shape(): Rec[] {
+		return [...this.records.values()].filter(
+			(rec) =>
+				(rec.kind === 'base' || rec.kind === 'table' || rec.kind === 'field') &&
+				!isSharedBase(rec.base)
+		);
 	}
 
 	public fields(tableId: string): FieldDef[] {

@@ -27,7 +27,13 @@ const sqlite3 = await init();
 function run(engine: MemoryEngine, ws: Workspace, job: SqlJob): SqlResult[SqlJob['task']['kind']] {
 	const { task } = job;
 	engine.bound(job.limits);
-	materializeBase(engine, ws, job.base, task.kind === 'query', 'table' in task ? [task.table] : []);
+	const problems = materializeBase(
+		engine,
+		ws,
+		job.base,
+		task.kind === 'query',
+		'table' in task ? [task.table] : []
+	);
 	engine.readOnly();
 
 	switch (task.kind) {
@@ -38,7 +44,10 @@ function run(engine: MemoryEngine, ws: Workspace, job: SqlJob): SqlResult[SqlJob
 		case 'formula-values':
 			return [...formulaValues(engine, ws, task.table, task.stored)];
 		case 'formula-cells':
-			return formulaCells(engine, task.table, task.fields, task.rows);
+			return {
+				cells: formulaCells(engine, task.table, task.fields, task.rows),
+				failed: task.fields.filter((id) => problems.get(task.table)?.has(id))
+			};
 		case 'computed':
 			return computedCells(engine, ws, task.table);
 		case 'chart':

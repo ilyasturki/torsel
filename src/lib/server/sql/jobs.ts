@@ -22,7 +22,8 @@ export type SqlResult = {
 	query: QueryPage;
 	'formula-problem': string | null;
 	'formula-values': [string, SqlValue][];
-	'formula-cells': [string, SqlValue[]][];
+	/** `failed` names the asked fields whose formula no row could be worked out for. */
+	'formula-cells': { cells: [string, SqlValue[]][]; failed: string[] };
 	computed: [string, Record<string, SqlValue>][];
 	chart: ChartData | null;
 	spans: (number | null)[];
