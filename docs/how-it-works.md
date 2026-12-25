@@ -13,7 +13,7 @@ A base holds tables. A field is text or long text, a number, an amount of money,
 - **List** groups rows into cards by a field.
 - **Chart** draws bars or a line of an aggregate, by day, week or month, with an optional rolling average.
 
-The assistant's thread, opened beside your table, and the MCP server share one set of tools. In the app, every change it makes applies at once and shows in the thread as a card with its own undo.
+The assistant's thread, opened beside your table, and the MCP server share one set of tools. In the app, every change it makes applies at once and shows in the thread as a card with its own undo. An outside address you neither wrote nor approved opens without a question when it is clearly harmless; one that carries data from a table, or leaves a doubt, asks first. Settings can make it always ask.
 
 SQLite runs as WebAssembly on every device and on the server, so a formula gives the same number everywhere.
 

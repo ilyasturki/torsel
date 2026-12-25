@@ -58,12 +58,17 @@
 		compris pour les nouvelles lignes si tu le choisis. Quand une demande ou un remplissage a besoin
 		du web, il cherche avec la recherche web d’Anthropic, qui reçoit les mots cherchés. Pour une
 		demande faite à l’assistant, le serveur de Torsel ouvre aussi les pages qu’il lit pour toi : le
-		site voit le serveur, jamais ton appareil. Selon les
+		site voit le serveur, jamais ton appareil. Quand l’assistant ou un client MCP veut ouvrir une
+		adresse que tu n’as ni écrite ni approuvée, le serveur la compare d’abord à tes tables, chez
+		lui. S’il reste un doute, il envoie à Anthropic cette adresse, l’action prévue et, dans
+		l’assistant, tes trois derniers messages, sans y joindre tes tables ni le contenu des pages.
+		Avec « Toujours demander », dans les Réglages, cet envoi n’a pas lieu et c’est toi qui réponds.
+		Selon les
 		<a class={link} href="https://www.anthropic.com/legal/commercial-terms">
 			conditions commerciales d’Anthropic
-		</a>, ce contenu ne sert pas à entraîner ses modèles. Si tu n’ouvres jamais l’assistant et ne
-		fais remplir aucun champ par l’IA, rien ne part chez Anthropic. Une conversation que tu
-		supprimes peut être restaurée pendant 30 jours, puis le serveur l’efface.
+		</a>, ce contenu ne sert pas à entraîner ses modèles. Si tu n’ouvres jamais l’assistant, ne fais
+		remplir aucun champ par l’IA et ne relies aucun client MCP, rien ne part chez Anthropic. Une
+		conversation que tu supprimes peut être restaurée pendant 30 jours, puis le serveur l’efface.
 	</p>
 </LegalSection>
 

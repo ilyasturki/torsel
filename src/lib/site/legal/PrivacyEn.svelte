@@ -53,13 +53,17 @@
 		its prompt names, also for new rows when you choose so. When a request or a fill needs the web,
 		it searches through Anthropic's web search, which receives the search words. For a request to
 		the assistant, Torsel’s server also opens the pages it reads for you: the site sees the server,
-		never your device. Under
+		never your device. When the assistant or an MCP client wants to open an address you neither
+		wrote nor approved, the server first compares it with your tables, on its own. If a doubt
+		remains, it sends Anthropic that address, the action planned and, in the assistant, your last
+		three messages, without your tables or the content of pages. With “Always ask”, in Settings,
+		nothing is sent for this and you answer yourself. Under
 		<a class={link} href="https://www.anthropic.com/legal/commercial-terms">
 			Anthropic's commercial terms
 		</a>
-		that content is not used to train its models. If you never open the assistant or set a field to fill
-		with AI, nothing goes to Anthropic. A thread you delete can be restored for 30 days, then the server
-		deletes it.
+		that content is not used to train its models. If you never open the assistant, set a field to fill
+		with AI or connect an MCP client, nothing goes to Anthropic. A thread you delete can be restored for
+		30 days, then the server deletes it.
 	</p>
 </LegalSection>
 
