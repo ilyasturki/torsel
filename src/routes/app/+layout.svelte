@@ -81,11 +81,11 @@
 
 	onMount(followOtherTabs);
 
-	// A change takes the offer back until it is up: asked after each exchange, never before this page's first.
+	// Asked after each exchange, never before this page's first.
 	$effect(() => {
 		void app.version;
 		void me.account;
-		move.offered = false;
+		untrack(retractMove);
 	});
 	$effect(() => {
 		void sync.at;

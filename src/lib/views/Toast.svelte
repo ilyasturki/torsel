@@ -143,7 +143,8 @@
 			{@attach docked ? undefined : dodge}
 		>
 			{#if move.offered && sync.movedTo !== null}
-				{@render pill(words.moved(new URL(sync.movedTo).host), carryOn, declineMove)}
+				{@const offer = words.moved(new URL(sync.movedTo).host)}
+				{@render pill(move.left === null ? offer : `${offer}. ${move.left}`, carryOn, declineMove)}
 			{/if}
 			{#if notice.text}
 				{@render pill(notice.text, null, () => (notice.text = ''))}

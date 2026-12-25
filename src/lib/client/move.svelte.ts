@@ -1,3 +1,6 @@
+import { signInPath } from '../core/return-path.ts';
+import { common } from '../i18n/common.ts';
+import { shell as words } from '../i18n/shell.ts';
 import { request } from './api.ts';
 import { app } from './app.svelte.ts';
 import { draftKeys } from './drafts.ts';
@@ -8,49 +11,82 @@ import { sync, syncNow } from './sync.svelte.ts';
 
 const ANSWERED = 'torsel.moved';
 
-export const move = $state({ offered: false });
+/** `left`: what Continue found still to save, which keeps the offer up. */
+export const move = $state({ offered: false, left: null as string | null });
+
+/** The tables that typed, unsaved drafts belong to. */
+function draftedTables(keys: string[]): string[] {
+	const names = keys.map((key) => {
+		const [kind, id] = key.split('.');
+		const table = kind === 'entry' ? app.ws.view(id)?.table : id;
+		return table === undefined ? undefined : app.ws.table(table)?.name;
+	});
+	return [...new Set(names.filter((name) => name !== undefined))];
+}
 
 // What only this browser holds would stay behind at the address being left.
-async function nothingLeftHere(): Promise<boolean> {
+async function leftHere(): Promise<string | null> {
 	const db = await app.store();
 	await countOutbox();
-	return (
-		db !== undefined &&
-		!!me.account &&
-		sync.status === 'idle' &&
-		!app.saveFailed &&
-		outbox.waiting === 0 &&
-		!(await holdsUnsent(db)) &&
-		// An offer is a suggestion nobody typed.
-		draftKeys().every((key) => key.startsWith('offer.'))
-	);
+	// An offer is a suggestion nobody typed.
+	const typed = draftKeys().filter((key) => !key.startsWith('offer.'));
+	const tables = draftedTables(typed);
+	if (tables.length > 0) return words.movedUnsaved(tables.join(', '));
+	if (
+		typed.length > 0 ||
+		db === undefined ||
+		app.saveFailed ||
+		outbox.waiting > 0 ||
+		(await holdsUnsent(db))
+	) {
+		return words.movedUnsent;
+	}
+	return sync.status === 'idle' ? null : common.offline;
 }
 
 export async function considerMove(): Promise<void> {
-	if (sync.movedTo !== null && localStorage.getItem(ANSWERED) !== sync.movedTo) {
-		move.offered = await nothingLeftHere();
+	if (sync.movedTo === null || localStorage.getItem(ANSWERED) === sync.movedTo || !me.account) {
+		return;
 	}
+	const left = await leftHere();
+	if (move.left === null) move.offered = left === null;
+	else move.left = left;
+}
+
+/** A change takes the offer back until it is up, unless Continue is waiting on it. */
+export function retractMove(): void {
+	if (move.left !== null && me.account) return;
+	move.offered = false;
+	move.left = null;
 }
 
 /** Offered once: taken or closed, this browser is not asked again. */
 export function declineMove(): void {
 	if (sync.movedTo !== null) localStorage.setItem(ANSWERED, sync.movedTo);
 	move.offered = false;
+	move.left = null;
 }
 
 export async function followMove(): Promise<void> {
 	const { movedTo } = sync;
 	await syncNow();
-	if (movedTo === null || !(await nothingLeftHere())) {
+	if (movedTo === null || !me.account) {
 		move.offered = false;
+		return;
+	}
+	const left = await leftHere();
+	if (left !== null) {
+		// The sync just asked for may have taken the offer back meanwhile.
+		move.offered = true;
+		move.left = left;
 		return;
 	}
 	declineMove();
 	const to = `${location.pathname}${location.search}`;
-	// Without a link to sign in with, the new address still opens, signed out.
+	// Without a link to sign in with, the new address asks for a sign-in, then shows this screen.
 	const { url } = await request<{ url: string }>('/api/auth/move', {
 		method: 'POST',
 		body: { to }
-	}).catch(() => ({ url: `${movedTo}${to}` }));
+	}).catch(() => ({ url: `${movedTo}${signInPath(to)}` }));
 	location.assign(url);
 }
