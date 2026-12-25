@@ -62,8 +62,8 @@
 		adresse que tu n’as ni écrite ni approuvée, le serveur la compare d’abord à tes tables, chez
 		lui. Une page que la recherche web de l’assistant vient de trouver s’ouvre sans ce contrôle.
 		S’il reste un doute, il envoie à Anthropic cette adresse, l’action prévue et, dans l’assistant,
-		tes trois derniers messages, sans y joindre tes tables ni le contenu des pages. Avec « Toujours
-		demander », dans les Réglages, cet envoi n’a pas lieu et c’est toi qui réponds. Selon les
+		tes trois derniers messages, sans y joindre tes tables ni le contenu des pages. Avec « Toujours
+		demander », dans les Réglages, cet envoi n’a pas lieu et c’est toi qui réponds. Selon les
 		<a class={link} href="https://www.anthropic.com/legal/commercial-terms">
 			conditions commerciales d’Anthropic
 		</a>, ce contenu ne sert pas à entraîner ses modèles. Si tu n’ouvres jamais l’assistant, ne fais
@@ -79,10 +79,10 @@
 		MDN et data.gouv.fr. Ils voient le serveur de Torsel, jamais ton appareil ni ton compte. Un mot
 		de passe, une clé, un identifiant de connexion ou la partie secrète d’un lien privé, quand le
 		serveur les reconnaît, ne partent pas sans ton accord. Pour tout autre site, un contenu de tes
-		tables que le serveur reconnaît attend ton accord. Pour ne rien envoyer ainsi, choisis «
-		Toujours demander » dans les Réglages, à « Quand l’IA ouvre un lien » : seules les adresses que
-		tu as écrites ou approuvées s’ouvrent alors. Ce choix ne change pas la recherche web d’Anthropic
-		ni les suggestions de noms ci-dessous.
+		tables que le serveur reconnaît attend ton accord. Pour ne rien envoyer ainsi, choisis
+		« Toujours demander » dans les Réglages, à « Quand l’IA ouvre un lien » : seules les adresses
+		que tu as écrites ou approuvées s’ouvrent alors. Ce choix ne change pas la recherche web
+		d’Anthropic ni les suggestions de noms ci-dessous.
 	</p>
 </LegalSection>
 
@@ -105,7 +105,7 @@
 	</ul>
 	<p>
 		Ces services voient le serveur de Torsel, jamais ton appareil ni ton compte. Le serveur cherche
-		aussi dans la table d’aliments Ciqual, qu’il héberge lui-même. « Ouvrir dans Maps », sur une
+		aussi dans la table d’aliments Ciqual, qu’il héberge lui-même. « Ouvrir dans Maps », sur une
 		ligne, ouvre Google Maps dans ton navigateur avec le nom du lieu ou le titre de la ligne et son
 		adresse : ils partent alors de ton appareil vers Google, seulement quand tu appuies.
 	</p>
@@ -198,7 +198,7 @@
 		<li>chaque type d’écran ouvert ;</li>
 		<li>
 			chaque ligne ajoutée : depuis le formulaire, la fiche d’une nouvelle ligne ou la grille, le
-			nombre d’appuis, les secondes avant le premier, puis de celui-ci à « Ajouter » ;
+			nombre d’appuis, les secondes avant le premier, puis de celui-ci à « Ajouter » ;
 		</li>
 		<li>
 			une ligne modifiée, supprimée ou annulée dans la minute qui suit son ajout, et cette

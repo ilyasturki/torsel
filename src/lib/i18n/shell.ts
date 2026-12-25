@@ -151,7 +151,7 @@ const fr: typeof en = {
 	syncedRefused: 'Données synchronisées non modifiables',
 	untitled: 'Sans titre',
 	notSynced: (name, table, others, large) =>
-		`« ${name} »${table === null ? '' : ` dans « ${table} »`}` +
+		`« ${name} »${table === null ? '' : ` dans « ${table} »`}` +
 		(others === 0
 			? ' non synchronisé'
 			: plural('fr', others, {
