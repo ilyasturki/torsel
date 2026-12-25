@@ -4,7 +4,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { createServer } from 'node:net';
 import { randomInt, randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { openSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { deflateRawSync } from 'node:zlib';
 import { DatabaseSync } from 'node:sqlite';
@@ -67,8 +67,10 @@ export function freePort(): Promise<number> {
 export async function serveBuild(
 	build: string,
 	port: number,
-	env: Record<string, string>
+	env: Record<string, string>,
+	log?: string
 ): Promise<ChildProcess> {
+	const output = log === undefined ? 'ignore' : openSync(log, 'a');
 	const server = spawn('node', [join(build, 'index.js')], {
 		cwd: ROOT,
 		env: {
@@ -80,7 +82,7 @@ export async function serveBuild(
 			MIGRATIONS_DIR: '',
 			...env
 		},
-		stdio: 'ignore'
+		stdio: ['ignore', output, output]
 	});
 	await expect
 		.poll(() =>
@@ -353,8 +355,11 @@ export async function redo(page: Page): Promise<void> {
 export type SignInMail = { link: string | null; code: string };
 
 /** The newest mail the server logged instead of sending to this address. */
-const lastMail = (email: string): string | undefined =>
-	readFileSync(base.info().project.metadata.log, 'utf8')
+const lastMail = (
+	email: string,
+	log: string = base.info().project.metadata.log
+): string | undefined =>
+	readFileSync(log, 'utf8')
 		.split('\n')
 		.findLast((text) => text.startsWith('[email]') && text.includes(` to ${email} `));
 
@@ -362,9 +367,9 @@ const linkIn = (line: string | undefined): string | null =>
 	line?.match(/\(link: (\S+)\)/u)?.[1] ?? null;
 
 /** Where the last mail sent to an address leads. */
-export async function mailedLink(email: string): Promise<string> {
-	await expect.poll(() => linkIn(lastMail(email)), 'the server logs the mail').not.toBeNull();
-	return linkIn(lastMail(email)) ?? '';
+export async function mailedLink(email: string, log?: string): Promise<string> {
+	await expect.poll(() => linkIn(lastMail(email, log)), 'the server logs the mail').not.toBeNull();
+	return linkIn(lastMail(email, log)) ?? '';
 }
 
 export async function mailTo(email: string): Promise<SignInMail> {

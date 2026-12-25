@@ -20,7 +20,7 @@ export const POST: RequestHandler = async ({ request, url, getClientAddress }) =
 	if (user !== undefined) {
 		await sendSignInMail(
 			db,
-			url,
+			{ request, url },
 			user,
 			user.emailVerifiedAt === null ? 'verify' : 'login',
 			body.to,

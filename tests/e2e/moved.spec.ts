@@ -17,6 +17,7 @@ import {
 import {
 	expect,
 	freePort,
+	mailedLink,
 	nameTable,
 	newAccount,
 	newRowButton,
@@ -37,6 +38,7 @@ type Site = {
 	former: string;
 	current: string;
 	database: string;
+	log: string;
 	port: number;
 	server: ChildProcess;
 	/** Restarts with the address changed, as the switch in production does. */
@@ -50,6 +52,7 @@ const moving = test.extend<{ site: Site }>({
 		const former = `http://localhost:${port}`;
 		const current = `http://127.0.0.1:${port}`;
 		const database = info.outputPath('moved.sqlite3');
+		const log = info.outputPath('moved.log');
 		const env = {
 			DATABASE_PATH: database,
 			GOOGLE_CLIENT_ID: 'e2e-client',
@@ -61,16 +64,18 @@ const moving = test.extend<{ site: Site }>({
 			former,
 			current,
 			database,
+			log,
 			port,
-			server: await serveBuild(BUILD, port, { ...env, ORIGIN: former, OLDER_ORIGINS: '' }),
+			server: await serveBuild(BUILD, port, { ...env, ORIGIN: former, OLDER_ORIGINS: '' }, log),
 			move: async () => {
 				site.server.kill();
 				await once(site.server, 'exit');
-				site.server = await serveBuild(BUILD, port, {
-					...env,
-					ORIGIN: current,
-					OLDER_ORIGINS: former
-				});
+				site.server = await serveBuild(
+					BUILD,
+					port,
+					{ ...env, ORIGIN: current, OLDER_ORIGINS: former },
+					log
+				);
 			}
 		};
 		await use(site);
@@ -653,5 +658,22 @@ moving(
 		await apiSignIn(context.request, site.current, mine);
 		await page.goto(`${site.current}${table}`);
 		await expect.poll(() => held(context.request, site.current)).toContain('Mine alone');
+	}
+);
+
+moving(
+	'a sign-in mail asked at the former address opens the former address',
+	async ({ page, site }) => {
+		const account = newAccount(site.database);
+		await site.move();
+		await page.goto(`${site.former}/app/login`);
+		await page.getByLabel('Email').fill(account.email);
+		await page.getByRole('button', { name: 'Continue', exact: true }).click();
+		await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+
+		const link = await mailedLink(account.email, site.log);
+		expect(new URL(link).origin).toBe(site.former);
+		await page.goto(link);
+		await expect(page).toHaveURL(`${site.former}/app`);
 	}
 );

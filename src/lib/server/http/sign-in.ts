@@ -7,7 +7,7 @@ import type { EmailTokenPurpose } from '../auth/email-tokens.ts';
 import { issueEmailToken } from '../auth/email-tokens.ts';
 import type { Proof } from '../auth/ownership.ts';
 import { proveAddress } from '../auth/ownership.ts';
-import { siteOrigin } from '../config.ts';
+import { answeringOrigin } from '../config.ts';
 import type { Database } from '../db/client.ts';
 import { deliver, passwordNoticeMail, signInMail } from '../email.ts';
 import { notify } from '../notify.ts';
@@ -29,7 +29,7 @@ export function signInLink(origin: string, token: string, to: unknown): string {
 
 export async function sendSignInMail(
 	db: Database,
-	url: URL,
+	{ request, url }: { request: Request; url: URL },
 	user: { id: string; email: string },
 	purpose: EmailTokenPurpose,
 	to: unknown,
@@ -37,7 +37,7 @@ export async function sendSignInMail(
 ): Promise<void> {
 	const { token, code } = issueEmailToken(db, user.id, purpose);
 	// A link opens in the browser, signing that in rather than the device and spending the device's code.
-	const origin = siteOrigin(url);
+	const origin = answeringOrigin(request, url);
 	const link = client === 'web' && origin !== null ? signInLink(origin, token, to) : null;
 	const delivery = await deliver(signInMail(user.email, purpose, link, code));
 
