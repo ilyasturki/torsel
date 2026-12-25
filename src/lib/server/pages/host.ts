@@ -52,7 +52,7 @@ export function pageHost(userId: string, found: (url: string) => boolean): PageH
 	return {
 		found,
 		room: TURN_TEXT,
-		kept: (url) => (last?.url === url ? last.page : undefined),
+		kept: (url) => (last?.url === url || last?.page.url === url ? last.page : undefined),
 		async read(url) {
 			const start = URL.parse(url);
 			if (start === null) throw new SourceFailure('url');

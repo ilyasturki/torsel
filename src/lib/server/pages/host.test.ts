@@ -76,6 +76,23 @@ describe('read_page', () => {
 		expect(calls()).toEqual([doc, doc]);
 	});
 
+	it('goes on with a page that moved, by either address, without asking', async () => {
+		const asked = 'http://moved.example/doc';
+		const landed = 'https://www.moved.example/doc';
+		sites[asked] = { location: landed };
+		sites[landed] = { body: 'a'.repeat(60_000) + 'b' };
+		const read = turn([asked]);
+
+		const first = (await read(asked)) as Answer;
+		expect(first).toMatchObject({ url: landed, next: 60_000 });
+		for (const url of [landed, asked]) {
+			expect(await read(url, first.next)).toMatchObject({ text: 'b' });
+		}
+		expect(await read(landed)).toContain('asks them first');
+		expect(calls()).toEqual([asked, landed]);
+		expect(toolNamed('read_page')?.description).toContain('the same url as the first time');
+	});
+
 	it('refuses a page over 2 MB, in words of its own', async () => {
 		sites[doc] = { body: 'a'.repeat(2 * 1024 * 1024 + 1) };
 		expect(await turn([doc])(doc)).toBe('the page is over 2 MB');

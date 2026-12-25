@@ -11,7 +11,7 @@ export type PageHost = {
 	found(url: string): boolean;
 	/** The characters this turn may still be given. */
 	room: number;
-	/** The page opened last, when it is this one: its next part comes without a new call. */
+	/** The page opened last, when this address asked for it or is where it led: its next part comes without a new call. */
 	kept(url: string): Page | undefined;
 	read(url: string): Promise<Page>;
 };
@@ -25,7 +25,7 @@ export function pageTools(fail: (message: string) => never): Tool[] {
 			name: 'read_page',
 			title: 'Read a web page',
 			description:
-				'Opens a web page and returns its text, links included: an API’s docs, a page web_search found, one the person gave. Any other address, a link on a page included, waits for their yes on a card. It runs no scripts and reads no PDF. next is there when the text goes on: call again with it as from.',
+				'Opens a web page and returns its text, links included: an API’s docs, a page web_search found, one the person gave. Any other address, a link on a page included, waits for their yes on a card. It runs no scripts and reads no PDF. next is there when the text goes on: call again with the same url as the first time, whatever url came back, and next as from.',
 			input: z.strictObject({
 				url: z.string().describe('the http(s) address, exactly as it was found or given'),
 				from: z.number().int().min(0).optional().describe('where to go on, as next said')
