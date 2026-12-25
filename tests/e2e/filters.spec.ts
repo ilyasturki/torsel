@@ -510,3 +510,28 @@ test.describe('in French', () => {
 		await expect(page.getByText('Day est les 3 derniers jours\u00a0: 2 sur 4')).toBeVisible();
 	});
 });
+
+test('the filter chip opens its panel on screen after a trip through home', async ({
+	page,
+	context,
+	account,
+	isMobile
+}) => {
+	test.skip(isMobile, 'a phone opens the filter in a sheet');
+	void account;
+	const { table } = await seedSets(context.request);
+	await page.goto(tablePath(table));
+	await expect(page.getByRole('grid').getByRole('gridcell', { name: 'Squat' })).toBeVisible();
+	const editor = await openRules(page, 'Filter');
+	await editor.getByRole('button', { name: 'Add condition' }).click();
+	const row = editor.locator('[data-condition]').first();
+	await pick(row, 'Field', 'Custom formula');
+	const formula = row.getByRole('textbox', { name: 'Custom formula' });
+	await formula.fill('1');
+	await formula.press('Enter');
+	await page.keyboard.press('Escape');
+	await page.getByRole('link', { name: 'All tables' }).click();
+	await page.locator('main a[data-home-row]').click();
+	await page.getByRole('button', { name: /^Filter \(1\)/u }).click();
+	await expect(page.getByRole('dialog', { name: 'Filter' })).toBeInViewport();
+});
