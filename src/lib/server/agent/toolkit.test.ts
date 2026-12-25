@@ -232,6 +232,45 @@ describe('assistant tools', () => {
 		expect(orphaned).toMatchObject({ rows: [['Lisbon']] });
 	});
 
+	it('adds a total reading a table left in the space its table moved from', async () => {
+		const { call } = session();
+		await call('create_base', { name: 'Home' });
+		await call('create_base', { name: 'Away' });
+		await call('create_table', {
+			base: 'Home',
+			name: 'Plans',
+			fields: [{ name: 'Plan', type: 'text' }]
+		});
+		await call('create_table', {
+			base: 'Home',
+			name: 'Sessions',
+			fields: [
+				{ name: 'Session', type: 'text' },
+				{ name: 'Plan', type: 'link', target: 'Plans' }
+			]
+		});
+		await call('add_rows', { base: 'Home', table: 'Plans', rows: [{ Plan: 'Spring' }] });
+		await call('add_rows', {
+			base: 'Home',
+			table: 'Sessions',
+			rows: [{ Session: 'One', Plan: 'Spring' }]
+		});
+		await call('move', { table: 'Plans', to: 'Away' });
+
+		expect(
+			await call('add_field', {
+				base: 'Away',
+				table: 'Plans',
+				name: 'Done',
+				type: 'formula',
+				formula: 'COUNT("Sessions")'
+			})
+		).not.toHaveProperty('error');
+		expect(await call('query', { base: 'Away', sql: 'select "Done" from "Plans"' })).toMatchObject({
+			rows: [[1]]
+		});
+	});
+
 	it('numbers a moved table whose name is taken there, and reorders tables and bases', async () => {
 		const { call } = session();
 		for (const base of ['Home', 'Away']) {

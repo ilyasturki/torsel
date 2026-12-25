@@ -11,7 +11,8 @@ import {
 	formulaProblem,
 	formulaValues,
 	materializeBase,
-	readQuery
+	readQuery,
+	tablesRead
 } from '../../core/sql.ts';
 import { Workspace } from '../../core/workspace.ts';
 import type { SqlJob, SqlReply, SqlResult } from './jobs.ts';
@@ -27,13 +28,10 @@ const sqlite3 = await init();
 function run(engine: MemoryEngine, ws: Workspace, job: SqlJob): SqlResult[SqlJob['task']['kind']] {
 	const { task } = job;
 	engine.bound(job.limits);
-	const problems = materializeBase(
-		engine,
-		ws,
-		job.base,
-		task.kind === 'query',
-		'table' in task ? [task.table] : []
-	);
+	const also = 'table' in task ? [task.table] : [];
+	// A formula not saved yet may read a table of another space: nothing loads once the engine is read-only.
+	if ('stored' in task) also.push(...tablesRead(ws, task.table, task.stored));
+	const problems = materializeBase(engine, ws, job.base, task.kind === 'query', also);
 	engine.readOnly();
 
 	switch (task.kind) {
