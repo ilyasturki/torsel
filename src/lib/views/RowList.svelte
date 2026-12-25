@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { tick as rendered, untrack } from 'svelte';
+
 	import { app } from '#lib/client/app.svelte.ts';
 	import { fresh } from '#lib/client/assistant.svelte.ts';
 	import { shell } from '#lib/client/shell.svelte.ts';
@@ -72,37 +74,71 @@
 		onfield: (fieldId: string) => void;
 	} = $props();
 
-	const PAGE = 100;
+	// Only the rows around the screen are in the page: 10,000 of them stay as quick as 100.
+	const SPAN = 100;
+	const STEP = 20;
 	const SHORT = new Set(['currency', 'percent', 'duration', 'choice']);
 	// Only words give way when a line is short of room: a figure or a tag cut in two says nothing.
 	const WORDS = new Set(['text', 'link', 'choices', 'formula']);
-	let limit = $state(PAGE);
+	let skipped = $state(0);
+	// Every row of a list is as tall as the next: what is left out keeps its room.
+	let rowHeight = $state(64);
 	let list = $state<HTMLElement>();
 
 	const look = $derived(rowLook(fields, all, computed));
 
+	const listed = (): Rec[] => sections.flatMap((section) => (section.folded ? [] : section.rows));
+	const start = $derived(Math.max(0, Math.min(skipped, listed().length - SPAN)));
+
 	const shown = $derived.by(() => {
-		let left = limit;
+		let skip = start;
+		let left = SPAN;
 		return sections.map((section) => {
-			const rows = section.folded ? [] : section.rows.slice(0, Math.max(0, left));
+			const open = section.folded ? [] : section.rows;
+			const before = Math.min(open.length, skip);
+			const rows = open.slice(before, before + left);
+			skip -= before;
 			left -= rows.length;
-			return { ...section, rows, count: section.rows.length };
+			const after = open.length - before - rows.length;
+			return { ...section, rows, before, after, count: section.rows.length };
 		});
 	});
 	const empty = $derived(sections.every((section) => section.rows.length === 0));
 
+	const around = (index: number): number =>
+		Math.max(0, Math.floor((index - SPAN * 0.4) / STEP) * STEP);
+
 	$effect(() => {
 		const id = [...fresh][0];
 		if (id === undefined) return;
-		const added = [...(list?.querySelectorAll<HTMLElement>('[data-row]') ?? [])];
-		added.find((line) => line.dataset.row === id)?.scrollIntoView({ block: 'nearest' });
+		untrack(() => {
+			const at = listed().findIndex((row) => row.id === id);
+			if (at >= 0 && (at < start || at >= start + SPAN)) skipped = around(at);
+		});
+		void rendered().then(() => {
+			const added = [...(list?.querySelectorAll<HTMLElement>('[data-row]') ?? [])];
+			added.find((line) => line.dataset.row === id)?.scrollIntoView({ block: 'nearest' });
+		});
 	});
 
 	function onscroll(): void {
-		if (list === undefined) return;
-		// Adding rows costs more the longer the list is: the pages grow with it.
-		if (list.scrollTop + list.clientHeight * 2 > list.scrollHeight)
-			limit += Math.max(PAGE, Math.ceil(limit / 4));
+		const line = list?.querySelector<HTMLElement>('[data-row]');
+		if (list === undefined || line === null || line === undefined) return;
+		rowHeight = line.offsetHeight;
+		const head = list.querySelector('h2')?.offsetHeight ?? 0;
+		let y = list.scrollTop;
+		let index = 0;
+		for (const section of sections) {
+			if (section.group !== null) y -= head;
+			const count = section.folded ? 0 : section.rows.length;
+			if (y < count * rowHeight) {
+				index += Math.max(0, Math.floor(y / rowHeight));
+				break;
+			}
+			y -= count * rowHeight;
+			index += count;
+		}
+		skipped = around(index);
 	}
 
 	const blank = (value: Value | undefined): boolean =>
@@ -260,7 +296,7 @@
 		</div>
 	{/if}
 
-	<div bind:this={list} class="min-h-0 flex-1 overflow-y-auto" {onscroll}>
+	<div bind:this={list} class="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]" {onscroll}>
 		{#each shown as section, at (section.group?.key ?? '')}
 			{#if section.group !== null && groupField !== undefined && section.count > 0}
 				{@const group = section.group}
@@ -298,9 +334,11 @@
 					</Button>
 				</h2>
 			{/if}
+			<div style:height="{section.before * rowHeight}px"></div>
 			{#each section.rows as row (row.id)}
 				{@render line(row)}
 			{/each}
+			<div style:height="{section.after * rowHeight}px"></div>
 		{/each}
 		{#if empty && all.length > 0}
 			<Empty text={words.noMatch} />
