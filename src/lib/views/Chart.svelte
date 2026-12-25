@@ -37,10 +37,9 @@
 	import Dialog from '#lib/ui/Dialog.svelte';
 	import { strongColor } from '#lib/ui/colors.ts';
 	import Empty from '#lib/ui/Empty.svelte';
-	import Icon from '#lib/ui/Icon.svelte';
-	import { wide } from '#lib/ui/media.svelte.ts';
+	import IconButton from '#lib/ui/IconButton.svelte';
 	import Segmented from '#lib/ui/Segmented.svelte';
-	import { focus, menuItem, token } from '#lib/ui/styles.ts';
+	import { focus, menuItem } from '#lib/ui/styles.ts';
 
 	import ChartNumber from './ChartNumber.svelte';
 	import ChartToken from './ChartToken.svelte';
@@ -68,8 +67,7 @@
 	let listed = $state<{ x: string; ids: string[] }>({ x: '', ids: [] });
 	let rowOpen = $state(false);
 	let rowId = $state<string | null>(null);
-	// A phone folds the settings into one line.
-	let unfolded = $state(false);
+	let settingsOpen = $state(false);
 	const W = $derived(Math.max(280, Math.round(width)));
 	const DOTS = 40;
 	const PAD = { top: 12, right: 12, bottom: 28, left: 48 };
@@ -84,16 +82,6 @@
 	const config = $derived.by(() => {
 		void app.version;
 		return chartSetup(fields, view.config, app.ws.rows(tableId));
-	});
-
-	let firstOpen = $state(false);
-
-	$effect(() => {
-		if (shell.freshChart !== view.id) return;
-		untrack(() => {
-			shell.freshChart = null;
-			if (wide.current) requestAnimationFrame(() => (firstOpen = true));
-		});
 	});
 
 	function setChart(patch: ChartConfig): void {
@@ -488,6 +476,14 @@
 	}
 
 	// Shifted by as much of its own width as the point is across, the bubble never leaves the chart.
+	/** Rows exist, and the view's filter lets none of them through. */
+	const filteredOut = $derived.by(() => {
+		void app.version;
+		if (!view.config.filters?.length || (all?.points.length ?? 0) > 0) return false;
+		const open = Object.assign({}, config, { filters: [] });
+		return (app.chart(tableId, open)?.points.length ?? 0) > 0;
+	});
+
 	const tipAt = $derived(active === null ? 0 : (xPos(active) / W) * 100);
 
 	const goalText = $derived(
@@ -500,22 +496,15 @@
 				? formatNumber(config.goal, { edit: true, grouping: false })
 				: editText(yField, config.goal)
 	);
-	const summary = $derived.by(() => {
-		const parts: Record<string, string> = {
-			agg: words.aggregates[config.agg ?? 'count'],
-			y: yField?.name ?? words.pickField,
-			x: xField?.name ?? words.pickField,
-			bucketToken: bucket?.label.toLocaleLowerCase() ?? ''
-		};
-		return words
-			.chartLine(config.agg !== 'count', byDate, yField?.name ?? '')
-			.replace(/<(\w+)>\.<\/\1>/gu, (_, tag: string) => parts[tag]);
-	});
 	function readGoal(raw: string): number | null {
 		const value = yField === undefined ? readNumber(raw) : readValue(yField, raw);
 		return typeof value === 'number' ? value : null;
 	}
 </script>
+
+{#snippet settingsButton()}
+	<IconButton icon="settings" label={words.chartSettings} onclick={() => (settingsOpen = true)} />
+{/snippet}
 
 {#snippet goalControl()}
 	<ChartNumber
@@ -531,111 +520,8 @@
 <div class="flex min-h-full flex-col gap-1 p-6 max-sm:p-4">
 	{#if fixed}
 		{#if data !== null}<span class="font-medium text-ink-3">{valueName}</span>{/if}
-	{:else}
-		<button
-			type="button"
-			class="{token} justify-between gap-2 sm:hidden"
-			aria-expanded={unfolded}
-			aria-controls="chart-settings"
-			onclick={() => (unfolded = !unfolded)}
-		>
-			<span class="min-w-0 truncate">{summary}</span>
-			<Icon name={unfolded ? 'chevron-up' : 'chevron-down'} />
-		</button>
-		<div
-			id="chart-settings"
-			class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 {unfolded
-				? 'max-sm:mt-1'
-				: 'max-sm:hidden'}"
-		>
-			<p class="flex flex-wrap items-center gap-1 text-ink-3" data-testid="chart-line">
-				<Rich text={words.chartLine(config.agg !== 'count', byDate, yField?.name ?? '')}>
-					{#snippet agg(_: string)}
-						<ChartToken
-							bind:open={firstOpen}
-							label={words.calculation}
-							text={words.aggregates[config.agg ?? 'count']}
-							options={aggregates.map((value) => ({ value, label: words.aggregates[value] }))}
-							value={config.agg ?? 'count'}
-							onpick={setAgg}
-						/>
-					{/snippet}
-					{#snippet y(_: string)}
-						<ChartToken
-							label={words.of}
-							text={yField?.name ?? words.pickField}
-							options={fieldOptions(numeric)}
-							value={config.y ?? ''}
-							onpick={(field) => setChart({ y: field })}
-						/>
-					{/snippet}
-					{#snippet x(_: string)}
-						<ChartToken
-							label={words.xAxis}
-							text={xField?.name ?? words.pickField}
-							options={fieldOptions(
-								fields.filter(
-									(field) => isDated(field.type) || field.type === 'choice' || field.id === config.x
-								)
-							)}
-							value={config.x ?? ''}
-							onpick={(field) => setChart({ x: field })}
-						/>
-					{/snippet}
-					{#snippet bucketToken(_: string)}
-						<ChartToken
-							label={words.groupDatesBy}
-							text={bucket?.label.toLocaleLowerCase() ?? ''}
-							options={buckets}
-							value={config.bucket ?? 'day'}
-							onpick={(value) => setChart({ bucket: value as ChartConfig['bucket'] })}
-						/>
-					{/snippet}
-				</Rich>
-			</p>
-			<div class="flex flex-wrap items-center gap-2">
-				<Segmented
-					label={words.chartKind}
-					items={[
-						{
-							id: 'bar',
-							label: words.bars,
-							active: config.kind === 'bar',
-							onclick: () => setChart({ kind: 'bar' })
-						},
-						{
-							id: 'line',
-							label: words.line,
-							active: config.kind === 'line',
-							onclick: () => setChart({ kind: 'line' })
-						}
-					]}
-				/>
-				<ChartToken
-					label={words.colourBy}
-					text={words.chartColour(colorField?.name ?? null)}
-					options={[
-						{ value: '', label: words.oneSeries },
-						...fieldOptions(fields.filter((field) => field.type === 'choice'))
-					]}
-					value={config.color ?? ''}
-					onpick={(field) => setChart({ color: field || null })}
-				/>
-				{#if config.kind === 'line' && byDate}
-					<ChartNumber
-						label={words.rollingAverage}
-						text={config.rolling ? words.rollingOf(config.rolling) : words.noRolling}
-						value={config.rolling ? String(config.rolling) : ''}
-						placeholder="7"
-						read={(raw) => {
-							const days = readNumber(raw);
-							return days !== null && Number.isInteger(days) && days > 1 ? days : null;
-						}}
-						onset={(rolling) => setChart({ rolling })}
-					/>
-				{/if}
-			</div>
-		</div>
+	{:else if latest === null}
+		<div class="flex justify-end">{@render settingsButton()}</div>
 	{/if}
 	{#if data === null}
 		<Empty
@@ -647,7 +533,7 @@
 		</Empty>
 	{:else}
 		{#if latest !== null}
-			<div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+			<div class="flex items-center gap-x-3">
 				<p class="text-figure leading-none font-semibold tight">{amount(latest.y)}</p>
 				{#if gap !== null}
 					<span class="text-ink-3" data-testid="chart-gap">
@@ -658,11 +544,9 @@
 					<span class="text-ink-3">{goalText}</span>
 				{/if}
 				{#if !fixed}
-					{@render goalControl()}
+					<div class="ml-auto">{@render settingsButton()}</div>
 				{/if}
 			</div>
-		{:else if !fixed && byDate}
-			<div class="mt-1">{@render goalControl()}</div>
 		{/if}
 		<p class="text-ink-3 {delta === null ? 'mb-3' : ''}">
 			{[
@@ -681,25 +565,9 @@
 			<p class="mb-3 text-ink-3" data-testid="chart-change">{delta}</p>
 		{/if}
 
-		{#if long}
-			<div class="mb-2">
-				<Segmented
-					label={words.period}
-					items={[...PERIODS, null].map((count) => ({
-						id: String(count),
-						label: count === null ? words.allTime : words.months(count),
-						active: months === count,
-						onclick: () => {
-							months = count;
-							unpin();
-						}
-					}))}
-				/>
-			</div>
-		{/if}
 		{#if all === null || all.points.length === 0}
-			<Empty text={words.noData}>
-				{#if adds}
+			<Empty text={filteredOut ? words.filteredOut : words.noData}>
+				{#if adds && !filteredOut}
 					<Button variant="primary" onclick={() => (shell.newRow = true)}>{words.newRow}</Button>
 				{/if}
 			</Empty>
@@ -873,8 +741,116 @@
 				</div>
 			{/if}
 		{/if}
+		{#if long}
+			<div class="mt-3">
+				<Segmented
+					label={words.period}
+					items={[...PERIODS, null].map((count) => ({
+						id: String(count),
+						label: count === null ? words.allTime : words.months(count),
+						active: months === count,
+						onclick: () => {
+							months = count;
+							unpin();
+						}
+					}))}
+				/>
+			</div>
+		{/if}
 	{/if}
 </div>
+
+<Dialog bind:open={settingsOpen} title={words.chartSettings} readFirst>
+	<div class="flex flex-col items-start gap-3">
+		<p class="flex flex-wrap items-center gap-1 text-ink-3" data-testid="chart-line">
+			<Rich text={words.chartLine(config.agg !== 'count', byDate, yField?.name ?? '')}>
+				{#snippet agg(_: string)}
+					<ChartToken
+						label={words.calculation}
+						text={words.aggregates[config.agg ?? 'count']}
+						options={aggregates.map((value) => ({ value, label: words.aggregates[value] }))}
+						value={config.agg ?? 'count'}
+						onpick={setAgg}
+					/>
+				{/snippet}
+				{#snippet y(_: string)}
+					<ChartToken
+						label={words.of}
+						text={yField?.name ?? words.pickField}
+						options={fieldOptions(numeric)}
+						value={config.y ?? ''}
+						onpick={(field) => setChart({ y: field })}
+					/>
+				{/snippet}
+				{#snippet x(_: string)}
+					<ChartToken
+						label={words.xAxis}
+						text={xField?.name ?? words.pickField}
+						options={fieldOptions(
+							fields.filter(
+								(field) => isDated(field.type) || field.type === 'choice' || field.id === config.x
+							)
+						)}
+						value={config.x ?? ''}
+						onpick={(field) => setChart({ x: field })}
+					/>
+				{/snippet}
+				{#snippet bucketToken(_: string)}
+					<ChartToken
+						label={words.groupDatesBy}
+						text={bucket?.label.toLocaleLowerCase() ?? ''}
+						options={buckets}
+						value={config.bucket ?? 'day'}
+						onpick={(value) => setChart({ bucket: value as ChartConfig['bucket'] })}
+					/>
+				{/snippet}
+			</Rich>
+		</p>
+		<div class="flex flex-wrap items-center gap-2">
+			<Segmented
+				label={words.chartKind}
+				items={[
+					{
+						id: 'bar',
+						label: words.bars,
+						active: config.kind === 'bar',
+						onclick: () => setChart({ kind: 'bar' })
+					},
+					{
+						id: 'line',
+						label: words.line,
+						active: config.kind === 'line',
+						onclick: () => setChart({ kind: 'line' })
+					}
+				]}
+			/>
+			<ChartToken
+				label={words.colourBy}
+				text={words.chartColour(colorField?.name ?? null)}
+				options={[
+					{ value: '', label: words.oneSeries },
+					...fieldOptions(fields.filter((field) => field.type === 'choice'))
+				]}
+				value={config.color ?? ''}
+				onpick={(field) => setChart({ color: field || null })}
+			/>
+			{#if config.kind === 'line' && byDate}
+				<ChartNumber
+					label={words.rollingAverage}
+					text={config.rolling ? words.rollingOf(config.rolling) : words.noRolling}
+					value={config.rolling ? String(config.rolling) : ''}
+					placeholder="7"
+					read={(raw) => {
+						const days = readNumber(raw);
+						return days !== null && Number.isInteger(days) && days > 1 ? days : null;
+					}}
+					onset={(rolling) => setChart({ rolling })}
+				/>
+			{/if}
+		</div>
+		{@render goalControl()}
+	</div>
+</Dialog>
 
 <Dialog
 	bind:open={listOpen}

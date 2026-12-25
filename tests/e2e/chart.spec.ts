@@ -16,7 +16,6 @@ import {
 	seed,
 	tablePath,
 	test,
-	undo,
 	viewSettings
 } from './harness.ts';
 
@@ -112,6 +111,8 @@ test.describe('in French', () => {
 	test('a chart reads its settings as a French sentence', async ({ page, context, account }) => {
 		void account;
 		await page.goto(await seedWeighIns(context.request));
+		await expect(page.getByTestId('chart-line')).toHaveCount(0);
+		await chartSettings(page, viewWords.fr.chartSettings);
 		await expect(page.getByTestId('chart-line')).toHaveText(
 			/^Moyenne\s*de\s*Kg\s*par\s*jour\s*selon\s*Day\s*$/u
 		);
@@ -128,25 +129,18 @@ test('a new chart starts from a guess, and its sentence sets it as it is picked'
 	await tableMenu(page, 'New chart');
 	const chart = page.getByRole('img', { name: 'Average kg per Day' });
 	await expect(chart.locator('[data-step]')).toHaveCount(2);
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+	await chartSettings(page);
 	await expect(page.getByTestId('chart-line')).toHaveText(
 		/^Average\s*of\s*Kg\s*by\s*Day\s*per\s*day\s*$/u
 	);
-
-	if (onPhone()) {
-		await expect(page.getByRole('dialog')).toHaveCount(0);
-	} else {
-		await expect(page.getByRole('menuitem', { name: 'Average' })).toBeVisible();
-		await page.keyboard.press('Escape');
-	}
-
-	await chartSettings(page);
 	await page
 		.getByRole('group', { name: 'Chart kind' })
 		.getByRole('button', { name: 'Bars' })
 		.click();
 	await expect(chart.locator('[data-step]')).toHaveCount(0);
 	await expect(page.getByRole('status')).toContainText(/"Average kg" changed/iu);
-	await undo(page);
+	await page.getByRole('button', { name: 'Undo' }).click();
 	await expect(chart.locator('[data-step]')).toHaveCount(2);
 
 	await page.getByRole('button', { name: 'Calculation: Average' }).click();
@@ -217,6 +211,7 @@ test('a chart adds meals up by day, leaves room for missing days and counts down
 	expect(xs).toHaveLength(4);
 	expect(xs[1] - xs[0]).toBeGreaterThan((xs[3] - xs[2]) * 20);
 
+	await chartSettings(page);
 	await page.getByRole('button', { name: 'Goal: Add goal' }).click();
 	await page.getByRole('textbox', { name: 'Goal' }).fill('abc');
 	await page.keyboard.press('Enter');
@@ -226,6 +221,7 @@ test('a chart adds meals up by day, leaves room for missing days and counts down
 	await expect(page.getByTestId('chart-goal')).toHaveCount(1);
 	await expect(page.getByTestId('chart-gap')).toHaveText('2200 left');
 	await expect(page.getByRole('button', { name: 'Goal: Goal 2200' })).toBeVisible();
+	await page.keyboard.press('Escape');
 
 	// It is saved, and the period switch is not.
 	await page.getByRole('group', { name: 'Period' }).getByRole('button', { name: '1M' }).click();
@@ -314,6 +310,7 @@ test.describe('a goal in French', () => {
 	test('is typed and read with a comma', async ({ page, context, account }) => {
 		void account;
 		await page.goto(await seedWeighIns(context.request));
+		await chartSettings(page, viewWords.fr.chartSettings);
 		await page
 			.getByRole('button', { name: `${viewWords.fr.goal}: ${viewWords.fr.addGoal}` })
 			.click();
@@ -414,18 +411,19 @@ test('an old weight log is one line, keeps its figure over an empty month and go
 		.getByRole('button', { name: 'Bars' })
 		.click();
 	await expect(page.getByRole('status')).toContainText('"Trend" changed');
+	await page.keyboard.press('Escape');
 	await expect(month).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('a goal stays with the grouping it was set for', async ({ page, context, account }) => {
 	void account;
 	await page.goto(await seedMeals(context.request));
+	await chartSettings(page);
 	await page.getByRole('button', { name: 'Goal: Add goal' }).click();
 	await page.getByRole('textbox', { name: 'Goal' }).fill('2200');
 	await page.keyboard.press('Enter');
 	await expect(page.getByTestId('chart-goal')).toHaveCount(1);
 
-	await chartSettings(page);
 	const group = async (from: string, to: string): Promise<void> => {
 		await page.getByRole('button', { name: `Group dates by: ${from}` }).click();
 		await (
@@ -566,22 +564,52 @@ test('a saved axis of numbers opens on the date, and another axis keeps the sum'
 	await expect(page.getByRole('img', { name: 'Sum of amount per Kind' })).toBeVisible();
 });
 
-test('a phone folds the settings of a chart into one line above it', async ({
+test('the settings of a chart stay out of sight until asked for', async ({
 	page,
 	context,
 	account
 }) => {
 	void account;
-	test.skip(!onPhone(), 'a desktop shows them as they are');
-	await page.setViewportSize({ width: 320, height: 700 });
 	await page.goto(await seedWeighIns(context.request));
-	const fold = page.locator('[aria-controls="chart-settings"]');
-	await expect(fold).toHaveText('Average of Kg by Day per day');
-	const line = await fold.boundingBox();
-	expect(line?.height ?? 0).toBeLessThanOrEqual(48);
-	await expect(page.getByTestId('chart-line')).toBeHidden();
-	await fold.click();
-	await expect(page.getByTestId('chart-line')).toBeVisible();
+	await expect(page.getByRole('img', { name: 'Average kg per Day' })).toBeVisible();
+	await expect(page.getByTestId('chart-line')).toHaveCount(0);
+	await chartSettings(page);
+	await expect(page.getByRole('dialog', { name: 'Chart settings' })).toContainText('Average');
+});
+
+test('a filter that hides every point is said, not an empty table', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const path = await seed(context.request, (ws, commit) => {
+		const base = createBase(ws, 'Body');
+		commit(base.changes);
+		const weights = createTable(
+			ws,
+			base.id,
+			'Weigh-ins',
+			[
+				{ name: 'Day', type: 'date' },
+				{ name: 'Kg', type: 'number' }
+			],
+			() => defaultViews(names.en)
+		);
+		commit(weights.changes);
+		const [day, kg] = weights.fieldIds;
+		commit(insertRows(ws, weights.id, [{ [day]: ago(1), [kg]: 80 }]).changes);
+		const view = createView(ws, weights.id, {
+			name: 'Heavy',
+			type: 'chart',
+			config: { x: day, agg: 'avg', y: kg, filters: [{ field: kg, op: 'gt', value: 100 }] }
+		});
+		commit(view.changes);
+		return tablePath(weights.id, view.id);
+	});
+	await page.goto(path);
+	await expect(page.getByText('No row passes the filter.')).toBeVisible();
+	await expect(page.getByText('No data yet')).toHaveCount(0);
 });
 
 test('a goal is set on a chart that has no row yet', async ({ page, context, account }) => {
@@ -605,6 +633,7 @@ test('a goal is set on a chart that has no row yet', async ({ page, context, acc
 		return tablePath(meals.id, view.id);
 	});
 	await page.goto(path);
+	await chartSettings(page);
 	await page.getByRole('button', { name: 'Goal: Add goal' }).click();
 	await page.getByRole('textbox', { name: 'Goal' }).fill('2200');
 	await page.keyboard.press('Enter');

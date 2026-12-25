@@ -51,7 +51,6 @@ export function addView(tableId: string, type: ViewType): void {
 	const config = type === 'list' && cover !== undefined ? { cover: cover.id } : {};
 	const { id, changes } = createView(app.ws, tableId, { name, type, config });
 	applyWithUndo(changes, words.added(screens[type]));
-	if (type === 'chart') shell.freshChart = id;
 	void goto(tableUrl(tableId, id));
 }
 

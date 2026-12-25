@@ -87,7 +87,7 @@ test('the last field scrolls clear of the button under it', async ({ page, conte
 	await chartSettings(page);
 	await page.getByRole('button', { name: 'Line', exact: true }).click();
 	await page.getByRole('button', { name: 'Rolling average: No average' }).click();
-	const sheet = page.getByRole('dialog');
+	const sheet = page.getByRole('dialog', { name: 'Rolling average' });
 	const days = sheet.getByRole('textbox', { name: 'Rolling average' });
 	expect(await clearOf(days, sheet.getByRole('button', { name: 'Save' })), 'average sheet').toBe(
 		true
