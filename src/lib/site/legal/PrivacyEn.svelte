@@ -65,7 +65,9 @@
 	<p>
 		A field can suggest places, addresses, foods, books or films as you type in it, and the
 		assistant or an MCP client can look one up. Torsel’s server then asks the service, with what was
-		typed or the barcode, the language, and for places and addresses the point to search around:
+		typed or the barcode, the language, and for places and addresses the point to search around.
+		IGN, the French mapping institute, may receive that point alone, to tell which town it is in.
+		The services asked:
 	</p>
 	<ul class="list-disc pl-5">
 		<li>
@@ -78,7 +80,8 @@
 	<p>
 		They see Torsel’s server, never your device or your account. The server also searches the Ciqual
 		food table, which it holds itself. “Open in Maps” on a row opens Google Maps in your browser
-		with the row’s address: that goes from your device to Google, and only when you tap it.
+		with the row’s place name or title and its address: they go from your device to Google, and only
+		when you tap it.
 	</p>
 </LegalSection>
 
@@ -106,11 +109,13 @@
 <LegalSection title="Connected services">
 	<p>
 		You can connect a search service of your choice, in Settings or by approving what the assistant
-		or an MCP client proposes. When you type in a field that uses it, Torsel’s server sends what you
-		typed, and the key you gave for it if it has one, to that site’s address and nowhere else.
-		Before you approve a proposal, the server has already tried it once, without any key, with a
-		word the assistant chose. The key is stored encrypted, is never shown again, and is deleted when
-		you remove the connection or delete your account. What the site keeps is its own matter.
+		or an MCP client proposes. When you type in a field that uses it, or when the assistant or an
+		MCP client looks something up on it, Torsel’s server sends the words searched, and the key you
+		gave for it if it has one, to that site’s address and nowhere else. Before you approve a
+		proposal, the server has already tried it once, without any key, with a word the assistant
+		chose. The key is stored encrypted, is never shown again, and is deleted when you delete your
+		account, or once a connection you removed can no longer be brought back. What the site keeps is
+		its own matter.
 	</p>
 </LegalSection>
 

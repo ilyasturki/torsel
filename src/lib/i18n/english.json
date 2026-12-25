@@ -310,7 +310,7 @@
 	"src/lib/server/connectors/host.ts\tnothing at {unread.map((value) => value.path).join(', ')}; the results hold {read.paths.slice(0, 40).join(', ')}",
 	"src/lib/server/connectors/host.ts\tonly a proposal that still waits can be revised: leave id out to propose a new one",
 	"src/lib/server/connectors/host.ts\tthe account has as many connected services as it may keep",
-	"src/lib/server/connectors/host.ts\tthe link carries a key: leave it out, the person types it on the card",
+	"src/lib/server/connectors/host.ts\tthe link carries a key: take it out and give its header or query parameter in auth; the person types the key on the card",
 	"src/lib/server/connectors/host.ts\tthe service changed meanwhile",
 	"src/lib/server/connectors/host.ts\tthe service needs its key, which only the person types",
 	"src/lib/server/connectors/host.ts\ttoo many lookups in the last minute; wait and call again",
