@@ -1195,6 +1195,13 @@ exports[`lists the same tools in every era 1`] = `
           "description": "rows written but not repeated here",
           "type": "number",
         },
+        "uncomputed": {
+          "description": "formula fields that could not be worked out this time (too slow, or refused): their absence is not an empty cell",
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
         "url": {
           "description": "opens the table or view written to in the app: give it to the person",
           "type": "string",
@@ -1350,6 +1357,13 @@ exports[`lists the same tools in every era 1`] = `
           "description": "rows written but not repeated here",
           "type": "number",
         },
+        "uncomputed": {
+          "description": "formula fields that could not be worked out this time (too slow, or refused): their absence is not an empty cell",
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
         "updated": {
           "type": "number",
         },
@@ -1459,6 +1473,13 @@ exports[`lists the same tools in every era 1`] = `
           "description": "rows written but not repeated here",
           "type": "number",
         },
+        "uncomputed": {
+          "description": "formula fields that could not be worked out this time (too slow, or refused): their absence is not an empty cell",
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
         "url": {
           "description": "opens the table or view written to in the app: give it to the person",
           "type": "string",
@@ -1551,6 +1572,13 @@ exports[`lists the same tools in every era 1`] = `
         "omitted": {
           "description": "rows written but not repeated here",
           "type": "number",
+        },
+        "uncomputed": {
+          "description": "formula fields that could not be worked out this time (too slow, or refused): their absence is not an empty cell",
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
         },
         "url": {
           "description": "opens the table or view written to in the app: give it to the person",
@@ -1829,6 +1857,13 @@ exports[`lists the same tools in every era 1`] = `
         "omitted": {
           "description": "rows written but not repeated here",
           "type": "number",
+        },
+        "uncomputed": {
+          "description": "formula fields that could not be worked out this time (too slow, or refused): their absence is not an empty cell",
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
         },
         "url": {
           "description": "opens the table or view written to in the app: give it to the person",
@@ -2149,6 +2184,13 @@ exports[`lists the same tools in every era 1`] = `
         "omitted": {
           "description": "rows written but not repeated here",
           "type": "number",
+        },
+        "uncomputed": {
+          "description": "formula fields that could not be worked out this time (too slow, or refused): their absence is not an empty cell",
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
         },
         "url": {
           "description": "opens the table or view written to in the app: give it to the person",
@@ -2489,6 +2531,13 @@ exports[`lists the same tools in every era 1`] = `
             "type": "string",
           },
           "type": "object",
+        },
+        "uncomputed": {
+          "description": "formula fields that could not be worked out this time (too slow, or refused): their absence is not an empty cell",
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
         },
         "updated": {
           "type": "string",
@@ -3193,6 +3242,13 @@ exports[`lists the same tools in every era 1`] = `
           "description": "rows written but not repeated here",
           "type": "number",
         },
+        "uncomputed": {
+          "description": "formula fields that could not be worked out this time (too slow, or refused): their absence is not an empty cell",
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
         "url": {
           "description": "opens the table or view written to in the app: give it to the person",
           "type": "string",
@@ -3288,6 +3344,13 @@ exports[`lists the same tools in every era 1`] = `
         "omitted": {
           "description": "rows written but not repeated here",
           "type": "number",
+        },
+        "uncomputed": {
+          "description": "formula fields that could not be worked out this time (too slow, or refused): their absence is not an empty cell",
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
         },
         "url": {
           "description": "opens the table or view written to in the app: give it to the person",
@@ -3389,6 +3452,13 @@ exports[`lists the same tools in every era 1`] = `
         },
         "renamed": {
           "type": "string",
+        },
+        "uncomputed": {
+          "description": "formula fields that could not be worked out this time (too slow, or refused): their absence is not an empty cell",
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
         },
         "url": {
           "description": "opens the table or view written to in the app: give it to the person",
@@ -3512,6 +3582,13 @@ exports[`lists the same tools in every era 1`] = `
         "omitted": {
           "description": "rows written but not repeated here",
           "type": "number",
+        },
+        "uncomputed": {
+          "description": "formula fields that could not be worked out this time (too slow, or refused): their absence is not an empty cell",
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
         },
         "url": {
           "description": "opens the table or view written to in the app: give it to the person",
@@ -4200,6 +4277,13 @@ exports[`lists the same tools in every era 1`] = `
           "description": "rows written but not repeated here",
           "type": "number",
         },
+        "uncomputed": {
+          "description": "formula fields that could not be worked out this time (too slow, or refused): their absence is not an empty cell",
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
         "updated": {
           "type": "string",
         },
@@ -4320,6 +4404,13 @@ exports[`lists the same tools in every era 1`] = `
         },
         "position": {
           "type": "number",
+        },
+        "uncomputed": {
+          "description": "formula fields that could not be worked out this time (too slow, or refused): their absence is not an empty cell",
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
         },
         "url": {
           "description": "opens the table or view written to in the app: give it to the person",
@@ -4535,6 +4626,13 @@ exports[`lists the same tools in every era 1`] = `
           "description": "rows written but not repeated here",
           "type": "number",
         },
+        "uncomputed": {
+          "description": "formula fields that could not be worked out this time (too slow, or refused): their absence is not an empty cell",
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
         "undone": {
           "description": "the change taken back",
           "type": "string",
@@ -4649,6 +4747,13 @@ exports[`lists the same tools in every era 1`] = `
         "omitted": {
           "description": "rows written but not repeated here",
           "type": "number",
+        },
+        "uncomputed": {
+          "description": "formula fields that could not be worked out this time (too slow, or refused): their absence is not an empty cell",
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
         },
         "upload_url": {
           "type": "string",
@@ -5090,6 +5195,13 @@ exports[`lists the same tools in every era 1`] = `
         "rows": {
           "type": "number",
         },
+        "uncomputed": {
+          "description": "formula fields that could not be worked out this time (too slow, or refused): their absence is not an empty cell",
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
         "url": {
           "description": "opens the table or view written to in the app: give it to the person",
           "type": "string",
@@ -5194,6 +5306,13 @@ exports[`lists the same tools in every era 1`] = `
         },
         "removed": {
           "type": "number",
+        },
+        "uncomputed": {
+          "description": "formula fields that could not be worked out this time (too slow, or refused): their absence is not an empty cell",
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
         },
         "url": {
           "description": "opens the table or view written to in the app: give it to the person",
@@ -5315,6 +5434,13 @@ exports[`lists the same tools in every era 1`] = `
         },
         "removed": {
           "type": "number",
+        },
+        "uncomputed": {
+          "description": "formula fields that could not be worked out this time (too slow, or refused): their absence is not an empty cell",
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
         },
         "updated": {
           "type": "string",
@@ -5617,6 +5743,13 @@ exports[`lists the same tools in every era 1`] = `
           },
           "type": "array",
         },
+        "uncomputed": {
+          "description": "formula fields that could not be worked out this time (too slow, or refused): their absence is not an empty cell",
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
         "url": {
           "description": "opens the table or view written to in the app: give it to the person",
           "type": "string",
@@ -5711,6 +5844,13 @@ exports[`lists the same tools in every era 1`] = `
         "omitted": {
           "description": "rows written but not repeated here",
           "type": "number",
+        },
+        "uncomputed": {
+          "description": "formula fields that could not be worked out this time (too slow, or refused): their absence is not an empty cell",
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
         },
         "url": {
           "description": "opens the table or view written to in the app: give it to the person",

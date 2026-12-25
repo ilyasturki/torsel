@@ -30,12 +30,23 @@ export const WRITTEN = {
 		.describe(
 			'the rows as stored, by field name with "_id": formulas computed, a link as the text of the linked row, empty cells left out'
 		),
-	omitted: z.number().optional().describe('rows written but not repeated here')
+	omitted: z.number().optional().describe('rows written but not repeated here'),
+	uncomputed: z
+		.array(z.string())
+		.optional()
+		.describe(
+			'formula fields that could not be worked out this time (too slow, or refused): their absence is not an empty cell'
+		)
 };
 
 export type Link = (table: string, view?: string) => string;
 
-type Written = { url?: string; written?: Record<string, z.infer<typeof CELL>>[]; omitted?: number };
+type Written = {
+	url?: string;
+	written?: Record<string, z.infer<typeof CELL>>[];
+	omitted?: number;
+	uncomputed?: string[];
+};
 
 function cell(
 	ws: Workspace,
@@ -57,7 +68,8 @@ function cell(
 async function echoed(ws: Workspace, tableId: string, rows: Rec[], turn: string): Promise<Written> {
 	const fields = ws.fields(tableId);
 	const shown = rows.slice(0, MAX_ROWS);
-	const computed = await formulas(ws, tableId, fields, shown, turn);
+	const { values: computed, failed } = await formulas(ws, tableId, fields, shown, turn);
+	const uncomputed = fields.filter((field) => failed.has(field.id)).map((field) => field.name);
 	const out: NonNullable<Written['written']> = [];
 	let bytes = 0;
 	for (const row of shown) {
@@ -76,7 +88,8 @@ async function echoed(ws: Workspace, tableId: string, rows: Rec[], turn: string)
 	}
 	return {
 		written: out,
-		...(out.length < rows.length ? { omitted: rows.length - out.length } : {})
+		...(out.length < rows.length ? { omitted: rows.length - out.length } : {}),
+		...(uncomputed.length > 0 && { uncomputed })
 	};
 }
 

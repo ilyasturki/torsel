@@ -18,6 +18,7 @@ import { assistant } from '../../i18n/assistant.ts';
 import { inLocale } from '../http/locale.ts';
 import { callTool } from './mcp.fixture.test.ts';
 import type { McpCaller } from './mcp.ts';
+import { SQL_LIMITS } from '../sql/pool.ts';
 import { serveMcp } from './mcp.ts';
 import {
 	deleteThread,
@@ -189,6 +190,19 @@ describe('mcp', () => {
 			updates: [{ id: tea, values: { Kcal: 5 } }]
 		});
 		expect(changed.written).toEqual([{ _id: tea, Food: 'Tea', Kcal: 5, Double: 10 }]);
+
+		const limits = { ...SQL_LIMITS };
+		// No time at all: the worker is stopped before it answers.
+		Object.assign(SQL_LIMITS, { backstop: 0 });
+		try {
+			const late = await run('update_rows', {
+				table: 'Meals',
+				updates: [{ id: tea, values: { Kcal: 6 } }]
+			});
+			expect(late).toMatchObject({ uncomputed: ['Double'], url: link });
+		} finally {
+			Object.assign(SQL_LIMITS, limits);
+		}
 
 		const view = await run('create_view', {
 			table: 'Meals',
