@@ -9,6 +9,7 @@
 		value,
 		icon,
 		chosen = false,
+		expanded,
 		disabled = false,
 		chevron = true,
 		onclick,
@@ -21,6 +22,8 @@
 		value?: string;
 		icon?: IconName;
 		chosen?: boolean;
+		/** Set on a row that opens what is under it. */
+		expanded?: boolean;
 		disabled?: boolean;
 		/** Off where the line says it leads somewhere without one. */
 		chevron?: boolean;
@@ -30,7 +33,7 @@
 	} = $props();
 
 	const line = $derived(
-		`flex min-h-row w-full min-w-0 items-center gap-3 border-b border-rule px-4 py-2 text-left transition-colors motion last:border-b-0 hover:bg-tint disabled:text-ink-3 disabled:hover:bg-transparent ${focus} ${chosen ? 'bg-selected mark-selected' : ''}`
+		`flex min-h-row w-full min-w-0 items-center gap-3 border-b border-rule px-4 py-2 text-left transition-colors motion last:border-b-0 hover:bg-tint disabled:text-ink-3 disabled:hover:bg-transparent ${focus} ${chosen ? 'bg-selected mark-selected' : ''} ${expanded ? 'font-semibold mark-selected' : ''}`
 	);
 </script>
 
@@ -51,6 +54,7 @@
 		type="button"
 		class={line}
 		aria-current={chosen ? 'page' : undefined}
+		aria-expanded={expanded}
 		{disabled}
 		{onclick}
 	>

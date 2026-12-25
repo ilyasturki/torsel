@@ -617,7 +617,12 @@
 				{#if answering}<AnswerBar onopen={() => (asking = true)} />{/if}
 				{#if adds || askShown || askHeld}
 					<div class="flex justify-end gap-2 px-gutter py-3">
-						{#if adds}
+						{#if view?.type === 'entry' && shell.form?.remove}
+							<Button variant="secondary" onclick={() => shell.form?.remove?.()}>
+								{common.delete}
+							</Button>
+						{/if}
+						{#if adds && !(view?.type === 'entry' && shell.form?.hidden)}
 							<Button
 								variant="primary"
 								class="min-w-0 flex-1"
@@ -625,8 +630,12 @@
 								onclick={add}
 							>
 								<span class="truncate" aria-live="polite">
-									{(view?.type === 'entry' && shell.form?.hint) || viewWords.add}
+									{(view?.type === 'entry' && (shell.form?.hint || shell.form?.label)) ||
+										viewWords.add}
 								</span>
+								{#if view?.type === 'entry' && shell.form?.onward}
+									<Icon name="chevron" class="size-4" />
+								{/if}
 							</Button>
 						{/if}
 						{@render ask()}

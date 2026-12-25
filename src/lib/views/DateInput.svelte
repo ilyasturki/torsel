@@ -103,7 +103,7 @@
 				{said}
 			</button>
 		{/snippet}
-		<DatePanel {field} {label} {value} onchoose={choose} />
+		<DatePanel {field} {label} {value} quick onchoose={choose} />
 	</Popover>
 {:else if asChip}
 	<button
@@ -116,7 +116,7 @@
 		{said}
 	</button>
 	<Drawer bind:open title={label}>
-		<DatePanel {field} {label} {value} onchoose={choose} />
+		<DatePanel {field} {label} {value} quick onchoose={choose} />
 	</Drawer>
 {:else if wide.current}
 	<span

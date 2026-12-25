@@ -26,7 +26,18 @@ export const shell = $state({
 	switching: false,
 	renamingTable: null as string | null,
 	/** The form on screen, whose Add a phone shows in its bottom bar. */
-	form: null as { ready: boolean; hint: string; add: () => void } | null,
+	form: null as {
+		ready: boolean;
+		hint: string;
+		add: () => void;
+		/** In place of "Add" where the press does something else. */
+		label?: string;
+		/** Nothing to add yet: the bar holds no button for it. */
+		onward?: boolean;
+		hidden?: boolean;
+		/** Drops what the form stands on. */
+		remove?: () => void;
+	} | null,
 	/** A chart just added, which opens on its first setting. */
 	freshChart: null as string | null
 });

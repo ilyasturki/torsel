@@ -17,9 +17,17 @@
 	import { rowsView } from '#lib/client/directory.svelte.ts';
 	import { rowsUrl } from '#lib/client/nav.ts';
 	import { shell } from '#lib/client/shell.svelte.ts';
-	import { showToast } from '#lib/client/toast.svelte.ts';
+	import { applyWithUndo, showToast } from '#lib/client/toast.svelte.ts';
 	import { currentDay } from '#lib/client/today.svelte.ts';
-	import { chartSetup, defaultMatch, entryFields, insertRows } from '#lib/core/actions.ts';
+	import {
+		chartSetup,
+		defaultMatch,
+		entryFields,
+		insertRows,
+		updateRecord,
+		deleteRecords,
+		updateRow
+	} from '#lib/core/actions.ts';
 	import { blank, entryPlan, nextLine, sameValue } from '#lib/core/entry.ts';
 	import type { Plan, PlanLine } from '#lib/core/entry.ts';
 	import {
@@ -38,6 +46,7 @@
 		suggest,
 		titleOf
 	} from '#lib/core/form.ts';
+	import { nameOf, sameName, sourceOptions, startValue, valueFor } from '#lib/core/options.ts';
 	import type { Found } from '#lib/core/lookup.ts';
 	import type { FieldDef, Rec, Value, ViewDef } from '#lib/core/model.ts';
 	import { isDated, isNumeric } from '#lib/core/model.ts';
@@ -51,7 +60,7 @@
 	import Row from '#lib/ui/Row.svelte';
 	import Rows from '#lib/ui/Rows.svelte';
 	import Button from '#lib/ui/Button.svelte';
-	import { swatch } from '#lib/ui/colors.ts';
+	import { nextChoice, swatch } from '#lib/ui/colors.ts';
 	import Empty from '#lib/ui/Empty.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import { roomy, wide as wideScreen } from '#lib/ui/media.svelte.ts';
@@ -65,8 +74,10 @@
 
 	import CellValue from './CellValue.svelte';
 	import DateInput from './DateInput.svelte';
+	import DatePanel from './DatePanel.svelte';
 	import { durationStep } from './dates.ts';
 	import EntryKey from './EntryKey.svelte';
+	import EntryOptions from './EntryOptions.svelte';
 	import FieldInput from './FieldInput.svelte';
 	import ImageInput from './ImageInput.svelte';
 	import Offers from './Offers.svelte';
@@ -102,6 +113,8 @@
 		filled: Record<string, Value>;
 		opened: string[];
 		chosen: string | null;
+		/** The day the form's date was picked on. */
+		pickedOn?: string;
 		/** What a plan showed in each field before it was typed over. */
 		over?: Record<string, Value>;
 		picks?: Picks;
@@ -114,7 +127,23 @@
 		void app.version;
 		return app.ws.fields(tableId);
 	});
-	const fields = $derived(entryFields(all, view.config));
+	const source = $derived.by(() => {
+		void app.version;
+		const source = view.config.source;
+		if (source === undefined || app.ws.table(source.table) === undefined) return undefined;
+		return all.some((field) => field.id === source.field) ? source : undefined;
+	});
+	const sourceField = $derived(all.find((field) => field.id === source?.field));
+	const scopeField = $derived(all.find((field) => field.id === source?.where?.equals));
+	const fields = $derived.by(() => {
+		const asked = entryFields(all, view.config);
+		const needed = [sourceField, scopeField].filter((field) => field !== undefined);
+		return [...asked, ...needed.filter((field) => !asked.includes(field))];
+	});
+	// Picked once, these stay for the day: read back from the day's rows.
+	const daily = $derived(
+		new Set([...(view.config.daily ?? []), ...(scopeField === undefined ? [] : [scopeField.id])])
+	);
 
 	const logged = $derived.by(() => {
 		void app.version;
@@ -122,9 +151,11 @@
 	});
 
 	const keys = $derived(
-		(view.config.match ?? defaultMatch(fields, logged))
-			.map((id) => fields.find((field) => field.id === id))
-			.filter((field) => field !== undefined)
+		sourceField !== undefined
+			? [sourceField]
+			: (view.config.match ?? defaultMatch(fields, logged))
+					.map((id) => fields.find((field) => field.id === id))
+					.filter((field) => field !== undefined)
 	);
 	const keyIds = $derived(new Set(keys.map((field) => field.id)));
 	const grouping = $derived(keys.length > 1 ? keys[0] : undefined);
@@ -183,6 +214,15 @@
 	let restored = $state(false);
 	// Whether the unavailable button was tapped: it then says what is missing.
 	let asked = $state(false);
+	let pickedOn = $state('');
+	// The logged row the boxes stand on; its changes are one step to undo.
+	let editing = $state<string | null>(null);
+	let editTexts = $state<Record<string, string>>({});
+	let editGroup: number | null = null;
+	const edited = $derived.by((): Rec | undefined => {
+		void app.version;
+		return editing === null ? undefined : app.ws.live(editing);
+	});
 	let form = $state<HTMLElement>();
 	let over: Record<string, Value> = {};
 	let picks = $state<Picks>({ day: '', values: {} });
@@ -194,7 +234,7 @@
 		untrack(() => {
 			const draft = readDraft<Draft>(`entry.${view.id}`);
 			if (draft !== null) {
-				({ edits, texts, filled, opened, chosen, offers = {} } = draft);
+				({ edits, texts, filled, opened, chosen, offers = {}, pickedOn = '' } = draft);
 				over = draft.over ?? {};
 				picks = draft.picks ?? picks;
 				const typed = new Set([...Object.keys(edits), ...Object.keys(texts)]);
@@ -220,10 +260,32 @@
 				opened,
 				chosen,
 				over,
-				picks
+				picks,
+				pickedOn
 			});
 		else dropDraft(`entry.${view.id}`);
 	});
+
+	// A form left open overnight moves to the new day.
+	$effect(() => {
+		const id = dateField?.id;
+		if (id === undefined || pickedOn === '' || pickedOn >= today) return;
+		untrack(() => {
+			delete edits[id];
+			pickedOn = '';
+		});
+	});
+
+	function pickDay(value: Value): void {
+		if (dateField === undefined) return;
+		if (edited) {
+			if (value !== null) write({ [dateField.id]: value });
+			return;
+		}
+		if (value === null) delete edits[dateField.id];
+		else edits[dateField.id] = value;
+		pickedOn = value === null ? '' : todayIso();
+	}
 
 	/** Where the planned value moved under a restored one, it shows and the typed one waits beside it. */
 	$effect(() => {
@@ -294,7 +356,7 @@
 	});
 
 	// A log of sets: the keys are what is being done, and the numbers are what it measures.
-	const sets = $derived(plan !== null || counter !== undefined);
+	const sets = $derived(source !== undefined || plan !== null || counter !== undefined);
 
 	// The exercise under way, read from today's rows so that leaving the screen does not lose it.
 	const current = $derived.by((): Rec | undefined => {
@@ -308,10 +370,19 @@
 	});
 
 	function keyValue(field: FieldDef): Value {
+		if (edited) return edited.data[field.id] ?? null;
 		if (field.id === grouping?.id) return groupValue;
 		if (field.id in edits) return edits[field.id] ?? null;
+		if (field.id === sourceField?.id) {
+			return sticky[field.id] ?? valueFor(app.ws, field, openName);
+		}
 		if (line?.planned != null) return line.planned.data[field.id] ?? null;
-		return sticky[field.id] ?? current?.data[field.id] ?? null;
+		return (
+			sticky[field.id] ??
+			(daily.has(field.id) ? dayValue(field) : null) ??
+			current?.data[field.id] ??
+			null
+		);
 	}
 
 	const picked = $derived(
@@ -325,18 +396,112 @@
 		const picked = dateField === undefined ? undefined : edits[dateField.id];
 		return typeof picked === 'string' ? picked.slice(0, 10) : today;
 	});
-	const held = $derived(sets && picks.day === formDay ? picks.values : {});
+	const held = $derived(picks.day === formDay ? picks.values : {});
 
 	function planValue(field: FieldDef): Value {
 		return NOT_CARRIED.has(field.type) ? null : (line?.planned?.data[field.id] ?? null);
 	}
 
+	/** What the form's day last held in the field. */
+	function dayValue(field: FieldDef): Value {
+		const row = ordered.find(
+			(row) => dayOf(row) === formDay && done(row) && !blank(row.data[field.id])
+		);
+		return row?.data[field.id] ?? null;
+	}
+
 	/** What a field shows before it is touched. */
 	function carried(field: FieldDef): Value {
-		return field.id in held ? (held[field.id] ?? null) : planValue(field);
+		const kept = sets || daily.has(field.id);
+		if (kept && field.id in held) return held[field.id] ?? null;
+		return (daily.has(field.id) ? dayValue(field) : null) ?? planValue(field);
+	}
+
+	const scope = $derived.by((): string => {
+		if (scopeField === undefined) return '';
+		const value = scopeField.id in edits ? edits[scopeField.id] : carried(scopeField);
+		return nameOf(app.ws, scopeField, value ?? null);
+	});
+
+	const optionOf = (row: Rec): string =>
+		sourceField === undefined ? '' : nameOf(app.ws, sourceField, row.data[sourceField.id]);
+
+	// The day's rows within the scope, newest first.
+	const dayRows = $derived.by((): Rec[] => {
+		if (source === undefined) return [];
+		return ordered.filter(
+			(row) =>
+				dayOf(row) === formDay &&
+				done(row) &&
+				(scopeField === undefined ||
+					sameName(nameOf(app.ws, scopeField, row.data[scopeField.id]), scope))
+		);
+	});
+
+	const picksSource = $derived.by((): string => {
+		if (sourceField === undefined) return '';
+		const value = edits[sourceField.id] ?? sticky[sourceField.id] ?? null;
+		return nameOf(app.ws, sourceField, value);
+	});
+
+	// The source's options, then what the day holds besides them.
+	const options = $derived.by(() => {
+		void app.version;
+		if (source === undefined) return [];
+		const listed = sourceOptions(app.ws, source, scope);
+		for (const name of [...dayRows.map(optionOf).reverse(), picksSource]) {
+			if (name !== '' && !listed.some((option) => sameName(option.name, name))) {
+				// With planned counts around, one chosen by hand has none and never ends.
+				listed.push({ name, planned: source.count === undefined ? 1 : 0 });
+			}
+		}
+		return listed.map((option) => ({
+			...option,
+			done: dayRows.filter((row) => sameName(optionOf(row), option.name)).length
+		}));
+	});
+
+	const openName = $derived.by((): string => {
+		if (picksSource !== '') return picksSource;
+		const latest = dayRows.length > 0 ? optionOf(dayRows[0]) : '';
+		const unfinished = options.find((option) => option.done < option.planned);
+		return latest || (unfinished ?? options.at(0))?.name || '';
+	});
+	const openedOption = $derived(options.find((option) => sameName(option.name, openName)));
+	const full = $derived(
+		openedOption !== undefined &&
+			openedOption.planned > 0 &&
+			openedOption.done >= openedOption.planned
+	);
+	const next = $derived.by(() => {
+		if (!full || openedOption === undefined) return undefined;
+		const at = options.indexOf(openedOption);
+		return [...options.slice(at + 1), ...options.slice(0, at)].find(
+			(option) => option.done < option.planned
+		);
+	});
+
+	/** What the open option starts from when no row has said yet. */
+	function startOf(field: FieldDef): Value {
+		const start = source?.starts?.find((start) => start.field === field.id);
+		const from = start === undefined ? undefined : app.ws.field(start.from);
+		if (from === undefined || openedOption?.row === undefined) return null;
+		return startValue(app.ws, field, from, openedOption.row.data[from.id]);
+	}
+
+	/** The source's value of the same name, as a target beside the box. */
+	function targetOf(field: FieldDef, option: { row?: Rec } | undefined): string {
+		const start = source?.starts?.find((start) => start.field === field.id);
+		const from = start === undefined ? undefined : app.ws.field(start.from);
+		if (from === undefined || option?.row === undefined || !sameName(from.name, field.name)) {
+			return '';
+		}
+		const value = option.row.data[from.id];
+		return blank(value) ? '' : formatValue(from, value);
 	}
 
 	function shown(field: FieldDef): Value {
+		if (edited) return edited.data[field.id] ?? null;
 		if (field.id in edits) return edits[field.id] ?? null;
 		if (field.id in filled) return filled[field.id] ?? null;
 		return carried(field) ?? lastValue(field);
@@ -344,10 +509,12 @@
 
 	/** A measure stays at what it was last time, so the next identical row is one tap. */
 	function lastValue(field: FieldDef): Value {
-		const measure = STEPPED.has(field.type) && !keyIds.has(field.id) && field.id !== counter?.id;
+		const started = source?.starts?.some((start) => start.field === field.id) === true;
+		const measure =
+			(STEPPED.has(field.type) || started) && !keyIds.has(field.id) && field.id !== counter?.id;
 		// A folded field is out of sight: nothing is written into it unseen.
 		if (!measure || !(headed || offered.includes(field))) return null;
-		return reference?.data[field.id] ?? null;
+		return reference?.data[field.id] ?? startOf(field);
 	}
 
 	const reference = $derived.by((): Rec | undefined => {
@@ -356,12 +523,19 @@
 		if ((sets || title === undefined) && items.some((field) => blank(keyValue(field)))) {
 			return undefined;
 		}
-		return lastLike(
+		const matched = items.map((field) => ({ field, value: keyValue(field) }));
+		const newest = lastLike(
 			ordered,
 			done,
-			items.map((field) => ({ field, value: keyValue(field) })),
-			title === undefined ? undefined : { field: title, value: shown(title) }
+			matched,
+			source !== undefined || title === undefined
+				? undefined
+				: { field: title, value: shown(title) }
 		);
+		// With a source, a day's first row starts as the last day's first did.
+		if (source === undefined || newest === undefined || dayOf(newest) === formDay) return newest;
+		const day = ordered.filter((row) => dayOf(row) === dayOf(newest));
+		return lastLike(day.reverse(), done, matched);
 	});
 
 	const count = $derived.by((): number | null => {
@@ -370,7 +544,7 @@
 		if (typeof planned === 'number') return planned;
 		const same = logged.filter(
 			(row) =>
-				dayOf(row) === today &&
+				dayOf(row) === formDay &&
 				items.every((field) => sameValue(row.data[field.id], keyValue(field)))
 		);
 		return nextCount(counter, same);
@@ -378,11 +552,12 @@
 
 	// A named thing leads with its name, its keys where the view puts them; sets lead with the keys.
 	const headed = $derived(title !== undefined && !sets);
+	const unscoped = $derived(others.filter((field) => field.id !== scopeField?.id));
 
 	// What nobody changes from set to set waits under "More".
 	const folded = $derived.by((): Set<string> => {
 		if (!sets) return new Set();
-		const rest = others.filter(
+		const rest = unscoped.filter(
 			(field) =>
 				field.id !== counter?.id &&
 				field.id !== title?.id &&
@@ -398,7 +573,7 @@
 		field.id in edits ||
 		field.id in texts ||
 		offerOf(view.id, field.id) !== null;
-	const offered = $derived(others.filter(unfoldedOnly));
+	const offered = $derived(unscoped.filter(unfoldedOnly));
 
 	const choicesCarried = $derived(
 		offered.filter(
@@ -463,19 +638,27 @@
 		});
 	}
 
+	const typed = $derived(edited ? editTexts : texts);
+
 	function textOf(field: FieldDef): string {
-		if (field.id in texts) return texts[field.id];
+		if (field.id in typed) return typed[field.id];
 		const value = shown(field);
 		if (value === null) return '';
 		return STEPPED.has(field.type) ? boxed(field, value) : editText(field, value);
 	}
 
 	const unreadable = (field: FieldDef): boolean =>
-		field.id in texts && readValue(field, texts[field.id]) === undefined;
+		field.id in typed && readValue(field, typed[field.id]) === undefined;
 
 	const invalid = $derived(others.filter(unreadable));
 
 	function type(field: FieldDef, text: string): void {
+		if (edited) {
+			editTexts[field.id] = text;
+			const value = readValue(field, text);
+			if (value !== undefined) write({ [field.id]: value });
+			return;
+		}
 		typing(field);
 		texts[field.id] = text;
 		edits[field.id] = readValue(field, text) ?? null;
@@ -484,6 +667,11 @@
 	}
 
 	function set(field: FieldDef, value: Value): void {
+		if (edited) {
+			delete editTexts[field.id];
+			write({ [field.id]: value });
+			return;
+		}
 		typing(field);
 		edits[field.id] = value;
 		delete texts[field.id];
@@ -644,15 +832,34 @@
 	let lastAdded = { at: 0, row: '' };
 	let fading: ReturnType<typeof setTimeout> | undefined;
 
+	const unscopedYet = $derived(scopeField !== undefined && scope === '');
+
 	// On a phone the bottom bar holds this form's button.
 	$effect(() => {
-		shell.form = { ready, hint: asked && !ready ? why : '', add: commit };
+		const name = next?.name;
+		if (edited) {
+			shell.form = { ready: true, hint: '', label: common.done, add: finish, remove: removeRow };
+		} else if (name !== undefined) {
+			shell.form = {
+				ready: true,
+				hint: '',
+				label: name,
+				onward: true,
+				add: () => pickOption(name)
+			};
+		} else {
+			shell.form = { ready, hint: asked && !ready ? why : '', add: commit, hidden: unscopedYet };
+		}
 		return () => {
 			shell.form = null;
 		};
 	});
 
 	function commit(): void {
+		if (edited) {
+			finish();
+			return;
+		}
 		if (!ready) {
 			// The second tap of a double tap finds the form just emptied.
 			if (Date.now() - lastAdded.at < 500) return;
@@ -669,6 +876,9 @@
 		for (const field of keys) put(field.id, keyValue(field));
 		for (const [id, value] of Object.entries(filled)) put(id, value);
 		for (const field of others) put(field.id, shown(field));
+		for (const field of all.filter((field) => daily.has(field.id) && !fields.includes(field))) {
+			put(field.id, carried(field));
+		}
 		if (counter !== undefined) put(counter.id, count);
 
 		// A double tap would log the same set twice; quick taps through a plan log a new set each.
@@ -737,16 +947,12 @@
 	}
 
 	function pickKey(field: FieldDef, value: Value): void {
-		const before = keyValue(field);
-		// Numbers typed for one key are not another's.
-		if (sets && !blank(before) && !sameValue(before, value)) {
-			for (const other of others.filter((other) => STEPPED.has(other.type))) {
-				delete edits[other.id];
-				delete texts[other.id];
-				delete over[other.id];
-				kept = kept.filter((id) => id !== other.id);
-			}
+		if (edited) {
+			write({ [field.id]: value });
+			return;
 		}
+		const before = keyValue(field);
+		if (sets && !blank(before) && !sameValue(before, value)) dropNumbers();
 		edits[field.id] = value;
 		showAll = false;
 		if (field.id !== grouping?.id) return;
@@ -757,9 +963,93 @@
 		for (const item of items) delete edits[item.id];
 	}
 
+	/** Opens an option, making it first where it did not exist. */
+	function pickOption(name: string): void {
+		if (sourceField === undefined) return;
+		finish();
+		let value = valueFor(app.ws, sourceField, name);
+		if (sourceField.type === 'choice' && !sourceField.choices.some((c) => sameName(c.name, name))) {
+			applyWithUndo(
+				updateRecord(app.ws, sourceField.id, {
+					choices: [...sourceField.choices, nextChoice(sourceField.choices, name)]
+				}),
+				words.choiceAdded(name)
+			);
+		}
+		const primary = sourceField.target && app.ws.primaryField(sourceField.target);
+		if (value === null && sourceField.target !== null && primary) {
+			const { changes, ids } = insertRows(app.ws, sourceField.target, [{ [primary.id]: name }]);
+			applyWithUndo(changes, tableWords.rowAdded);
+			value = ids[0] ?? null;
+		}
+		asked = false;
+		pickKey(sourceField, value);
+	}
+
+	function pickScope(name: string): void {
+		if (scopeField === undefined || sourceField === undefined) return;
+		finish();
+		const value = valueFor(app.ws, scopeField, name);
+		picks = {
+			day: formDay,
+			values: { ...(picks.day === formDay ? picks.values : {}), [scopeField.id]: value }
+		};
+		delete edits[scopeField.id];
+		delete edits[sourceField.id];
+		sticky = {};
+		dropNumbers();
+	}
+
+	// Numbers typed for one key are not another's.
+	function dropNumbers(): void {
+		for (const other of others.filter((other) => STEPPED.has(other.type))) {
+			delete edits[other.id];
+			delete texts[other.id];
+			delete over[other.id];
+			kept = kept.filter((id) => id !== other.id);
+		}
+	}
+
+	const scopeChoices = $derived.by(() => {
+		void app.version;
+		if (source === undefined || scopeField === undefined) return [];
+		const names =
+			scopeField.type === 'link' && scopeField.target !== null
+				? app.ws.rows(scopeField.target).map((row) => app.ws.rowTitle(row.id))
+				: scopeField.choices.map((choice) => choice.name);
+		const offering = names.filter((name) => sourceOptions(app.ws, source, name).length > 0);
+		return (offering.length > 0 ? offering : names).map((name) => {
+			const last = ordered.find(
+				(row) => done(row) && sameName(nameOf(app.ws, scopeField, row.data[scopeField.id]), name)
+			);
+			return { name, last: last === undefined ? '' : listedDay(dayOf(last)) };
+		});
+	});
+
+	const otherNames = $derived.by((): string[] => {
+		void app.version;
+		if (source === undefined || sourceField === undefined) return [];
+		const named = app.ws.field(source.name);
+		const own =
+			sourceField.type === 'link' && sourceField.target !== null
+				? app.ws.rows(sourceField.target).map((row) => app.ws.rowTitle(row.id))
+				: sourceField.type === 'choice'
+					? sourceField.choices.map((choice) => choice.name)
+					: mostUsed(ordered, sourceField);
+		const theirs =
+			named === undefined
+				? []
+				: app.ws.rows(source.table).map((row) => nameOf(app.ws, named, row.data[named.id]));
+		const found: string[] = [];
+		for (const name of [...own, ...theirs]) {
+			if (name !== '' && !found.some((other) => sameName(other, name))) found.push(name);
+		}
+		return found;
+	});
+
 	function choose(next: PlanLine): void {
 		if (next.logged !== null) {
-			open(next.logged);
+			void revise(next.logged);
 		} else if (next.planned !== null) {
 			chosen = next.planned.id;
 			const date = dateField === undefined ? undefined : edits[dateField.id];
@@ -780,6 +1070,59 @@
 	function open(row: Rec): void {
 		rowId = row.id;
 		rowOpen = true;
+	}
+
+	/** Stands the boxes on a logged row; a second tap leaves it. */
+	async function revise(row: Rec): Promise<void> {
+		const again = editing === row.id;
+		finish();
+		if (again) return;
+		editing = row.id;
+		await tick();
+		form?.scrollIntoView({ block: 'nearest' });
+	}
+
+	function write(values: Record<string, Value>): void {
+		if (!edited) return;
+		const changes = [...choiceChanges(app.ws, values), ...updateRow(app.ws, edited.id, values)];
+		if (editGroup !== null && app.amend(editGroup, changes)) return;
+		editGroup = app.apply(changes, tableWords.rowChanged)?.id ?? null;
+	}
+
+	function finish(): void {
+		if (editGroup !== null) showToast(tableWords.rowChanged, editGroup);
+		editGroup = null;
+		editing = null;
+		editTexts = {};
+	}
+
+	function removeRow(): void {
+		const row = edited;
+		if (!row) return;
+		editGroup = null;
+		finish();
+		// The rows numbered after it close the gap.
+		const after = counter === undefined ? [] : following(row, counter.id);
+		applyWithUndo(
+			[
+				...deleteRecords(app.ws, [row.id]),
+				...after.flatMap((other) =>
+					updateRow(app.ws, other.id, { [counter!.id]: Number(other.data[counter!.id]) - 1 })
+				)
+			],
+			tableWords.rowDeleted
+		);
+	}
+
+	function following(row: Rec, number: string): Rec[] {
+		const from = row.data[number];
+		if (typeof from !== 'number') return [];
+		return ordered.filter(
+			(other) =>
+				dayOf(other) === dayOf(row) &&
+				items.every((field) => sameValue(other.data[field.id], row.data[field.id])) &&
+				Number(other.data[number]) > from
+		);
 	}
 
 	/** Within the picked session where it has rows: its exercises, not every one. */
@@ -967,7 +1310,7 @@
 		{#if keyIds.has(field.id)}
 			{@render key(field)}
 		{:else if STEPPED.has(field.type)}
-			{@render label(field)}
+			{@render label(field, targetOf(field, openedOption))}
 			<Stepper
 				id="entry-{field.id}"
 				label={field.name}
@@ -1066,6 +1409,173 @@
 	{/if}
 {/snippet}
 
+{#snippet boxes()}
+	{#each rows as pair (pair[0].id)}
+		{#if pair.length === 2}
+			<div class="grid grid-cols-2 gap-2">
+				{@render control(pair[0])}
+				{@render control(pair[1])}
+			</div>
+		{:else}
+			{@render control(pair[0])}
+		{/if}
+	{/each}
+
+	{#if pictures.length + notes.length + checks.length + choicesCarried.length + folded.size > 0 || (dateField !== undefined && source === undefined)}
+		<div class="flex flex-wrap items-start gap-1.5">
+			{#each pictures as field (field.id)}
+				<ImageInput
+					{field}
+					asChip
+					bind:value={() => shown(field), (next) => set(field, next ?? null)}
+				/>
+			{/each}
+			{#each notes as field (field.id)}
+				{@const on = opened.includes(field.id) || !blank(shown(field))}
+				<button
+					type="button"
+					class="{chip} {on ? chipOn : chipOff}"
+					aria-expanded={on}
+					onclick={() => {
+						if (blank(shown(field))) {
+							opened = on ? opened.filter((id) => id !== field.id) : [...opened, field.id];
+						}
+					}}
+				>
+					{field.name}
+				</button>
+			{/each}
+			{#each checks as field (field.id)}
+				{@const on = shown(field) === true}
+				<button
+					type="button"
+					class="{chip} {on ? chipOn : chipOff}"
+					aria-pressed={on}
+					onclick={() => set(field, !on)}
+				>
+					{field.name}
+				</button>
+			{/each}
+			{#each choicesCarried.filter((field) => field.type === 'choice') as field (field.id)}
+				{@const value = shown(field)}
+				<Menu label={field.name}>
+					{#snippet trigger(props)}
+						<button {...props} type="button" class="{chip} {chipOff}">
+							{#if !blank(value)}
+								<span
+									class="size-mark rounded-box"
+									style={swatch(
+										field.choices.find((choice) => choice.name === value)?.color ?? null
+									)}
+								></span>
+							{/if}
+							{blank(value) ? field.name : value}
+						</button>
+					{/snippet}
+					{#each field.choices as choice (choice.name)}
+						<MenuItem onSelect={() => set(field, choice.name)}>{choice.name}</MenuItem>
+					{/each}
+					{#if !blank(value)}
+						<MenuItem icon="x" onSelect={() => set(field, null)}>{common.clear}</MenuItem>
+					{/if}
+				</Menu>
+			{/each}
+			{#if folded.size > 0}
+				<button
+					type="button"
+					class="{chip} {unfolded ? chipOn : chipOff}"
+					aria-expanded={unfolded}
+					onclick={() => (unfolded = !unfolded)}
+				>
+					{common.more}
+				</button>
+			{/if}
+			{#if dateField !== undefined && source === undefined}
+				{@const day = dateField}
+				<DateInput
+					id="entry-{day.id}"
+					field={day}
+					label={day.name}
+					asChip
+					bind:value={
+						() =>
+							edited
+								? (edited.data[day.id] ?? null)
+								: (edits[day.id] ?? filled[day.id] ?? stamp(day)),
+						(next) => pickDay(next ?? null)
+					}
+				/>
+			{/if}
+		</div>
+	{/if}
+
+	{#each unscoped.filter((field) => !inputs.includes(field)) as field (field.id)}
+		{@render waiting(field, field.name)}
+	{/each}
+
+	{#each notes as field (field.id)}
+		{#if opened.includes(field.id) || !blank(shown(field))}
+			<!-- svelte-ignore a11y_autofocus -->
+			<Textarea
+				aria-label={field.name}
+				placeholder={field.name}
+				autofocus={blank(shown(field))}
+				value={textOf(field)}
+				oninput={(event) => type(field, event.currentTarget.value)}
+			/>
+		{/if}
+	{/each}
+
+	{#if edited}
+		<div class="flex justify-end gap-2">
+			<Button variant="ghost" class={docked ? 'max-sm:hidden' : ''} onclick={removeRow}>
+				{common.delete}
+			</Button>
+			<Button variant="ghost" onclick={() => edited && open(edited)}>{words.allFields}</Button>
+			<Button variant="primary" class={docked ? 'max-sm:hidden' : ''} onclick={finish}>
+				{common.done}
+			</Button>
+		</div>
+	{:else if next !== undefined}
+		<Button
+			variant="primary"
+			class="min-w-0 shrink-0 self-end {docked ? 'max-sm:hidden' : ''}"
+			onclick={() => next && pickOption(next.name)}
+		>
+			<span class="truncate">{next.name}</span>
+			<Icon name="chevron" class="size-4" />
+		</Button>
+	{:else}
+		<Tooltip text={why || undefined} side="top">
+			{#snippet children(props)}
+				<Button
+					{...props}
+					variant="primary"
+					class="min-w-0 shrink-0 self-end {docked ? 'max-sm:hidden' : ''}"
+					aria-disabled={!ready}
+					onclick={commit}
+				>
+					<span class="truncate" aria-live="polite">
+						{asked && !ready ? why : words.add}
+					</span>
+				</Button>
+			{/snippet}
+		</Tooltip>
+	{/if}
+{/snippet}
+
+{#snippet dayPanel()}
+	{#if dateField !== undefined}
+		<DatePanel
+			field={dateField}
+			label={dateField.name}
+			value={edits[dateField.id] ?? stamp(dateField)}
+			quick
+			onchoose={pickDay}
+		/>
+	{/if}
+{/snippet}
+
 {#snippet numbers(row: Rec | null)}
 	{#each wide as field (field.id)}
 		<span class="truncate px-2 text-right">
@@ -1121,182 +1631,90 @@
 					aria-label={words.newRow}
 					{onkeydown}
 				>
-					{#if !headed}
-						{#if grouping !== undefined}
-							{@render key(grouping)}
-						{/if}
-
-						{#if line?.planned != null}
-							<div class="flex items-baseline justify-between gap-2">
-								<h3 class="flex min-w-0 gap-2 truncate font-semibold">
-									{#each items as field (field.id)}
-										{@render named(field, line.planned.data[field.id])}
-									{/each}
-								</h3>
-								{#if counter !== undefined}
-									<span class="shrink-0 text-ink-3">{counter.name} {count}</span>
-								{/if}
-							</div>
-						{:else}
-							{#each items as field (field.id)}
-								{@render key(field)}
-							{/each}
-							{#if counter !== undefined && picked.length === keys.length}
-								<p class="text-ink-3">{counter.name} {count}</p>
+					{#if source !== undefined && sourceField !== undefined}
+						<EntryOptions
+							scope={scopeField && {
+								name: scopeField.name,
+								value: scope,
+								choices: scopeChoices,
+								onpick: pickScope
+							}}
+							day={formDay === today ? words.today.toLocaleLowerCase() : formatDate(formDay)}
+							rowsHref={wideScreen.current ? undefined : rowsHref}
+							rowsCount={logged.length}
+							date={dayPanel}
+							other={{ name: sourceField.name, names: otherNames, onpick: pickOption }}
+							options={options.map((option) => ({
+								...option,
+								target: (source.starts ?? [])
+									.map((start) => {
+										const field = all.find((field) => field.id === start.field);
+										return field === undefined ? '' : targetOf(field, option);
+									})
+									.filter(Boolean)
+									.join(', ')
+							}))}
+							openName={openedOption?.name ?? null}
+							logged={dayRows.filter((row) => sameName(optionOf(row), openName)).reverse()}
+							{summary}
+							{full}
+							onopen={pickOption}
+							onrow={revise}
+							selected={editing}
+							onmore={commit}
+							panel={boxes}
+						/>
+					{:else}
+						{#if !headed}
+							{#if grouping !== undefined}
+								{@render key(grouping)}
 							{/if}
-						{/if}
-					{/if}
 
-					{#if (sets || (measured.length > 1 && keys.length > 0 && picked.length === keys.length)) && reference !== undefined && summary(reference) !== ''}
-						<p class="text-sm text-ink-3">
-							<button
-								type="button"
-								class="min-w-0 rounded-box text-left transition-colors motion hover:underline {touchArea} {focus}"
-								onclick={() => reference && open(reference)}
-							>
-								{words.ofDay(dayName(dayOf(reference)))}
-								<b class="font-semibold text-ink">{summary(reference)}</b>
-							</button>
-						</p>
-					{/if}
-
-					{#each rows as pair (pair[0].id)}
-						{#if pair.length === 2}
-							<div class="grid grid-cols-2 gap-2">
-								{@render control(pair[0])}
-								{@render control(pair[1])}
-							</div>
-						{:else}
-							{@render control(pair[0])}
-						{/if}
-					{/each}
-
-					{#if pictures.length + notes.length + checks.length + choicesCarried.length + folded.size > 0 || dateField !== undefined}
-						<div class="flex flex-wrap items-start gap-1.5">
-							{#each pictures as field (field.id)}
-								<ImageInput
-									{field}
-									asChip
-									bind:value={() => shown(field), (next) => set(field, next ?? null)}
-								/>
-							{/each}
-							{#each notes as field (field.id)}
-								{@const on = opened.includes(field.id) || !blank(shown(field))}
-								<button
-									type="button"
-									class="{chip} {on ? chipOn : chipOff}"
-									aria-expanded={on}
-									onclick={() => {
-										if (blank(shown(field))) {
-											opened = on ? opened.filter((id) => id !== field.id) : [...opened, field.id];
-										}
-									}}
-								>
-									{field.name}
-								</button>
-							{/each}
-							{#each checks as field (field.id)}
-								{@const on = shown(field) === true}
-								<button
-									type="button"
-									class="{chip} {on ? chipOn : chipOff}"
-									aria-pressed={on}
-									onclick={() => set(field, !on)}
-								>
-									{field.name}
-								</button>
-							{/each}
-							{#each choicesCarried.filter((field) => field.type === 'choice') as field (field.id)}
-								{@const value = shown(field)}
-								<Menu label={field.name}>
-									{#snippet trigger(props)}
-										<button {...props} type="button" class="{chip} {chipOff}">
-											{#if !blank(value)}
-												<span
-													class="size-mark rounded-box"
-													style={swatch(
-														field.choices.find((choice) => choice.name === value)?.color ?? null
-													)}
-												></span>
-											{/if}
-											{blank(value) ? field.name : value}
-										</button>
-									{/snippet}
-									{#each field.choices as choice (choice.name)}
-										<MenuItem onSelect={() => set(field, choice.name)}>{choice.name}</MenuItem>
-									{/each}
-									{#if !blank(value)}
-										<MenuItem icon="x" onSelect={() => set(field, null)}>{common.clear}</MenuItem>
+							{#if line?.planned != null}
+								<div class="flex items-baseline justify-between gap-2">
+									<h3 class="flex min-w-0 gap-2 truncate font-semibold">
+										{#each items as field (field.id)}
+											{@render named(field, line.planned.data[field.id])}
+										{/each}
+									</h3>
+									{#if counter !== undefined}
+										<span class="shrink-0 text-ink-3">{counter.name} {count}</span>
 									{/if}
-								</Menu>
-							{/each}
-							{#if folded.size > 0}
+								</div>
+							{:else}
+								{#each items as field (field.id)}
+									{@render key(field)}
+								{/each}
+								{#if counter !== undefined && picked.length === keys.length}
+									<p class="text-ink-3">{counter.name} {count}</p>
+								{/if}
+							{/if}
+						{/if}
+
+						{#if (sets || (measured.length > 1 && keys.length > 0 && picked.length === keys.length)) && reference !== undefined && summary(reference) !== ''}
+							<p class="text-sm text-ink-3">
 								<button
 									type="button"
-									class="{chip} {unfolded ? chipOn : chipOff}"
-									aria-expanded={unfolded}
-									onclick={() => (unfolded = !unfolded)}
+									class="min-w-0 rounded-box text-left transition-colors motion hover:underline {touchArea} {focus}"
+									onclick={() => reference && open(reference)}
 								>
-									{common.more}
+									{words.ofDay(dayName(dayOf(reference)))}
+									<b class="font-semibold text-ink">{summary(reference)}</b>
 								</button>
-							{/if}
-							{#if dateField !== undefined}
-								{@const day = dateField}
-								<DateInput
-									id="entry-{day.id}"
-									field={day}
-									label={day.name}
-									asChip
-									bind:value={
-										() => edits[day.id] ?? filled[day.id] ?? stamp(day),
-										(next) => {
-											if (next === null) delete edits[day.id];
-											else edits[day.id] = next;
-										}
-									}
-								/>
-							{/if}
-						</div>
-					{/if}
-
-					{#each others.filter((field) => !inputs.includes(field)) as field (field.id)}
-						{@render waiting(field, field.name)}
-					{/each}
-
-					{#each notes as field (field.id)}
-						{#if opened.includes(field.id) || !blank(shown(field))}
-							<!-- svelte-ignore a11y_autofocus -->
-							<Textarea
-								aria-label={field.name}
-								placeholder={field.name}
-								autofocus={blank(shown(field))}
-								value={textOf(field)}
-								oninput={(event) => type(field, event.currentTarget.value)}
-							/>
+							</p>
 						{/if}
-					{/each}
 
-					<Tooltip text={why || undefined} side="top">
-						{#snippet children(props)}
-							<Button
-								{...props}
-								variant="primary"
-								class="min-w-0 shrink-0 self-end {docked ? 'max-sm:hidden' : ''}"
-								aria-disabled={!ready}
-								onclick={commit}
-							>
-								<span class="truncate" aria-live="polite">
-									{asked && !ready ? why : words.add}
-								</span>
-							</Button>
-						{/snippet}
-					</Tooltip>
+						{@render boxes()}
+					{/if}
 				</div>
 			</div>
 		{/if}
 
 		<div
-			class="flex min-w-0 flex-col border-t border-rule lg:min-h-0 lg:overflow-auto lg:border-t-0"
+			class="flex min-w-0 flex-col border-t border-rule lg:min-h-0 lg:overflow-auto lg:border-t-0 {source ===
+			undefined
+				? ''
+				: 'max-lg:hidden'}"
 			role="group"
 			aria-label={words.lastTime}
 		>
@@ -1436,8 +1854,8 @@
 					id={(row) => row.id}
 					template={listed}
 					wrap={roomy.current}
-					lit={(row) => row.id === flashed}
-					onpick={open}
+					lit={(row) => row.id === flashed || row.id === editing}
+					onpick={revise}
 				>
 					{#snippet head(at)}
 						{@const field = at === 0 ? readDay : dated[at]}

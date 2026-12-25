@@ -31,6 +31,7 @@
 	import Segmented from '#lib/ui/Segmented.svelte';
 	import { legend } from '#lib/ui/styles.ts';
 
+	import EntrySource from './EntrySource.svelte';
 	import { conditionText } from './rules.ts';
 	import { VIEW_TYPES, moveView, screenName } from './views.ts';
 
@@ -98,7 +99,7 @@
 	}
 
 	function toggle(
-		key: 'hidden' | 'fields' | 'match' | 'show',
+		key: 'hidden' | 'fields' | 'match' | 'show' | 'daily',
 		id: string,
 		fallback: string[]
 	): void {
@@ -117,6 +118,12 @@
 	const keyCandidates = $derived(
 		fillable.filter(
 			(field) => field.type === 'choice' || field.type === 'link' || field.type === 'text'
+		)
+	);
+	// The source already keeps its filter field for the day, and its own field varies.
+	const dailyCandidates = $derived(
+		keyCandidates.filter(
+			(field) => field.id !== config.source?.field && field.id !== config.source?.where?.equals
 		)
 	);
 	// A view saved before its form took photos is never rewritten by itself: one tap adds them.
@@ -185,7 +192,7 @@
 	}
 
 	const checked = (
-		key: 'hidden' | 'fields' | 'match' | 'show',
+		key: 'hidden' | 'fields' | 'match' | 'show' | 'daily',
 		field: FieldDef,
 		fallback: string[]
 	): boolean => (config[key] ?? fallback).includes(field.id);
@@ -254,18 +261,35 @@
 					</label>
 				{/each}
 			</fieldset>
-			<fieldset class="flex flex-col gap-1">
-				<legend class={legend}>{words.lastTimeMatches}</legend>
-				{#each keyCandidates as field (field.id)}
-					<label class="flex min-h-control items-center gap-2">
-						<Checkbox
-							checked={checked('match', field, fallbackMatch)}
-							onchange={() => toggle('match', field.id, fallbackMatch)}
-						/>
-						{field.name}
-					</label>
-				{/each}
-			</fieldset>
+			{#if config.source === undefined}
+				<fieldset class="flex flex-col gap-1">
+					<legend class={legend}>{words.lastTimeMatches}</legend>
+					{#each keyCandidates as field (field.id)}
+						<label class="flex min-h-control items-center gap-2">
+							<Checkbox
+								checked={checked('match', field, fallbackMatch)}
+								onchange={() => toggle('match', field.id, fallbackMatch)}
+							/>
+							{field.name}
+						</label>
+					{/each}
+				</fieldset>
+			{/if}
+			{#if dailyCandidates.length > 0}
+				<fieldset class="flex flex-col gap-1">
+					<legend class={legend}>{words.pickedDaily}</legend>
+					{#each dailyCandidates as field (field.id)}
+						<label class="flex min-h-control items-center gap-2">
+							<Checkbox
+								checked={checked('daily', field, [])}
+								onchange={() => toggle('daily', field.id, [])}
+							/>
+							{field.name}
+						</label>
+					{/each}
+				</fieldset>
+			{/if}
+			<EntrySource {tableId} {config} {edit} />
 		{:else if type === 'list'}
 			<Field label={words.groupBy}>
 				<Select

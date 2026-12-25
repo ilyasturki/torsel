@@ -214,7 +214,27 @@ export type GridConfig = {
 /** Every view but Saisie shows only the rows meeting all of them. */
 export type FilterConfig = { filters?: Condition[] };
 
-export type EntryConfig = { fields?: string[]; match?: string[] };
+/** A field whose options are the rows of another table. Values cross tables by the name shown. */
+export type ChoiceSource = {
+	field: string;
+	table: string;
+	/** The source field that names an option. */
+	name: string;
+	/** Only the source rows whose `field` shows what this table's `equals` field holds. */
+	where?: { field: string; equals: string };
+	/** The source number field saying how many rows are planned; one without it. */
+	count?: string;
+	/** This table's `field` starts from the source's `from` when no row has a value yet. */
+	starts?: { field: string; from: string }[];
+};
+
+export type EntryConfig = {
+	fields?: string[];
+	match?: string[];
+	/** Picked once, they stay for the day's next rows. */
+	daily?: string[];
+	source?: ChoiceSource;
+};
 
 export type ListConfig = {
 	group?: string | null;

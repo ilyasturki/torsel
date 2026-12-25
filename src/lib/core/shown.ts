@@ -80,6 +80,19 @@ const isGoalBy: Test = (value) =>
 	(value.bucket === null || isOneOf(BUCKETS)(value.bucket)) &&
 	isOneOf(AGGREGATES)(value.agg);
 
+const isPair =
+	(first: string, second: string): Test =>
+	(value) =>
+		isMap(value) && isText(value[first]) && isText(value[second]);
+
+const isSource: Test = (value) =>
+	isMap(value) &&
+	[value.field, value.table, value.name].every((id) => id !== undefined && isText(id)) &&
+	(value.where === undefined || isPair('field', 'equals')(value.where)) &&
+	(value.count === undefined || isText(value.count)) &&
+	(value.starts === undefined ||
+		(Array.isArray(value.starts) && value.starts.every(isPair('field', 'from'))));
+
 const CONFIG: Record<keyof ViewConfig, (value: Value) => Value | undefined> = {
 	filters: list(isCondition, MAX_RULES),
 	hidden: list(isText),
@@ -91,6 +104,8 @@ const CONFIG: Record<keyof ViewConfig, (value: Value) => Value | undefined> = {
 	group: maybe(isText),
 	fields: list(isText),
 	match: list(isText),
+	daily: list(isText),
+	source: (value) => (isSource(value) ? value : undefined),
 	title: maybe(isText),
 	show: list(isText),
 	cover: maybe(isText),
