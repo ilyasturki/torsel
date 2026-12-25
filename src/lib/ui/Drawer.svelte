@@ -4,6 +4,8 @@
 	import { Dialog } from 'bits-ui';
 	import type { Snippet } from 'svelte';
 
+	import { pulled } from './pull.ts';
+
 	let {
 		open = $bindable(false),
 		title,
@@ -41,7 +43,8 @@
 	}
 
 	function ondown(event: PointerEvent): void {
-		if (event.button !== 0) return;
+		// A finger is `pulled`'s, which takes the whole sheet.
+		if (event.button !== 0 || event.pointerType === 'touch') return;
 		(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
 		start = { y: event.clientY, at: event.timeStamp };
 		dragging = true;
@@ -66,6 +69,7 @@
 		<Dialog.Content
 			preventBodyPointerEvents={false}
 			{@attach open ? backLayer(dismiss) : undefined}
+			{@attach pulled(dismiss)}
 			bind:ref={sheet}
 			class="rises fixed inset-x-0 bottom-0 z-50 flex max-h-sheet-max flex-col rounded-panel bg-float pb-safe shadow-float outline-none {dragging
 				? 'transition-none'
