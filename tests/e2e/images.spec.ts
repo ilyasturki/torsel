@@ -19,10 +19,12 @@ import { Workspace } from '../../src/lib/core/workspace.ts';
 
 import {
 	RETRY_RESET,
+	askPanel,
 	columnMenu,
 	expect,
 	mint,
 	newAccount,
+	openAsk,
 	pick,
 	rpc,
 	seed,
@@ -931,6 +933,43 @@ test('a photo the server refused can be discarded, and leaves with its deleted r
 	await expect(posterCell(page, 'Alien')).toBeVisible();
 	await expect(discard).toHaveCount(0);
 	await expect(told).toHaveCount(0);
+});
+
+test('a toast shows above a photo opened beside the assistant', async ({
+	page,
+	context,
+	account
+}) => {
+	test.skip(test.info().project.name === 'phone', 'the assistant covers the whole phone screen');
+	void account;
+	// Narrow enough for the assistant to lie over the page and hold the toast.
+	await page.setViewportSize({ width: 1024, height: 800 });
+	const films = createBase(new Workspace(), 'Films');
+	const poster = (await upload(context.request, films.id, POSTER)).ref as ImageRef;
+	const movies = await seedFor(context.request, films, [{ ...poster, name: 'dune.jpg' }]);
+	await page.goto(movies.grid);
+	await expect(posterCell(page, 'Dune').getByRole('img')).toBeVisible();
+	await openAsk(page);
+	// Out of the assistant's field, which keeps the shortcut to itself.
+	await page.getByRole('gridcell', { name: 'Dune', exact: true }).click();
+	await page.keyboard.press('ArrowRight');
+	await page.keyboard.press('Control+Shift+z');
+	const toast = page.getByText('Nothing to redo');
+	await expect(askPanel(page).getByRole('status')).toBeVisible();
+
+	await page.keyboard.press('Space');
+	await expect(page.getByRole('dialog', { name: 'Poster' })).toBeVisible();
+
+	// The viewer's shade takes the hit where the toast lies under it.
+	await expect
+		.poll(() =>
+			toast.evaluate((node) => {
+				const box = node.getBoundingClientRect();
+				const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+				return node.contains(hit);
+			})
+		)
+		.toBe(true);
 });
 
 test('the toast keeps off the name of a photo field', async ({ page, context, account }) => {

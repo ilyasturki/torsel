@@ -352,6 +352,22 @@ moving('the former address’s settings name the new one to agents', async ({ pa
 	await expect(page.getByRole('main')).not.toContainText(`${site.former}/api/`);
 });
 
+moving('a sync that fails under Continue is not called offline', async ({ page, site }) => {
+	const account = newAccount(site.database);
+	const offer = `Torsel is now at ${new URL(site.current).host}`;
+	await site.move();
+	await page.goto(`${site.former}/app/login`);
+	await passwordSignIn(page, account);
+	await expect(page.getByText(offer, { exact: true })).toBeVisible();
+
+	// A refusal rather than a 500, which the harness holds against any test.
+	await page.route('**/api/sync', (route) => route.fulfill({ status: 400, body: '' }));
+	await page.getByRole('button', { name: 'Continue', exact: true }).click();
+
+	await expect(page.getByText(`${offer}. Sync failed`, { exact: true })).toBeVisible();
+	expect(new URL(page.url()).origin).toBe(site.former);
+});
+
 moving('the offer closed while Continue waits is not taken up', async ({ page, site }) => {
 	const account = newAccount(site.database);
 	const offer = page.getByText(`Torsel is now at ${new URL(site.current).host}`);
