@@ -332,12 +332,8 @@
 				<div class="flex flex-col gap-1">
 					{#each columns as column, index (index)}
 						{#if into === NEW_TABLE}
-							<div class="grid grid-cols-3 items-center gap-2">
-								<Input
-									class="col-span-2"
-									bind:value={column.name}
-									aria-label={words.columnName(index + 1)}
-								/>
+							<div class="grid grid-cols-2 items-center gap-2">
+								<Input bind:value={column.name} aria-label={words.columnName(index + 1)} />
 								<Select
 									options={TYPES}
 									more={fieldWords.moreTypes}
