@@ -63,11 +63,22 @@
 
 <LegalSection title="Suggestions for names">
 	<p>
-		A field can suggest places, foods, books or films as you type a name in it, and the assistant or
-		an MCP client can look a name up. Torsel’s server then asks Photon and Nominatim (places, from
-		OpenStreetMap), Open Food Facts, Open Library or Wikidata, with what was typed or the barcode,
-		the language, and for places the point to search around. They see Torsel’s server, never your
-		device or your account. The server also searches the Ciqual food table, which it holds itself.
+		A field can suggest places, addresses, foods, books or films as you type in it, and the
+		assistant or an MCP client can look one up. Torsel’s server then asks the service, with what was
+		typed or the barcode, the language, and for places and addresses the point to search around:
+	</p>
+	<ul class="list-disc pl-5">
+		<li>
+			places: Photon and Overpass (OpenStreetMap), and the French company register
+			(recherche-entreprises.api.gouv.fr, from the Annuaire des Entreprises);
+		</li>
+		<li>addresses: the Base Adresse Nationale (data.geopf.fr, run by IGN), and Photon;</li>
+		<li>foods, books and films: Open Food Facts, Open Library and Wikidata.</li>
+	</ul>
+	<p>
+		They see Torsel’s server, never your device or your account. The server also searches the Ciqual
+		food table, which it holds itself. “Open in Maps” on a row opens Google Maps in your browser
+		with the row’s address: that goes from your device to Google, and only when you tap it.
 	</p>
 </LegalSection>
 
@@ -89,6 +100,17 @@
 		Torsel, such as Claude or ChatGPT, gets access only once you allow it on Torsel’s consent
 		screen, which can limit it to reading. What a client does with the data is between you and
 		whoever makes it. You can revoke a token or a connected app in Settings at any time.
+	</p>
+</LegalSection>
+
+<LegalSection title="Connected services">
+	<p>
+		You can connect a search service of your choice, in Settings or by approving what the assistant
+		or an MCP client proposes. When you type in a field that uses it, Torsel’s server sends what you
+		typed, and the key you gave for it if it has one, to that site’s address and nowhere else.
+		Before you approve a proposal, the server has already tried it once, without any key, with a
+		word the assistant chose. The key is stored encrypted, is never shown again, and is deleted when
+		you remove the connection or delete your account. What the site keeps is its own matter.
 	</p>
 </LegalSection>
 

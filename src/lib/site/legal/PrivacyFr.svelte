@@ -67,12 +67,24 @@
 
 <LegalSection title="Suggestions de noms">
 	<p>
-		Un champ peut suggérer des lieux, des aliments, des livres ou des films pendant que tu y tapes
-		un nom, et l’assistant ou un client MCP peuvent chercher un nom. Le serveur de Torsel interroge
-		alors Photon et Nominatim (les lieux, d’après OpenStreetMap), Open Food Facts, Open Library ou
-		Wikidata, avec ce qui a été tapé ou le code-barres, la langue et, pour les lieux, le point
-		autour duquel chercher. Ces services voient le serveur de Torsel, jamais ton appareil ni ton
-		compte. Le serveur cherche aussi dans la table d’aliments Ciqual, qu’il héberge lui-même.
+		Un champ peut suggérer des lieux, des adresses, des aliments, des livres ou des films pendant
+		que tu y tapes, et l’assistant ou un client MCP peuvent en chercher. Le serveur de Torsel
+		interroge alors le service, avec ce qui a été tapé ou le code-barres, la langue et, pour les
+		lieux et les adresses, le point autour duquel chercher :
+	</p>
+	<ul class="list-disc pl-5">
+		<li>
+			les lieux : Photon et Overpass (OpenStreetMap), et le registre français des entreprises
+			(recherche-entreprises.api.gouv.fr, de l’Annuaire des Entreprises) ;
+		</li>
+		<li>les adresses : la Base Adresse Nationale (data.geopf.fr, tenu par l’IGN) et Photon ;</li>
+		<li>les aliments, les livres et les films : Open Food Facts, Open Library et Wikidata.</li>
+	</ul>
+	<p>
+		Ces services voient le serveur de Torsel, jamais ton appareil ni ton compte. Le serveur cherche
+		aussi dans la table d’aliments Ciqual, qu’il héberge lui-même. « Ouvrir dans Maps », sur une
+		ligne, ouvre Google Maps dans ton navigateur avec son adresse : elle part alors de ton appareil
+		vers Google, seulement quand tu appuies.
 	</p>
 </LegalSection>
 
@@ -95,6 +107,18 @@
 		que tu l’as autorisée dans Torsel, et tu peux alors limiter cet accès à la lecture. Ce qu’un
 		client fait de tes données se règle entre toi et son éditeur. Tu peux révoquer un jeton ou une
 		app connectée dans les Réglages à tout moment.
+	</p>
+</LegalSection>
+
+<LegalSection title="Services connectés">
+	<p>
+		Tu peux connecter un service de recherche de ton choix, dans les Réglages ou en approuvant ce
+		que propose l’assistant ou un client MCP. Quand tu tapes dans un champ qui s’en sert, le serveur
+		de Torsel envoie ce que tu as tapé, et la clé que tu as donnée s’il en faut une, à l’adresse de
+		ce site et nulle part ailleurs. Avant que tu approuves une proposition, le serveur l’a déjà
+		essayée une fois, sans clé, avec un mot choisi par l’assistant. La clé est chiffrée, n’est plus
+		jamais montrée, et disparaît quand tu retires la connexion ou supprimes ton compte. Ce que le
+		site conserve dépend de ses propres règles.
 	</p>
 </LegalSection>
 
