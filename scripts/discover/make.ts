@@ -137,23 +137,18 @@ async function build(
 	};
 
 	const fill = async (table: Table) => {
-		const { added } = (await call('add_rows', {
-			base,
-			table: table.name,
-			rows: table.rows.slice(0, 500)
-		})) as { added: string[] };
 		if (table.rows.length > 500) throw new Error(`${table.name} has over 500 rows`);
-		if (table.pictures === undefined) return;
-		const updates = [];
-		for (const [index, row] of table.rows.entries()) {
-			const file = table.pictures.files[Object.values(row)[0] as string];
-			if (file === undefined) continue;
-			updates.push({
-				id: added[index],
-				values: { [table.pictures.field]: await upload(call, base, file) }
-			});
+		// Pictures go up first: a rerun leaves a table with rows as it is.
+		const rows = [];
+		for (const row of table.rows) {
+			const file = table.pictures?.files[Object.values(row)[0] as string];
+			rows.push(
+				file === undefined
+					? row
+					: { ...row, [table.pictures!.field]: await upload(call, base, file) }
+			);
 		}
-		await call('update_rows', { base, table: table.name, updates });
+		await call('add_rows', { base, table: table.name, rows });
 	};
 
 	for (const { name, fields } of spec.tables) {
