@@ -95,16 +95,17 @@ export function wrote(prompts: string[]): (address: Address) => boolean {
 	};
 }
 
-/** The cards whose addresses the person approved, in every conversation of the account. */
+/** The cards whose addresses the person approved, in every conversation of the account, deleted ones included. */
 function approvals(
 	db: Database,
 	userId: string
-): { thread: string; action: string; ask: ReachAsk }[] {
+): { thread: string; action: string; ask: ReachAsk; deleted: boolean }[] {
 	return db
 		.select({
 			thread: threadActions.threadId,
 			action: threadActions.id,
-			ask: threadActions.connection
+			ask: threadActions.connection,
+			deletedAt: threads.deletedAt
 		})
 		.from(threadActions)
 		.innerJoin(threads, eq(threads.id, threadActions.threadId))
@@ -115,7 +116,9 @@ function approvals(
 			)
 		)
 		.all()
-		.flatMap(({ ask, ...at }) => (ask?.ask === 'reach' ? [{ ...at, ask }] : []));
+		.flatMap(({ ask, deletedAt, ...at }) =>
+			ask?.ask === 'reach' ? [{ ...at, ask, deleted: deletedAt !== null }] : []
+		);
 }
 
 /** Tells the addresses the person already said yes to: on a card, or by linking or connecting them. */
@@ -126,7 +129,7 @@ function accepted(db: Database, userId: string): (url: string) => boolean {
 		.where(eq(sources.userId, userId))
 		.all();
 	const connected = listConnectors(db, userId).filter((row) => row.approvedAt !== null);
-	const approved = approvals(db, userId).flatMap(({ ask }) => ask.urls);
+	const approved = approvals(db, userId).flatMap(({ ask, deleted }) => (deleted ? [] : ask.urls));
 	return among([...linked.map((row) => row.url), ...connected.map((row) => row.url), ...approved]);
 }
 

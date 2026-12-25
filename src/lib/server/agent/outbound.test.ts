@@ -17,7 +17,15 @@ import type { McpCaller } from './mcp.ts';
 import { execute } from './mcp.ts';
 import { callTool } from './mcp.fixture.test.ts';
 import { approveReach, foundBy, reachFor, withdrawReach, wrote } from './outbound.ts';
-import { appendMessages, createThread, listThreads, readActions, recordAction } from './threads.ts';
+import {
+	appendMessages,
+	createThread,
+	deleteThread,
+	listThreads,
+	readActions,
+	recordAction,
+	restoreThread
+} from './threads.ts';
 import { toolNamed } from './toolkit.ts';
 import type { Assistant } from './turn.fixture.test.ts';
 import { assistantFor } from './turn.fixture.test.ts';
@@ -275,6 +283,27 @@ describe('an address the model chose', () => {
 		}
 		expect(withdrawReach(db, userId, thread, urls[0])).toBe(true);
 		expect(reachFor(db, userId)()({ url: urls[0] })).toBe(false);
+	});
+
+	it('is refused while the conversation that approved it is deleted', async () => {
+		const input = { url: stolen() };
+		await assistant.say('what is new?', [tool('read_source', input)]);
+		await approve();
+		const may = () => reachFor(db, userId)()(input);
+		const first = assistant.thread();
+
+		deleteThread(db, first);
+		expect(may()).toBe(false);
+		restoreThread(db, userId, first);
+		expect(may()).toBe(true);
+
+		// A yes taken back elsewhere meanwhile does not come back with the conversation.
+		deleteThread(db, first);
+		await assistant.say('and now?', [tool('read_source', input)]);
+		await approve();
+		expect(await approve(userId, DELETE)).toBe(204);
+		restoreThread(db, userId, first);
+		expect(may()).toBe(false);
 	});
 
 	it('is approved by its own account only', async () => {
