@@ -7,7 +7,7 @@ const SHELL = '/app';
 // The landing's photographs and share images stay out: the app never shows them.
 const PRECACHED = new Set(
 	[...immutable, ...assets]
-		.filter((asset) => !/(\/fridge-|^og[-.])/u.test(asset.path))
+		.filter((asset) => !/(\.webp$|^og[-.])/u.test(asset.path))
 		.map((asset) => `/${asset.path}`)
 );
 

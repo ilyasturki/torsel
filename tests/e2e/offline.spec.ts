@@ -137,6 +137,7 @@ test.describe('in a build', () => {
 		expect(paths.some((path) => path.endsWith('.wasm'))).toBe(true);
 		expect(paths.some((path) => path.endsWith('.woff2'))).toBe(true);
 		expect(paths.filter((path) => path.startsWith('/api'))).toEqual([]);
+		expect(paths.filter((path) => path.endsWith('.webp'))).toEqual([]);
 	});
 
 	test('opens from nothing with no network, the way a home screen icon does', async ({
