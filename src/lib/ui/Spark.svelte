@@ -52,7 +52,7 @@
 				width={barWidth}
 				{height}
 				rx="1"
-				fill={index === values.length - 1 ? 'var(--ink)' : 'var(--rule-strong)'}
+				fill={index === values.length - 1 ? 'var(--ink)' : 'var(--ink-3)'}
 			/>
 		{/each}
 	{:else if values.length > 0}
