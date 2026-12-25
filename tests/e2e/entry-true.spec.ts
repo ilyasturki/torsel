@@ -1136,6 +1136,42 @@ test('a plan turned to another day shows that day’s session', async ({ page, c
 	).toBeVisible();
 });
 
+test('Ctrl+Z in a box left as the form filled it undoes the row, in a typed one the typing', async ({
+	page,
+	context
+}) => {
+	test.skip(onPhone(), 'a phone keeps its keyboard down between rows');
+	for (const keep of [false, true]) {
+		const seeded = await seedTable(
+			context.request,
+			`Weight ${keep}`,
+			[
+				{ name: 'Date', type: 'date' },
+				{ name: 'Kg', type: 'number' }
+			],
+			[['2026-01-04', 80]],
+			() => ({ keep })
+		);
+		await page.goto(seeded.path);
+		await box(page, 'Kg').fill('72');
+		await page.keyboard.press('Enter');
+		await expect.poll(async () => (await stored(context, seeded.table)).length).toBe(1);
+		await expect(box(page, 'Kg')).toBeFocused();
+		await expect(box(page, 'Kg')).toHaveValue(keep ? '72' : '');
+
+		await page.keyboard.press('Control+z');
+		await expect.poll(async () => (await stored(context, seeded.table)).length).toBe(0);
+		await page.keyboard.press('Control+Shift+z');
+		await expect.poll(async () => (await stored(context, seeded.table)).length).toBe(1);
+
+		await page.keyboard.press('Control+a');
+		await page.keyboard.type('5');
+		await page.keyboard.press('Control+z');
+		await expect(box(page, 'Kg')).toHaveValue(keep ? '72' : '');
+		await expect.poll(async () => (await stored(context, seeded.table)).length).toBe(1);
+	}
+});
+
 test('the button naming the next lift shows when it takes a tap, and then takes it', async ({
 	page,
 	context

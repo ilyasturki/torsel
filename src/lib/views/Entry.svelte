@@ -17,7 +17,7 @@
 	import { rowsView } from '#lib/client/directory.svelte.ts';
 	import { rowsUrl } from '#lib/client/nav.ts';
 	import { shell } from '#lib/client/shell.svelte.ts';
-	import { applyWithUndo, showToast } from '#lib/client/toast.svelte.ts';
+	import { applyWithUndo, redoChange, showToast, undoChange } from '#lib/client/toast.svelte.ts';
 	import { currentDay } from '#lib/client/today.svelte.ts';
 	import {
 		chartSetup,
@@ -987,6 +987,15 @@
 		typedIn('form');
 	}
 
+	// What each box held before it was typed into, since the form last filled it.
+	let typedOver = new WeakMap<EventTarget, string>();
+	const isBox = (box: EventTarget | null): box is HTMLInputElement | HTMLTextAreaElement =>
+		box instanceof HTMLInputElement || box instanceof HTMLTextAreaElement;
+
+	function onbeforeinput({ target }: Event): void {
+		if (isBox(target) && !typedOver.has(target)) typedOver.set(target, target.value);
+	}
+
 	let fading: ReturnType<typeof setTimeout> | undefined;
 
 	// On a phone the bottom bar holds this form's button.
@@ -1114,11 +1123,25 @@
 		fading = setTimeout(() => (flashed = null), 2000);
 		if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
 		showToast(tableWords.rowAdded, group?.id ?? null);
+		typedOver = new WeakMap();
 		settle();
 	}
 
 	function onkeydown(event: KeyboardEvent): void {
 		const box = event.target;
+		const letter = event.key.toLowerCase();
+		// Nothing typed there to take back: the keys are the app's, as outside a box.
+		if (
+			(event.metaKey || event.ctrlKey) &&
+			(letter === 'z' || letter === 'y') &&
+			isBox(box) &&
+			(typedOver.get(box) ?? box.value) === box.value
+		) {
+			event.preventDefault();
+			if (letter === 'y' || event.shiftKey) redoChange();
+			else undoChange();
+			return;
+		}
 		if (event.key !== 'Enter' || event.defaultPrevented || event.isComposing) return;
 		// EntryKey's new choice has a form of its own to submit.
 		if (!(box instanceof HTMLInputElement) || box.closest('form') !== null) return;
@@ -1316,6 +1339,7 @@
 		editGroup = null;
 		editing = null;
 		editTexts = {};
+		typedOver = new WeakMap();
 	}
 
 	function removeRow(): void {
@@ -1858,6 +1882,7 @@
 					role="group"
 					aria-label={words.newRow}
 					{onkeydown}
+					{onbeforeinput}
 				>
 					{#if source !== undefined && sourceField !== undefined}
 						<EntryOptions
