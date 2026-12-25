@@ -40,9 +40,11 @@ const RESERVED = new Set(['host', 'content-length', 'connection', 'transfer-enco
 
 const SLOT = 'torselslot';
 
-// With no key declared, one of these in the address is a key kept in clear.
+// Unless the declared key is itself a query parameter, one of these in the address is a key kept in clear.
 const KEY_PARAMS =
-	/^(?:api[-_]?key|key|(?:access[-_]?)?token|app[-_]?(?:id|key)|client[-_]?secret|secret)$/iu;
+	/^(?:(?:x[-_]|ocp[-_]apim[-_])?(?:(?:api|app|access|auth|client|private|secret|subscription|user)[-_]?)?(?:key|token|secret)|app[-_]?id|password|passwd|pwd)$/iu;
+// Some services want it in the address beside a key sent in a header.
+const APP_ID = /^app[-_]?id$/iu;
 
 function checkedUrl(raw: string, kind: ConnectorSpec['auth']['kind'], keyParam: string | null) {
 	let url: URL;
@@ -58,10 +60,13 @@ function checkedUrl(raw: string, kind: ConnectorSpec['auth']['kind'], keyParam: 
 		throw new ConnectorRefused('url');
 	}
 	const pasted = ([name, value]: [string, string]): boolean =>
-		KEY_PARAMS.test(name) && value !== '' && value !== SLOT;
+		KEY_PARAMS.test(name) &&
+		value !== '' &&
+		value !== SLOT &&
+		(kind === 'none' || !APP_ID.test(name));
 	if (
 		(keyParam !== null && url.searchParams.has(keyParam)) ||
-		(kind === 'none' && [...url.searchParams].some(pasted))
+		(kind !== 'query' && [...url.searchParams].some(pasted))
 	) {
 		throw new ConnectorRefused('inline');
 	}

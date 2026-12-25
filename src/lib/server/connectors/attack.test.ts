@@ -198,13 +198,37 @@ describe('a key outside its place', () => {
 			secret: null
 		});
 
-	it.each(['api_key', 'token', 'appid', 'apiKey', 'access_token'])(
-		'is not kept in clear as %s in the address',
-		async (name) => {
-			const answer = await save(`https://api.example.com/?${name}=${KEY}&q={{query}}`);
+	it.each([
+		'api_key',
+		'token',
+		'appid',
+		'apiKey',
+		'access_token',
+		'api_token',
+		'x-api-key',
+		'subscription-key',
+		'Ocp-Apim-Subscription-Key',
+		'password'
+	])('is not kept in clear as %s in the address', async (name) => {
+		const answer = await save(`https://api.example.com/?${name}=${KEY}&q={{query}}`);
 
-			expect(answer.status).toBe(400);
+		expect(answer.status).toBe(400);
+		expect(listConnectors(db, owner.id)).toEqual([]);
+	});
+
+	it.each(['header', 'bearer'] as const)(
+		'is not kept beside a key sent as %s, though an app id may stand there',
+		async (kind) => {
+			const auth = { kind, name: kind === 'header' ? 'x-api-key' : null };
+			const at = (query: string) =>
+				call(owner.token, 'POST', '/api/connectors', {
+					spec: spec({ url: `https://api.example.com/?${query}&q={{query}}`, auth }),
+					secret: KEY
+				});
+
+			expect((await at(`api_key=${KEY}`)).status).toBe(400);
 			expect(listConnectors(db, owner.id)).toEqual([]);
+			expect((await at('app_id=cellar')).status).toBe(201);
 		}
 	);
 
