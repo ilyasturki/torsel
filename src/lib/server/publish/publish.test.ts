@@ -23,6 +23,7 @@ import { createDatabase } from '../db/client.ts';
 import { runMigrations } from '../db/migrate.ts';
 import { loadWorkspace, writeChanges } from '../db/records.ts';
 import { blobs } from '../db/schema.ts';
+import { SqlRefusal, sqlPool } from '../sql/pool.ts';
 
 const shared = vi.hoisted(() => ({ db: undefined as unknown }));
 
@@ -428,6 +429,31 @@ describe('a published list and chart', () => {
 		expect(await kept('list', `{{${kg}}} < 9`)).toBe(2);
 		expect(await kept('chart', `{{${kg}}} < 9`)).toBe(1);
 		expect(await kept('grid', `SUM({{${bins.id}}}.{{${holds}}}) = 2`)).toBe(1);
+	});
+
+	it('shows no row at all when the filter’s formula runs past its time', async () => {
+		plant();
+		const plants = ws.tables(ws.bases()[0].id).find((table) => table.name === 'Plants')!.id;
+		const [, , , kg] = ws.fields(plants).map((field) => field.id);
+		const filters = [{ field: null, op: 'formula' as const, value: `{{${kg}}} < 9` }];
+		const view = createView(ws, plants, { name: 'Slow', type: 'grid', config: { filters } });
+		commit(view.changes);
+		const token = await publishView(view.id);
+
+		const run = sqlPool.run.bind(sqlPool);
+		const slow = vi
+			.spyOn(sqlPool, 'run')
+			.mockImplementation((records, base, task, limits) =>
+				task.kind === 'formula-values'
+					? Promise.reject(new SqlRefusal('interrupted'))
+					: run(records, base, task, limits)
+			);
+		const { status, text } = await fetchPublished(token);
+		expect(status).toBe(503);
+		expect(JSON.parse(text)).toEqual({ status, message: 'This page is unavailable' });
+
+		slow.mockRestore();
+		expect((await fetchPublished(token)).status).toBe(200);
 	});
 
 	it('sends a chart as figures, never its rows', async () => {

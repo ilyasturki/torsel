@@ -17,6 +17,7 @@ const en = {
 	goneWhy: 'Its owner stopped sharing it.',
 	toTorsel: 'Go to Torsel',
 	loadFailed: 'Couldn’t load this page',
+	unavailable: 'This page is unavailable',
 	noSuchLink: 'no such link',
 	noSuchView: 'nothing to publish there'
 };
@@ -38,6 +39,7 @@ const fr: typeof en = {
 	goneWhy: 'Son auteur ne le partage plus.',
 	toTorsel: 'Aller sur Torsel',
 	loadFailed: 'Impossible de charger cette page',
+	unavailable: 'Page indisponible',
 	noSuchLink: 'lien introuvable',
 	noSuchView: 'rien à publier ici'
 };

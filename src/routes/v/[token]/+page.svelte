@@ -21,7 +21,7 @@
 	import List from '#lib/views/List.svelte';
 
 	let shown = $state.raw<Published | null>(null);
-	let failed = $state<'gone' | 'offline' | 'error' | null>(null);
+	let failed = $state<'gone' | 'offline' | 'unavailable' | 'error' | null>(null);
 
 	const view = $derived.by(() => {
 		void app.version;
@@ -39,8 +39,9 @@
 				shown = published;
 			},
 			(offline, error) => {
+				const status = error instanceof ApiError ? error.status : null;
 				if (offline) failed = 'offline';
-				else failed = error instanceof ApiError && error.status === 404 ? 'gone' : 'error';
+				else failed = status === 404 ? 'gone' : status === 503 ? 'unavailable' : 'error';
 			}
 		);
 	});
@@ -64,7 +65,13 @@
 		>
 			<Logo class="size-5 text-ink-3" />
 			<h1 class="pt-2 text-title font-semibold tight text-balance">
-				{failed === 'gone' ? words.gone : failed === 'offline' ? common.offline : words.loadFailed}
+				{failed === 'gone'
+					? words.gone
+					: failed === 'offline'
+						? common.offline
+						: failed === 'unavailable'
+							? words.unavailable
+							: words.loadFailed}
 			</h1>
 			{#if failed === 'gone'}
 				<p class="text-ink-3">{words.goneWhy}</p>

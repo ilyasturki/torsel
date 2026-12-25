@@ -1,12 +1,15 @@
+import { error } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 
 import { computeRecords, reachedTables, tablesRead } from '../../core/sql.ts';
 import type { Workspace } from '../../core/workspace.ts';
+import { publish as words } from '../../i18n/publish.ts';
 import type { Database } from '../db/client.ts';
 import type { Publication } from '../db/schema.ts';
 import { loadReached } from '../db/records.ts';
 import { syncCounters } from '../db/schema.ts';
-import { sqlPool } from '../sql/pool.ts';
+import { INTERRUPTED } from '../../core/patience.ts';
+import { SqlRefusal, sqlPool } from '../sql/pool.ts';
 import { inZone, zoneOf } from '../zone.ts';
 import type { Built, Compute } from './payload.ts';
 import { buildPublished, filterFormulas } from './payload.ts';
@@ -62,7 +65,13 @@ async function build(db: Database, publication: Publication): Promise<Served | n
 	);
 	const built = await inZone(zoneOf(db, publication.userId), () =>
 		buildPublished(ws, view.id, poolFor(ws, spaceOf(ws), tablesOf(ws, view.id, view.parent)))
-	);
+	).catch((thrown: unknown) => {
+		// Nothing is shown rather than the filter ignored: it may be what hides rows.
+		if (thrown instanceof SqlRefusal && thrown.message === INTERRUPTED) {
+			error(503, words.unavailable);
+		}
+		throw thrown;
+	});
 	return built === null ? null : { ...built, userId: publication.userId, baseId: view.base };
 }
 
