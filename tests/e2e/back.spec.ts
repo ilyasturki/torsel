@@ -123,7 +123,7 @@ test('what was typed in a form survives Back', async ({ page, context, account }
 	await seedTable(context.request);
 	// Through the app's own links: a document load would start a new app.
 	await arrive(page);
-	await switchView(page, 'Log');
+	if (test.info().project.name !== 'phone') await switchView(page, 'Log');
 	const field = page.getByRole('combobox', { name: 'Exercise' });
 	await field.fill('dips');
 	await page.goBack();

@@ -196,15 +196,12 @@ test('a new table comes from "…" on a phone, from its button on a desk', async
 		await button.dblclick();
 	}
 	await nameTable(page, 'Drinks');
+	if (onPhone()) await banner(page).getByRole('link', { name: 'Drinks' }).click();
 	await allTables(page).click();
 	await expect(rows(page)).toHaveCount(5);
 });
 
-test('the home marks the table left, which opens on its view', async ({
-	page,
-	context,
-	account
-}) => {
+test('the home marks the table left', async ({ page, context, account }) => {
 	void account;
 	const { meals, perDay } = await seedHome(context.request);
 	await page.goto(tablePath(meals, perDay));
@@ -214,9 +211,6 @@ test('the home marks the table left, which opens on its view', async ({
 	const left = row(page, 'Meals');
 	await expect(left).toHaveAttribute('aria-current', 'true');
 	await expect(row(page, 'Films')).not.toHaveAttribute('aria-current', 'true');
-
-	await left.click();
-	await expect(page.getByRole('img', { name: /per Date/u })).toBeVisible();
 });
 
 test('on a desk, the arrows walk the lines from the one left and Enter opens one', async ({
@@ -377,7 +371,7 @@ test('a set logged through a form that hides fields counts on the home at once',
 
 	await page.goto('/app');
 	await expect(row(page, 'Sets')).toContainText('Push');
-	await expect(row(page, 'Sets')).toContainText('1 set');
+	await expect(row(page, 'Sets')).toContainText('1 row');
 	await expect(row(page, 'Sets')).toContainText('today');
 });
 

@@ -417,17 +417,17 @@ test('the table menu hangs from its button on desktop and is a sheet on a phone'
 
 	const menu = page.getByRole('menu');
 	await expect(menu.getByRole('menuitem')).toHaveText([
-		/^Rows\s*Alt\+1$/u,
-		/^Form\s*Alt\+2$/u,
-		/^Volume\s*Alt\+3$/u,
-		'Filter',
-		'Sort',
-		'Colours',
-		'Display',
-		'New chart',
-		'Share',
-		'More',
-		'Delete table'
+		/^\s*Rows\s*Alt\+1\s*$/u,
+		/^\s*Form\s*Alt\+2\s*$/u,
+		/^\s*Volume\s*Alt\+3\s*$/u,
+		/^\s*Filter\s*$/u,
+		/^\s*Sort\s*$/u,
+		/^\s*Colours\s*$/u,
+		/^\s*Display\s*$/u,
+		/^\s*New chart\s*$/u,
+		/^\s*Share\s*$/u,
+		/^\s*More\s*$/u,
+		/^\s*Delete table\s*$/u
 	]);
 	await expect(page.getByRole('dialog')).toHaveCount(0);
 	const [button, list] = await Promise.all([more.boundingBox(), menu.boundingBox()]);

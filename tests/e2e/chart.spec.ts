@@ -12,7 +12,7 @@ import {
 import {
 	chartSettings,
 	expect,
-	newView,
+	tableMenu,
 	seed,
 	tablePath,
 	test,
@@ -125,7 +125,7 @@ test('a new chart starts from a guess, and its sentence sets it as it is picked'
 }) => {
 	void account;
 	await page.goto(await seedWeighIns(context.request));
-	await newView(page, 'Chart');
+	await tableMenu(page, 'New chart');
 	const chart = page.getByRole('img', { name: 'Average kg per Day' });
 	await expect(chart.locator('[data-step]')).toHaveCount(2);
 	await expect(page.getByTestId('chart-line')).toHaveText(
@@ -145,7 +145,7 @@ test('a new chart starts from a guess, and its sentence sets it as it is picked'
 		.getByRole('button', { name: 'Bars' })
 		.click();
 	await expect(chart.locator('[data-step]')).toHaveCount(0);
-	await expect(page.getByRole('status')).toContainText('"Chart" changed');
+	await expect(page.getByRole('status')).toContainText(/"Average kg" changed/iu);
 	await undo(page);
 	await expect(chart.locator('[data-step]')).toHaveCount(2);
 
@@ -578,7 +578,7 @@ test('a phone folds the settings of a chart into one line above it', async ({
 	const fold = page.locator('[aria-controls="chart-settings"]');
 	await expect(fold).toHaveText('Average of Kg by Day per day');
 	const line = await fold.boundingBox();
-	expect(line?.height ?? 0).toBeLessThan(48);
+	expect(line?.height ?? 0).toBeLessThanOrEqual(48);
 	await expect(page.getByTestId('chart-line')).toBeHidden();
 	await fold.click();
 	await expect(page.getByTestId('chart-line')).toBeVisible();

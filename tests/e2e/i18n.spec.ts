@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 
 import email from '../../src/lib/i18n/email.ts';
 import errors from '../../src/lib/i18n/errors.ts';
+import common from '../../src/lib/i18n/common.ts';
 import home from '../../src/lib/i18n/home.ts';
 import importing from '../../src/lib/i18n/importing.ts';
 import login from '../../src/lib/i18n/login.ts';
@@ -60,7 +61,7 @@ test.describe('in fr-FR', () => {
 		await expect(page.getByRole('columnheader', { name: names.fr.column(2) })).toBeVisible();
 		await expect(page).toHaveTitle(`${name} · Torsel`);
 
-		const controls = page.locator('header a, header button, [role="group"] a');
+		const controls = page.locator('header a, header button, [data-testid="dock"] button');
 		expect(await controls.count()).toBeGreaterThan(4);
 		const clipped = await controls.evaluateAll((elements) =>
 			elements
@@ -76,6 +77,7 @@ test.describe('in fr-FR', () => {
 		await page.getByRole('button', { name: home.fr.newTable }).first().click();
 		await nameTable(page, 'Table 1', home.fr.newTable);
 		await tableMenu(page, views.fr.display);
+		await page.getByRole('dialog').getByRole('button', { name: common.fr.more }).click();
 		const picker = page.getByRole('group', { name: views.fr.showAs });
 		await expect(picker.getByRole('button')).toHaveCount(4);
 		const clipped = await picker

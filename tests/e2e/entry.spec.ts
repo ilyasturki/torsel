@@ -110,7 +110,7 @@ test('Entry repeats the last session, set by set, and moves to the next', async 
 	await page.goto(await seedSessions(context.request));
 	const reps = page.getByRole('textbox', { name: 'Reps' });
 	const kg = page.getByRole('textbox', { name: 'Kg' });
-	const logSet = page.getByRole('button', { name: 'Log set' });
+	const logSet = page.getByRole('button', { name: 'Add', exact: true });
 
 	await expect(page.getByRole('button', { name: 'legs', pressed: true })).toBeVisible();
 	await expect(plan(page).getByRole('button', { pressed: true })).toContainText('5');
@@ -194,7 +194,7 @@ test('a planned line can be logged out of turn, and another exercise added', asy
 	await press(lines.nth(2));
 	await expect(lines.nth(2)).toHaveAttribute('aria-pressed', 'true');
 	await expect(page.getByRole('textbox', { name: 'Reps' })).toHaveValue('10');
-	await press(page.getByRole('button', { name: 'Log set' }));
+	await press(page.getByRole('button', { name: 'Add', exact: true }));
 	await expect(lines.nth(0)).toHaveAttribute('aria-pressed', 'true');
 
 	await press(plan(page).getByRole('button', { name: 'Pick another Exercise' }));
@@ -202,7 +202,7 @@ test('a planned line can be logged out of turn, and another exercise added', asy
 	await expect(page.getByRole('textbox', { name: 'Kg' })).toHaveValue('');
 	await page.getByRole('textbox', { name: 'Kg' }).fill('40');
 	await page.getByRole('textbox', { name: 'Reps' }).fill('6');
-	await press(page.getByRole('button', { name: 'Log set' }));
+	await press(page.getByRole('button', { name: 'Add', exact: true }));
 	await expect(page.getByText('6 rows')).toBeVisible();
 	await expect(plan(page)).toContainText('squat');
 	await expect(plan(page).getByRole('button', { name: /^Logged/u })).toHaveCount(2);
@@ -259,7 +259,7 @@ test('a set beyond the plan takes the next number, beside last time', async ({
 		return tablePath(sets.id, entry.id);
 	});
 	await page.goto(path);
-	const logSet = page.getByRole('button', { name: 'Log set' });
+	const logSet = page.getByRole('button', { name: 'Add', exact: true });
 	const lines = plan(page).getByRole('button', { name: /^(Logged )?\d/u });
 
 	await press(logSet);
@@ -318,8 +318,7 @@ test('a double click on Add logs one row, and the desktop button is mouse-sized'
 
 	const more = await page.getByRole('button', { name: 'More' }).boundingBox();
 	const height = (await addRow.boundingBox())?.height;
-	if (onPhone()) expect(height).toBeGreaterThan(more?.height ?? 0);
-	else expect(height).toBe(more?.height);
+	expect(height).toBe(more?.height);
 });
 
 test('the picked key scrolls into its strip, and the page stays put', async ({
@@ -379,18 +378,19 @@ test('on a short screen the form comes first and the add button covers no field'
 	await page.setViewportSize({ width: onPhone() ? 390 : 520, height: 420 });
 	await page.goto(await seedSessions(context.request));
 	const main = page.getByRole('main');
-	const add = page.getByRole('button', { name: 'Log set' });
+	const add = page.getByRole('button', { name: 'Add', exact: true });
 	const kg = page.getByRole('textbox', { name: 'Kg' });
 	await expect(kg).toBeVisible();
 	expect(await main.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
 
-	const [field, button, history] = await Promise.all(
-		[kg, add, plan(page)].map((target) => target.boundingBox())
+	const [field, history] = await Promise.all(
+		[kg, plan(page)].map((target) => target.boundingBox())
 	);
-	expect(button?.y ?? 0).toBeGreaterThanOrEqual((field?.y ?? 0) + (field?.height ?? 0));
-	expect(history?.y ?? 0).toBeGreaterThanOrEqual((button?.y ?? 0) + (button?.height ?? 0));
-	await add.scrollIntoViewIfNeeded();
+	expect(history?.y ?? 0).toBeGreaterThanOrEqual((field?.y ?? 0) + (field?.height ?? 0));
 	await expect(add).toBeInViewport({ ratio: 0.99 });
+	await kg.scrollIntoViewIfNeeded();
+	const [shown, button] = await Promise.all([kg, add].map((target) => target.boundingBox()));
+	expect(button?.y ?? 0).toBeGreaterThanOrEqual((shown?.y ?? 0) + (shown?.height ?? 0));
 });
 
 /** A meal log with a calorie goal, and restaurants rated out of ten. */
@@ -669,7 +669,7 @@ test('a set log folds what nobody changes, and keeps the exercise after leaving'
 	await page.goto(path);
 	const form = newRow(page);
 	const chip = (name: string): Locator => form.getByRole('button', { name, exact: true });
-	const logSet = page.getByRole('button', { name: 'Log set' });
+	const logSet = page.getByRole('button', { name: 'Add', exact: true });
 
 	await expect(chip('More')).toBeVisible();
 	await expect(chip('wide')).toHaveCount(0);

@@ -229,7 +229,7 @@ test.describe('the first table', () => {
 		const field = page.getByRole('textbox', { name: 'Field name' });
 		await field.fill('Code');
 		await pick(page.getByRole('combobox', { name: 'Field type' }), 'Text');
-		await page.getByRole('button', { name: 'Add', exact: true }).click();
+		await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
 		await expect(header(page, 'Code')).toBeVisible();
 
 		await field.fill('Genre');
@@ -376,7 +376,7 @@ test.describe('the first table', () => {
 });
 
 test.describe('opening where you left off', () => {
-	test('a cold open stays home, the last table one click from its view', async ({
+	test('a cold open stays home, and a table left on a chart opens on its rows', async ({
 		page,
 		context,
 		account
@@ -392,29 +392,7 @@ test.describe('opening where you left off', () => {
 		await page.goto('/app');
 		await expect(page).toHaveURL(/\/app$/u);
 		await page.locator('main').getByRole('link', { name: /Lifts/u }).click();
-		await expect(page).toHaveURL(new RegExp(`${tablePath('Lifts', 'Volume')}$`, 'u'));
-		await expect(page.getByRole('img', { name: /per Date/u })).toBeVisible();
-
-		await allTables(page).click();
-		await expect(page).toHaveURL(/\/app$/u);
-		await openTable(page, 'Lifts');
-		await expect(page.getByRole('img', { name: /per Date/u })).toBeVisible();
-	});
-
-	test('a table reopens on the view it was left on, per table', async ({
-		page,
-		context,
-		account
-	}) => {
-		void account;
-		const { table, list } = await seedGym(context.request);
-		await page.goto(tablePath(table, list));
-		await expectView(page, 'Sets');
-
-		await allTables(page).click();
-		await openTable(page, 'Lifts');
-		await expect(page).toHaveURL(new RegExp(`${tablePath('Lifts', 'Sets')}$`, 'u'));
-		await expectView(page, 'Sets');
+		await expectView(page, onPhone() ? 'Entry' : 'Grid');
 	});
 
 	test('on a phone, a cold open logs a set in four taps at most', async ({
@@ -658,6 +636,7 @@ test.describe('fields and views', () => {
 		await viewSettings(page);
 
 		const sheet = page.getByRole('dialog', { name: 'Display' });
+		await sheet.getByRole('button', { name: 'More' }).click();
 		await sheet.getByRole('button', { name: 'Chart', exact: true }).click();
 		await expect(page.getByRole('img', { name: /per Date/u })).toBeVisible();
 		await page.keyboard.press('Escape');
@@ -996,7 +975,7 @@ test.describe('importing', () => {
 			'true'
 		);
 		await expect(plan.getByRole('button', { pressed: true })).toContainText('60');
-		const logSet = page.getByRole('button', { name: 'Log set' });
+		const logSet = page.getByRole('button', { name: 'Add', exact: true });
 		await expect(logSet).toBeInViewport();
 		await expect(page.getByRole('button', { name: 'weight_kg plus' })).toBeInViewport();
 		await expect(page.getByRole('button', { name: 'reps plus' })).toBeInViewport();
@@ -1119,7 +1098,7 @@ test.describe('the audit’s core jobs, at or below their old count, two dearer 
 
 		await page.getByRole('textbox', { name: 'Field name' }).fill('Done');
 		await pick(page.getByRole('combobox', { name: 'Field type' }), 'Checkbox');
-		await page.getByRole('button', { name: 'Add', exact: true }).click();
+		await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
 		await expect(header(page, 'Done')).toBeVisible();
 		expect(await taps()).toBeLessThanOrEqual(5);
 	});

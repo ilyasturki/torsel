@@ -89,7 +89,12 @@ test('on a phone a table opens on its form, and all its rows are one tap away', 
 	await expect(page).toHaveURL(/\/entry$/u);
 	await page.getByRole('link', { name: 'All rows' }).click();
 	await expect(page.getByRole('grid')).toBeVisible();
-	await page.getByTestId('dock').getByRole('button', { name: 'Add' }).click();
+	const rows = page.url();
+	await page.locator('[data-chart-mini]').click();
+	await expect(page).toHaveURL(/\/trend$/u);
+	await page.getByRole('banner').getByRole('link', { name: 'Sets' }).click();
+	await expect(page).toHaveURL(rows);
+	await page.getByRole('button', { name: 'Add', exact: true }).click();
 	await expect(page).toHaveURL(/\/entry$/u);
 });
 
@@ -107,6 +112,7 @@ test('a chart is added in two taps, and Display holds no type hints', async ({
 
 	await viewSettings(page);
 	const settings = page.getByRole('dialog', { name: 'Display' });
+	await settings.getByRole('button', { name: 'More' }).click();
 	await expect(settings.getByRole('group', { name: 'Show as' })).toHaveText('RowsFormCardsChart');
 	await expect(settings.getByRole('button', { name: 'Chart' })).toHaveAttribute(
 		'aria-pressed',

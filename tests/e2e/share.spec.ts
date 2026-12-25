@@ -1291,7 +1291,7 @@ test('an editor’s row is dated though the shared form leaves the date out', as
 	await guest.page.goto(seeded.path);
 	await guest.page.getByRole('combobox', { name: 'Exercise' }).fill('Deadlift');
 	await guest.page.getByRole('textbox', { name: 'Kg' }).fill('100');
-	await guest.page.getByRole('button', { name: /^(Add|Log set)$/u }).click();
+	await guest.page.getByRole('button', { name: 'Add', exact: true }).click();
 	await expect(guest.page.getByRole('textbox', { name: 'Kg' })).toHaveValue('');
 
 	const stored = async (): Promise<unknown> => {

@@ -236,6 +236,12 @@ export async function newView(
 		Chart: 'New chart'
 	}[type];
 	await tableMenu(page, item);
+	// A desk opens a new chart on the menu of its first word.
+	if (type === 'Chart' && base.info().project.name !== 'phone') {
+		await expect(page.getByRole('menu')).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(page.getByRole('menu')).toHaveCount(0);
+	}
 }
 
 /** A phone folds a chart's settings into one line: opens it. */
