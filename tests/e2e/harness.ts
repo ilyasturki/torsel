@@ -541,7 +541,6 @@ export async function editCell(page: Page, from: string, to: string): Promise<vo
 		const values = await Promise.all(boxes.map((box) => box.inputValue()));
 		const box = boxes[values.indexOf(from)];
 		await box.fill(to);
-		await box.press('Enter');
 		await sheet.getByRole('button', { name: 'Close' }).click();
 		await expect(sheet).toHaveCount(0);
 	} else {
