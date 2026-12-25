@@ -268,6 +268,7 @@
 	"src/lib/server/agent/toolkit.ts\t{at} takes no {keys}{known.length > 0 ? `; it takes ${known.join(', ')}` : ''}",
 	"src/lib/server/agent/toolkit.ts\t{field.name} holds {images.length} on that row, not {index}",
 	"src/lib/server/agent/toolkit.ts\t{field.name} is empty on that row",
+	"src/lib/server/agent/toolkit.ts\t{message}. \"{table.name}\" is now in the base \"{ws.base(table.space)?.name}\": query it there",
 	"src/lib/server/agent/toolkit.ts\t{tool.name} failed on the server; nothing was written",
 	"src/lib/server/agent/undo.ts\t\"{ws.rowTitle(id) || id}\" in {ws.table(rec.parent)?.name ?? rec.parent}",
 	"src/lib/server/api/changes.ts\tcase json_extract({records.record}, '$.kind') when 'table' then {records.id} else json_extract({records.record}, '$.parent') end",

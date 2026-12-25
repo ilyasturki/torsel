@@ -519,6 +519,17 @@ function sqlRefusal(message: string): string {
 	return message === 'failed' ? 'the query failed on the server' : message;
 }
 
+/** A query sees one base's tables: one it misses, moved or never there, is said to be where it is. */
+function elsewhere(ws: Workspace, baseId: string, message: string): string {
+	const missed = /no such table: (?:main\.)?(.+)$/u.exec(message)?.[1];
+	if (missed === undefined) return sqlRefusal(message);
+	const table = tablesOf(ws, ws.bases()).find(
+		(item) => item.space !== baseId && sameName(item.name, missed)
+	);
+	if (table === undefined) return message;
+	return `${message}. "${table.name}" is now in the base "${ws.base(table.space)?.name}": query it there`;
+}
+
 function formulaRefusal(message: string): string {
 	if (message === BARE_AGGREGATE) {
 		return "a formula works row by row; a column total is the grid's totals, set with update_view";
@@ -1900,7 +1911,9 @@ const ALL: Tool[] = [
 		idempotent: true,
 		run: ({ ws }, { base, sql, offset }: { base?: string; sql: string; offset?: number }) => {
 			const found = findBase(ws, base);
-			return inWorker(ws, found.id, { kind: 'query', sql, offset: offset ?? 0 }, sqlRefusal);
+			return inWorker(ws, found.id, { kind: 'query', sql, offset: offset ?? 0 }, (message) =>
+				elsewhere(ws, found.id, message)
+			);
 		}
 	},
 	{

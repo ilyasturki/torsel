@@ -213,6 +213,10 @@ describe('assistant tools', () => {
 		expect(await call('import_file', { file: 'more', table: 'Costs' })).toMatchObject({
 			added: 1
 		});
+		// A query sees one base: the refusal says where the table went.
+		expect(await call('query', { base: 'Home', sql: 'select * from "costs"' })).toEqual({
+			error: expect.stringContaining('"Costs" is now in the base "Away"')
+		});
 		// The base a caller learnt before the move still reaches it.
 		expect(await call('delete_rows', { base: 'Home', table: 'Costs', ids: ['r_none'] })).toEqual({
 			error: expect.not.stringContaining('table "Costs"')
