@@ -23,9 +23,11 @@ export function untouched(
 			: same(rec.data[key], wrote[key]);
 	// Taking a new record back takes all of it: not one written to since.
 	if (set[DELETED] === true && wrote[DELETED] !== true) {
-		// A source's own runs rewrite its table's mark and its fields' choices.
+		// A source's own runs rewrite its table's mark and its fields' choices; the server, a
+		// moved table's former spaces.
 		const all = Object.keys({ ...rec.data, ...wrote }).filter(
-			(key) => key !== SOURCE && !(key === 'choices' && rec.data[PATH] != null)
+			(key) =>
+				key !== SOURCE && key !== 'formerly' && !(key === 'choices' && rec.data[PATH] != null)
 		);
 		return rec.data[DELETED] === true || all.every(ours) ? set : {};
 	}

@@ -12,6 +12,7 @@ import {
 	expect,
 	menuItem,
 	mint,
+	nameTable,
 	rpc,
 	seed,
 	signIn,
@@ -19,7 +20,8 @@ import {
 	tableMenu,
 	tablePath,
 	test,
-	toastButton
+	toastButton,
+	undo
 } from './harness.ts';
 
 const onPhone = (): boolean => test.info().project.name === 'phone';
@@ -304,6 +306,38 @@ test('a table moves to another space by hand, with its rows', async ({
 	await expect(rows(elsewhere)).toContainText(['Lifts']);
 	expect(await count(context.request, 'Gym', 'Lifts')).toContain('"rows":[[1]]');
 	await other.close();
+});
+
+test('a table moved and brought back can still be taken back', async ({
+	page,
+	context,
+	account: _account
+}) => {
+	await seedSpaces(context.request);
+	await page.goto('/app');
+	let sent = synced(page);
+	await page.getByRole('button', { name: 'New table' }).first().click();
+	await nameTable(page, 'TEST plans');
+	await sent;
+
+	sent = synced(page);
+	await tableMenu(page, 'Move to…');
+	await dialog(page).getByRole('button', { name: 'Perso' }).click();
+	await sent;
+	await expect.poll(() => count(context.request, 'Perso', 'TEST plans')).toContain('"rows"');
+
+	sent = synced(page);
+	await undo(page);
+	await sent;
+	await expect.poll(() => count(context.request, 'Sport', 'TEST plans')).toContain('"rows"');
+
+	await undo(page);
+	await expect
+		.poll(
+			async () =>
+				(await rpc(context.request, await mint(context.request), 'list_bases', {})).content[0].text
+		)
+		.not.toContain('TEST plans');
 });
 
 test('on a desk, a table dragged onto a space goes there', async ({ page, context, account }) => {
