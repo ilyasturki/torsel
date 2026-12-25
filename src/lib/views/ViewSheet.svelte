@@ -16,7 +16,8 @@
 	import type { FieldDef, Value, ViewConfig, ViewType } from '#lib/core/model.ts';
 	import { isDated, isNumeric } from '#lib/core/model.ts';
 	import { common } from '#lib/i18n/common.ts';
-	import { viewName } from '#lib/i18n/names.ts';
+	import { duplicateView } from '#lib/core/duplicate.ts';
+	import { isUnnamed, names, screens, viewName } from '#lib/i18n/names.ts';
 	import { views as words } from '#lib/i18n/views.ts';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import Input from '#lib/ui/Input.svelte';
@@ -27,10 +28,11 @@
 	import { fieldIcon } from '#lib/ui/field-icons.ts';
 	import Icon from '#lib/ui/Icon.svelte';
 	import Select, { type Option } from '#lib/ui/Select.svelte';
-	import { focus, legend } from '#lib/ui/styles.ts';
+	import Segmented from '#lib/ui/Segmented.svelte';
+	import { legend } from '#lib/ui/styles.ts';
 
 	import { conditionText } from './rules.ts';
-	import { VIEW_TYPES, viewLabel } from './views.ts';
+	import { VIEW_TYPES, moveView, screenName } from './views.ts';
 
 	let {
 		open = $bindable(false),
@@ -65,10 +67,10 @@
 
 	function commit(set: { name?: string; type?: ViewType; config?: ViewConfig }): void {
 		if (existing === undefined) return;
-		const label = set.name ?? viewName(existing);
+		const label = set.name ?? screenName(existing);
 		const record: Record<string, Value> = { ...set };
 		if (set.config !== undefined) record.config = JSON.parse(JSON.stringify(set.config)) as Value;
-		applyWithUndo(updateRecord(app.ws, existing.id, record), words.viewChanged(label));
+		applyWithUndo(updateRecord(app.ws, existing.id, record), words.changed(label));
 	}
 
 	function edit(change: (next: ViewConfig) => void): void {
@@ -79,9 +81,11 @@
 
 	function rename(): void {
 		if (draft === null || existing === undefined) return;
-		const label = draft.trim() || viewLabel(type);
+		const label = draft.trim();
 		draft = null;
-		if (label !== viewName(existing)) commit({ name: label });
+		if (label === '') {
+			if (!isUnnamed(existing)) commit({ name: names.views[type] });
+		} else if (label !== viewName(existing)) commit({ name: label });
 	}
 
 	$effect(() => {
@@ -90,11 +94,7 @@
 
 	function pickType(next: ViewType): void {
 		if (existing === undefined || next === type) return;
-		commit(
-			viewName(existing) === viewLabel(type)
-				? { type: next, name: viewLabel(next) }
-				: { type: next }
-		);
+		commit(isUnnamed(existing) ? { type: next, name: names.views[next] } : { type: next });
 	}
 
 	function toggle(
@@ -162,11 +162,26 @@
 
 	function remove(): void {
 		if (existing === undefined) return;
-		const label = words.viewDeleted(viewName(existing));
+		const label = words.deleted(screenName(existing));
 		const group = app.apply(deleteRecords(app.ws, [existing.id]), label);
 		showToast(label, group?.id ?? null);
 		open = false;
 		void goto(tableUrl(tableId));
+	}
+
+	const siblings = $derived.by(() => {
+		void app.version;
+		return app.ws.views(tableId);
+	});
+	const at = $derived(siblings.findIndex((view) => view.id === viewId));
+
+	function duplicate(): void {
+		if (existing === undefined) return;
+		const name = names.copy(screenName(existing));
+		const made = duplicateView(app.ws, existing.id, name);
+		applyWithUndo(made.changes, words.added(name));
+		open = false;
+		void goto(tableUrl(tableId, made.id));
 	}
 
 	const checked = (
@@ -182,7 +197,7 @@
 
 <Dialog
 	bind:open
-	title={words.viewSettings}
+	title={words.display}
 	onsubmit={() => (open = false)}
 	footer={owned ? deleting : undefined}
 >
@@ -190,28 +205,12 @@
 		{#if owned}
 			<Field label={words.name}>
 				<Input
-					value={draft ?? (existing === undefined ? '' : viewName(existing))}
-					placeholder={viewLabel(type)}
+					value={draft ?? (existing === undefined || isUnnamed(existing) ? '' : viewName(existing))}
+					placeholder={existing === undefined ? '' : screenName(existing)}
 					oninput={(event) => (draft = event.currentTarget.value)}
 					onchange={rename}
 				/>
 			</Field>
-
-			<div class="grid grid-cols-4 gap-1" role="group" aria-label={words.viewType}>
-				{#each VIEW_TYPES as option (option.id)}
-					<button
-						type="button"
-						class="flex h-control items-center justify-center gap-2 rounded-box font-medium transition-colors motion max-sm:h-auto max-sm:flex-col max-sm:gap-1 max-sm:py-2 {focus} {type ===
-						option.id
-							? 'bg-fill text-on-fill'
-							: 'bg-tint text-ink-3 hover:bg-tint-2 hover:text-ink'}"
-						aria-pressed={type === option.id}
-						onclick={() => pickType(option.id)}
-					>
-						<Icon name={option.icon} /><span class="max-sm:text-sm">{viewLabel(option.id)}</span>
-					</button>
-				{/each}
-			</div>
 		{/if}
 
 		{#if type === 'grid'}
@@ -237,22 +236,6 @@
 					</label>
 				{/each}
 			</fieldset>
-			<Disclosure bind:open={more}>
-				<Field label={words.rowHeight}>
-					<Select
-						options={[
-							{ value: 'normal', label: words.rowsNormal },
-							{ value: 'tall', label: words.rowsTall }
-						]}
-						value={config.tall === true ? 'tall' : 'normal'}
-						onchange={(height) =>
-							edit((next) => {
-								if (height === 'tall') next.tall = true;
-								else delete next.tall;
-							})}
-					/>
-				</Field>
-			</Disclosure>
 		{:else if type === 'entry'}
 			<fieldset class="flex flex-col gap-1">
 				<legend class={legend}>{words.fieldsToFill}</legend>
@@ -336,6 +319,58 @@
 					</label>
 				{/each}
 			</fieldset>
+		{/if}
+
+		{#if owned || type === 'grid'}
+			<Disclosure bind:open={more}>
+				{#if type === 'grid'}
+					<Field label={words.rowHeight}>
+						<Select
+							options={[
+								{ value: 'normal', label: words.rowsNormal },
+								{ value: 'tall', label: words.rowsTall }
+							]}
+							value={config.tall === true ? 'tall' : 'normal'}
+							onchange={(height) =>
+								edit((next) => {
+									if (height === 'tall') next.tall = true;
+									else delete next.tall;
+								})}
+						/>
+					</Field>
+				{/if}
+				{#if owned}
+					<div class="flex flex-col gap-1">
+						<span class={legend}>{words.showAs}</span>
+						<Segmented
+							label={words.showAs}
+							items={VIEW_TYPES.map(({ id }) => ({
+								id,
+								label: screens[id],
+								active: id === type,
+								onclick: () => pickType(id)
+							}))}
+						/>
+					</div>
+					<div class="flex flex-wrap gap-1">
+						<Button onclick={duplicate}>{words.duplicate}</Button>
+						{#if siblings.length > 1}
+							<Button
+								disabled={at <= 0}
+								onclick={() => void moveView(tableId, viewId, at - 1, viewId)}
+							>
+								{words.moveUp}
+							</Button>
+							<Button
+								disabled={at === siblings.length - 1}
+								onclick={() => void moveView(tableId, viewId, at + 1, viewId)}
+							>
+								{words.moveDown}
+							</Button>
+						{/if}
+					</div>
+				{/if}
+			</Disclosure>
 		{/if}
 	</div>
 </Dialog>

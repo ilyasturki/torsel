@@ -287,8 +287,7 @@ describe('table figure', () => {
 		expect(await figureOf(at.ws, sets.id)).toMatchObject({
 			kind: 'session',
 			name: 'Push',
-			count: 1,
-			sets: true
+			count: 1
 		});
 	});
 

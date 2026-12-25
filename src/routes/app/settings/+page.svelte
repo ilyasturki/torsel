@@ -262,6 +262,7 @@
 						</form>
 					{/if}
 				{:else if me.account === null}
+					<p class="text-ink-3">{shellWords.onlyHere}</p>
 					<a class="self-start font-medium underline" href={signInPath(SETTINGS)}>{words.signIn}</a>
 				{:else if me.asked}
 					<p class="text-ink-3">{unreached}</p>

@@ -25,6 +25,8 @@ export const shell = $state({
 	addingField: false,
 	switching: false,
 	renamingTable: null as string | null,
+	/** The form on screen, whose Add a phone shows in its bottom bar. */
+	form: null as { ready: boolean; hint: string; add: () => void } | null,
 	/** A chart just added, which opens on its first setting. */
 	freshChart: null as string | null
 });

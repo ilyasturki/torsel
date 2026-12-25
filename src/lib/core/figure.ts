@@ -32,7 +32,7 @@ export type Figure =
 			history: Point[];
 	  }
 	| { kind: 'month'; field: FieldDef; month: string; total: number }
-	| { kind: 'session'; field: FieldDef; name: Value; count: number; sets: boolean }
+	| { kind: 'session'; field: FieldDef; name: Value; count: number }
 	| { kind: 'rating'; field: FieldDef; value: number | null; titleField: FieldDef; title: Value };
 
 export type Read = {
@@ -236,7 +236,7 @@ export function tableFigure(ws: Workspace, tableId: string, read: Read): Figure 
 		const field = sessionField(fields, [...byDay.values()]);
 		const name = field === undefined ? null : (last?.[0].data[field.id] ?? null);
 		if (last !== undefined && field !== undefined && name !== null && name !== '') {
-			return { kind: 'session', field, name, count: last.length, sets: counter !== undefined };
+			return { kind: 'session', field, name, count: last.length };
 		}
 	}
 

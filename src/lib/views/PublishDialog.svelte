@@ -7,11 +7,12 @@
 	import type { ViewDef } from '#lib/core/model.ts';
 	import { formulaTables } from '#lib/core/sql.ts';
 	import { common } from '#lib/i18n/common.ts';
-	import { viewName } from '#lib/i18n/names.ts';
 	import { publish as words } from '#lib/i18n/publish.ts';
 	import Input from '#lib/ui/Input.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
+
+	import { screenName } from './views.ts';
 
 	let { open = $bindable(false), view }: { open?: boolean; view: ViewDef } = $props();
 
@@ -96,7 +97,7 @@
 				body: { view: id }
 			});
 			if (shown === id) token = made.token;
-			else showToast(words.published(viewName(of)));
+			else showToast(words.published(screenName(of)));
 		});
 
 	const unpublish = (of: ViewDef) =>
@@ -106,7 +107,7 @@
 				token = null;
 				open = false;
 			}
-			showToast(words.unpublished(viewName(of)));
+			showToast(words.unpublished(screenName(of)));
 		});
 
 	async function copy(): Promise<void> {

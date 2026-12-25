@@ -3,43 +3,43 @@ import { area } from './runtime.ts';
 const en = {
 	publish: 'Publish to web',
 	publishNow: 'Publish',
-	who: 'Anyone with the link sees this view, read only.',
+	who: 'Anyone with the link sees this page, read only.',
 	link: 'Link',
 	copyLink: 'Copy link',
 	linkCopied: 'Link copied',
 	published: (view: string) => `${view} published`,
 	unpublish: 'Unpublish',
 	unpublished: (view: string) => `${view} unpublished`,
-	notSynced: 'This view isn’t synced yet',
+	notSynced: 'This isn’t synced yet',
 	failed: 'Couldn’t reach the server',
 	madeWith: 'Made with Torsel',
 	gone: 'This link no longer works',
 	goneWhy: 'Its owner stopped sharing it.',
 	toTorsel: 'Go to Torsel',
-	loadFailed: 'Couldn’t load this view',
+	loadFailed: 'Couldn’t load this page',
 	noSuchLink: 'no such link',
-	noSuchView: 'no such view'
+	noSuchView: 'nothing to publish there'
 };
 
 const fr: typeof en = {
 	publish: 'Publier sur le web',
 	publishNow: 'Publier',
-	who: 'Toute personne qui a le lien voit cette vue, sans pouvoir la modifier.',
+	who: 'Toute personne qui a le lien voit cette page, sans pouvoir la modifier.',
 	link: 'Lien',
 	copyLink: 'Copier le lien',
 	linkCopied: 'Lien copié',
-	published: (view) => `Vue « ${view} » publiée sur le web`,
+	published: (view) => `« ${view} » publié sur le web`,
 	unpublish: 'Retirer du web',
-	unpublished: (view) => `Vue « ${view} » retirée du web`,
-	notSynced: 'Cette vue n’est pas encore synchronisée',
+	unpublished: (view) => `« ${view} » retiré du web`,
+	notSynced: 'Pas encore synchronisé',
 	failed: 'Serveur injoignable',
 	madeWith: 'Fait avec Torsel',
 	gone: 'Ce lien ne fonctionne plus',
 	goneWhy: 'Son auteur ne le partage plus.',
 	toTorsel: 'Aller sur Torsel',
-	loadFailed: 'Impossible de charger cette vue',
+	loadFailed: 'Impossible de charger cette page',
 	noSuchLink: 'lien introuvable',
-	noSuchView: 'vue introuvable'
+	noSuchView: 'rien à publier ici'
 };
 
 export default { en, fr };

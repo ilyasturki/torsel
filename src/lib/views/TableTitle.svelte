@@ -14,7 +14,16 @@
 	import SourceGlyph from './SourceGlyph.svelte';
 	import TableSwitcher from './TableSwitcher.svelte';
 
-	let { table, rows }: { table: TableDef; rows: number } = $props();
+	let {
+		table,
+		rows,
+		title
+	}: {
+		table: TableDef;
+		rows: number;
+		/** What the screen shows, where that is not the table's own rows. */
+		title: string;
+	} = $props();
 
 	let editing = $state(false);
 	let heading: HTMLElement | undefined = $state();
@@ -62,12 +71,12 @@
 	}
 </script>
 
-<h1 bind:this={heading} class="flex min-w-0" aria-label={table.name}>
+<h1 bind:this={heading} class="flex min-w-0" aria-label={title}>
 	{#if editing}
 		<Input
 			bare
 			{@attach select}
-			class="-mx-1.5 field-sizing-content h-control max-w-full rounded-box px-1.5 font-semibold {fieldFill} {fieldFocus}"
+			class="-mx-1.5 field-sizing-content h-control max-w-full rounded-box px-1.5 text-title font-semibold {fieldFill} {fieldFocus}"
 			style="min-width: {width + 12}px"
 			aria-label={words.tableName}
 			bind:value={draft}
@@ -92,7 +101,7 @@
 			}}
 		/>
 	{:else}
-		<TableSwitcher name={table.name} current={table.id} />
+		<TableSwitcher name={title} current={table.id} />
 	{/if}
 </h1>
 {#if !editing}

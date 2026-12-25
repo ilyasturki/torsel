@@ -29,8 +29,8 @@ const en = {
 		create_table: 'Creating a table…',
 		add_field: 'Adding a field…',
 		update_field: 'Changing a field…',
-		create_view: 'Creating a view…',
-		update_view: 'Changing a view…',
+		create_view: 'Adding to the table…',
+		update_view: 'Changing the display…',
 		rename: 'Renaming…',
 		delete: 'Deleting…',
 		import_file: 'Importing the file…',
@@ -139,18 +139,18 @@ const en = {
 	newTableFrom: (name: string, file: string) => `New table "${name}" from ${file}`,
 	newField: (name: string, table: string) => `New field "${name}" in ${table}`,
 	changeField: (name: string, table: string) => `Change field "${name}" in ${table}`,
-	newView: (name: string, table: string) => `New view "${name}" on ${table}`,
-	changeView: (name: string, table: string) => `Change view "${name}" on ${table}`,
+	newView: (name: string, table: string) => `Add "${name}" to ${table}`,
+	changeView: (name: string, table: string) => `Change "${name}" in ${table}`,
 	deleteBase: (name: string) => `Delete base "${name}"`,
 	deleteTable: (name: string) => `Delete table "${name}"`,
 	deleteField: (name: string) => `Delete field "${name}"`,
-	deleteView: (name: string) => `Delete view "${name}"`,
+	deleteView: (name: string) => `Delete "${name}"`,
 	renameBase: (before: string, after: string) => `Rename base "${before}" to "${after}"`,
 	renameTable: (before: string, after: string) => `Rename table "${before}" to "${after}"`,
-	renameView: (before: string, after: string) => `Rename view "${before}" to "${after}"`,
+	renameView: (before: string, after: string) => `Rename "${before}" to "${after}"`,
 	restore: (name: string) => `Restore ${name}`,
 	moveField: (name: string, table: string) => `Move field "${name}" in ${table}`,
-	moveView: (name: string, table: string) => `Move view "${name}" on ${table}`
+	moveView: (name: string, table: string) => `Move "${name}" in ${table}`
 };
 
 const q = (text: string): string => `« ${text} »`;
@@ -181,8 +181,8 @@ const fr: typeof en = {
 		create_table: 'Création de la table…',
 		add_field: 'Ajout du champ…',
 		update_field: 'Modification du champ…',
-		create_view: 'Création de la vue…',
-		update_view: 'Modification de la vue…',
+		create_view: 'Ajout à la table…',
+		update_view: 'Modification de l’affichage…',
 		rename: 'Renommage…',
 		delete: 'Suppression…',
 		import_file: 'Import du fichier…',
@@ -312,18 +312,36 @@ const fr: typeof en = {
 	newTableFrom: (name, file) => `Nouvelle table ${q(name)} depuis ${file}`,
 	newField: (name, table) => `Nouveau champ ${q(name)} dans ${table}`,
 	changeField: (name, table) => `Champ ${q(name)} modifié dans ${table}`,
-	newView: (name, table) => `Nouvelle vue ${q(name)} sur ${table}`,
-	changeView: (name, table) => `Vue ${q(name)} modifiée sur ${table}`,
+	newView: (name, table) => `${q(name)} ajouté à ${table}`,
+	changeView: (name, table) => `${q(name)} modifié dans ${table}`,
 	deleteBase: (name) => `Base ${q(name)} supprimée`,
 	deleteTable: (name) => `Table ${q(name)} supprimée`,
 	deleteField: (name) => `Champ ${q(name)} supprimé`,
-	deleteView: (name) => `Vue ${q(name)} supprimée`,
+	deleteView: (name) => `${q(name)} supprimé`,
 	renameBase: (before, after) => `Base ${q(before)} renommée en ${q(after)}`,
 	renameTable: (before, after) => `Table ${q(before)} renommée en ${q(after)}`,
-	renameView: (before, after) => `Vue ${q(before)} renommée en ${q(after)}`,
+	renameView: (before, after) => `${q(before)} renommé en ${q(after)}`,
 	restore: (name) => `Restauration de ${name}`,
 	moveField: (name, table) => `Champ ${q(name)} déplacé dans ${table}`,
-	moveView: (name, table) => `Vue ${q(name)} déplacée sur ${table}`
+	moveView: (name, table) => `${q(name)} déplacé dans ${table}`
+};
+
+/** How changes to a table's screens were worded in the summaries already stored. */
+export const formerSummaries = {
+	en: {
+		newView: (name: string, table: string) => `New view "${name}" on ${table}`,
+		changeView: (name: string, table: string) => `Change view "${name}" on ${table}`,
+		deleteView: (name: string) => `Delete view "${name}"`,
+		renameView: (before: string, after: string) => `Rename view "${before}" to "${after}"`,
+		moveView: (name: string, table: string) => `Move view "${name}" on ${table}`
+	},
+	fr: {
+		newView: (name: string, table: string) => `Nouvelle vue ${q(name)} sur ${table}`,
+		changeView: (name: string, table: string) => `Vue ${q(name)} modifiée sur ${table}`,
+		deleteView: (name: string) => `Vue ${q(name)} supprimée`,
+		renameView: (before: string, after: string) => `Vue ${q(before)} renommée en ${q(after)}`,
+		moveView: (name: string, table: string) => `Vue ${q(name)} déplacée sur ${table}`
+	}
 };
 
 export default { en, fr };

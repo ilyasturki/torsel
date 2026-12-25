@@ -25,10 +25,30 @@ export default { en, fr };
 /** Default names written into data, in the language of whoever makes the record. */
 export const names = area({ en, fr });
 
-/** A view still called by its type's default name, in any language and numbered or not, shows it in the current one; the stored name stays. */
+const SCREENS_EN: Record<ViewType, string> = {
+	grid: 'Rows',
+	entry: 'Form',
+	list: 'Cards',
+	chart: 'Chart'
+};
+
+const SCREENS_FR: Record<ViewType, string> = {
+	grid: 'Lignes',
+	entry: 'Formulaire',
+	list: 'Fiches',
+	chart: 'Graphique'
+};
+
+/** What a kind of view is called on screen, which is not the default name written into data. */
+export const screens = area({ en: SCREENS_EN, fr: SCREENS_FR });
+
+/** A view never named shows what it holds, in the current language; the stored name stays. */
 export function viewName(view: { name: string; type: ViewType }): string {
 	return localized(view.name, [view.type]) ?? view.name;
 }
+
+export const isUnnamed = (view: { name: string; type: ViewType }): boolean =>
+	localized(view.name, [view.type]) !== null;
 
 /** `viewName` where the view's type is not known: a default name of any of them. */
 export function defaultViewName(name: string): string {
@@ -39,6 +59,6 @@ function localized(name: string, types: ViewType[]): string | null {
 	const [, stem = name, number] = /^(.*?)(?: (\d+))?$/u.exec(name) ?? [];
 	const type = types.find((type) => [en, fr].some((set) => set.views[type] === stem));
 	if (type === undefined) return null;
-	const shown = names.views[type];
+	const shown = screens[type];
 	return number === undefined ? shown : `${shown} ${number}`;
 }

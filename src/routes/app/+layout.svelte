@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { atSpentGuard, followBack } from '#lib/client/back.ts';
+	import { atSpentGuard, followBack, goUp } from '#lib/client/back.ts';
 	import { onMount, untrack } from 'svelte';
 
 	import { dev } from '$app/env';
@@ -10,16 +10,16 @@
 	import { assistant, checkAvailability, resumeThread } from '#lib/client/assistant.svelte.ts';
 	import { watchNewRows } from '#lib/client/autofill.svelte.ts';
 	import { draftKeys, dropDraft, readDraft } from '#lib/client/drafts.ts';
-	import { tableBySlug, viewBySlug } from '#lib/client/directory.svelte.ts';
+	import { openingView, tableBySlug, viewBySlug } from '#lib/client/directory.svelte.ts';
 	import { gridJump } from '#lib/client/grid.svelte.ts';
 	import { watchLeaving } from '#lib/client/leaving.ts';
+	import { followMoves } from '#lib/client/moves.ts';
 	import { AUTHORIZE, HOME, LOGIN, SETTINGS, tableUrl } from '#lib/client/nav.ts';
 	import { visitTable } from '#lib/client/place.ts';
 	import { me } from '#lib/client/session.svelte.ts';
 	import {
 		createTable,
 		isTyping,
-		logTo,
 		pastedCells,
 		shell,
 		startTable
@@ -27,42 +27,38 @@
 	import { considerMove, move } from '#lib/client/move.svelte.ts';
 	import { caughtUp, followOtherTabs, sendOnLeaving, sync } from '#lib/client/sync.svelte.ts';
 	import { redoChange, showToast, undoChange } from '#lib/client/toast.svelte.ts';
-	import { lastLogged } from '#lib/core/figure.ts';
 	import { common } from '#lib/i18n/common.ts';
 	import { markDocumentLocale } from '#lib/i18n/runtime.ts';
 	import { shell as words } from '#lib/i18n/shell.ts';
 	import { home as homeWords } from '#lib/i18n/home.ts';
 	import { table as tableWords } from '#lib/i18n/table.ts';
-	import { viewName } from '#lib/i18n/names.ts';
+	import { isUnnamed } from '#lib/i18n/names.ts';
 	import { views as viewWords } from '#lib/i18n/views.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import IconButton from '#lib/ui/IconButton.svelte';
 	import { keys } from '#lib/ui/keys.ts';
-	import Logo from '#lib/ui/Logo.svelte';
-	import { roomy, wide } from '#lib/ui/media.svelte.ts';
+	import { wide } from '#lib/ui/media.svelte.ts';
 	import Popover from '#lib/ui/Popover.svelte';
-	import Menu from '#lib/ui/Menu.svelte';
-	import MenuItem from '#lib/ui/MenuItem.svelte';
-	import { focus, secondary } from '#lib/ui/styles.ts';
+	import { focus } from '#lib/ui/styles.ts';
 	import Tooltip from '#lib/ui/Tooltip.svelte';
 	import AnswerBar from '#lib/views/AnswerBar.svelte';
 	import AskPanel from '#lib/views/AskPanel.svelte';
+	import ChartMini from '#lib/views/ChartMini.svelte';
 	import HomeMenu from '#lib/views/HomeMenu.svelte';
-	import LogSheet from '#lib/views/LogSheet.svelte';
 	import NameSheet from '#lib/views/NameSheet.svelte';
 	import ImportSheet from '#lib/views/ImportSheet.svelte';
 	import { shownView } from '#lib/views/pin.svelte.ts';
 	import RowSheet from '#lib/views/RowSheet.svelte';
 	import SyncStatus from '#lib/views/SyncStatus.svelte';
-	import TableMenu from '#lib/views/TableMenu.svelte';
+	import TableMenu, { type Rules } from '#lib/views/TableMenu.svelte';
 	import TableSwitcher from '#lib/views/TableSwitcher.svelte';
 	import TableTitle from '#lib/views/TableTitle.svelte';
 	import Toast from '#lib/views/Toast.svelte';
 	import ViewSheet from '#lib/views/ViewSheet.svelte';
-	import ViewTabs from '#lib/views/ViewTabs.svelte';
 	import RulesButton from '#lib/views/RulesButton.svelte';
 	import RulesEditor from '#lib/views/RulesEditor.svelte';
+	import { screenName } from '#lib/views/views.ts';
 	import Drawer from '#lib/ui/Drawer.svelte';
 	import { rules as ruleWords } from '#lib/i18n/rules.ts';
 
@@ -79,6 +75,7 @@
 	] as const;
 
 	markDocumentLocale();
+	followMoves();
 
 	onMount(followOtherTabs);
 
@@ -243,28 +240,49 @@
 
 	$effect(() => {
 		if (table !== undefined && view !== undefined) {
-			visitTable(table.id, view.id);
+			visitTable(table.id);
 		}
 	});
-
-	const onTable = $derived(table !== undefined);
 
 	const noTables = $derived.by(() => {
 		void app.version;
 		return app.ws.everyBase().every((base) => app.ws.tables(base.id).length === 0);
 	});
 
-	// What the phone's + offers to log, in the home's order.
-	const loggable = $derived.by(() => {
+	const main = $derived(table === undefined ? undefined : openingView(table.id));
+	// The screen a table opens on is the table itself; the others lead back to it.
+	const aside = $derived(view !== undefined && main !== undefined && view.id !== main);
+	const title = $derived.by(() => {
 		void app.version;
-		return app.ws
-			.everyBase()
-			.flatMap((base) => lastLogged(app.ws, base.id))
-			.filter((candidate) => app.canAddRows(candidate.id));
+		if (table === undefined || view === undefined || !aside) return table?.name ?? '';
+		return view.type === 'chart' || !isUnnamed(view) ? screenName(view) : table.name;
 	});
-	let choosing = $state(false);
-	// Entry and a source table keep New row's slot, empty, so the tools beside it stay put.
-	const noNewRow = $derived(view?.type === 'entry' || !adds);
+	const charts = $derived(
+		view?.type === 'chart' ? [] : views.filter((other) => other.type === 'chart')
+	);
+	const base = $derived.by(() => {
+		void app.version;
+		return table === undefined
+			? undefined
+			: app.ws.everyBase().find((other) => other.id === table.base)?.name;
+	});
+
+	const up = $derived.by((): { href: string; label: string } | null => {
+		if (onSettings) return { href: beforeSettings, label: common.back };
+		if (table === undefined) return null;
+		return aside
+			? { href: tableUrl(table.id), label: table.name }
+			: { href: HOME, label: words.allTables };
+	});
+
+	function add(): void {
+		if (table === undefined) return;
+		const form = views.find((other) => other.type === 'entry');
+		if (view?.type === 'entry') shell.form?.add();
+		else if (!wide.current && form !== undefined) void goto(tableUrl(table.id, form.id));
+		else if (view?.type === 'grid') gridJump.blankRow += 1;
+		else shell.newRow = true;
+	}
 
 	const rowCount = $derived.by(() => {
 		void app.version;
@@ -275,7 +293,7 @@
 
 	let asking = $state(false);
 	const answering = $derived(
-		!roomy.current &&
+		!wide.current &&
 			!asking &&
 			!!me.account &&
 			assistant.answer !== null &&
@@ -284,14 +302,21 @@
 	);
 	let menuOpen = $state(false);
 	let menuAnchor = $state<HTMLElement | null>(null);
+	let menuPlace = $state<HTMLElement>();
 	let viewSettings = $state(false);
-	let rulesSheet = $state<'filter' | 'colors' | null>(null);
+	let rulesSheet = $state<Rules | null>(null);
+	let rulesShown = $state<Rules>('filter');
 	let rulesPanel = $state<HTMLElement | null>(null);
-	let settingsView = $state<string | null>(null);
 
-	function openViewSettings(viewId: string | null): void {
-		settingsView = viewId;
-		viewSettings = true;
+	const RULES: Record<Rules, string> = $derived({
+		filter: ruleWords.filter,
+		sort: viewWords.sort,
+		colors: ruleWords.colors
+	});
+
+	function openRules(kind: Rules): void {
+		rulesShown = kind;
+		rulesSheet = kind;
 	}
 	let dropping = $state(false);
 
@@ -383,179 +408,144 @@
 	}}
 />
 
+{#snippet ask()}
+	{#if askShown || askHeld}
+		<Tooltip
+			text={askOff ? words.askOffline : undefined}
+			shortcut={askOff ? undefined : keys('mod', 'k')}
+		>
+			{#snippet children(props)}
+				<Button
+					{...props}
+					class="shrink-0 aria-disabled:text-ink-3 {asking ? 'bg-button-hover' : ''} {askHeld
+						? 'invisible'
+						: ''}"
+					aria-pressed={askOff ? undefined : asking}
+					aria-disabled={askOff}
+					onclick={() => (askOff ? showToast(words.askOffline) : (asking = !asking))}
+				>
+					{words.ask}
+				</Button>
+			{/snippet}
+		</Tooltip>
+	{/if}
+{/snippet}
+
 {#if bare}
 	{@render children()}
 {:else}
 	<div class="relative flex h-dvh flex-col overflow-clip pt-safe">
-		<header class="flex shrink-0 flex-col px-gutter max-sm:pr-2">
-			<div class="flex min-h-13 items-center gap-x-3 py-2.5 max-sm:gap-x-1">
-				<Tooltip text={words.allTables}>
-					{#snippet children(props)}
-						<a
-							{...props}
-							href={HOME}
-							class="shrink-0 rounded-box text-ink transition-colors motion hover:text-ink pointer-coarse:relative pointer-coarse:z-10 pointer-coarse:-my-3.5 pointer-coarse:-mr-2.5 pointer-coarse:-ml-3.5 pointer-coarse:inline-grid pointer-coarse:size-control pointer-coarse:place-items-center pointer-fine:max-sm:mr-1 {focus}"
-							aria-label={words.allTables}
-						>
-							<Logo class="size-4" />
-						</a>
-					{/snippet}
-				</Tooltip>
-				<div
-					class="flex min-w-0 shrink items-center gap-2 lg:shrink-0 {arriving ? 'invisible' : ''}"
-				>
+		<header class="flex shrink-0 flex-col px-gutter">
+			<div class="flex min-h-16 items-center gap-2 py-2 sm:min-h-14 sm:py-3">
+				{#if up !== null}
+					<a
+						href={up.href}
+						class="-ml-3 inline-flex size-control shrink-0 items-center justify-center rounded-box text-ink-3 transition-colors motion hover:bg-tint hover:text-ink {aside ||
+						onSettings
+							? ''
+							: 'sm:hidden'} {focus}"
+						aria-label={up.label}
+						onclick={(event) => {
+							// The second click of a double-click lands here once Settings has opened.
+							if (onSettings && event.detail > 1) event.preventDefault();
+							else goUp(event);
+						}}
+					>
+						<Icon name="chevron" class="size-5 rotate-180" />
+					</a>
+				{/if}
+				<div class="flex min-w-0 items-center gap-2 {arriving ? 'invisible' : ''}">
 					{#if table !== undefined}
-						<TableTitle {table} rows={rowCount} />
-						<span class="shrink-0 text-ink-3 max-lg:sr-only">{words.rowCount(rowCount)}</span>
+						<nav class="flex shrink-0 items-center gap-2 text-ink-3 max-sm:hidden">
+							<Tooltip text={words.allTables}>
+								{#snippet children(props)}
+									<a
+										{...props}
+										href={HOME}
+										aria-label={words.allTables}
+										class="max-w-40 truncate rounded-box hover:text-ink {focus}"
+									>
+										{base ?? words.tables}
+									</a>
+								{/snippet}
+							</Tooltip>
+							{#if aside && title !== table.name}
+								<Icon name="chevron" class="size-3" />
+								<a
+									href={tableUrl(table.id)}
+									class="max-w-60 truncate rounded-box hover:text-ink {focus}"
+									onclick={goUp}
+								>
+									{table.name}
+								</a>
+							{/if}
+							<Icon name="chevron" class="size-3" />
+						</nav>
+						<TableTitle {table} rows={rowCount} {title} />
 					{:else}
 						<h1 class="flex min-w-0" aria-label={heading}>
 							<TableSwitcher name={heading} current={null} />
 						</h1>
 					{/if}
 				</div>
-				{#if table !== undefined}
-					<span class="h-4 w-px shrink-0 bg-rule max-lg:hidden"></span>
-					<div class="flex min-w-0 max-lg:hidden">
-						<ViewTabs {table} {views} current={view} onsettings={openViewSettings} />
-					</div>
-					<div class="@container flex min-w-13 flex-1 basis-0 lg:hidden">
-						<Menu label={viewWords.views}>
-							{#snippet trigger(props)}
-								<button
-									{...props}
-									type="button"
-									data-view-menu
-									aria-label={view === undefined ? undefined : viewName(view)}
-									class="flex h-control min-w-0 items-center gap-1 rounded-box px-2 font-medium text-ink-3 transition-colors motion hover:text-ink {focus}"
-								>
-									{#if view !== undefined}
-										<Icon name="view-{view.type}" class="size-4 shrink-0 @view-name:hidden" />
-										<span class="hidden truncate @view-name:inline">{viewName(view)}</span>
-									{/if}
-									<Icon name="chevron-down" class="size-3.5 shrink-0 text-ink-3" />
-								</button>
-							{/snippet}
-							{#each views as option (option.id)}
-								<MenuItem
-									checked={option.id === view?.id}
-									onSelect={() => void goto(tableUrl(table.id, option.id))}
-								>
-									{viewName(option)}
-								</MenuItem>
-							{/each}
-						</Menu>
-					</div>
-				{/if}
-				<SyncStatus part={roomy.current ? 'all' : 'state'} />
-				<div class="ml-auto flex shrink-0 items-center gap-1 {arriving ? 'invisible' : ''}">
+				<div
+					class="ml-auto flex shrink-0 items-center gap-2 max-sm:gap-1 {arriving
+						? 'invisible'
+						: ''}"
+				>
+					{#if wide.current}<SyncStatus />{/if}
 					{#if table !== undefined}
-						{#if view !== undefined && view.type !== 'entry'}
-							<div class="flex items-center gap-1 max-sm:hidden">
-								<RulesButton {view} />
-							</div>
+						{#if view !== undefined && wide.current}
+							<RulesButton {view} onclick={() => openRules('filter')} />
 						{/if}
-						<IconButton
-							icon="more"
-							label={common.more}
-							onclick={(event) => {
-								menuAnchor = event.currentTarget;
-								menuOpen = !menuOpen;
-							}}
-						/>
-						<Button
-							variant="primary"
-							class="max-sm:w-control max-sm:px-0 {noNewRow ? 'invisible' : ''}"
-							aria-label={words.newRow}
-							aria-hidden={noNewRow ? 'true' : undefined}
-							tabindex={noNewRow ? -1 : undefined}
-							onclick={() => {
-								if (view?.type === 'grid') gridJump.blankRow += 1;
-								else shell.newRow = true;
-							}}
-						>
-							<Icon name="plus" class="size-4 sm:hidden" />
-							<span class="max-sm:hidden">{words.newRow}</span>
-						</Button>
-					{:else if !onSettings}
-						{#if !noTables}
-							<div class="flex items-center gap-1 max-sm:hidden">
-								<Button variant="ghost" onclick={() => (shell.importing = { into: null })}>
-									{homeWords.importFile}
-								</Button>
-								<Button onclick={() => startTable()}>{homeWords.newTable}</Button>
-							</div>
-						{/if}
-						<HomeMenu />
-						{#if loggable.length > 0}
+						<ChartMini {charts} />
+						<span bind:this={menuPlace} class="contents">
+							<IconButton
+								icon="more"
+								label={common.more}
+								class="text-ink"
+								onclick={(event) => {
+									menuAnchor = event.currentTarget;
+									menuOpen = !menuOpen;
+								}}
+							/>
+						</span>
+						{#if adds && wide.current}
+							<!-- A form carries its own button: the place stays, so what is beside it does not move. -->
 							<Button
 								variant="primary"
-								class="w-control px-0 sm:hidden"
-								aria-label={homeWords.log}
-								onclick={() => {
-									if (loggable.length === 1) logTo(loggable[0].id);
-									else choosing = true;
-								}}
+								class={view?.type === 'entry' ? 'invisible' : ''}
+								aria-hidden={view?.type === 'entry' ? 'true' : undefined}
+								tabindex={view?.type === 'entry' ? -1 : undefined}
+								onclick={add}
 							>
-								<Icon name="plus" class="size-4" />
+								{viewWords.add}
 							</Button>
 						{/if}
+					{:else if !onSettings}
+						{#if !noTables && wide.current}
+							<Button onclick={() => startTable()}>{homeWords.newTable}</Button>
+						{/if}
+						<HomeMenu />
 					{/if}
-					{#if !onSettings}<span class="mx-1 h-4 w-px shrink-0 bg-rule max-sm:hidden"></span>{/if}
-					<div class="contents {onTable ? 'max-sm:hidden' : ''}">
-						{#if askShown || askHeld}
-							<Tooltip
-								text={askOff ? words.askOffline : undefined}
-								shortcut={askOff ? undefined : keys('mod', 'k')}
-							>
-								{#snippet children(props)}
-									<Button
-										{...props}
-										class="aria-disabled:text-ink-3 {asking ? 'bg-button-hover' : ''} {askHeld
-											? 'invisible'
-											: ''}"
-										aria-pressed={askOff ? undefined : asking}
-										aria-disabled={askOff}
-										onclick={() => (askOff ? showToast(words.askOffline) : (asking = !asking))}
-									>
-										{words.ask}
-									</Button>
-								{/snippet}
-							</Tooltip>
-						{/if}
-						{#if table === undefined}
-							<a
-								href={onSettings ? beforeSettings : SETTINGS}
-								class="inline-grid h-control items-center rounded-box px-3 font-medium transition-colors motion {secondary} {focus} {onSettings
-									? ''
-									: 'max-sm:hidden'}"
-								onclick={(event) => {
-									// The second click of a double-click lands here once Settings has opened.
-									if (onSettings && event.detail > 1) event.preventDefault();
-								}}
-							>
-								<span class="col-start-1 row-start-1 {onSettings ? 'invisible max-sm:hidden' : ''}">
-									{words.settings}
-								</span>
-								<span class="col-start-1 row-start-1 {onSettings ? '' : 'invisible'}">
-									{common.back}
-								</span>
-							</a>
-						{/if}
-					</div>
+					{#if wide.current}{@render ask()}{/if}
 				</div>
 			</div>
-			{#if !roomy.current}<SyncStatus part="problem" />{/if}
+			{#if !wide.current}
+				<div class="flex min-w-0 flex-col items-start pb-1 empty:hidden">
+					<SyncStatus />
+					{#if view !== undefined}
+						<RulesButton {view} onclick={() => openRules('filter')} />
+					{/if}
+				</div>
+			{/if}
 		</header>
 
-		<div
-			class="relative flex min-h-0 flex-1 px-gutter pt-3 pb-5 max-sm:p-0 {answering
-				? ''
-				: 'max-sm:pb-safe'}"
-		>
+		<div class="relative flex min-h-0 flex-1 sm:px-gutter sm:pb-7">
 			<main
-				class="isolate min-w-0 flex-1 overflow-auto rounded-panel bg-raised transition-[margin] motion-slow max-sm:rounded-none {asking
-					? 'lg:mr-ask-clear'
-					: ''} {dropping ? 'ring-2 ring-accent ring-inset' : 'ring-1 ring-frame max-sm:ring-0'}"
+				class="isolate min-w-0 flex-1 overflow-auto border-rule-strong bg-raised transition-[margin] motion-slow max-sm:border-y sm:border {asking
+					? 'xl:mr-ask-clear'
+					: ''} {dropping ? 'ring-2 ring-accent ring-inset' : ''}"
 			>
 				{@render children()}
 			</main>
@@ -564,13 +554,33 @@
 			{/if}
 		</div>
 
-		{#if answering}
-			<div class="max-sm:pb-safe">
-				<AnswerBar onopen={() => (asking = true)} />
+		{#if !wide.current}
+			<div
+				class="flex shrink-0 flex-col pb-safe stays-put {arriving ? 'invisible' : ''}"
+				data-testid="dock"
+			>
+				{#if answering}<AnswerBar onopen={() => (asking = true)} />{/if}
+				{#if adds || askShown || askHeld}
+					<div class="flex justify-end gap-2 px-gutter py-3">
+						{#if adds}
+							<Button
+								variant="primary"
+								class="min-w-0 flex-1"
+								aria-disabled={view?.type === 'entry' && shell.form?.ready === false}
+								onclick={add}
+							>
+								<span class="truncate" aria-live="polite">
+									{(view?.type === 'entry' && shell.form?.hint) || viewWords.add}
+								</span>
+							</Button>
+						{/if}
+						{@render ask()}
+					</div>
+				{/if}
 			</div>
 		{/if}
 
-		<Toast />
+		<Toast raised={answering} aside={asking} />
 	</div>
 
 	<ImportSheet />
@@ -581,15 +591,11 @@
 			anchor={menuAnchor}
 			{table}
 			{view}
-			onask={askShown ? () => (asking = true) : undefined}
-			{askOff}
-			onviewsettings={() => openViewSettings(view?.id ?? null)}
-			onrules={view === undefined || view.type === 'entry'
-				? undefined
-				: (kind) => (rulesSheet = kind)}
+			{views}
+			ondisplay={() => (viewSettings = true)}
+			onrules={openRules}
 		/>
 		{#if view !== undefined && wide.current}
-			<!-- From "…", which it hangs from: the header keeps no button for colours. -->
 			<Popover
 				bind:open={
 					() => rulesSheet !== null,
@@ -598,11 +604,11 @@
 					}
 				}
 				bind:ref={rulesPanel}
-				anchor={menuAnchor}
+				anchor={menuAnchor ?? menuPlace?.querySelector('button') ?? null}
 				side="bottom"
 				align="end"
 				role="dialog"
-				aria-label={ruleWords.colors}
+				aria-label={RULES[rulesShown]}
 				tabindex={-1}
 				onOpenAutoFocus={(event) => {
 					event.preventDefault();
@@ -614,25 +620,24 @@
 				}}
 				class="z-40 flex w-xl max-w-full flex-col gap-2 p-3"
 			>
-				<span class="text-sm font-medium text-ink-3">{ruleWords.colors}</span>
-				{#if rulesSheet !== null}<RulesEditor viewId={view.id} kind={rulesSheet} />{/if}
+				<span class="text-sm font-medium text-ink-3">{RULES[rulesShown]}</span>
+				<RulesEditor viewId={view.id} kind={rulesShown} />
 			</Popover>
 		{:else if view !== undefined}
 			<Drawer
 				open={rulesSheet !== null}
-				title={rulesSheet === 'colors' ? ruleWords.colors : ruleWords.filter}
+				title={RULES[rulesShown]}
 				onclose={() => (rulesSheet = null)}
 			>
-				{#if rulesSheet !== null}<RulesEditor viewId={view.id} kind={rulesSheet} />{/if}
+				<RulesEditor viewId={view.id} kind={rulesShown} />
 			</Drawer>
 		{/if}
-		{#if settingsView !== null}
-			<ViewSheet bind:open={viewSettings} tableId={table.id} viewId={settingsView} />
+		{#if view !== undefined}
+			<ViewSheet bind:open={viewSettings} tableId={table.id} viewId={view.id} />
 		{/if}
 		<RowSheet bind:open={shell.newRow} tableId={newRowTable ?? table.id} />
 		<RowSheet bind:open={resuming} tableId={resumed?.table ?? table.id} rowId={resumed?.row} />
 	{:else}
-		<LogSheet bind:open={choosing} tables={loggable} />
 		{#if shell.addingTo !== null}
 			<RowSheet bind:open={shell.newRow} tableId={shell.addingTo} />
 		{/if}

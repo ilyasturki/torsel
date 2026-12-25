@@ -1,57 +1,30 @@
 <script lang="ts">
+	import { app } from '#lib/client/app.svelte.ts';
 	import type { ViewDef } from '#lib/core/model.ts';
 	import { rules as words } from '#lib/i18n/rules.ts';
-	import { mergeProps } from '#lib/ui/props.ts';
-	import Popover from '#lib/ui/Popover.svelte';
+	import Button from '#lib/ui/Button.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
-	import { focus } from '#lib/ui/styles.ts';
-	import Tooltip from '#lib/ui/Tooltip.svelte';
 
-	import RulesEditor from './RulesEditor.svelte';
+	import { conditionText } from './rules.ts';
 
-	let { view }: { view: ViewDef } = $props();
+	let { view, onclick }: { view: ViewDef; onclick: () => void } = $props();
 
-	let open = $state(false);
-	let panel = $state<HTMLElement | null>(null);
-
-	const label = $derived(words.filter);
-	const count = $derived((view.config.filters ?? []).length);
+	const filters = $derived(view.type === 'entry' ? [] : (view.config.filters ?? []));
+	const said = $derived.by(() => {
+		void app.version;
+		return filters.map((item) => conditionText(app.ws, view.table, item)).join(', ');
+	});
 </script>
 
-<Popover
-	bind:open
-	bind:ref={panel}
-	side="bottom"
-	align="end"
-	role="dialog"
-	aria-label={label}
-	tabindex={-1}
-	onOpenAutoFocus={(event) => {
-		// Its first field would open selected; the panel takes focus and Tab walks in.
-		event.preventDefault();
-		panel?.focus();
-	}}
-	class="z-40 flex w-xl max-w-full flex-col gap-2 p-3"
->
-	{#snippet trigger(popover)}
-		<Tooltip text={label} disabled={open}>
-			{#snippet children(props)}
-				<button
-					{...mergeProps(props, popover)}
-					type="button"
-					aria-label={count > 0 ? `${label} (${count})` : label}
-					data-rules="filter"
-					class="inline-flex h-control min-w-control shrink-0 items-center justify-center gap-1 rounded-box px-2 text-ink-3 transition-colors motion hover:bg-tint hover:text-ink aria-expanded:bg-tint-2 aria-expanded:text-ink {count >
-					0
-						? 'bg-tint-2 text-ink'
-						: ''} {focus}"
-				>
-					<Icon name="filter" />
-					{#if count > 0}<span class="text-sm font-medium tabular-nums">{count}</span>{/if}
-				</button>
-			{/snippet}
-		</Tooltip>
-	{/snippet}
-	<span class="text-sm font-medium text-ink-3">{label}</span>
-	<RulesEditor viewId={view.id} kind="filter" />
-</Popover>
+{#if filters.length > 0}
+	<Button
+		variant="ghost"
+		class="min-w-0 shrink px-2 text-ink"
+		aria-label="{words.filter} ({filters.length})"
+		data-rules="filter"
+		{onclick}
+	>
+		<Icon name="filter" class="size-4 shrink-0" />
+		<span class="max-w-60 truncate">{said}</span>
+	</Button>
+{/if}

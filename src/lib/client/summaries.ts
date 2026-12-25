@@ -1,4 +1,4 @@
-import assistantWords, { assistant } from '../i18n/assistant.ts';
+import assistantWords, { assistant, formerSummaries } from '../i18n/assistant.ts';
 import { defaultViewName } from '../i18n/names.ts';
 import sourceWords, { sources } from '../i18n/sources.ts';
 
@@ -72,7 +72,7 @@ let templates: Template[] | null = null;
 
 /** A change's stored summary, written in whatever language that day, in the current one. */
 export function inLocale(summary: string): string {
-	templates ??= [assistantWords, sourceWords].flatMap((catalog) =>
+	templates ??= [assistantWords, formerSummaries, sourceWords].flatMap((catalog) =>
 		Object.values(catalog).flatMap((words) => templatesOf(words))
 	);
 	for (const { key, pattern, count } of templates) {

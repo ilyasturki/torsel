@@ -13,8 +13,8 @@ describe('viewName', () => {
 
 	it('shows a default name in the current language, numbered or not', () => {
 		speak('fr');
-		expect(viewName({ name: 'Grid', type: 'grid' })).toBe('Grille');
-		expect(viewName({ name: 'Entry 2', type: 'entry' })).toBe('Saisie 2');
+		expect(viewName({ name: 'Grid', type: 'grid' })).toBe('Lignes');
+		expect(viewName({ name: 'Entry 2', type: 'entry' })).toBe('Formulaire 2');
 		speak('en');
 		expect(viewName({ name: 'Graphique', type: 'chart' })).toBe('Chart');
 	});

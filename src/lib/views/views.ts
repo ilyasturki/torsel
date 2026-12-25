@@ -4,9 +4,9 @@ import { app } from '#lib/client/app.svelte.ts';
 import { tableUrl } from '#lib/client/nav.ts';
 import { shell } from '#lib/client/shell.svelte.ts';
 import { applyWithUndo } from '#lib/client/toast.svelte.ts';
-import { createView, reorder, shifted } from '#lib/core/actions.ts';
-import type { ViewType } from '#lib/core/model.ts';
-import { names, viewName } from '#lib/i18n/names.ts';
+import { chartSetup, createView, reorder, shifted } from '#lib/core/actions.ts';
+import { isDated, type FieldDef, type ViewDef, type ViewType } from '#lib/core/model.ts';
+import { isUnnamed, names, screens, viewName } from '#lib/i18n/names.ts';
 import { views as words } from '#lib/i18n/views.ts';
 import type { IconName } from '#lib/ui/Icon.svelte';
 
@@ -19,8 +19,24 @@ export const VIEW_TYPES: { id: ViewType; icon: IconName }[] = [
 	{ id: 'chart', icon: 'view-chart' }
 ];
 
-/** A view type's name, which is also what a new view of it is called. */
-export const viewLabel = (type: ViewType): string => names.views[type];
+export const viewIcon = (type: ViewType): IconName => `view-${type}`;
+
+/** What a screen of a table is called: its own name, else what it shows. */
+export function screenName(view: ViewDef): string {
+	if (view.type !== 'chart' || !isUnnamed(view)) return viewName(view);
+	const fields = app.ws.fields(view.table);
+	const config = chartSetup(fields, view.config, app.ws.rows(view.table));
+	const named = (id: string | null | undefined): FieldDef | undefined =>
+		fields.find((field) => field.id === id);
+	const x = named(config.x);
+	const y = named(config.y);
+	const agg = config.agg ?? 'count';
+	if (x === undefined || (agg !== 'count' && y === undefined)) return viewName(view);
+	const value = words.chartValue[agg](y?.name ?? '');
+	if (!isDated(x.type)) return `${value} ${words.perField(x.name)}`;
+	if (config.bucket === 'week') return `${value} ${words.perWeek}`;
+	return config.bucket === 'month' ? `${value} ${words.perMonth}` : value;
+}
 
 export function unusedName(tableId: string, label: string): string {
 	const taken = new Set(app.ws.views(tableId).flatMap((view) => [view.name, viewName(view)]));
@@ -30,16 +46,16 @@ export function unusedName(tableId: string, label: string): string {
 }
 
 export function addView(tableId: string, type: ViewType): void {
-	const name = unusedName(tableId, viewLabel(type));
+	const name = unusedName(tableId, names.views[type]);
 	const cover = app.ws.fields(tableId).find((field) => field.type === 'image');
 	const config = type === 'list' && cover !== undefined ? { cover: cover.id } : {};
 	const { id, changes } = createView(app.ws, tableId, { name, type, config });
-	applyWithUndo(changes, words.viewAdded(name));
+	applyWithUndo(changes, words.added(screens[type]));
 	if (type === 'chart') shell.freshChart = id;
 	void goto(tableUrl(tableId, id));
 }
 
-/** Moves a view in the tab order; the one on screen stays there, its address naming it once it is no longer first. */
+/** Moves a view in the menu's order; the one on screen stays there, its address naming it once it is no longer first. */
 export async function moveView(
 	tableId: string,
 	viewId: string,
@@ -56,7 +72,7 @@ export async function moveView(
 	);
 	pin.table = tableId;
 	pin.view = shown ?? null;
-	applyWithUndo(reorder(app.ws, ids), words.viewMoved(viewName(views[from])));
+	applyWithUndo(reorder(app.ws, ids), words.moved(screenName(views[from])));
 	if (shown !== undefined) {
 		await goto(tableUrl(tableId, shown), { replaceState: true, reset: false });
 	}

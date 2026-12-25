@@ -1,64 +1,32 @@
 import type { ViewDef } from '../core/model.ts';
 
-type Place = {
-	table: string | null;
-	views: Record<string, string>;
-	logged: Record<string, string>;
-};
-
-// localStorage, not the IndexedDB store: a table's view is read while it renders.
+// localStorage, not the IndexedDB store: the home reads it while it renders.
 const KEY = 'torsel.place';
 
-function read(): Place {
+export function visitTable(table: string): void {
 	try {
-		const stored: Partial<Place> = JSON.parse(localStorage.getItem(KEY) ?? '{}');
-		return { table: stored.table ?? null, views: stored.views ?? {}, logged: stored.logged ?? {} };
+		localStorage.setItem(KEY, JSON.stringify({ table }));
 	} catch {
-		return { table: null, views: {}, logged: {} };
-	}
-}
-
-function write(place: Place): void {
-	try {
-		localStorage.setItem(KEY, JSON.stringify(place));
-	} catch {
-		// Private windows can refuse storage: the app then remembers no table or view.
-	}
-}
-
-export function visitTable(table: string, view: string): void {
-	const place = read();
-	if (place.table !== table || place.views[table] !== view) {
-		write({ ...place, table, views: { ...place.views, [table]: view } });
-	}
-}
-
-/** A row added through this view: a phone comes back to it whatever was looked at since. */
-export function loggedThrough(table: string, view: string): void {
-	const place = read();
-	if (place.logged[table] !== view) {
-		write({ ...place, logged: { ...place.logged, [table]: view } });
+		// Private windows can refuse storage: the home then marks no table.
 	}
 }
 
 export function lastTable(): string | null {
-	return read().table;
+	try {
+		const stored = JSON.parse(localStorage.getItem(KEY) ?? '{}') as { table?: string | null };
+		return stored.table ?? null;
+	} catch {
+		return null;
+	}
 }
 
 function onPhone(): boolean {
 	return matchMedia('(pointer: coarse), (max-width: 40rem)').matches;
 }
 
-export function viewToOpen(views: ViewDef[], table: string): ViewDef | undefined {
-	const place = read();
-	const candidates = [onPhone() ? place.logged[table] : undefined, place.views[table]];
-
-	for (const id of candidates) {
-		const view = views.find((item) => item.id === id);
-		if (view !== undefined) {
-			return view;
-		}
-	}
-
-	return views[0];
+/** A table opens on its rows, on a phone on its form when rows can be added; a chart only when it has nothing else. */
+export function viewToOpen(views: ViewDef[], adds: boolean): ViewDef | undefined {
+	const form = views.find((view) => view.type === 'entry');
+	if (form !== undefined && adds && onPhone()) return form;
+	return views.find((view) => view.type === 'grid' || view.type === 'list') ?? form ?? views[0];
 }

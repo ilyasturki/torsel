@@ -40,7 +40,12 @@ describe('inLocale', () => {
 	it('words a default view name too, and leaves what it does not know', () => {
 		readServerLocale(() => 'fr');
 		expect(inLocale('Change view "Entry" on Restos')).toBe(
-			assistant.changeView('Saisie', 'Restos')
+			assistant.changeView('Formulaire', 'Restos')
+		);
+		// Written before the screens lost the word.
+		expect(inLocale('New view "Volume" on Films')).toBe(assistant.newView('Volume', 'Films'));
+		expect(inLocale('Vue «\u00a0Volume\u00a0» déplacée sur Films')).toBe(
+			assistant.moveView('Volume', 'Films')
 		);
 		expect(inLocale('Something else')).toBe('Something else');
 	});

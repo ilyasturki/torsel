@@ -98,5 +98,5 @@ export function firstView(tableId: string): string | undefined {
 }
 
 export function openingView(tableId: string): string | undefined {
-	return viewToOpen(app.ws.views(tableId), tableId)?.id ?? firstView(tableId);
+	return viewToOpen(app.ws.views(tableId), app.canAddRows(tableId))?.id ?? firstView(tableId);
 }

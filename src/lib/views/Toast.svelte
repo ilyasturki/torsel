@@ -12,6 +12,16 @@
 	import { focus } from '#lib/ui/styles.ts';
 	import Tooltip from '#lib/ui/Tooltip.svelte';
 
+	let {
+		raised = false,
+		aside = false
+	}: {
+		/** The assistant's answer has its bar above the bottom one. */
+		raised?: boolean;
+		/** The assistant is open at the right. */
+		aside?: boolean;
+	} = $props();
+
 	let bar: HTMLElement | undefined = $state();
 
 	// A photo field holds no box: its label and its Add tile stand for it.
@@ -76,7 +86,7 @@
 			: 'pr-3'}"
 		role="status"
 	>
-		<span class="my-2 line-clamp-6 wrap-anywhere">{text}</span>
+		<span class="my-2 line-clamp-6 flex-1 wrap-anywhere">{text}</span>
 		{@render action?.()}
 		{#if close}
 			<button
@@ -123,7 +133,9 @@
 	{#key `${toast.seq} ${notice.text}`}
 		<div
 			bind:this={bar}
-			class="pointer-events-none absolute inset-x-gutter bottom-toast z-60 flex flex-col items-center gap-2"
+			class="pointer-events-none absolute inset-x-gutter bottom-toast z-60 flex flex-col items-center gap-2 sm:left-auto sm:w-90 sm:max-w-full sm:items-stretch {raised
+				? 'mb-16'
+				: ''} {aside ? 'xl:mr-ask-clear' : ''}"
 			transition:pop|global
 			{@attach dodge}
 		>

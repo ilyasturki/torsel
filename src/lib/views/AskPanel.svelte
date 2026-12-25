@@ -75,7 +75,7 @@
 	import Markdown from '#lib/ui/Markdown.svelte';
 	import { fieldFill, fieldFocusWithin, focus, secondary } from '#lib/ui/styles.ts';
 	import Textarea from '#lib/ui/Textarea.svelte';
-	import { roomy } from '#lib/ui/media.svelte.ts';
+	import { roomy, spacious } from '#lib/ui/media.svelte.ts';
 	import Tooltip from '#lib/ui/Tooltip.svelte';
 
 	import ChangeCard from './ChangeCard.svelte';
@@ -291,7 +291,7 @@
 	$effect(() => {
 		if (assistant.moved !== moved) {
 			moved = assistant.moved;
-			if (open && !roomy.current) {
+			if (open && !spacious.current) {
 				assistant.answer = { thread: assistant.id, rows: app.rowsAdded };
 			}
 			closeOnPhone();
@@ -521,8 +521,8 @@
 <svelte:window {onkeydown} />
 
 <aside
-	{@attach open && !roomy.current ? backLayer(() => (open = false)) : null}
-	class="absolute top-3 right-gutter bottom-5 z-20 flex w-ask flex-col rounded-panel bg-float shadow-float transition-[translate,visibility] motion-slow max-lg:fixed max-lg:inset-0 max-lg:z-30 max-lg:w-auto max-lg:rounded-none max-lg:pt-safe max-lg:pb-safe {open
+	{@attach open && !spacious.current ? backLayer(() => (open = false)) : null}
+	class="absolute top-0 right-gutter bottom-7 z-20 flex w-ask flex-col border border-rule-strong bg-float transition-[translate,visibility] motion-slow max-xl:shadow-float max-sm:fixed max-sm:inset-0 max-sm:z-30 max-sm:w-auto max-sm:border-0 max-sm:pt-safe max-sm:pb-safe {open
 		? 'visible translate-x-0'
 		: 'invisible translate-x-ask-out'} {dropping ? 'ring-2 ring-ink ring-inset' : ''}"
 	aria-label={words.ask}
@@ -545,8 +545,8 @@
 		}
 	}}
 >
-	<div class="flex h-11 shrink-0 items-center gap-1 pr-1.5 pl-4">
-		<span class="min-w-0 flex-1 truncate font-semibold" data-testid="thread-title">
+	<div class="flex min-h-16 shrink-0 items-center gap-1 pr-2 pl-4 sm:min-h-14">
+		<span class="min-w-0 flex-1 truncate text-title font-semibold" data-testid="thread-title">
 			{assistant.title || words.ask}
 		</span>
 		<Button

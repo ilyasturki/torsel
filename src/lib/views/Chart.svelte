@@ -32,7 +32,6 @@
 	import { isDated, isNumeric } from '#lib/core/model.ts';
 	import { todayIso } from '#lib/core/values.ts';
 	import Rich from '#lib/i18n/Rich.svelte';
-	import { viewName } from '#lib/i18n/names.ts';
 	import { views as words } from '#lib/i18n/views.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
@@ -46,6 +45,7 @@
 	import ChartNumber from './ChartNumber.svelte';
 	import ChartToken from './ChartToken.svelte';
 	import RowSheet from './RowSheet.svelte';
+	import { screenName } from './views.ts';
 
 	let {
 		tableId,
@@ -103,7 +103,7 @@
 		const next = JSON.parse(JSON.stringify(merged)) as Value;
 		applyWithUndo(
 			updateRecord(app.ws, view.id, { config: next }),
-			words.viewChanged(viewName(current))
+			words.changed(screenName(current))
 		);
 	}
 

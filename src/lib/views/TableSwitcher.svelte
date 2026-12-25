@@ -145,14 +145,14 @@
 				<button
 					{...mergeProps(props, popover)}
 					type="button"
-					class="-mx-1.5 flex h-control min-w-0 items-center gap-1 rounded-box px-1.5 font-semibold transition-colors motion hover:bg-tint aria-expanded:bg-tint {focus}"
+					class="-mx-1.5 flex h-control min-w-0 items-center gap-1 rounded-box px-1.5 text-title font-semibold transition-colors motion hover:bg-tint aria-expanded:bg-tint {focus}"
 				>
 					<span class="truncate">{name}</span>
 					{#if current !== null && app.sharedOut.includes(current)}
 						<Icon name="people" class="ml-0.5 size-3.5 shrink-0 text-ink-3" />
 						<span class="sr-only">{shareWords.sharedOut}</span>
 					{/if}
-					<Icon name="chevron-down" class="size-3 shrink-0 text-ink-3" />
+					<Icon name="chevron-down" class="size-4 shrink-0 text-ink-3" />
 				</button>
 			{/snippet}
 		</Tooltip>

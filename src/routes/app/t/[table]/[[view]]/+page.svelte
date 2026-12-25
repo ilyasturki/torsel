@@ -115,7 +115,7 @@
 			<Empty text={words.noView} />
 		{:else}
 			{#key view.id}
-				<div class="min-h-0 flex-1 enter">
+				<div class="min-h-0 flex-1">
 					{#if view.type === 'grid'}
 						<Grid {tableId} {view} />
 					{:else if view.type === 'entry'}

@@ -10,7 +10,7 @@
 	import type { Published } from '#lib/core/published.ts';
 	import { common } from '#lib/i18n/common.ts';
 	import { publish as words } from '#lib/i18n/publish.ts';
-	import { viewName } from '#lib/i18n/names.ts';
+	import { isUnnamed } from '#lib/i18n/names.ts';
 	import { locale } from '#lib/i18n/runtime.ts';
 	import { localePath } from '#lib/site/site.ts';
 	import Icon from '#lib/ui/Icon.svelte';
@@ -52,7 +52,7 @@
 			? words.gone
 			: shown === null
 				? 'Torsel'
-				: `${viewName(shown.view)} · ${shown.table.name}`}</title
+				: `${isUnnamed(shown.view) ? '' : `${shown.view.name} · `}${shown.table.name}`}</title
 	>
 	<meta name="robots" content="noindex" />
 </svelte:head>
@@ -82,9 +82,13 @@
 			<p class="flex min-w-0 flex-1 items-center gap-1 text-ink-3">
 				<span class="truncate max-sm:hidden">{shown.base.name}</span>
 				<Icon name="chevron" class="size-3 shrink-0 max-sm:hidden" />
-				<span class="truncate">{shown.table.name}</span>
-				<Icon name="chevron" class="size-3 shrink-0" />
-				<span class="truncate font-medium text-ink">{viewName(shown.view)}</span>
+				{#if isUnnamed(shown.view)}
+					<span class="truncate font-medium text-ink">{shown.table.name}</span>
+				{:else}
+					<span class="truncate">{shown.table.name}</span>
+					<Icon name="chevron" class="size-3 shrink-0" />
+					<span class="truncate font-medium text-ink">{shown.view.name}</span>
+				{/if}
 			</p>
 			<a
 				href="/"

@@ -47,6 +47,7 @@
 	--cell: var(--line);
 	--picture: 120px;
 	--control: 32px;
+	--toast: 1.5rem;
 	--cta: 44px;
 	--size-title: 20px;
 	--size-base: 14px;
@@ -292,6 +293,13 @@
 	}
 }
 
+@media (width < 40rem) {
+	:root {
+		/* Clear of the bottom bar. */
+		--toast: calc(env(safe-area-inset-bottom) + var(--control) + 2.25rem);
+	}
+}
+
 @media (prefers-reduced-motion: reduce) {
 	:root {
 		--fast: 0ms;
@@ -342,8 +350,6 @@
 	--spacing-prose: 640px;
 	--spacing-mark: 8px;
 	--spacing-card: 9.5rem;
-	/* The narrowest the header's view menu still shows a name in; under it, the view's icon. */
-	--container-view-name: 7rem;
 	--spacing-home-row: 76px;
 	--spacing-sheet-max: 92dvh;
 	--spacing-ask-clear: 416px;
@@ -371,7 +377,7 @@
 	--spacing-control: var(--control);
 	--spacing-cta: var(--cta);
 	--spacing-gutter: var(--gutter);
-	--spacing-toast: calc(env(safe-area-inset-bottom) + var(--control) + 2.25rem);
+	--spacing-toast: var(--toast);
 	--spacing-toast-high: calc(env(safe-area-inset-top) + 0.5rem);
 
 	--color-canvas: var(--canvas);
@@ -529,6 +535,63 @@
 
 @utility tighter {
 	letter-spacing: -0.035em;
+}
+
+@utility stays-put {
+	view-transition-name: stays-put;
+}
+
+/* The page under a move takes the taps meant for it. */
+::view-transition {
+	pointer-events: none;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+	animation: none;
+	mix-blend-mode: normal;
+}
+
+:root[data-move$='-out']::view-transition-old(root) {
+	z-index: 1;
+}
+
+::view-transition-group(stays-put),
+::view-transition-old(stays-put),
+::view-transition-new(stays-put) {
+	animation-duration: var(--slow);
+	animation-timing-function: var(--ease);
+}
+
+:root[data-move='screen-in']::view-transition-new(root) {
+	animation: comes-over var(--slow) var(--ease) both;
+}
+
+:root[data-move='screen-out']::view-transition-old(root) {
+	animation: comes-over var(--slow) var(--ease) reverse both;
+}
+
+:root[data-move='chart-in']::view-transition-new(root) {
+	animation: opens-out var(--slow) var(--ease) both;
+}
+
+:root[data-move='chart-out']::view-transition-old(root) {
+	animation: opens-out var(--slow) var(--ease) reverse both;
+}
+
+@keyframes comes-over {
+	from {
+		transform: translateX(100%);
+	}
+}
+
+@keyframes opens-out {
+	from {
+		clip-path: circle(0 at var(--from-x, 80%) var(--from-y, 2rem));
+	}
+	to {
+		clip-path: circle(150% at var(--from-x, 80%) var(--from-y, 2rem));
+	}
 }
 
 /* A home line: the name over its date, then the figure; wide, a column each and the figure's trend. */

@@ -44,5 +44,13 @@
 		{@render inside()}
 	</a>
 {:else}
-	<button type="button" class={line} {disabled} {onclick}>{@render inside()}</button>
+	<button
+		type="button"
+		class={line}
+		aria-current={chosen ? 'page' : undefined}
+		{disabled}
+		{onclick}
+	>
+		{@render inside()}
+	</button>
 {/if}

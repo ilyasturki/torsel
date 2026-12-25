@@ -13,7 +13,8 @@
 	import { fetchPicked, fillRow } from '#lib/client/lookup.svelte.ts';
 	import { dropOffer, holdOffer, offerOf } from '#lib/client/offers.svelte.ts';
 	import { choiceChanges, pickedValues } from '#lib/client/picked.ts';
-	import { loggedThrough } from '#lib/client/place.ts';
+	import { tableUrl } from '#lib/client/nav.ts';
+	import { shell } from '#lib/client/shell.svelte.ts';
 	import { showToast } from '#lib/client/toast.svelte.ts';
 	import { currentDay } from '#lib/client/today.svelte.ts';
 	import { chartSetup, defaultMatch, entryFields, insertRows } from '#lib/core/actions.ts';
@@ -45,12 +46,13 @@
 	import { common } from '#lib/i18n/common.ts';
 	import { views as words } from '#lib/i18n/views.ts';
 	import Input from '#lib/ui/Input.svelte';
+	import Row from '#lib/ui/Row.svelte';
 	import Rows from '#lib/ui/Rows.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import { swatch } from '#lib/ui/colors.ts';
 	import Empty from '#lib/ui/Empty.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
-	import { roomy } from '#lib/ui/media.svelte.ts';
+	import { roomy, wide as wideScreen } from '#lib/ui/media.svelte.ts';
 	import Menu from '#lib/ui/Menu.svelte';
 	import MenuItem from '#lib/ui/MenuItem.svelte';
 	import Rating from '#lib/ui/Rating.svelte';
@@ -577,6 +579,12 @@
 	const stamp = (field: FieldDef, day: string = today): string =>
 		field.type === 'datetime' ? nowIso() : day;
 
+	const rowsHref = $derived.by(() => {
+		void app.version;
+		const rows = app.ws.views(tableId).find(({ type }) => type === 'grid' || type === 'list');
+		return rows === undefined ? undefined : tableUrl(tableId, rows.id);
+	});
+
 	const ready = $derived.by(() => {
 		if (invalid.length > 0) return false;
 		if (sets) {
@@ -629,6 +637,14 @@
 	let lastAdded = { at: 0, row: '' };
 	let fading: ReturnType<typeof setTimeout> | undefined;
 
+	// On a phone the bottom bar holds this form's button.
+	$effect(() => {
+		shell.form = { ready, hint: asked && !ready ? why : '', add: commit };
+		return () => {
+			shell.form = null;
+		};
+	});
+
 	function commit(): void {
 		if (!ready) {
 			// The second tap of a double tap finds the form just emptied.
@@ -676,7 +692,6 @@
 			void fillRow(group, tableWords.rowAdded, ids[0], picking.field, picking.found);
 		}
 		picking = null;
-		loggedThrough(tableId, view.id);
 
 		sticky = sets ? Object.fromEntries(keys.map((field) => [field.id, row[field.id] ?? null])) : {};
 		const date = dateField === undefined ? undefined : edits[dateField.id];
@@ -1259,12 +1274,12 @@
 							<Button
 								{...props}
 								variant="primary"
-								class="min-w-0 shrink-0 sm:h-control sm:self-end sm:px-3 sm:text-base sm:font-medium"
+								class="min-w-0 shrink-0 self-end max-sm:hidden"
 								aria-disabled={!ready}
 								onclick={commit}
 							>
 								<span class="truncate" aria-live="polite">
-									{asked && !ready ? why : plan === null ? words.add : words.logSet}
+									{asked && !ready ? why : words.add}
 								</span>
 							</Button>
 						{/snippet}
@@ -1278,6 +1293,9 @@
 			role="group"
 			aria-label={words.lastTime}
 		>
+			{#if rowsHref !== undefined && !wideScreen.current}
+				<Row href={rowsHref} value={formatNumber(app.ws.rows(tableId).length)}>{words.allRows}</Row>
+			{/if}
 			{#if plan !== null}
 				<div class="grid shrink-0 text-ink-3" style:grid-template-columns={planned}>
 					<div class="sticky top-0 z-10 col-span-full grid grid-cols-subgrid bg-raised">

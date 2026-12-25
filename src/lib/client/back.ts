@@ -95,3 +95,14 @@ export function followBack(): () => void {
 		removeEventListener('popstate', onpopstate);
 	};
 }
+
+/** A link up to `href` goes back in history when that is where one came from, so Back does not return here. */
+export function goUp(event: MouseEvent & { currentTarget: HTMLAnchorElement }): void {
+	if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+	const entries = navigation.entries();
+	let from = at() - 1;
+	while (from >= 0 && entries[from].url === location.href) from -= 1;
+	if (from < 0 || entries[from].url !== event.currentTarget.href) return;
+	event.preventDefault();
+	history.back();
+}

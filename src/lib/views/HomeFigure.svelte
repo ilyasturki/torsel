@@ -59,8 +59,7 @@
 
 	const sub = $derived.by(() => {
 		if (figure.kind === 'session') {
-			const word = figure.sets ? words.sets : words.rows;
-			return word(figure.count, formatNumber(figure.count));
+			return words.rows(figure.count, formatNumber(figure.count));
 		}
 		if (figure.kind === 'rating') return formatValue(figure.titleField, figure.title);
 		if (figure.kind === 'month') {

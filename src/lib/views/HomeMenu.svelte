@@ -1,16 +1,19 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
+
 	import { app } from '#lib/client/app.svelte.ts';
 	import { SETTINGS } from '#lib/client/nav.ts';
 	import { shell, startTable } from '#lib/client/shell.svelte.ts';
 	import { common } from '#lib/i18n/common.ts';
 	import { home as words } from '#lib/i18n/home.ts';
 	import { shell as shellWords } from '#lib/i18n/shell.ts';
-	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
+	import type { IconName } from '#lib/ui/Icon.svelte';
 	import IconButton from '#lib/ui/IconButton.svelte';
 	import { wide } from '#lib/ui/media.svelte.ts';
 	import Menu from '#lib/ui/Menu.svelte';
 	import MenuItem from '#lib/ui/MenuItem.svelte';
+	import Row from '#lib/ui/Row.svelte';
 
 	let open = $state(false);
 
@@ -18,61 +21,51 @@
 		void app.version;
 		return app.ws.bases();
 	});
-	// Which base a new table goes to is only a question when there are several.
-	const several = $derived(bases.length > 1);
 
-	function run(action: () => void): void {
-		open = false;
-		action();
-	}
+	const items = $derived<{ label: string; icon: IconName; act: () => void }[]>([
+		// Which base a new table goes to is only a question when there are several.
+		...(bases.length > 1
+			? bases.map(({ id, name }) => ({
+					label: words.newTableIn(name),
+					icon: 'plus' as const,
+					act: () => startTable(id)
+				}))
+			: [{ label: words.newTable, icon: 'plus' as const, act: () => startTable() }]),
+		{
+			label: words.importFile,
+			icon: 'arrow-down',
+			act: () => (shell.importing = { into: null })
+		},
+		{ label: shellWords.settings, icon: 'settings', act: () => void goto(SETTINGS) }
+	]);
 </script>
 
 {#if wide.current}
-	{#if several}
-		<Menu bind:open label={common.more} align="end">
-			{#snippet trigger(props)}
-				<IconButton {...props} icon="more" label={common.more} tooltip={false} />
-			{/snippet}
-			{#each bases as base (base.id)}
-				<MenuItem icon="plus" onSelect={() => startTable(base.id)}>
-					<span class="max-w-80 truncate">{words.newTableIn(base.name)}</span>
-				</MenuItem>
-			{/each}
-		</Menu>
-	{/if}
+	<Menu bind:open label={common.more} align="end">
+		{#snippet trigger(props)}
+			<IconButton {...props} icon="more" label={common.more} tooltip={false} />
+		{/snippet}
+		{#each items as item (item.label)}
+			<MenuItem icon={item.icon} onSelect={item.act}>
+				<span class="max-w-80 truncate">{item.label}</span>
+			</MenuItem>
+		{/each}
+	</Menu>
 {:else}
 	<IconButton icon="more" label={common.more} tooltip={false} onclick={() => (open = true)} />
-	<Dialog bind:open title={shellWords.tables}>
-		<div class="-mx-2 flex flex-col items-stretch">
-			{#if several}
-				{#each bases as base (base.id)}
-					<Button
-						variant="ghost"
-						class="min-w-0 justify-start"
-						onclick={() => run(() => startTable(base.id))}
-					>
-						<span class="truncate">{words.newTableIn(base.name)}</span>
-					</Button>
-				{/each}
-			{:else}
-				<Button variant="ghost" class="justify-start" onclick={() => run(() => startTable())}>
-					{words.newTable}
-				</Button>
-			{/if}
-			<Button
-				variant="ghost"
-				class="justify-start"
-				onclick={() => run(() => (shell.importing = { into: null }))}
-			>
-				{words.importFile}
-			</Button>
-			<a
-				href={SETTINGS}
-				class="inline-flex h-control items-center rounded-box px-3 font-medium text-ink-3 transition-colors motion hover:bg-tint hover:text-ink"
-				onclick={() => (open = false)}
-			>
-				{shellWords.settings}
-			</a>
+	<Dialog bind:open title={shellWords.tables} readFirst>
+		<div class="-mx-4 flex flex-col items-stretch">
+			{#each items as item (item.label)}
+				<Row
+					icon={item.icon}
+					onclick={() => {
+						open = false;
+						item.act();
+					}}
+				>
+					{item.label}
+				</Row>
+			{/each}
 		</div>
 	</Dialog>
 {/if}
