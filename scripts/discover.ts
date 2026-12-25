@@ -23,10 +23,10 @@ if (server === undefined || !token || (lang !== 'en' && lang !== 'fr')) {
 const call = mcp(server.replace(/\/$/u, ''), token);
 
 if (values.remove) {
-	const { removed, kept } = await remove(call);
+	const { removed, kept, connected } = await remove(call);
 	console.log(removed.length === 0 ? 'Nothing to remove.' : `Removed: ${removed.join(', ')}`);
 	if (kept.length > 0) console.log(`Kept, with their space: ${kept.join(', ')}`);
-	if (removed.length > 0) console.log('A connected service left to remove: confirm its card.');
+	if (connected !== null) console.log(`Remove the ${connected} connection in Torsel, Settings.`);
 } else {
 	const { already, waiting, problems } = await make(call, lang);
 	console.log(already ? 'Already there, nothing changed.' : 'Made.');

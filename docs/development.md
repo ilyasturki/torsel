@@ -13,7 +13,7 @@ The sample includes « Discover », a space of linked tables showing what Torsel
 TORSEL_TOKEN=ts_… bun run discover https://torsel.example --lang fr
 ```
 
-Running it again changes nothing, and `--remove` takes it out, keeping tables you added to that space. A token cannot approve a connection: approve the one it proposes on its card in Settings.
+Running it again changes nothing, and `--remove` takes it out, keeping tables you added to that space. A token cannot approve or remove a connection: do that in Settings.
 
 To work on a database of your own, name it on the command; it opens as it is, `.env`'s `DATABASE_PATH` being for the other commands:
 

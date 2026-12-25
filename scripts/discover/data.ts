@@ -699,7 +699,7 @@ export function discover(lang: Lang, today = new Date()) {
 			fill: latin,
 			service: {
 				name: 'iNaturalist',
-				url: `https://api.inaturalist.org/v1/taxa/autocomplete?q={{query}}&locale=${lang}&iconic_taxa=Plantae`,
+				url: `https://api.inaturalist.org/v1/taxa/autocomplete?q={{query}}&locale=${lang}&taxon_id=47126&rank=species`,
 				items: 'results',
 				title: 'preferred_common_name',
 				subtitle: 'name',

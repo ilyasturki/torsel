@@ -12,7 +12,7 @@ type ListedTable = {
 	views: { name: string; type: string }[];
 };
 type ListedBase = { id: string; name: string; shared?: unknown; tables: ListedTable[] };
-type Service = { id: string; name: string; url: string; approved: boolean };
+type Service = { id: string; name: string; approved: boolean };
 
 export type Made = {
 	already: boolean;
@@ -192,7 +192,9 @@ function unlessUnchanged(error: Error): void {
 }
 
 /** Takes out what `make` made. A table the person added to the space stays, and the space with it. */
-export async function remove(call: Call): Promise<{ removed: string[]; kept: string[] }> {
+export async function remove(
+	call: Call
+): Promise<{ removed: string[]; kept: string[]; connected: string | null }> {
 	const space = spaceIn(await listBases(call));
 	const specs = (['en', 'fr'] as const).map((lang) => discover(lang));
 	const made = specs.flatMap((spec) => [...spec.tables.map((t) => t.name), spec.source.name]);
@@ -208,11 +210,10 @@ export async function remove(call: Call): Promise<{ removed: string[]; kept: str
 	}
 	if (space !== undefined && kept.length === 0) await call('delete', { id: space.id });
 
+	// A token can't remove a connected service, only ask: the person does it in Settings.
 	const { services } = (await call('list_services', {})) as { services: Service[] };
-	for (const { service } of specs.map((spec) => spec.suggestions)) {
-		const found = services.find((one) => one.name === service.name && one.url === service.url);
-		// A token only asks: the person confirms on the card this leaves.
-		if (found !== undefined) await call('remove_service', { id: found.id });
-	}
-	return { removed, kept };
+	const connected = services.find((one) =>
+		specs.some((spec) => spec.suggestions.service.name === one.name)
+	);
+	return { removed, kept, connected: connected?.name ?? null };
 }
