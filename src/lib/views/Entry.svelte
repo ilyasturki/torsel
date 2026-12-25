@@ -74,6 +74,7 @@
 	import Menu from '#lib/ui/Menu.svelte';
 	import MenuItem from '#lib/ui/MenuItem.svelte';
 	import Rating from '#lib/ui/Rating.svelte';
+	import { swiped } from '#lib/ui/swipe.ts';
 	import Stepper from '#lib/ui/Stepper.svelte';
 	import { chip, chipOff, chipOn, focus, input, touchArea } from '#lib/ui/styles.ts';
 	import Textarea from '#lib/ui/Textarea.svelte';
@@ -1464,6 +1465,15 @@
 		finish();
 		// Longer than a double tap: « Add » has taken this button's place.
 		settle(2 * DOUBLE_TAP);
+		dropRow(row);
+	}
+
+	function swipeRow(row: Rec): void {
+		if (row.id === edited?.id) removeRow();
+		else dropRow(row);
+	}
+
+	function dropRow(row: Rec): void {
 		// The rows numbered after it close the gap.
 		const after = counter === undefined ? [] : following(row, counter.id);
 		applyWithUndo(
@@ -2162,6 +2172,7 @@
 										: 'hover:bg-tint'}"
 								aria-pressed={on}
 								use:revealLine={on}
+								{@attach swiped(adds && item.logged ? () => swipeRow(item.logged!) : undefined)}
 								onclick={() => choose(item)}
 							>
 								{#if roomy.current}
@@ -2231,6 +2242,7 @@
 					wrap={roomy.current}
 					lit={(row) => row.id === flashed || row.id === editing}
 					onpick={adds ? revise : open}
+					onswipe={adds ? swipeRow : undefined}
 				>
 					{#snippet head(at)}
 						{@const field = at === 0 ? readDay : dated[at]}

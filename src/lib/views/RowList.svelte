@@ -20,6 +20,7 @@
 	import IconButton from '#lib/ui/IconButton.svelte';
 	import Input from '#lib/ui/Input.svelte';
 	import Row from '#lib/ui/Row.svelte';
+	import { swiped } from '#lib/ui/swipe.ts';
 
 	import CellValue from './CellValue.svelte';
 	import { cellText, cellValue, groupLook, type Computed, type RowGroup } from './grid.ts';
@@ -45,6 +46,7 @@
 		ticks,
 		oncheck,
 		onopen,
+		onremove,
 		onmenu,
 		ontoggle,
 		onfield
@@ -69,6 +71,7 @@
 		ticks: FieldDef[];
 		oncheck: (rowId: string, field: FieldDef) => void;
 		onopen: (rowId: string) => void;
+		onremove?: (rowId: string) => void;
 		onmenu: (rowId: string) => void;
 		ontoggle: (key: string) => void;
 		onfield: (fieldId: string) => void;
@@ -249,7 +252,12 @@
 			{/snippet}
 		</Row>
 	{/snippet}
-	<div data-row={row.id} data-fresh={fresh.has(row.id) || undefined} style={tint(row)}>
+	<div
+		{@attach swiped(onremove && (() => onremove(row.id)))}
+		data-row={row.id}
+		data-fresh={fresh.has(row.id) || undefined}
+		style={tint(row)}
+	>
 		{#if ticks.length === 1}
 			<div class="flex items-center">
 				<div class="min-w-0 flex-1">{@render opener()}</div>

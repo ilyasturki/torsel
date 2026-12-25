@@ -2,6 +2,7 @@
 	import type { Snippet } from 'svelte';
 
 	import { focus } from './styles.ts';
+	import { swiped } from './swipe.ts';
 
 	let {
 		rows,
@@ -12,6 +13,7 @@
 		head,
 		cell,
 		onpick,
+		onswipe,
 		lit,
 		ruled = false,
 		wrap = false,
@@ -29,6 +31,8 @@
 		cell: Snippet<[Row, number, number]>;
 		/** Makes it a list to pick a row from, rather than a table to read. */
 		onpick?: (row: Row) => void;
+		/** Removes a picked list's row swiped to the left. */
+		onswipe?: (row: Row) => void;
 		lit?: (row: Row) => boolean;
 		ruled?: boolean;
 		/** A picked list's long values take a second line rather than being cut. */
@@ -64,6 +68,7 @@
 				<li>
 					<button
 						type="button"
+						{@attach swiped(onswipe && (() => onswipe(row)))}
 						class="grid min-h-row w-full items-center gap-2 border-b border-rule px-4 text-left transition-colors motion {focus} {lit?.(
 							row
 						)

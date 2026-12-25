@@ -2966,6 +2966,9 @@
 				rowOpen = true;
 			}}
 			onmenu={openListMenu}
+			onremove={adds
+				? (id) => applyWithUndo(deleteRecords(app.ws, [id]), words.rowDeleted(1))
+				: undefined}
 			ontoggle={toggleGroup}
 			onfield={openFieldMenu}
 		/>
