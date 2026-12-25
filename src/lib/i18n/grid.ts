@@ -38,8 +38,7 @@ const en = {
 	columnResized: (field: string) => `${field} resized`,
 	filterCleared: 'Filter cleared',
 	filterChanged: 'Filter changed',
-	filterBar: (conditions: string, shown: number, total: number) =>
-		`${conditions}: ${shown} of ${total}`,
+	shownOf: (shown: number, total: number) => `${shown} of ${total}`,
 	clearFilter: 'Clear filter',
 	nameOf: (field: string) => `Name of ${field}`,
 	openRow: 'Open row',
@@ -141,7 +140,7 @@ const fr: typeof en = {
 	columnResized: (field) => `Colonne « ${field} » redimensionnée`,
 	filterCleared: 'Filtre retiré',
 	filterChanged: 'Filtre modifié',
-	filterBar: (conditions, shown, total) => `${conditions} : ${shown} sur ${total}`,
+	shownOf: (shown, total) => `${shown} sur ${total}`,
 	clearFilter: 'Retirer le filtre',
 	nameOf: (field) => `Nom de ${field}`,
 	openRow: 'Ouvrir la ligne',

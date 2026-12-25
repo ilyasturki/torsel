@@ -22,6 +22,7 @@ export const shell = $state({
 	/** A table asked for and not yet named: nothing is created until it is. */
 	askingTable: null as { base?: string } | null,
 	addingField: false,
+	rules: null as 'filter' | 'sort' | 'colors' | null,
 	switching: false,
 	renamingTable: null as string | null,
 	/** The form on screen, whose Add a phone shows in its bottom bar. */

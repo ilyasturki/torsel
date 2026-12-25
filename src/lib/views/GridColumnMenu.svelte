@@ -235,7 +235,6 @@
 				{@render item(grouped ? words.ungroup : words.groupRows, () => ongroup(!grouped))}
 			{/if}
 			{#if owned}
-				{@render item(common.rename, () => onaction('rename'))}
 				{@render item(words.editField, () => onaction('settings'))}
 			{/if}
 			{@render item(words.hide, () => onaction('hide'))}

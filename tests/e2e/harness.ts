@@ -211,7 +211,7 @@ async function closeTableMenu(page: Page): Promise<void> {
 export async function showRows(page: Page): Promise<void> {
 	if (base.info().project.name !== 'phone') return;
 	await page.getByRole('link', { name: /^All rows/u }).click();
-	await expect(page.getByRole('grid')).toBeVisible();
+	await expect(page.getByRole('searchbox', { name: 'Find' })).toBeVisible();
 }
 
 /** Opens a view of the table on screen, from its "…". */
