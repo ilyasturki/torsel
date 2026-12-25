@@ -30,7 +30,6 @@ import {
 	tablePath,
 	test,
 	openAccount,
-	cell,
 	newRowFields,
 	showRows
 } from './harness.ts';
