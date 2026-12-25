@@ -24,6 +24,7 @@
 		"lint": "oxlint",
 		"nix:deps-hash": "nix/refresh-deps-hash.sh",
 		"db:generate": "drizzle-kit generate",
+		"discover": "node scripts/discover.ts",
 		"account:create": "node scripts/account.ts create",
 		"account:list": "node scripts/account.ts list",
 		"account:password": "node scripts/account.ts password",

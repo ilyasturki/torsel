@@ -1,37 +1,12 @@
+import type { Call } from './discover/client.ts';
+import { mcp, post } from './discover/client.ts';
+
 export const account = { email: 'sam@example.com', password: 'sample-scene-not-secret' };
-
-async function post(url: string, data: unknown, token?: string): Promise<Response> {
-	const answer = await fetch(url, {
-		method: 'POST',
-		headers: {
-			'content-type': 'application/json',
-			accept: 'application/json, text/event-stream',
-			...(token === undefined ? {} : { authorization: `Bearer ${token}` })
-		},
-		body: JSON.stringify(data)
-	});
-	if (!answer.ok) throw new Error(`${url} answered ${answer.status}: ${await answer.text()}`);
-	return answer;
-}
-
-type Call = (name: string, args: Record<string, unknown>) => Promise<void>;
 
 async function connect(origin: string, label: string): Promise<Call> {
 	const login = await post(`${origin}/api/auth/login`, { ...account, client: 'device', label });
 	const { token } = (await login.json()) as { token: string };
-	return async (name, args) => {
-		const answer = await post(
-			`${origin}/api/mcp`,
-			{ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } },
-			token
-		);
-		const body = await answer.text();
-		const json = body.startsWith('{') ? body : (/^data: (.*)$/mu.exec(body)?.[1] ?? '');
-		const { result } = JSON.parse(json) as {
-			result?: { isError?: boolean; content: { text: string }[] };
-		};
-		if (!result || result.isError) throw new Error(`${name}: ${result?.content[0]?.text ?? body}`);
-	};
+	return mcp(origin, token);
 }
 
 function daysAgo(days: number): string {

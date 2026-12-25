@@ -5,6 +5,8 @@ import { parseArgs } from 'node:util';
 
 import { createServer } from 'vite';
 
+import { mcp, post } from './discover/client.ts';
+import { make } from './discover/make.ts';
 import { account, seed } from './sample.ts';
 
 const { values } = parseArgs({
@@ -47,6 +49,21 @@ if (!own) {
 	const user = await createUser(db, account.email, account.password);
 	const origin = server.resolvedUrls!.local[0]!.replace(/\/$/u, '');
 	await seed(origin);
+	const login = await post(`${origin}/api/auth/login`, {
+		...account,
+		client: 'device',
+		label: 'Discover'
+	});
+	const { token: device } = (await login.json()) as { token: string };
+	const { waiting, problems } = await make(mcp(origin, device), 'en');
+	if (waiting !== null) {
+		await fetch(`${origin}/api/connectors/${waiting}`, {
+			method: 'PATCH',
+			headers: { 'content-type': 'application/json', authorization: `Bearer ${device}` },
+			body: JSON.stringify({ approve: 1 })
+		});
+	}
+	for (const problem of problems) console.warn(problem);
 
 	const { token } = issueEmailToken(db, user.id, 'login');
 	console.log(`

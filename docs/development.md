@@ -7,6 +7,14 @@ bun run dev
 
 It takes a free port, fills a throwaway database with sample data and prints a link that signs you in. `--port` and `--host` pass through.
 
+The sample includes « Discover », a space of linked tables showing what Torsel does (`scripts/discover/`). To make it in an account of any server, create a read and write token in Settings, Agents (MCP), then:
+
+```sh
+TORSEL_TOKEN=ts_… bun run discover https://torsel.example --lang fr
+```
+
+Running it again changes nothing, and `--remove` takes it out, keeping tables you added to that space. A token cannot approve a connection: approve the one it proposes on its card in Settings.
+
 To work on a database of your own, name it on the command; it opens as it is, `.env`'s `DATABASE_PATH` being for the other commands:
 
 ```sh
