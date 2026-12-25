@@ -171,7 +171,7 @@ test('another server gets no key, and coming back finds the account', async ({ p
 	const connect = async (from: string, to: string): Promise<void> => {
 		await page.getByText(`Server: ${from}`).click();
 		await page.getByLabel('Server address').fill(to);
-		await page.getByRole('button', { name: 'Connect' }).click();
+		await page.getByRole('button', { name: 'Connect', exact: true }).click();
 		await expect(page.getByText(`Server: ${to}`)).toBeVisible();
 	};
 
