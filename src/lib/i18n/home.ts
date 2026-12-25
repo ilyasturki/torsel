@@ -19,6 +19,10 @@ const en = {
 			: count === 1
 				? 'Its 1 table goes with it.'
 				: `Its ${shown} tables go with it.`,
+	deleteSpaceRead: (count: number, shown: string) =>
+		count === 1
+			? '1 field in another space uses its data.'
+			: `${shown} fields in other spaces use its data.`,
 	moveUp: 'Move up',
 	moveDown: 'Move down',
 	moveLeft: 'Move left',
@@ -63,6 +67,10 @@ const fr: typeof en = {
 			: count === 1
 				? 'Sa table sera supprimée avec lui.'
 				: `Ses ${shown} tables seront supprimées avec lui.`,
+	deleteSpaceRead: (count, shown) =>
+		count === 1
+			? '1 champ d’un autre espace utilise ses données.'
+			: `${shown} champs d’autres espaces utilisent ses données.`,
 	moveUp: 'Monter',
 	moveDown: 'Descendre',
 	moveLeft: 'Déplacer à gauche',

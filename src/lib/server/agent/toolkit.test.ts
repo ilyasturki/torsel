@@ -220,6 +220,12 @@ describe('assistant tools', () => {
 
 		await call('delete', { id: ctx.ws.bases()[0].id });
 		expect(await listed()).toEqual([['Away', [['Costs', 3]]]]);
+		// The link still reads by its title, not by the id of a row in the deleted base.
+		const orphaned = await call('query', {
+			base: 'Away',
+			sql: 'select "Trip" from "Costs" where "What" = \'hotel\''
+		});
+		expect(orphaned).toMatchObject({ rows: [['Lisbon']] });
 	});
 
 	it('numbers a moved table whose name is taken there, and reorders tables and bases', async () => {

@@ -5,6 +5,7 @@
 	import { applyWithUndo, showToast } from '#lib/client/toast.svelte.ts';
 	import { deleteRecords, updateRecord } from '#lib/core/actions.ts';
 	import type { BaseDef } from '#lib/core/model.ts';
+	import { fieldsReading } from '#lib/core/sql.ts';
 	import { assistant as said } from '#lib/i18n/assistant.ts';
 	import { common } from '#lib/i18n/common.ts';
 	import { home as words } from '#lib/i18n/home.ts';
@@ -40,7 +41,13 @@
 	const doomed = $derived.by(() => {
 		void app.version;
 		const found = spaces.find((other) => other.id === deleting?.id);
-		return found && { ...found, tables: app.ws.tables(found.id).length };
+		return (
+			found && {
+				...found,
+				tables: app.ws.tables(found.id).length,
+				read: fieldsReading(app.ws, found.id)
+			}
+		);
 	});
 
 	const actions = $derived.by((): Action[] => {
@@ -108,6 +115,9 @@
 		readFirst
 	>
 		<p class="text-ink-3">{words.deleteSpaceBody(doomed.tables, formatNumber(doomed.tables))}</p>
+		{#if doomed.read > 0}
+			<p class="text-ink-3">{words.deleteSpaceRead(doomed.read, formatNumber(doomed.read))}</p>
+		{/if}
 
 		{#snippet footer()}
 			<div class="flex-1"></div>

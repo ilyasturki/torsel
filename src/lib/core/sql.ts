@@ -518,12 +518,11 @@ export function createNamedViews(
 			}
 			taken.add(label.toLowerCase());
 
-			const target =
-				field.type === 'link' && field.target !== null ? ws.table(field.target) : undefined;
+			const target = field.type === 'link' ? linkedInto(ws, field) : undefined;
 			const value =
 				target === undefined
 					? `v.${field.id}`
-					: `(select x.${primaryColumn(ws, target.id)} from v_${target.id} x where x.id = v.${field.id})`;
+					: `(select x.${primaryColumn(ws, target)} from v_${target} x where x.id = v.${field.id})`;
 
 			columns.push(`${value} as ${quote(label)}`);
 		}
@@ -533,6 +532,11 @@ export function createNamedViews(
 	}
 }
 
+/** The table a link leads into, one deleted with its space included: its rows still name the link. */
+function linkedInto(ws: Workspace, field: FieldDef): string | undefined {
+	return field.target !== null && ws.get(field.target)?.kind === 'table' ? field.target : undefined;
+}
+
 /** A space's tables, those of `also`, and whatever any of them links to from another space. */
 function linkedTables(ws: Workspace, baseId: string, also: string[]): Set<string> {
 	const ids = new Set([...ws.tables(baseId).map((table) => table.id), ...also]);
@@ -540,9 +544,8 @@ function linkedTables(ws: Workspace, baseId: string, also: string[]): Set<string
 	// A set grows while it is walked, so a target's own links follow.
 	for (const id of ids) {
 		for (const field of ws.fields(id)) {
-			if (field.type === 'link' && field.target !== null && ws.table(field.target) !== undefined) {
-				ids.add(field.target);
-			}
+			const target = field.type === 'link' ? linkedInto(ws, field) : undefined;
+			if (target !== undefined) ids.add(target);
 		}
 	}
 	return ids;
@@ -563,6 +566,23 @@ export function reachedTables(
 		for (const read of tablesRead(ws, unsaved.table, unsaved.stored)) reached.add(read);
 	}
 	return reached;
+}
+
+/** How many fields of other spaces link into this one or compute from its tables. */
+export function fieldsReading(ws: Workspace, baseId: string): number {
+	const inside = new Set(ws.tables(baseId).map((table) => table.id));
+	const reads = (field: FieldDef): boolean =>
+		field.type === 'link'
+			? field.target !== null && inside.has(field.target)
+			: field.type === 'formula' &&
+				field.expr !== null &&
+				[...tablesRead(ws, field.table, field.expr)].some((id) => inside.has(id));
+	return ws
+		.bases()
+		.filter((base) => base.id !== baseId)
+		.flatMap((base) => ws.tables(base.id))
+		.flatMap((table) => ws.fields(table.id))
+		.filter(reads).length;
 }
 
 /** What the SQL worker is sent: the account's shape and the rows in reach. A shared table only reads itself. */
@@ -590,7 +610,7 @@ export function materializeBase(
 	const ids = linkedTables(ws, baseId, also);
 
 	for (const id of ids) {
-		if (ws.table(id) !== undefined) out.set(id, materializeTable(engine, ws, id));
+		if (ws.get(id)?.kind === 'table') out.set(id, materializeTable(engine, ws, id));
 	}
 
 	if (named) {
