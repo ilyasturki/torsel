@@ -79,7 +79,10 @@ const PROBLEMS: Record<string, string> = {
 	status: 'the link answered with an error',
 	limit: 'the link is rate limiting; try later',
 	redirects: 'the link redirects too many times',
-	html: 'the link is a web page, not data: read it with web_fetch to find the URL that returns data',
+	html: 'the link is a web page, not data: read that page to find the URL that returns data',
+	pdf: 'the link is a PDF, which is not read from a link: the person can attach the file to their message',
+	binary: 'the link holds a file, not a page',
+	blank: 'the page holds no text until its scripts run, which they do not here',
 	format: 'the answer is not CSV, TSV, JSON, Excel, RSS or Atom',
 	rows: 'no rows at that path; read_source lists the paths that hold rows',
 	cap: 'the link holds more rows or pages than a table takes: the first ones came in',
@@ -189,7 +192,7 @@ export function sourceTools(
 			name: 'read_source',
 			title: 'Read a link',
 			description:
-				'Reads a link as a linked table would: CSV, TSV, JSON, Excel, RSS or Atom over http(s), its first page. Returns the format, each column (path, a field name, a guessed type, its first values), the rows on the page, whether more pages follow, the paths that hold rows in a JSON answer, and the key path that tells rows apart. needs_key is true when the link refused without a key. For an API, read its docs with web_fetch first to find the URL that returns data.',
+				'Reads a link as a linked table would: CSV, TSV, JSON, Excel, RSS or Atom over http(s), its first page. Returns the format, each column (path, a field name, a guessed type, its first values), the rows on the page, whether more pages follow, the paths that hold rows in a JSON answer, and the key path that tells rows apart. needs_key is true when the link refused without a key. For an API, read its docs first to find the URL that returns data.',
 			input: z.strictObject({
 				...LINK,
 				rows: z

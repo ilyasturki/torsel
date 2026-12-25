@@ -13,6 +13,8 @@ export type Assistant = {
 	/** One message of the person and the turn it starts, the model playing `steps`; its tool results. */
 	say(prompt: string, steps: FakeStep['blocks'][], thread?: string): Promise<Results>;
 	thread(): string;
+	/** What the last message's requests sent the model. */
+	sent(): Promise<{ tools: { name: string }[]; messages: unknown[] }[]>;
 	close(): void;
 };
 
@@ -26,6 +28,13 @@ export async function assistantFor(db: () => Database, user: () => string): Prom
 	const keys = new Map<string, string>();
 	return {
 		thread: () => last,
+		async sent() {
+			const seen = await fetch(`${fake.url}/__seen?key=${keys.get(last)}`);
+			const { requests } = (await seen.json()) as {
+				requests: { body: { tools: { name: string }[]; messages: unknown[] } }[];
+			};
+			return requests.map(({ body }) => body);
+		},
 		async say(prompt, steps, thread) {
 			last = thread ?? createThread(db(), user(), prompt).id;
 			const key = keys.get(last) ?? randomUUID();

@@ -7,7 +7,8 @@ const MINUTE_MS = 60_000;
 const windows = {
 	preview: slidingWindow(30, MINUTE_MS),
 	create: slidingWindow(10, MINUTE_MS),
-	refresh: slidingWindow(20, MINUTE_MS)
+	refresh: slidingWindow(20, MINUTE_MS),
+	page: slidingWindow(30, MINUTE_MS)
 } satisfies Record<string, Window>;
 
 export type Limited = keyof typeof windows;

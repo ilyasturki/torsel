@@ -4902,7 +4902,7 @@ exports[`lists the same tools in every era 1`] = `
       "openWorldHint": true,
       "readOnlyHint": true,
     },
-    "description": "Reads a link as a linked table would: CSV, TSV, JSON, Excel, RSS or Atom over http(s), its first page. Returns the format, each column (path, a field name, a guessed type, its first values), the rows on the page, whether more pages follow, the paths that hold rows in a JSON answer, and the key path that tells rows apart. needs_key is true when the link refused without a key. For an API, read its docs with web_fetch first to find the URL that returns data.",
+    "description": "Reads a link as a linked table would: CSV, TSV, JSON, Excel, RSS or Atom over http(s), its first page. Returns the format, each column (path, a field name, a guessed type, its first values), the rows on the page, whether more pages follow, the paths that hold rows in a JSON answer, and the key path that tells rows apart. needs_key is true when the link refused without a key. For an API, read its docs first to find the URL that returns data.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
@@ -5622,7 +5622,7 @@ exports[`lists the same tools in every era 1`] = `
       "openWorldHint": true,
       "readOnlyHint": false,
     },
-    "description": "Prepares a connection to a public search API the person describes, so that a text field suggests from it as they type. Read the API’s docs with web_fetch first. url is its https search address with {{query}} where the typed words go, in the path or the query string. try is a word likely to have results: it is searched once, which a card asks them first when they did not give this address; for a service with a key, tried is then false, results is empty and they try it themselves on the card. Nothing is connected until the person approves it on the card this leaves, where a key, if the service needs one, is typed by them: never ask for a key or put one in url. Then give the returned id to update_field as the field’s lookup provider, with fields mapping your values’ names to the table’s fields. id revises a proposal that still waits.",
+    "description": "Prepares a connection to a public search API the person describes, so that a text field suggests from it as they type. Read the API’s docs first. url is its https search address with {{query}} where the typed words go, in the path or the query string. try is a word likely to have results: it is searched once, which a card asks them first when they did not give this address; for a service with a key, tried is then false, results is empty and they try it themselves on the card. Nothing is connected until the person approves it on the card this leaves, where a key, if the service needs one, is typed by them: never ask for a key or put one in url. Then give the returned id to update_field as the field’s lookup provider, with fields mapping your values’ names to the table’s fields. id revises a proposal that still waits.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,

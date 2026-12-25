@@ -475,6 +475,18 @@ const CONTRACTS: Record<string, Contract> = {
 			expect(g.actions.at(-1)).toMatchObject({ changes: [], connection: { ask: 'remove' } }),
 		refused: [[() => ({ id: 'c_nothere00000' }), /^no connected service/u]]
 	},
+	read_page: {
+		valid: () => ({ url: 'https://example.com/docs', from: 1 }),
+		check: (_, result) => {
+			expect(result).toMatchObject({ title: 'Docs', url: 'https://example.com/docs' });
+			expect(result.text).toHaveLength(60_000);
+			expect(result.next).toBeUndefined();
+		},
+		refused: [
+			[() => ({ url: 'file:///etc/passwd' }), /^not an http\(s\) link$/u],
+			[() => ({ url: 'https://example.com/401' }), /needs a key/u]
+		]
+	},
 	add_photo: {
 		valid: (g) => {
 			g.ctx.upload = () => ({ url: 'https://torsel.example/api/upload?ticket=t', seconds: 300 });

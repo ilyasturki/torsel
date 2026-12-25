@@ -76,8 +76,9 @@ export type McpCaller = {
 // Loaded without a tool search by clients that defer tools: what every log goes through.
 const UPFRONT = new Set(['list_bases', 'query', 'add_rows']);
 
-// No screen here to show a table on, and no attachment to import.
-const SERVED = TOOLS.filter((tool) => tool.kind !== 'screen' && tool.name !== 'import_file');
+// No screen here to show a table on, no attachment to import, and a client opens web pages itself.
+const NOT_SERVED = new Set(['import_file', 'read_page']);
+const SERVED = TOOLS.filter((tool) => tool.kind !== 'screen' && !NOT_SERVED.has(tool.name));
 
 export function callerOf({ user, token }: Credential): McpCaller {
 	return {

@@ -144,6 +144,8 @@ import { Hlc } from '../../core/clock.ts';
 import { sourceTools } from './source-tools.ts';
 import { connectorTools } from './connector-tools.ts';
 import type { ConnectorHost } from './connector-tools.ts';
+import { pageTools } from './page-tools.ts';
+import type { PageHost } from './page-tools.ts';
 import { parseNumber, todayIso } from '../../core/values.ts';
 import { personNow } from '../zone.ts';
 import type { History } from './undo.ts';
@@ -175,6 +177,8 @@ export type ToolContext = {
 	sheet?(file: string): Sheet | null;
 	sources?: SourceHost;
 	connectors?: ConnectorHost;
+	// Absent over MCP, whose clients open pages themselves.
+	pages?: PageHost;
 	images?: ImageHost;
 	// Given to a client outside the app: every write then answers with a link and the rows.
 	link?: Link;
@@ -3083,7 +3087,8 @@ const ALL: Tool[] = [
 	...sourceTools(refuse, (what) => {
 		throw unchanged(what);
 	}),
-	...connectorTools(refuse)
+	...connectorTools(refuse),
+	...pageTools(refuse)
 ];
 
 export const TOOLS: Tool[] = ALL.map((tool) =>

@@ -1,3 +1,4 @@
+import type Anthropic from '@anthropic-ai/sdk';
 import { and, eq, sql } from 'drizzle-orm';
 
 import { sentUrl } from '../../core/connector.ts';
@@ -73,6 +74,23 @@ function accepted(db: Database, userId: string, url: string): boolean {
 	return [...linked.map((row) => row.url), ...connected.map((row) => row.url), ...approved].some(
 		(known) => addressKey(known) === key
 	);
+}
+
+/** The pages a conversation's searches turned up: Anthropic writes these blocks, not the model. */
+export function foundBy(messages: { role: string; content?: unknown }[]): (url: string) => boolean {
+	const found = messages.flatMap(({ role, content }) =>
+		role === 'assistant' && Array.isArray(content)
+			? (content as Anthropic.Beta.BetaContentBlockParam[]).flatMap((block) =>
+					block.type === 'web_search_tool_result' && Array.isArray(block.content)
+						? block.content.map(({ url }) => url)
+						: []
+				)
+			: []
+	);
+	return (url) => {
+		const key = addressKey(url);
+		return key !== null && found.some((known) => addressKey(known) === key);
+	};
 }
 
 /** The rule for addresses a model chose: `prompts` is what the person typed, where the server sees it. */

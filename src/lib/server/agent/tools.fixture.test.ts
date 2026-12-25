@@ -177,7 +177,14 @@ export function session(sheets: Record<string, Sheet> = {}): Session {
 		show: (effect) => shown.push(effect),
 		sheet: (file) => sheets[file] ?? null,
 		sources: fakeSources(ws, linked),
-		connectors: fakeConnectors()
+		connectors: fakeConnectors(),
+		pages: {
+			found: () => false,
+			read: (url) =>
+				url.includes('401')
+					? Promise.reject(new SourceFailure('auth'))
+					: Promise.resolve({ url, title: 'Docs', text: 'x'.repeat(60_001) })
+		}
 	};
 
 	// Straight into the workspace, as a sync would bring it: no action of the session's.
