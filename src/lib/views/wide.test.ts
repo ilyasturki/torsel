@@ -241,6 +241,18 @@ describe('a computed column', () => {
 });
 
 describe('a line per date', () => {
+	it('leaves a box on its own row, even ticked all day long', () => {
+		const habits = table(
+			[TEXT('Habit'), DATE('Day'), { name: 'Done', type: 'check' }, TEXT('Mood')],
+			times(42, (at) => {
+				const on = Math.floor(at / 6);
+				return [`Habit ${at % 6}`, day(on), on < 6, `Mood ${on}`];
+			})
+		);
+		expect(said(habits).folds).toEqual([['date', 'Day', 'Day', 'Mood']]);
+		expect(shown(habits)).toContain('Done');
+	});
+
 	const log = (dates: string[], perDate: number) =>
 		table(
 			[TEXT('What'), DATE('Day'), TEXT('Weather')],

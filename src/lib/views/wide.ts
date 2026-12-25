@@ -58,8 +58,7 @@ const FOLLOWERS: ReadonlySet<FieldType> = new Set([
 	'link',
 	'url',
 	'email',
-	'phone',
-	'check'
+	'phone'
 ]);
 const FIGURES: ReadonlySet<FieldType> = new Set([
 	'number',
