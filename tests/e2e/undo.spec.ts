@@ -20,6 +20,8 @@ import {
 	expectViewListed,
 	menuItem,
 	newRowButton,
+	gridOnly,
+	openRowButtons,
 	newView,
 	openAsk,
 	openSettings,
@@ -97,43 +99,35 @@ async function openField(page: Page, name: string): Promise<Locator> {
 test.beforeEach(async ({ page, context, account }) => {
 	void account;
 	await page.goto(await seedLifts(context.request));
-	await expect(page.getByRole('gridcell', { name: 'Squat' })).toBeVisible();
+	await expect(cell(page, 'Squat')).toBeVisible();
 });
 
 test('a cell edit', async ({ page }) => {
-	await page.getByRole('gridcell', { name: 'Squat' }).dblclick();
-	const editor = page.getByRole('gridcell').getByRole('textbox');
-	await editor.fill('Bench');
-	await editor.press('Enter');
-	await expect(page.getByRole('gridcell', { name: 'Bench' })).toBeVisible();
+	await editCell(page, 'Squat', 'Bench');
 	if (test.info().project.name === 'desktop') {
 		await expect(
 			toastButton(page, 'Undo'),
 			'with Ctrl+Z at hand, a cell commit is quiet'
 		).toHaveCount(0);
 	}
-	await undoAndRedo(
-		page,
-		page.getByRole('gridcell', { name: 'Squat' }),
-		page.getByRole('gridcell', { name: 'Bench' })
-	);
+	await undoAndRedo(page, cell(page, 'Squat'), cell(page, 'Bench'));
 });
 
 test('a row edited in its sheet, and a new row', async ({ page }) => {
-	await page.getByRole('button', { name: 'Open row' }).first().click();
+	await openRowButtons(page).first().click();
 	const sheet = page.getByRole('dialog');
 	await sheet.getByLabel('Kg', { exact: true }).fill('120');
 	await sheet.getByLabel('Kg', { exact: true }).press('Enter');
-	await undoAndRedoInToast(
-		page,
-		page.getByRole('gridcell', { name: '100' }),
-		page.getByRole('gridcell', { name: '120' })
-	);
+	// A phone's sheet covers the whole screen: it closes before the list is read.
+	if (test.info().project.name === 'phone') {
+		await sheet.getByRole('button', { name: 'Close' }).click();
+	}
+	await undoAndRedoInToast(page, cell(page, '100'), cell(page, '120'));
 
 	await newRowButton(page).click();
 	await sheet.getByLabel('Exercise').fill('Deadlift');
 	await sheet.getByRole('button', { name: 'Add', exact: true }).click();
-	const added = page.getByRole('gridcell', { name: 'Deadlift' });
+	const added = cell(page, 'Deadlift');
 	await expect(added).toBeVisible();
 	await toastButton(page, 'Undo').click();
 	await expect(added).toHaveCount(0);
@@ -144,6 +138,7 @@ test('a row edited in its sheet, and a new row', async ({ page }) => {
 test('a sheet opened after a change hides its toast, and keeps the toasts it raises', async ({
 	page
 }) => {
+	gridOnly();
 	await columnMenu(page, 'Kg', 'Sort descending');
 	await expect(page.getByRole('status')).toContainText('Sort changed');
 	await page.waitForTimeout(1200);
@@ -158,18 +153,19 @@ test('a sheet opened after a change hides its toast, and keeps the toasts it rai
 });
 
 test('a deleted row, with no question asked', async ({ page }) => {
-	await page.getByRole('button', { name: 'Open row' }).first().click();
+	await openRowButtons(page).first().click();
 	await page.getByRole('dialog').getByRole('button', { name: 'More' }).click();
-	await page.getByRole('menuitem', { name: 'Delete row' }).click();
+	await menuItem(page, 'Delete row').click();
 	await expect(page.getByRole('dialog')).toHaveCount(0);
-	await expect(page.getByRole('gridcell', { name: 'Squat' })).toHaveCount(0);
+	await expect(cell(page, 'Squat')).toHaveCount(0);
 	await toastButton(page, 'Undo').click();
-	await expect(page.getByRole('gridcell', { name: 'Squat' })).toBeVisible();
+	await expect(cell(page, 'Squat')).toBeVisible();
 	await toastButton(page, 'Redo').click();
-	await expect(page.getByRole('gridcell', { name: 'Squat' })).toHaveCount(0);
+	await expect(cell(page, 'Squat')).toHaveCount(0);
 });
 
 test('a field renamed, then deleted', async ({ page }) => {
+	gridOnly();
 	const sheet = await openField(page, 'Kg');
 	await sheet.getByLabel('Name').fill('Load');
 	await sheet.getByRole('button', { name: 'Close' }).click();
@@ -188,6 +184,7 @@ test('a field renamed, then deleted', async ({ page }) => {
 });
 
 test('a field added from the header', async ({ page }) => {
+	gridOnly();
 	await page.getByRole('button', { name: 'Add a field' }).click();
 	await page.getByRole('textbox', { name: 'Field name' }).fill('RPE');
 	await page.keyboard.press('Enter');
@@ -201,6 +198,7 @@ test('a field added from the header', async ({ page }) => {
 });
 
 test('a sort, from its toast', async ({ page }) => {
+	gridOnly();
 	const kg = page.getByRole('columnheader', { name: 'Kg' });
 	await columnMenu(page, 'Kg', 'Sort descending');
 	await expect(kg).toHaveAttribute('aria-sort', 'descending');
@@ -267,30 +265,29 @@ test('a table deleted, and a base deleted', async ({ page }) => {
 });
 
 test('a fresh change clears redo, and the keyboard reaches both', async ({ page }) => {
-	await page.getByRole('gridcell', { name: 'Squat' }).dblclick();
-	const editor = page.getByRole('gridcell').getByRole('textbox');
-	await editor.fill('Bench');
-	await editor.press('Enter');
-	await expect(page.getByRole('gridcell', { name: 'Bench' })).toBeVisible();
+	await editCell(page, 'Squat', 'Bench');
 
 	await page.keyboard.press('Control+z');
-	await expect(page.getByRole('gridcell', { name: 'Squat' })).toBeVisible();
+	await expect(cell(page, 'Squat')).toBeVisible();
 	await page.keyboard.press('Control+Shift+z');
-	await expect(page.getByRole('gridcell', { name: 'Bench' })).toBeVisible();
+	await expect(cell(page, 'Bench')).toBeVisible();
 	await page.keyboard.press('Control+z');
-	await expect(page.getByRole('gridcell', { name: 'Squat' })).toBeVisible();
+	await expect(cell(page, 'Squat')).toBeVisible();
 	await page.keyboard.press('Control+y');
-	await expect(page.getByRole('gridcell', { name: 'Bench' })).toBeVisible();
+	await expect(cell(page, 'Bench')).toBeVisible();
 
 	await page.keyboard.press('Control+z');
 	await expect(page.getByRole('status')).toContainText('Undid: ');
-	await page.getByRole('button', { name: 'Open row' }).first().click();
+	await openRowButtons(page).first().click();
 	await page.getByRole('dialog').getByLabel('Kg', { exact: true }).fill('90');
 	await page.getByRole('dialog').getByLabel('Kg', { exact: true }).press('Enter');
-	await expect(page.getByRole('gridcell', { name: '90' })).toBeVisible();
-	await page.keyboard.press('Control+Shift+z');
+	if (test.info().project.name === 'phone') {
+		await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+	}
+	await expect(cell(page, '90')).toBeVisible();
+	await redo(page);
 	await expect(page.getByRole('status')).toContainText('Nothing to redo');
-	await expect(page.getByRole('gridcell', { name: 'Squat' })).toBeVisible();
+	await expect(cell(page, 'Squat')).toBeVisible();
 });
 
 test('what the assistant applied undoes after a reload, and the model hears', async ({
@@ -347,20 +344,16 @@ test('what the assistant applied undoes after a reload, and the model hears', as
 });
 
 test('the history survives a reload', async ({ page }) => {
-	await page.getByRole('gridcell', { name: 'Squat' }).dblclick();
-	const editor = page.getByRole('gridcell').getByRole('textbox');
-	await editor.fill('Bench');
-	await editor.press('Enter');
-	await expect(page.getByRole('gridcell', { name: 'Bench' })).toBeVisible();
+	await editCell(page, 'Squat', 'Bench');
 
 	await page.reload();
-	await expect(page.getByRole('gridcell', { name: 'Bench' })).toBeVisible();
+	await expect(cell(page, 'Bench')).toBeVisible();
 	await undo(page);
-	await expect(page.getByRole('gridcell', { name: 'Squat' })).toBeVisible();
+	await expect(cell(page, 'Squat')).toBeVisible();
 	await page.reload();
-	await expect(page.getByRole('gridcell', { name: 'Squat' })).toBeVisible();
+	await expect(cell(page, 'Squat')).toBeVisible();
 	await redo(page);
-	await expect(page.getByRole('gridcell', { name: 'Bench' })).toBeVisible();
+	await expect(cell(page, 'Bench')).toBeVisible();
 });
 
 /** Another device writes `to` over the cell holding `from`. */
@@ -386,7 +379,7 @@ test('undo puts back the cells still carrying what the step wrote, and says so',
 	account
 }) => {
 	void account;
-	await page.getByRole('button', { name: 'Open row' }).click();
+	await openRowButtons(page).click();
 	await page.getByRole('dialog').getByLabel('Exercise').fill('Bench');
 	await page.getByRole('dialog').getByLabel('Kg', { exact: true }).fill('120');
 	await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();

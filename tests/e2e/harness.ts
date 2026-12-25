@@ -130,8 +130,24 @@ export async function passwordSignIn(page: Page, account: Account): Promise<void
 	await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 }
 
+const onPhone = (): boolean => base.info().project.name === 'phone';
+
+/** A value a table shows: a grid cell from `sm` up, a word of the list's line on a phone. */
 export const cell = (page: Page, name: string): Locator =>
-	page.getByRole('gridcell', { name, exact: true });
+	onPhone()
+		? page.locator('[data-row]').getByText(name, { exact: true })
+		: page.getByRole('gridcell', { name, exact: true });
+
+/** The controls that open a row's sheet: the grid's gutter button, or a phone's line itself. */
+export const openRowButtons = (page: Page, name = 'Open row'): Locator =>
+	onPhone()
+		? page.locator('[data-row]').getByRole('button')
+		: page.getByRole('button', { name, exact: true });
+
+/** For what only the grid does: a phone lists rows and edits them in their sheet. */
+export function gridOnly(): void {
+	base.skip(onPhone(), 'a phone lists rows: the grid is a desk’s');
+}
 
 // What a table's "…" and a column's menu keep under their "More".
 const UNDER_MORE =
@@ -285,7 +301,9 @@ export async function nameTable(page: Page, name = 'Table 1', asks = 'New table'
 
 /** The "+" beside the grid's blank line, which opens a new row's dialog. */
 export const newRowButton = (page: Page, name = 'New row'): Locator =>
-	page.getByRole('rowheader').getByRole('button', { name, exact: true });
+	onPhone()
+		? page.getByRole('button', { name: /^(Add|Ajouter)$/u })
+		: page.getByRole('rowheader').getByRole('button', { name, exact: true });
 
 /** An item of an anchored menu from `sm` up, a sheet's button on a phone. */
 export const menuItem = (page: Page, item: string): Locator =>
@@ -505,9 +523,22 @@ export function seedLifts(request: APIRequestContext): Promise<string> {
 }
 
 export async function editCell(page: Page, from: string, to: string): Promise<void> {
-	await cell(page, from).dblclick();
-	await page.getByRole('gridcell').getByRole('textbox').fill(to);
-	await page.getByRole('gridcell').getByRole('textbox').press('Enter');
+	if (onPhone()) {
+		await page.locator('[data-row]').filter({ hasText: from }).getByRole('button').click();
+		const sheet = page.getByRole('dialog');
+		await expect(sheet).toBeVisible();
+		const boxes = await sheet.getByRole('textbox').all();
+		const values = await Promise.all(boxes.map((box) => box.inputValue()));
+		const box = boxes[values.indexOf(from)];
+		await box.fill(to);
+		await box.press('Enter');
+		await sheet.getByRole('button', { name: 'Close' }).click();
+		await expect(sheet).toHaveCount(0);
+	} else {
+		await cell(page, from).dblclick();
+		await page.getByRole('gridcell').getByRole('textbox').fill(to);
+		await page.getByRole('gridcell').getByRole('textbox').press('Enter');
+	}
 	await expect(cell(page, to)).toBeVisible();
 }
 

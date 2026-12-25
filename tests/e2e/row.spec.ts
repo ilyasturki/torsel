@@ -11,13 +11,13 @@ import {
 import {
 	cell,
 	expect,
-	pick,
 	seed,
 	tablePath,
 	test,
 	toastButton,
 	writtenElsewhere,
-	newRowButton
+	newRowButton,
+	openRowButtons
 } from './harness.ts';
 
 function seedFilms(request: APIRequestContext) {
@@ -61,10 +61,10 @@ test('a row sheet edits in place, each change undoable, and walks the rows', asy
 }) => {
 	void account;
 	await page.goto(await seedFilms(context.request));
-	await page.getByRole('button', { name: 'Open row' }).first().click();
+	await openRowButtons(page).first().click();
 	const sheet = page.getByRole('dialog', { name: 'Dune' });
 	await expect(sheet).toBeVisible();
-	await expect(sheet.getByLabel('Rating')).not.toBeFocused();
+	await expect(sheet.getByLabel('Rating', { exact: true })).not.toBeFocused();
 	await expect(sheet.getByRole('button', { name: 'Save' })).toHaveCount(0);
 
 	await sheet.getByRole('textbox', { name: 'Rating' }).fill('9');
@@ -90,7 +90,7 @@ test('a row sheet edits in place, each change undoable, and walks the rows', asy
 	await expect(next).toHaveCount(0);
 	await expect(cell(page, '7')).toBeVisible();
 
-	await page.getByRole('button', { name: 'Open row' }).last().click();
+	await openRowButtons(page).last().click();
 	await page.getByRole('dialog').getByRole('button', { name: 'More' }).click();
 	await page.getByRole('menuitem', { name: 'Delete row' }).click();
 	await expect(cell(page, 'Alien')).toHaveCount(0);
@@ -103,7 +103,7 @@ test('a row sheet shares the form controls and leaves empty fields quiet', async
 }) => {
 	void account;
 	await page.goto(await seedFilms(context.request));
-	await page.getByRole('button', { name: 'Open row' }).last().click();
+	await openRowButtons(page).last().click();
 	const sheet = page.getByRole('dialog', { name: 'Alien' });
 	const rating = sheet.getByRole('textbox', { name: 'Rating' });
 	await expect(rating).toHaveValue('');
@@ -150,7 +150,7 @@ test('an address a formula builds opens from beside the text it reads', async ({
 		return tablePath(places.id);
 	});
 	await page.goto(path);
-	await page.getByRole('button', { name: 'Open row' }).first().click();
+	await openRowButtons(page).first().click();
 	const sheet = page.getByRole('dialog', { name: 'Bakery' });
 	const link = sheet.getByRole('link', { name: 'Open in Maps' });
 	await expect(link).toHaveAttribute('href', 'https://maps.google.com/?q=3+Elm+Street');
@@ -165,9 +165,9 @@ test('a value written elsewhere survives a sheet left open on the row', async ({
 }) => {
 	void account;
 	await page.goto(await seedFilms(context.request));
-	await page.getByRole('button', { name: 'Open row' }).first().click();
+	await openRowButtons(page).first().click();
 	const sheet = page.getByRole('dialog', { name: 'Dune' });
-	await expect(sheet.getByLabel('Rating')).toHaveValue('8');
+	await expect(sheet.getByLabel('Rating', { exact: true })).toHaveValue('8');
 
 	await writtenElsewhere(context.request, 8, 5);
 	await page.evaluate(() => window.dispatchEvent(new Event('online')));
@@ -219,14 +219,14 @@ test('a tick, a searched link and a new row’s photo are saved from the sheet',
 		return tablePath(chores.id);
 	});
 	await page.goto(path);
-	await page.getByRole('button', { name: 'Open row' }).click();
+	await openRowButtons(page).click();
 	const sheet = page.getByRole('dialog', { name: 'Dishes' });
 	await sheet.getByLabel('Done').click();
 	await sheet.getByLabel('Who').click();
 	await page.getByRole('combobox').last().fill('Iv');
 	await page.getByRole('option', { name: 'Ivy' }).click();
 	await page.reload();
-	await page.getByRole('button', { name: 'Open row' }).click();
+	await openRowButtons(page).click();
 	await expect(sheet.getByLabel('Done')).toBeChecked();
 	await expect(sheet.getByLabel('Who')).toHaveValue('Ivy');
 	await page.keyboard.press('Escape');

@@ -2,6 +2,7 @@ import {
 	cell,
 	editCell,
 	expect,
+	gridOnly,
 	seedLifts,
 	signIn,
 	test,
@@ -17,6 +18,7 @@ test('a cell keeps what it held when more than it holds is pasted in', async ({
 	context,
 	account
 }) => {
+	gridOnly();
 	void account;
 	await page.goto(await seedLifts(context.request));
 	await cell(page, 'Squat').dblclick();
@@ -59,7 +61,11 @@ test('a cell longer than the limit, written by an older version, reaches the oth
 	expect(pushed.status()).toBe(200);
 	expect(await pushed.json()).toMatchObject({ rejected: [0] });
 	await page.goto(path);
-	await expect(page.getByRole('gridcell', { name: /^Long x/u })).toBeVisible();
+	await expect(
+		page
+			.getByRole('gridcell', { name: /^Long x/u })
+			.or(page.locator('[data-row]').getByText(/^Long x/u))
+	).toBeVisible();
 });
 
 test('a row too large for the server is named, and the rest syncs', async ({
