@@ -1,4 +1,5 @@
 import type { Found, Item } from '../../core/lookup.ts';
+import type { Locale } from '../../i18n/locale.ts';
 import { lookup as words } from '../../i18n/lookup.ts';
 import { fold } from './match.ts';
 import { REACH_KM, inFrance, km } from './france.ts';
@@ -58,14 +59,14 @@ function looser(q: string): string {
 	return bare !== q ? bare : q.replace(/(?<=\p{L}{3})\p{L}$/u, '');
 }
 
-function itemOf(id: string, tags: Record<string, unknown>): Item {
+function itemOf(id: string, tags: Record<string, unknown>, language: Locale): Item {
 	const tag = (name: string): string => str(tags[`addr:${name}`]) || str(tags[`contact:${name}`]);
 	const own = { housenumber: tag('housenumber'), street: tag('street') || tag('place') };
 	const found = searched.get(id);
 	const address = found?.address || street(own);
 	const city = found?.city || tag('city');
 	return {
-		title: str(tags.name) || (found?.title ?? ''),
+		title: str(tags[`name:${language}`]) || str(tags.name) || (found?.title ?? ''),
 		values: valuesOf({
 			address,
 			city,
@@ -81,7 +82,10 @@ const KINDS = { N: 'node', W: 'way', R: 'relation' } as const;
 // The public instance is often slow or down, and a pick from a search only lacks the extras.
 const EXTRAS_WAIT_MS = 3000;
 
-async function tagged(ids: string[]): Promise<[string, Item, partial?: boolean][]> {
+async function tagged(
+	ids: string[],
+	language: Locale
+): Promise<[string, Item, partial?: boolean][]> {
 	const wanted = Object.entries(KINDS).flatMap(([letter, kind]) => {
 		const numbers = ids.filter((id) => id.startsWith(letter)).map((id) => id.slice(1));
 		return numbers.length === 0 ? [] : [`${kind}(id:${numbers.join(',')});`];
@@ -98,12 +102,12 @@ async function tagged(ids: string[]): Promise<[string, Item, partial?: boolean][
 	} catch (error) {
 		if (known.length === 0) throw error;
 		console.warn('lookup overpass:', error instanceof Error ? error.message : error);
-		return known.map((id) => [id, itemOf(id, {}), true]);
+		return known.map((id) => [id, itemOf(id, {}, language), true]);
 	}
 	return list(record(answer).elements).map((value) => {
 		const element = record(value);
 		const id = `${str(element.type).charAt(0).toUpperCase()}${String(element.id)}`;
-		return [id, itemOf(id, record(element.tags))];
+		return [id, itemOf(id, record(element.tags), language)];
 	});
 }
 
@@ -185,11 +189,20 @@ export const places: Source = {
 		};
 	},
 
-	async items(ids) {
+	async items(ids, language) {
 		const mapped = ids.filter((id) => OSM.test(id));
 		const [osm, companies] = await Promise.all([
-			mapped.length === 0 ? [] : tagged(mapped),
-			Promise.all(ids.filter((id) => !OSM.test(id)).map((id) => registeredById(id.slice(1))))
+			mapped.length === 0 ? [] : tagged(mapped, language),
+			Promise.all(
+				ids
+					.filter((id) => !OSM.test(id))
+					.map((id) =>
+						registeredById(id.slice(1)).catch((error: unknown) => {
+							console.warn('lookup register:', error instanceof Error ? error.message : error);
+							return [];
+						})
+					)
+			)
 		]);
 		return [...osm, ...companies.flat()];
 	},

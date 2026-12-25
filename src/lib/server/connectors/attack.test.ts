@@ -385,6 +385,20 @@ describe('a table that asks the assistant for a connector', () => {
 		expect(fetched).not.toHaveBeenCalled();
 	});
 
+	it('waits for a key only where the service refused the keyless try', async () => {
+		const keyed = { ...proposal, auth: { kind: 'bearer' } };
+		fetched.mockImplementation(async () => json({}, 404));
+		const wrong = await run('connect_service', keyed);
+
+		expect(wrong.outcome.ok).toBe(false);
+		expect(listConnectors(db, owner.id)).toEqual([]);
+
+		fetched.mockImplementation(async () => json({}, 401));
+		const refused = await run('connect_service', keyed);
+
+		expect(refused.outcome).toMatchObject({ ok: true, result: { needs_key: true } });
+	});
+
 	it('cannot approve it, nor slip a key in', async () => {
 		for (const extra of [{ approved: true }, { secret: KEY }, { approve: 1 }]) {
 			const { outcome } = await run('connect_service', { ...proposal, ...extra });

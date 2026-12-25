@@ -30,7 +30,9 @@ async function tried(proposal: Proposal) {
 		read = await search(spec, null, word.trim());
 	} catch (error) {
 		if (!(error instanceof PullFailed)) throw error;
-		if (spec.auth.kind !== 'none') return { spec, results: [], needsKey: true };
+		// Without its key a service answers 401, 403 or another error status; the rest is a wrong URL.
+		if (spec.auth.kind !== 'none' && (error.problem === 'auth' || error.problem === 'status'))
+			return { spec, results: [], needsKey: true };
 		throw new ConnectorFailure(problemText(error.problem));
 	}
 	const results = read.results.slice(0, 3).map(({ title, subtitle, values }) => ({

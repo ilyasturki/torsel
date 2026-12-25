@@ -18,15 +18,17 @@
 	let busy = $state(false);
 	let problem = $state('');
 	// What the typed key brought back: shown before the person says yes.
-	let tried = $state<{ key: string; results: Sample[] } | null>(null);
+	let tried = $state<{ version: number; key: string; results: Sample[] } | null>(null);
 
 	$effect(() => void connectors.load());
 
 	const needsKey = $derived(
 		connector !== undefined && connector.auth.kind !== 'none' && !connector.hasKey
 	);
-	const untried = $derived(needsKey && tried?.key !== key);
-	const results = $derived(needsKey ? (tried?.results ?? []) : (connector?.sample ?? []));
+	// A try of an earlier version says nothing about where this one sends the key.
+	const current = $derived(tried?.version === connector?.version ? tried : null);
+	const untried = $derived(needsKey && current?.key !== key);
+	const results = $derived(needsKey ? (current?.results ?? []) : (connector?.sample ?? []));
 
 	async function run(work: () => Promise<void>): Promise<void> {
 		if (busy) return;
@@ -54,7 +56,7 @@
 					one.example ?? name,
 					{ id: one.id, secret: key }
 				);
-				tried = { key, results: read.results };
+				tried = { version: one.version, key, results: read.results };
 				return;
 			}
 			await connectors.approve(one.id, one.version, needsKey ? key : null);

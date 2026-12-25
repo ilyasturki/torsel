@@ -38,6 +38,10 @@
 		return diffOf(app.ws, action);
 	});
 
+	$effect(() => {
+		if (action.changes.some((change) => 'lookup' in change.set)) void connectors.load();
+	});
+
 	const undone = $derived(action.status === 'undone');
 	const summary = $derived(inLocale(action.summary));
 

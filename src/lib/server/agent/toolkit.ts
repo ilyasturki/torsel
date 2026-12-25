@@ -1433,7 +1433,7 @@ const FIELD_OUT = z.strictObject({
 	description: z.string().optional(),
 	lookup: z
 		.strictObject({
-			provider: z.enum(LOOKUP_PROVIDERS),
+			provider: PROVIDER,
 			near: z.string().optional(),
 			nearName: z.string().optional(),
 			fields: z.record(z.string(), z.string())
@@ -1957,7 +1957,8 @@ const ALL: Tool[] = [
 			const near = alike(ctx.ws.fields(table.id), name);
 			const { position, lookup, ...field } = input;
 			const spec = fieldSpec(ctx.ws, base.id, { ...field, name }, table.id);
-			if (lookup !== undefined) spec.lookup = lookupSpec(ctx, table.id, spec.type, lookup);
+			if (lookup !== undefined)
+				spec.lookup = lookupSpec(ctx, table.id, spec.type, lookup) ?? NO_LOOKUP;
 			if (spec.expr != null) {
 				await validateFormula(ctx.ws, table.id, spec.expr);
 			}

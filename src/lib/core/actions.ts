@@ -1,7 +1,7 @@
 import { wallTime } from './clock.ts';
 import { numberedName } from './names.ts';
 import { newId } from './ids.ts';
-import type { LookupSpec } from './lookup.ts';
+import type { LookupSpec, NO_LOOKUP } from './lookup.ts';
 import type {
 	Change,
 	ChartConfig,
@@ -26,7 +26,7 @@ export type FieldSpec = {
 	expr?: string | null;
 	description?: string | null;
 	auto?: boolean;
-	lookup?: LookupSpec | null;
+	lookup?: LookupSpec | typeof NO_LOOKUP | null;
 } & Partial<Pick<FieldDef, FormatKey>>;
 
 export type ViewSpec = { name: string; type: ViewType; config?: ViewConfig };

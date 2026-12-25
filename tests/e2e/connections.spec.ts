@@ -1,8 +1,11 @@
 import type { BrowserContext, Locator, Page } from '@playwright/test';
 
+import type { ConnectorSpec } from '../../src/lib/core/connector.ts';
+import { createBase, createTable, defaultViews } from '../../src/lib/core/actions.ts';
+import names from '../../src/lib/i18n/names.ts';
 import { saveConnector } from '../../src/lib/server/connectors/store.ts';
 import { createDatabase } from '../../src/lib/server/db/client.ts';
-import { expect, test } from './harness.ts';
+import { expect, openAsk, script, seed, tablePath, test } from './harness.ts';
 import type { Account } from './harness.ts';
 
 const press = (target: Locator): Promise<void> =>
@@ -13,14 +16,15 @@ const URL_TEMPLATE = 'https://api.example.com/search?q={{query}}';
 const section = (page: Page): Locator =>
 	page.locator('section', { has: page.getByRole('heading', { name: 'Connections' }) });
 
-/** A proposal as the assistant leaves one: tried, not yet approved. */
-function propose(account: Account): void {
+/** A proposal as the assistant leaves one: tried, not yet approved. `id` revises it. */
+function propose(account: Account, over: Partial<ConnectorSpec> = {}, id?: string): void {
 	const db = createDatabase(test.info().project.metadata.database);
 	try {
-		const { id } = db.$client
-			.prepare('select id from users where email = ?')
-			.get(account.email) as { id: string };
-		saveConnector(db, id, {
+		const user = db.$client.prepare('select id from users where email = ?').get(account.email) as {
+			id: string;
+		};
+		saveConnector(db, user.id, {
+			id,
 			spec: {
 				name: 'Open Shelves',
 				url: URL_TEMPLATE,
@@ -28,7 +32,8 @@ function propose(account: Account): void {
 				title: 'name',
 				subtitle: null,
 				values: [],
-				auth: { kind: 'none', name: null }
+				auth: { kind: 'none', name: null },
+				...over
 			},
 			secret: null,
 			example: 'dune',
@@ -40,7 +45,9 @@ function propose(account: Account): void {
 	}
 }
 
-async function listed(context: BrowserContext): Promise<{ name: string; approved: boolean }[]> {
+async function listed(
+	context: BrowserContext
+): Promise<{ id: string; name: string; version: number; approved: boolean }[]> {
 	const answer = await context.request.get('/api/connectors');
 	return (await answer.json()).connectors;
 }
@@ -111,4 +118,83 @@ test('a proposal shows what it would send and works only once approved', async (
 
 	await expect(card).toHaveCount(0);
 	expect((await listed(context))[0].approved).toBe(true);
+});
+
+test('a key tried on a proposal is tried again once the proposal is revised', async ({
+	page,
+	context,
+	account
+}) => {
+	const keyed: Partial<ConnectorSpec> = { auth: { kind: 'bearer', name: null } };
+	propose(account, keyed);
+	const [waiting] = await listed(context);
+	await page.route('**/api/connectors/try', (route) =>
+		route.fulfill({
+			json: { results: [{ title: 'Dune', subtitle: '', values: {} }], paths: ['name'] }
+		})
+	);
+	await page.goto('/app/settings');
+	const card = section(page).getByTestId('connection-ask');
+	await card.getByLabel('Key', { exact: true }).fill('sk-typed');
+	await press(card.getByRole('button', { name: 'Try' }));
+	await expect(card.getByRole('button', { name: 'Approve' })).toBeVisible();
+
+	propose(account, { ...keyed, url: 'https://other.example.net/?q={{query}}' }, waiting.id);
+	await press(card.getByRole('button', { name: 'Approve' }));
+
+	await expect(card).toContainText('other.example.net');
+	await expect(card.getByRole('button', { name: 'Try' })).toBeVisible();
+	await expect(card.getByText('Dune', { exact: true })).toHaveCount(0);
+	expect((await listed(context))[0].approved).toBe(false);
+});
+
+test('a change card names the connected service after a reload', async ({
+	page,
+	context,
+	account
+}) => {
+	propose(account);
+	const [waiting] = await listed(context);
+	const approved = await context.request.patch(`/api/connectors/${waiting.id}`, {
+		data: { approve: waiting.version }
+	});
+	expect(approved.ok()).toBe(true);
+	const table = await seed(context.request, (ws, commit) => {
+		const base = createBase(ws, 'Reading');
+		commit(base.changes);
+		const made = createTable(ws, base.id, 'Books', [{ name: 'Title', type: 'text' }], () =>
+			defaultViews(names.en)
+		);
+		commit(made.changes);
+		return made.id;
+	});
+	const key = await script(context.request, [
+		{
+			blocks: [
+				{
+					type: 'tool',
+					id: 'toolu_look',
+					name: 'update_field',
+					input: {
+						base: 'Reading',
+						table: 'Books',
+						field: 'Title',
+						lookup: { provider: waiting.id }
+					}
+				}
+			]
+		},
+		{ blocks: [{ type: 'text', text: 'Done.' }] }
+	]);
+	await page.goto(tablePath(table));
+	await openAsk(page);
+	await page.getByPlaceholder('Ask about your tables').fill(`${key} suggest titles from it`);
+	const panel = page.locator('aside[aria-label="Ask"]');
+	await panel.getByRole('button', { name: 'Send', exact: true }).click();
+	const card = page.getByTestId('thread').getByTestId('change');
+	await expect(page.getByTestId('thread').getByText('Done.')).toBeVisible();
+
+	await page.reload();
+	await openAsk(page);
+	await expect(card).toContainText('Open Shelves');
 });

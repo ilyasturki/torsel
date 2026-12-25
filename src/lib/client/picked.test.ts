@@ -64,6 +64,21 @@ describe('picking a suggestion', () => {
 		expect(picked.offers).toEqual({ [t.genre]: ['Animation'] });
 	});
 
+	it('keeps the town with the street while no field takes it', () => {
+		const t = table();
+		const lookup: LookupSpec = { provider: 'address', near: null, map: { postcode: t.director } };
+		const field = { ...t.ws.field(t.title)!, lookup };
+		const picked = pickedValues(t.ws, field, {
+			title: '33 Rue de Châteaudun',
+			values: { postcode: '75009', city: 'Paris', full: '33 Rue de Châteaudun, 75009 Paris' }
+		});
+
+		expect(picked.values).toEqual({
+			[t.title]: '33 Rue de Châteaudun, 75009 Paris',
+			[t.director]: '75009'
+		});
+	});
+
 	it('brings no choice of its own: an unknown one is only offered', () => {
 		const t = table();
 		const lookup: LookupSpec = { provider: 'films', near: null, map: { genres: t.genre } };

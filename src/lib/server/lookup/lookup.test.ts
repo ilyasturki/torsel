@@ -236,6 +236,29 @@ describe('places', () => {
 		expect(urls().at(-1)?.searchParams.get('data')).toContain('node(id:2386622236);');
 	});
 
+	it('reads the picked venue’s name in the language asked', async () => {
+		fetched.mockImplementation(
+			answers({
+				elements: [{ type: 'node', id: 7, tags: { name: '東京タワー', 'name:en': 'Tokyo Tower' } }]
+			})
+		);
+
+		expect((await details('places', ['N7'], 'en')).get('N7')?.title).toBe('Tokyo Tower');
+		expect((await details('places', ['N7'], 'fr')).get('N7')?.title).toBe('東京タワー');
+	});
+
+	it('keeps what OpenStreetMap holds when the register is down', async () => {
+		fetched.mockImplementation(async (url, options) =>
+			(url as URL).host === 'recherche-entreprises.api.gouv.fr'
+				? answers({}, 503)(url, options)
+				: recorded(url, options)
+		);
+
+		const held = await details('places', ['N2386622236', 'S10474602900024']);
+
+		expect([...held.keys()]).toEqual(['N2386622236']);
+	});
+
 	it('lists a place once when the provider repeats it', async () => {
 		const feature = {
 			properties: { osm_type: 'N', osm_id: 1, name: 'Hotel' },

@@ -99,14 +99,22 @@ exports[`lists the same tools in every era 1`] = `
                                 "type": "string",
                               },
                               "provider": {
-                                "enum": [
-                                  "places",
-                                  "address",
-                                  "foods",
-                                  "books",
-                                  "films",
+                                "anyOf": [
+                                  {
+                                    "enum": [
+                                      "places",
+                                      "address",
+                                      "foods",
+                                      "books",
+                                      "films",
+                                    ],
+                                    "type": "string",
+                                  },
+                                  {
+                                    "pattern": "^c_[a-z0-9]{8,32}$",
+                                    "type": "string",
+                                  },
                                 ],
-                                "type": "string",
                               },
                             },
                             "required": [
@@ -378,14 +386,22 @@ exports[`lists the same tools in every era 1`] = `
                           "type": "string",
                         },
                         "provider": {
-                          "enum": [
-                            "places",
-                            "address",
-                            "foods",
-                            "books",
-                            "films",
+                          "anyOf": [
+                            {
+                              "enum": [
+                                "places",
+                                "address",
+                                "foods",
+                                "books",
+                                "films",
+                              ],
+                              "type": "string",
+                            },
+                            {
+                              "pattern": "^c_[a-z0-9]{8,32}$",
+                              "type": "string",
+                            },
                           ],
-                          "type": "string",
                         },
                       },
                       "required": [

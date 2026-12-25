@@ -92,6 +92,31 @@ describe('the lookup setting', () => {
 		expect(Object.fromEntries(lookups()).Livre).toBeNull();
 	});
 
+	it('stays off on a new field named as an address, given null', async () => {
+		const { call, at, lookups } = await restaurants();
+		await call('add_field', { ...at, name: 'Rue', type: 'text', lookup: null });
+
+		expect(Object.fromEntries(lookups()).Rue).toBeNull();
+	});
+
+	it('is read back when a connected service answers it', async () => {
+		const { ws, call, at } = await restaurants();
+		ws.stamp(
+			{
+				...ws.fields(ws.tables(ws.bases()[0].id)[0].id)[0],
+				kind: 'field',
+				base: ws.bases()[0].id,
+				parent: ws.tables(ws.bases()[0].id)[0].id,
+				set: { lookup: { provider: 'c_drinks000000', near: null, map: {} } }
+			},
+			new Hlc('other').tick()
+		);
+		const described = await call('describe_base', { base: at.base });
+
+		expect(toolNamed('describe_base')?.output.safeParse(described).error).toBeUndefined();
+		expect(JSON.stringify(described)).toContain('"provider":"c_drinks000000"');
+	});
+
 	it('survives a duplicated table, pointing at the copied fields', async () => {
 		const { ws, call, at } = await restaurants();
 		await call('update_field', { ...at, field: 'Nom', lookup: SETTING });

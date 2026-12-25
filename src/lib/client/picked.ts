@@ -19,14 +19,15 @@ export function pickedValues(ws: Workspace, field: FieldDef, item: Item): Picked
 	const offers: Record<string, string[]> = {};
 	const spec = field.lookup;
 	if (spec === null) return { values, offers };
+	const townless = spec.map.city === undefined || ws.field(spec.map.city) === undefined;
 	// With no field for its town, an address carries it itself.
-	if (spec.provider === 'address' && Object.keys(spec.map).length === 0) {
+	if (spec.provider === 'address' && townless) {
 		values[field.id] = item.values.full ?? item.title;
 	}
 
 	for (const [output, id] of Object.entries(spec.map)) {
 		// With no field for its town, a venue's address carries it itself.
-		const whole = output === 'address' && spec.map.city === undefined;
+		const whole = output === 'address' && townless;
 		const raw = (whole ? (item.values.full ?? item.values.address) : item.values[output])?.trim();
 		const target = ws.field(id);
 		if (!raw || target === undefined || target.id === field.id || target.table !== field.table) {

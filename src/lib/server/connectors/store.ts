@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 
 import { MAX_CONNECTORS } from '../../core/connector.ts';
 import type { Connector, ConnectorSpec, Sample } from '../../core/connector.ts';
@@ -33,7 +33,7 @@ export function listConnectors(db: Database, userId: string): ConnectorRow[] {
 		.select()
 		.from(connectors)
 		.where(eq(connectors.userId, userId))
-		.orderBy(asc(connectors.createdAt))
+		.orderBy(asc(connectors.createdAt), sql`rowid`)
 		.all();
 }
 
@@ -155,10 +155,7 @@ export function removeConnector(db: Database, userId: string, id: string): boole
 	return db.delete(connectors).where(own(userId, id)).run().changes > 0;
 }
 
-/**
- * Tries a connector before it is kept. The stored key goes along only when `spec` would send it
- * where the person already did.
- */
+/** The stored key goes along only when `spec` would send it where the person already did. */
 export async function tryConnector(
 	db: Database,
 	userId: string,
