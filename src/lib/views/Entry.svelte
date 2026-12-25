@@ -1037,8 +1037,8 @@
 	}
 
 	function oneMore(): void {
-		if (settling) return;
 		finish();
+		settling = false;
 		commit();
 	}
 
@@ -1317,7 +1317,6 @@
 
 	/** Stands the boxes on a logged row; a second tap leaves it. */
 	async function revise(row: Rec): Promise<void> {
-		if (settling) return;
 		const again = editing === row.id;
 		finish();
 		if (again) return;
