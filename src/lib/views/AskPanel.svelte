@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { backLayer } from '#lib/client/back.ts';
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 
 	import { page } from '$app/state';
 
@@ -275,8 +275,8 @@
 	);
 
 	$effect(() => {
-		// A hidden element refuses focus until its visibility transition has started.
-		if (open) requestAnimationFrame(() => field?.focus());
+		// On touch, focus would raise the keyboard over the thread.
+		if (open && !matchMedia('(pointer: coarse)').matches) untrack(() => field?.focus());
 	});
 
 	$effect(() => {
@@ -522,9 +522,11 @@
 
 <aside
 	{@attach open && !spacious.current ? backLayer(() => (open = false)) : null}
-	class="absolute top-0 right-gutter bottom-7 z-20 flex w-ask flex-col border border-rule-strong bg-float transition-[translate,visibility] motion-slow max-xl:shadow-float max-sm:fixed max-sm:inset-0 max-sm:z-30 max-sm:w-auto max-sm:border-0 max-sm:pt-safe max-sm:pb-safe {open
-		? 'visible translate-x-0'
-		: 'invisible translate-x-ask-out'} {dropping ? 'ring-2 ring-ink ring-inset' : ''}"
+	class="absolute top-0 right-gutter bottom-7 z-20 flex w-ask flex-col border border-rule-strong bg-float motion-slow max-xl:shadow-float max-sm:fixed max-sm:inset-0 max-sm:z-30 max-sm:w-auto max-sm:border-0 max-sm:pt-safe max-sm:pb-safe {open
+		? 'visible translate-x-0 transition-[translate]'
+		: 'invisible translate-x-ask-out transition-[translate,visibility]'} {dropping
+		? 'ring-2 ring-ink ring-inset'
+		: ''}"
 	aria-label={words.ask}
 	ondragover={(event) => {
 		if (hasFiles(event)) {
