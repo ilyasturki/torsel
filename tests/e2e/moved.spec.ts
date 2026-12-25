@@ -372,9 +372,9 @@ moving(
 	}
 );
 
-moving(
-	'a shop only picked in a form does not hold Continue back',
-	async ({ page, site, playwright }) => {
+for (const emptied of [false, true]) {
+	const draft = emptied ? 'a price typed then emptied' : 'a shop only picked';
+	moving(`${draft} in a form does not hold Continue back`, async ({ page, site, playwright }) => {
 		const account = newAccount(site.database);
 		await site.move();
 		await page.goto(`${site.former}/app/login`);
@@ -435,10 +435,16 @@ moving(
 		await page.goto(`${site.former}${path}`);
 		await page.getByRole('button', { name: 'Market' }).click();
 		await expect(page.getByRole('button', { name: /^Milk/u })).toBeVisible();
+		if (emptied) {
+			await page.getByRole('button', { name: /^Milk/u }).click();
+			const price = page.getByRole('textbox', { name: 'Price' });
+			await price.fill('3');
+			await price.fill('');
+		}
 		await page.getByRole('button', { name: 'Continue', exact: true }).click();
 		await expect(page).toHaveURL(new RegExp(`^${site.current}/app/t/`, 'u'));
-	}
-);
+	});
+}
 
 moving(
 	'with no sign-in link, the new address asks to sign in and then shows the same screen',

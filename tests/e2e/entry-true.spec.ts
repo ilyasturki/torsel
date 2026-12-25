@@ -1238,3 +1238,15 @@ test('the rows of a table filled by a service open from its form', async ({
 	await press(button(page, /80/u));
 	await expect(page.getByRole('dialog')).toContainText('80');
 });
+
+test('an unreadable number left in a correction is named as typed', async ({ page, context }) => {
+	const seeded = await seedSets(context.request);
+	await startPull(page, seeded.path);
+	await press(add(page));
+	await press(option(page, /40 × 10/u));
+	await box(page, 'Kg').fill('abc');
+	await press(button(page, 'Done').last());
+	// Said under the box, then in passing once the correction is left.
+	await expect(box(page, 'Kg')).toHaveValue('40');
+	await expect(page.getByText(/^.abc. isn.t a number\.$/u)).toBeVisible();
+});
