@@ -95,6 +95,13 @@ describe('deniedAddress', () => {
 		'::ffff:169.254.169.254',
 		'64:ff9b::7f00:1',
 		'[::1]',
+		'::127.0.0.1',
+		'::7f00:1',
+		'::ffff:0:127.0.0.1',
+		'2002:7f00::1',
+		'2002:7fff:ffff::1',
+		'fec0::1',
+		'feff::1',
 		'not an address'
 	])('refuses %s', (address) => {
 		expect(deniedAddress(address)).toBe(true);
@@ -125,6 +132,14 @@ describe('guardedFetch', () => {
 		expect(await refusal(guardedFetch('file:///etc/passwd', BUDGET))).toBe('scheme');
 		expect(await refusal(guardedFetch('ftp://example.com/x', BUDGET))).toBe('scheme');
 		expect(await refusal(guardedFetch('https://user:pass@example.com/x', BUDGET))).toBe('scheme');
+	});
+
+	it('never reuses for a guarded call the socket a private one left open', async () => {
+		const byName = `http://localhost:${new URL(local.base).port}/`;
+		await guardedFetch(byName, { ...BUDGET, allowPrivate: true });
+		seen = [];
+		expect(await refusal(guardedFetch(byName, BUDGET))).toBe('address');
+		expect(seen).toEqual([]);
 	});
 
 	it('fetches a private server only when told it may', async () => {

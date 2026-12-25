@@ -1,8 +1,8 @@
 import type { LookupAddress } from 'node:dns';
 import { lookup as resolve } from 'node:dns';
 import type { IncomingMessage } from 'node:http';
-import { request as httpRequest } from 'node:http';
-import { request as httpsRequest } from 'node:https';
+import { Agent as HttpAgent, request as httpRequest } from 'node:http';
+import { Agent as HttpsAgent, request as httpsRequest } from 'node:https';
 import type { LookupFunction } from 'node:net';
 import { BlockList, isIP } from 'node:net';
 import { networkInterfaces } from 'node:os';
@@ -57,13 +57,17 @@ const DENIED: [string, number, 'ipv4' | 'ipv6'][] = [
 	['203.0.113.0', 24, 'ipv4'],
 	['224.0.0.0', 4, 'ipv4'],
 	['240.0.0.0', 4, 'ipv4'],
-	['::', 128, 'ipv6'],
-	['::1', 128, 'ipv6'],
+	// The unspecified, loopback and IPv4-compatible forms.
+	['::', 96, 'ipv6'],
+	['::ffff:0:0:0', 96, 'ipv6'],
 	['64:ff9b::', 96, 'ipv6'],
 	['64:ff9b:1::', 48, 'ipv6'],
 	['2001:db8::', 32, 'ipv6'],
+	// 6to4 wraps any IPv4 address, private ones included.
+	['2002::', 16, 'ipv6'],
 	['fc00::', 7, 'ipv6'],
 	['fe80::', 10, 'ipv6'],
+	['fec0::', 10, 'ipv6'],
 	['ff00::', 8, 'ipv6']
 ];
 
@@ -207,6 +211,12 @@ function flatHeaders(response: IncomingMessage): Record<string, string> {
 	return headers;
 }
 
+// A kept-alive socket is reused without a new lookup: guarded calls pool apart from all others.
+const AGENTS = {
+	'http:': new HttpAgent({ keepAlive: true, timeout: 5000 }),
+	'https:': new HttpsAgent({ keepAlive: true, timeout: 5000 })
+};
+
 function once(
 	url: URL,
 	options: GuardedRequest,
@@ -221,6 +231,7 @@ function once(
 			url,
 			{
 				method: 'GET',
+				agent: allowPrivate ? false : AGENTS[url.protocol as keyof typeof AGENTS],
 				headers: { 'user-agent': 'Torsel', accept: options.accept, ...options.headers },
 				lookup: guardedLookup(allowPrivate),
 				signal
