@@ -240,7 +240,13 @@ describe('a database put back to an earlier state', () => {
 	async function backed() {
 		const dir = mkdtempSync(join(tmpdir(), 'torsel-restore-'));
 		dirs.push(dir);
-		let db = createDatabase(join(dir, 'live.db'));
+		// Synced, every commit waits on the disk, past the test's time limit when the machine is loaded.
+		const open = (file: string): ReturnType<typeof createDatabase> => {
+			const opened = createDatabase(file);
+			opened.$client.exec('pragma synchronous = off');
+			return opened;
+		};
+		let db = open(join(dir, 'live.db'));
 		runMigrations(db);
 		const { id: userId } = await createUser(db, 'me@example.com', 'correct horse');
 		const person: Actor = { user: userId, path: 'device' };
@@ -299,7 +305,7 @@ describe('a database put back to an earlier state', () => {
 			},
 			restore: (file: string): void => {
 				db.$client.close();
-				db = createDatabase(file);
+				db = open(file);
 			},
 			write: (path: Actor['path'], build: (ws: Workspace) => ReturnType<typeof updateRecord>) => {
 				const ws = loadWorkspace(db, userId);

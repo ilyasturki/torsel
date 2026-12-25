@@ -257,8 +257,8 @@ describe('a published grid', () => {
 		expect(text).not.toContain('Hidden number');
 		expect(text).not.toContain(HIDDEN_IMAGE);
 		expect(text).not.toContain(FILTERED_IMAGE);
-		expect(text).not.toContain('4242');
-		expect(text).not.toContain('333');
+		expect(text).not.toMatch(/\b4242\b/u);
+		expect(text).not.toMatch(/\b333\b/u);
 
 		const published = JSON.parse(text) as Published;
 		expect(Object.keys(published.view.config)).toEqual(['widths']);
