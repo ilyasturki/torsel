@@ -157,6 +157,35 @@ test('the server section collapses once connected, and data reaches the server',
 	await expect(page.getByRole('status')).toHaveCount(0);
 });
 
+test('another server gets no key, and coming back finds the account', async ({ page }) => {
+	const account = newAccount();
+	await connectAndSignIn(page, account);
+	// The same machine by another name, which the app cannot know.
+	const other = SERVER.includes('localhost')
+		? SERVER.replace('localhost', '127.0.0.1')
+		: SERVER.replace('127.0.0.1', 'localhost');
+	const keys: (string | undefined)[] = [];
+	page.on('request', (request) => {
+		if (request.url().startsWith(other)) keys.push(request.headers().authorization);
+	});
+	const connect = async (from: string, to: string): Promise<void> => {
+		await page.getByText(`Server: ${from}`).click();
+		await page.getByLabel('Server address').fill(to);
+		await page.getByRole('button', { name: 'Connect' }).click();
+		await expect(page.getByText(`Server: ${to}`)).toBeVisible();
+	};
+
+	await connect(SERVER, other);
+	await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
+	await expect(page.getByText(account.email)).toHaveCount(0);
+	expect(keys.length).toBeGreaterThan(0);
+	expect(keys.filter(Boolean)).toEqual([]);
+
+	await connect(other, SERVER);
+	await expect(page.getByRole('button', { name: /^Account/u })).toBeVisible();
+	await expect(page.getByText(account.email)).toBeVisible();
+});
+
 test('a revoked device asks to sign in again and shows no e-mail', async ({ page, context }) => {
 	const account = newAccount();
 	await connectAndSignIn(page, account);

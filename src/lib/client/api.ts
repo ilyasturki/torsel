@@ -30,6 +30,12 @@ const SERVER_KEY = 'torsel.server';
 
 const TOKEN_KEY = 'torsel.token';
 
+// The keys of the servers left, each waiting for its own.
+const KEPT_KEY = 'torsel.keys';
+
+// One server because this list says so, never on a server's word.
+const OWN_ADDRESSES: readonly string[] = [SITE_ORIGIN, FORMER_ORIGIN];
+
 // The server an app build starts on, until another is chosen.
 export const DEFAULT_SERVER = import.meta.env.DEFAULT_SERVER;
 
@@ -74,16 +80,89 @@ export function apiBase(): string | null {
 	return import.meta.env.APP_BUILD ? null : location.origin;
 }
 
-export function setApiBase(base: string | null): void {
+function serverOf(base: string): string {
+	const address = URL.canParse(base) ? new URL(base).href.replace(/\/+$/u, '') : base;
+	return OWN_ADDRESSES.includes(address) ? SITE_ORIGIN : address;
+}
+
+export function sameServer(one: string | null, other: string | null): boolean {
+	return one !== null && other !== null && serverOf(one) === serverOf(other);
+}
+
+/** A key never follows to another server. True when one stayed behind or waits there: a restart takes that up. */
+export function setApiBase(base: string): boolean {
+	const from = apiBase();
 	configured = base;
-	ownerTaken = false;
 	persist(SERVER_KEY, base);
+	if (from === null || sameServer(from, base)) {
+		return false;
+	}
+	ownerTaken = false;
+	return import.meta.env.APP_BUILD && swapKeys(from, base);
+}
+
+function keptKeys(): Record<string, string> {
+	return JSON.parse(localStorage.getItem(KEPT_KEY) ?? '{}') as Record<string, string>;
+}
+
+// The key waiting at `to` is stored, not held: until a restart, nothing this page still has to say goes under it.
+function swapKeys(from: string, to: string): boolean {
+	const kept = keptKeys();
+	const leaving = localStorage.getItem(TOKEN_KEY);
+	const waiting = kept[serverOf(to)] ?? null;
+	if (leaving !== null) {
+		kept[serverOf(from)] = leaving;
+	}
+	delete kept[serverOf(to)];
+	persist(KEPT_KEY, JSON.stringify(kept));
+	persist(TOKEN_KEY, waiting);
+	credential = null;
+	return leaving !== null || waiting !== null;
+}
+
+export function forgetKeys(): void {
+	persist(KEPT_KEY, null);
 }
 
 export function deviceToken(): string | null {
 	restore();
 
 	return credential;
+}
+
+// A refusal that arrives late says nothing of the key held since.
+function dropToken(refused: string): void {
+	if (refused === deviceToken()) {
+		setDeviceToken(null);
+	}
+}
+
+let writes = 0;
+
+let afterWrites: (() => void) | null = null;
+
+function runAfterWrites(): void {
+	if (writes === 0 && afterWrites !== null) {
+		const run = afterWrites;
+		afterWrites = null;
+		run();
+	}
+}
+
+/** Runs `run` once no write is on its way, so two addresses are never written at once. */
+export function whenNoWrite(run: () => void): void {
+	afterWrites = run;
+	runAfterWrites();
+}
+
+async function written<T>(send: () => Promise<T>): Promise<T> {
+	writes += 1;
+	try {
+		return await send();
+	} finally {
+		writes -= 1;
+		runAfterWrites();
+	}
 }
 
 export function setDeviceToken(token: string | null): void {
@@ -197,7 +276,16 @@ function refusal(status: number, payload: unknown): string {
 }
 
 /** A POST whose answer arrives as one JSON object per line. `EventSource` can't POST or send a bearer token. */
-export async function streamLines<T>(
+export function streamLines<T>(
+	path: string,
+	options: { body: unknown; signal: AbortSignal },
+	onLine: (line: T) => void
+): Promise<void> {
+	// The server writes for as long as it streams.
+	return written(() => readLines(path, options, onLine));
+}
+
+async function readLines<T>(
 	path: string,
 	options: { body: unknown; signal: AbortSignal },
 	onLine: (line: T) => void
@@ -234,7 +322,7 @@ export async function streamLines<T>(
 	if (!response.ok || response.body === null) {
 		const payload: unknown = await response.json().catch(() => undefined);
 		if (response.status === 401 && token !== null) {
-			setDeviceToken(null);
+			dropToken(token);
 		}
 		throw new ApiError(response.status, refusal(response.status, payload), payload);
 	}
@@ -281,7 +369,7 @@ export async function requestBlob(path: string): Promise<Blob> {
 	if (!response.ok) {
 		const payload: unknown = await response.json().catch(() => undefined);
 		if (response.status === 401 && token !== null) {
-			setDeviceToken(null);
+			dropToken(token);
 		}
 		throw new ApiError(response.status, refusal(response.status, payload), payload);
 	}
@@ -324,13 +412,15 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 	}
 
 	const started = performance.now();
-	let response: Response;
-	try {
-		response = await fetch(`${base}${path}`, {
+	const send = () =>
+		fetch(`${base}${path}`, {
 			method,
 			headers,
 			body: bytes ?? (body === undefined ? undefined : JSON.stringify(body))
 		});
+	let response: Response;
+	try {
+		response = await (method === 'GET' ? send() : written(send));
 	} catch {
 		throw new ApiError(OFFLINE, words.unreachable);
 	}
@@ -349,7 +439,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 
 	if (!response.ok) {
 		if (response.status === 401 && token !== null) {
-			setDeviceToken(null);
+			dropToken(token);
 		}
 
 		throw new ApiError(response.status, refusal(response.status, payload), payload);
