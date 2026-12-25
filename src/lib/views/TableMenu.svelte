@@ -41,7 +41,6 @@
 		label: string;
 		icon: IconName;
 		act?: () => void;
-		/** A screen of the table: a link, followed by the browser. */
 		href?: string;
 		/** How many are set, in grey after the name. */
 		count?: number;

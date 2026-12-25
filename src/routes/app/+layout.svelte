@@ -353,8 +353,7 @@
 		if (asking) untrack(() => record('assistant_opened', {}));
 	});
 
-	// Where the panel lies over the page, anywhere else the toast covers one of its fields or buttons.
-	// Behind a sheet's scrim it would not be seen there.
+	// Over the page, a toast outside the panel covers its controls; behind a sheet's scrim, inside it is unseen.
 	const docked = $derived(
 		asking && !spacious.current && !!assistant.available && !!me.account && sheets.open === 0
 	);

@@ -20,7 +20,6 @@ export function keepNotice(text: string): void {
 
 export const sheets = $state({ open: 0 });
 
-/** Counts a sheet while it is open, from an effect: the returned function gives it back. */
 export function holdSheet(): () => void {
 	untrack(() => (sheets.open += 1));
 	return () => untrack(() => (sheets.open -= 1));
