@@ -28,7 +28,8 @@ import {
 	serveBuild,
 	tableMenu,
 	tablePath,
-	test
+	test,
+	openAccount
 } from './harness.ts';
 import type { Account } from './harness.ts';
 
@@ -1032,6 +1033,7 @@ moving(
 		await page.evaluate(() => window.dispatchEvent(new Event('online')));
 		await expect(page.getByText('This device holds another account’s data')).toBeVisible();
 		await page.goto(`${site.current}/app/settings`);
+		await openAccount(page);
 		await page.getByRole('button', { name: 'Sign out', exact: true }).click();
 		const warned = page.getByRole('dialog', { name: 'Sign out?' });
 		const redrawn = page.waitForEvent('load');
