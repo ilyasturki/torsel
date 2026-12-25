@@ -447,6 +447,7 @@
 	"src/lib/views/ImageInput.svelte\tFiles",
 	"src/lib/views/ImportSheet.svelte\t[role=\"dialog\"]",
 	"src/lib/views/List.svelte\tminmax(0, 1fr)",
+	"src/lib/views/Toast.svelte\t[role=\"dialog\"]",
 	"src/lib/views/Toast.svelte\t[role=\"dialog\"]:not([data-state=\"closed\"])",
 	"src/lib/views/Toast.svelte\tlabel[for], [data-add], input:not([type=\"checkbox\"], [type=\"file\"], [type=\"hidden\"]), textarea, [aria-haspopup=\"listbox\"], [role=\"slider\"]",
 	"src/routes/(site)/[[lang=lang]]/docs/api/+page.svelte\tAuthorization: Bearer <token>",
