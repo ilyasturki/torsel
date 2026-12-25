@@ -54,7 +54,7 @@
 		full: boolean;
 		onopen: (name: string) => void;
 		onrow: (row: Rec) => void;
-		onmore: () => void;
+		onmore: (event: MouseEvent) => void;
 		panel: Snippet;
 	} = $props();
 
