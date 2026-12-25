@@ -11,7 +11,7 @@ import {
 	insertRows
 } from '../../src/lib/core/actions.ts';
 import type { Rec } from '../../src/lib/core/model.ts';
-import { expect, seed, tablePath, test } from './harness.ts';
+import { expect, seed, tablePath, test, gridOnly, openRowButtons } from './harness.ts';
 
 type Movies = {
 	grid: string;
@@ -108,6 +108,7 @@ for (const { locale, budget, edited, seen, words, entry } of LOCALES) {
 			context,
 			account
 		}) => {
+			gridOnly();
 			void account;
 			const movies = await seedMovies(context.request);
 			await page.goto(movies.grid);
@@ -127,9 +128,8 @@ for (const { locale, budget, edited, seen, words, entry } of LOCALES) {
 			const movies = await seedMovies(context.request);
 			await page.goto(movies.grid);
 
-			const stored = page.getByRole('gridcell', { name: seen, exact: true });
-			await stored.scrollIntoViewIfNeeded();
-			await stored.tap();
+			await openRowButtons(page).filter({ hasText: 'Dune' }).tap();
+			await page.getByRole('dialog').getByLabel('Seen', { exact: true }).tap();
 			const drawer = page.getByRole('dialog', { name: 'Seen' });
 			await expect(drawer.getByRole('textbox')).toHaveValue(seen);
 			await expect(drawer.locator('[data-day="2024-03-01"]')).toHaveAttribute(
@@ -147,7 +147,11 @@ for (const { locale, budget, edited, seen, words, entry } of LOCALES) {
 			const movies = await seedMovies(context.request);
 			await page.goto(movies.grid);
 
-			await page.getByRole('button', { name: words.openRow }).first().click();
+			await (
+				onPhone()
+					? openRowButtons(page).filter({ hasText: 'Dune' })
+					: page.getByRole('button', { name: words.openRow }).first()
+			).click();
 			const sheet = page.getByRole('dialog');
 			const year = sheet.getByLabel('Year', { exact: true });
 			const money = sheet.getByLabel('Budget', { exact: true });

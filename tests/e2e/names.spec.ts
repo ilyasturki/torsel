@@ -2,7 +2,16 @@ import type { APIRequestContext } from '@playwright/test';
 
 import { createBase, createTable, defaultViews } from '../../src/lib/core/actions.ts';
 import names from '../../src/lib/i18n/names.ts';
-import { columnMenu, expect, seed, tableMenu, tablePath, test } from './harness.ts';
+import {
+	columnMenu,
+	expect,
+	seed,
+	tableMenu,
+	tablePath,
+	test,
+	gridOnly,
+	expectColumns
+} from './harness.ts';
 
 function seedGym(request: APIRequestContext): Promise<string> {
 	return seed(request, (ws, commit) => {
@@ -28,6 +37,7 @@ function seedGym(request: APIRequestContext): Promise<string> {
 }
 
 test('a field takes no name another field of its table has', async ({ page, context, account }) => {
+	gridOnly();
 	void account;
 	await page.goto(await seedGym(context.request));
 
@@ -78,7 +88,7 @@ test("a field's settings refuse a name another field has", async ({ page, contex
 
 	await expect(sheet.getByRole('alert')).toHaveText('A field named "Exercise" already exists.');
 	await page.keyboard.press('Escape');
-	await expect(page.getByRole('columnheader', { name: 'Kg', exact: true })).toBeVisible();
+	await expectColumns(page, ['Kg']);
 });
 
 test('an import names a new table apart from the ones there', async ({

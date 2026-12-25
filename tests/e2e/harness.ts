@@ -310,7 +310,9 @@ export async function expectColumns(page: Page, has: string[], not: string[] = [
 	if (onPhone()) await viewSettings(page);
 	const column = (name: string): Locator =>
 		onPhone()
-			? page.getByRole('button', { name: `Options for ${name}`, exact: true })
+			? page.getByRole('button', {
+					name: new RegExp(`^(Options for|Options du champ) ${name}$`, 'u')
+				})
 			: page.getByRole('columnheader', { name, exact: true });
 	for (const name of has) await expect(column(name)).toBeVisible();
 	for (const name of not) await expect(column(name)).toHaveCount(0);
@@ -336,7 +338,7 @@ export const menuItem = (page: Page, item: string): Locator =>
 export async function openColumnMenu(page: Page, column: string): Promise<void> {
 	if (onPhone()) {
 		await viewSettings(page);
-		const options = new RegExp(`^Options (for|du champ) ${column}$`, 'u');
+		const options = new RegExp(`^Options (for|du champ) ${column.replace(/^ƒ /u, '')}$`, 'u');
 		await page.getByRole('button', { name: options }).click();
 	} else {
 		await page.getByRole('columnheader', { name: column, exact: true }).getByRole('button').click();

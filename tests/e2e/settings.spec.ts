@@ -1,5 +1,5 @@
 import names from '../../src/lib/i18n/names.ts';
-import type { APIRequestContext, Page } from '@playwright/test';
+import type { APIRequestContext } from '@playwright/test';
 
 import { createBase, createTable, defaultViews, insertRows } from '../../src/lib/core/actions.ts';
 import {
@@ -17,7 +17,9 @@ import {
 	untilReloaded,
 	showRows,
 	openAccount,
-	openAgents
+	openAgents,
+	editCell,
+	cell,
 } from './harness.ts';
 
 function seedRow(request: APIRequestContext) {
@@ -31,14 +33,6 @@ function seedRow(request: APIRequestContext) {
 		commit(insertRows(ws, table.id, [{ [table.fieldIds[0]]: 'Squat' }]).changes);
 		return tablePath(table.id);
 	});
-}
-
-async function editCell(page: Page, from: string, to: string): Promise<void> {
-	await page.getByRole('gridcell', { name: from }).dblclick();
-	const cell = page.getByRole('gridcell').getByRole('textbox');
-	await cell.fill(to);
-	await cell.press('Enter');
-	await expect(page.getByRole('gridcell', { name: to })).toBeVisible();
 }
 
 test('holds the strict minimum, and says nothing about a sync that works', async ({
@@ -124,7 +118,7 @@ test('the header is silent when all is saved, says what waits offline, and Setti
 }) => {
 	void account;
 	await page.goto(await seedRow(context.request));
-	await expect(page.getByRole('gridcell', { name: 'Squat' })).toBeVisible();
+	await expect(cell(page, 'Squat')).toBeVisible();
 	const header = page.getByRole('banner');
 	await expect(header).not.toContainText(/Saved|Synced/u);
 	await expect(header.getByRole('status')).toHaveCount(0);
@@ -146,7 +140,7 @@ test('an expired session asks to sign in again and shows no e-mail', async ({
 	account
 }) => {
 	await page.goto(await seedRow(context.request));
-	await expect(page.getByRole('gridcell', { name: 'Squat' })).toBeVisible();
+	await expect(cell(page, 'Squat')).toBeVisible();
 
 	await context.clearCookies();
 	await editCell(page, 'Squat', 'Bench');
@@ -158,7 +152,7 @@ test('an expired session asks to sign in again and shows no e-mail', async ({
 	await expect(page).toHaveURL(/\/app\/login\?to=/u);
 	await passwordSignIn(page, account);
 
-	await expect(page.getByRole('gridcell', { name: 'Bench' })).toBeVisible();
+	await expect(cell(page, 'Bench')).toBeVisible();
 	await expect(page.getByRole('status')).toHaveCount(0);
 	await expect
 		.poll(async () => {
@@ -190,7 +184,7 @@ test('after a 401 the settings offer a sign-in link instead of the e-mail', asyn
 test('a failed sync offers a retry that clears it', async ({ page, context, account }) => {
 	void account;
 	await page.goto(await seedRow(context.request));
-	await expect(page.getByRole('gridcell', { name: 'Squat' })).toBeVisible();
+	await expect(cell(page, 'Squat')).toBeVisible();
 
 	await page.route('**/api/sync', (route) =>
 		route.fulfill({ status: 400, json: { message: 'raw server wording' } })
@@ -207,7 +201,7 @@ test('a failed sync offers a retry that clears it', async ({ page, context, acco
 test('another account’s unsynced data can be erased', async ({ page, context, account }) => {
 	void account;
 	await page.goto(await seedRow(context.request));
-	await expect(page.getByRole('gridcell', { name: 'Squat' })).toBeVisible();
+	await expect(cell(page, 'Squat')).toBeVisible();
 
 	await page.route('**/api/sync', (route) => route.fulfill({ status: 400, json: {} }));
 	await editCell(page, 'Squat', 'Bench');
@@ -263,7 +257,7 @@ test('token errors are shown, and a token can be minted and revoked', async ({ p
 test('signing out and erasing name what was never sent', async ({ page, context, account }) => {
 	void account;
 	await page.goto(await seedRow(context.request));
-	await expect(page.getByRole('gridcell', { name: 'Squat' })).toBeVisible();
+	await expect(cell(page, 'Squat')).toBeVisible();
 
 	await page.route('**/api/sync', (route) => route.fulfill({ status: 400, json: {} }));
 	await editCell(page, 'Squat', 'Bench');
@@ -293,7 +287,7 @@ test('opens with the network gone, warns before leaving unsent changes, and fill
 	await page.goto('/app');
 	await page.getByRole('link', { name: 'Lifts' }).click();
 	await showRows(page);
-	await expect(page.getByRole('gridcell', { name: 'Squat' })).toBeVisible();
+	await expect(cell(page, 'Squat')).toBeVisible();
 	await page.goto('/app');
 	await page.waitForLoadState('networkidle');
 	await context.setOffline(true);

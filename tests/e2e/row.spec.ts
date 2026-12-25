@@ -1,5 +1,5 @@
 import names from '../../src/lib/i18n/names.ts';
-import type { APIRequestContext } from '@playwright/test';
+import type { APIRequestContext, Locator, Page } from '@playwright/test';
 
 import {
 	addField,
@@ -17,7 +17,9 @@ import {
 	toastButton,
 	writtenElsewhere,
 	newRowButton,
-	openRowButtons
+	openRowButtons,
+	newRowFields,
+	showRows
 } from './harness.ts';
 
 function seedFilms(request: APIRequestContext) {
@@ -54,6 +56,14 @@ function seedFilms(request: APIRequestContext) {
 	});
 }
 
+const onPhone = (): boolean => test.info().project.name === 'phone';
+
+/** Opens a row by its title: a phone lists the newest first, the grid as they were added. */
+const openerOf = (page: Page, title: string): Locator =>
+	onPhone()
+		? page.locator('[data-row]').filter({ hasText: title }).getByRole('button')
+		: page.getByRole('row').filter({ hasText: title }).getByRole('button', { name: 'Open row' });
+
 test('a row sheet edits in place, each change undoable, and walks the rows', async ({
 	page,
 	context,
@@ -61,7 +71,7 @@ test('a row sheet edits in place, each change undoable, and walks the rows', asy
 }) => {
 	void account;
 	await page.goto(await seedFilms(context.request));
-	await openRowButtons(page).first().click();
+	await openerOf(page, 'Dune').click();
 	const sheet = page.getByRole('dialog', { name: 'Dune' });
 	await expect(sheet).toBeVisible();
 	await expect(sheet.getByLabel('Rating', { exact: true })).not.toBeFocused();
@@ -81,16 +91,18 @@ test('a row sheet edits in place, each change undoable, and walks the rows', asy
 	await toastButton(page, 'Undo').click();
 	await expect(cell(page, 'watched')).toBeVisible();
 
-	await sheet.getByRole('button', { name: 'Next row' }).click();
+	// From Dune to Alien: the next row of the grid, the one before on a phone.
+	const onward = onPhone() ? 'Previous row' : 'Next row';
+	await sheet.getByRole('button', { name: onward }).click();
 	const next = page.getByRole('dialog', { name: 'Alien' });
 	await expect(next.getByLabel('Title')).toHaveValue('Alien');
-	await expect(next.getByRole('button', { name: 'Next row' })).toBeDisabled();
+	await expect(next.getByRole('button', { name: onward })).toBeDisabled();
 	await next.getByRole('textbox', { name: 'Rating' }).fill('7');
 	await page.keyboard.press('Escape');
 	await expect(next).toHaveCount(0);
 	await expect(cell(page, '7')).toBeVisible();
 
-	await openRowButtons(page).last().click();
+	await openerOf(page, 'Alien').click();
 	await page.getByRole('dialog').getByRole('button', { name: 'More' }).click();
 	await page.getByRole('menuitem', { name: 'Delete row' }).click();
 	await expect(cell(page, 'Alien')).toHaveCount(0);
@@ -103,7 +115,7 @@ test('a row sheet shares the form controls and leaves empty fields quiet', async
 }) => {
 	void account;
 	await page.goto(await seedFilms(context.request));
-	await openRowButtons(page).last().click();
+	await openerOf(page, 'Alien').click();
 	const sheet = page.getByRole('dialog', { name: 'Alien' });
 	const rating = sheet.getByRole('textbox', { name: 'Rating' });
 	await expect(rating).toHaveValue('');
@@ -165,7 +177,7 @@ test('a value written elsewhere survives a sheet left open on the row', async ({
 }) => {
 	void account;
 	await page.goto(await seedFilms(context.request));
-	await openRowButtons(page).first().click();
+	await openerOf(page, 'Dune').click();
 	const sheet = page.getByRole('dialog', { name: 'Dune' });
 	await expect(sheet.getByLabel('Rating', { exact: true })).toHaveValue('8');
 
@@ -173,7 +185,9 @@ test('a value written elsewhere survives a sheet left open on the row', async ({
 	await page.evaluate(() => window.dispatchEvent(new Event('online')));
 	// The open sheet hides the grid from the accessibility tree.
 	await expect(
-		page.getByRole('gridcell', { name: '5', exact: true, includeHidden: true })
+		onPhone()
+			? cell(page, '5')
+			: page.getByRole('gridcell', { name: '5', exact: true, includeHidden: true })
 	).toHaveCount(1);
 	await page.reload();
 
@@ -232,7 +246,7 @@ test('a tick, a searched link and a new row’s photo are saved from the sheet',
 	await page.keyboard.press('Escape');
 
 	await newRowButton(page).click();
-	const added = page.getByRole('dialog');
+	const added = newRowFields(page);
 	await added.getByLabel('Chore').fill('Laundry');
 	await added.locator('input[type="file"]:not([capture])').setInputFiles({
 		name: 'sock.png',
@@ -243,8 +257,13 @@ test('a tick, a searched link and a new row’s photo are saved from the sheet',
 		)
 	});
 	await expect(added.locator('img')).toBeVisible();
-	// The photo field has an "Add" of its own, above the dialog's.
-	await added.getByRole('button', { name: 'Add', exact: true }).last().click();
-	await expect(added).toHaveCount(0);
+	// The photo field has an "Add" of its own, above the row's.
+	if (onPhone()) {
+		await page.getByRole('button', { name: 'Add', exact: true }).last().click();
+		await showRows(page);
+	} else {
+		await added.getByRole('button', { name: 'Add', exact: true }).last().click();
+		await expect(added).toHaveCount(0);
+	}
 	await expect(cell(page, 'Laundry')).toBeVisible();
 });

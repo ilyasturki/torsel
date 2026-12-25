@@ -17,7 +17,6 @@ import {
 	newRowButton,
 	seed,
 	seedLifts,
-	showRows,
 	tablePath,
 	test,
 	watchErrors,

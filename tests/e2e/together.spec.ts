@@ -12,7 +12,8 @@ import {
 	tablePath,
 	test,
 	viewSettings,
-	watchErrors
+	watchErrors,
+	gridOnly
 } from './harness.ts';
 
 async function openStyles(page: Page): Promise<void> {
@@ -43,6 +44,7 @@ test('two devices offline each add a choice and change a setting, and both keep 
 	account,
 	pageErrors
 }) => {
+	gridOnly();
 	const path = await seed(context.request, (ws, commit) => {
 		const base = createBase(ws, 'Gym');
 		commit(base.changes);

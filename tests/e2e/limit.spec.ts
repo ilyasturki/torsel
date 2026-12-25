@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { DAILY_BUDGET } from './fake-anthropic.ts';
-import { askPanel, expect, openAsk, script, seedLifts, test } from './harness.ts';
+import { askPanel, expect, openAsk, script, seedLifts, test, cell } from './harness.ts';
 
 const FAKE = process.env.TORSEL_TEST_FAKE ?? '';
 
@@ -55,5 +55,5 @@ test('once the day’s budget is spent a prompt never reaches the model, and the
 	await expect(panel.getByRole('button', { name: /a fresh start/u })).toHaveCount(0);
 
 	await panel.getByRole('button', { name: 'Close' }).click();
-	await expect(page.getByRole('gridcell', { name: 'Squat', exact: true })).toBeVisible();
+	await expect(cell(page, 'Squat')).toBeVisible();
 });

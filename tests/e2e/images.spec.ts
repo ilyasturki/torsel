@@ -22,9 +22,11 @@ import {
 	askPanel,
 	columnMenu,
 	expect,
+	gridOnly,
 	mint,
 	newAccount,
 	openAsk,
+	openRowButtons,
 	pick,
 	rpc,
 	seed,
@@ -102,8 +104,24 @@ function seedMovies(request: APIRequestContext, posters: ImageRef[] = []): Promi
 	});
 }
 
+const onPhone = (): boolean => test.info().project.name === 'phone';
+
+/** Where a row shows its photo: a grid cell from `sm` up, the list's line on a phone. */
 const posterCell = (page: Page, title: string): Locator =>
-	page.getByRole('row').filter({ hasText: title }).locator('td[aria-colindex="3"]');
+	onPhone()
+		? page.locator('[data-row]').filter({ hasText: title })
+		: page.getByRole('row').filter({ hasText: title }).locator('td[aria-colindex="3"]');
+
+/** A photo is added from its cell's own sheet at a desk, and from the row's on a phone. */
+async function openPoster(page: Page, title: string): Promise<Locator> {
+	if (onPhone()) {
+		await posterCell(page, title).getByRole('button').click();
+		return page.getByRole('dialog', { name: title });
+	}
+	await posterCell(page, title).click();
+	await page.keyboard.press('Enter');
+	return page.getByRole('dialog', { name: 'Poster' });
+}
 
 async function serverValue(request: APIRequestContext, row: string): Promise<ImageRef[] | null> {
 	const response = await request.post('/api/sync', {
@@ -114,6 +132,12 @@ async function serverValue(request: APIRequestContext, row: string): Promise<Ima
 	const rec = records.find((record) => record.id === row);
 	const value = Object.values(rec?.data ?? {}).find(Array.isArray);
 	return (value as ImageRef[] | undefined) ?? null;
+}
+
+/** The grid shows a photo whole; a phone's line crops it square. */
+async function expectThumb(page: Page, title: string, ratio: number): Promise<void> {
+	const image = posterCell(page, title).getByRole('img');
+	await expectPosterShape(image, onPhone() ? 1 : ratio);
 }
 
 async function expectPosterShape(image: Locator, ratio: number): Promise<void> {
@@ -135,8 +159,7 @@ test('on a phone the remove button sits beside the photo, not on it', async ({
 	void account;
 	const movies = await seedMovies(context.request);
 	await page.goto(movies.grid);
-	await posterCell(page, 'Dune').tap();
-	const dialog = page.getByRole('dialog');
+	const dialog = await openPoster(page, 'Dune');
 	await dialog.locator('input[type="file"]').first().setInputFiles({
 		name: 'still.jpg',
 		mimeType: 'image/jpeg',
@@ -157,6 +180,7 @@ test('an image from a file shows in its cell whole, and Space opens it', async (
 	context,
 	account
 }) => {
+	gridOnly();
 	void account;
 	const movies = await seedMovies(context.request);
 	await page.goto(movies.grid);
@@ -204,7 +228,7 @@ test('a deleted table comes back from Settings with its photo', async ({
 	const poster = (await upload(context.request, films.id, POSTER)).ref as ImageRef;
 	const movies = await seedFor(context.request, films, [{ ...poster, name: 'dune.jpg' }]);
 	await page.goto(movies.grid);
-	await expectPosterShape(posterCell(page, 'Dune').getByRole('img'), 1.5);
+	await expectThumb(page, 'Dune', 1.5);
 	await deleteTable(page);
 	await expect(page).toHaveURL(/\/app$/u);
 
@@ -212,7 +236,7 @@ test('a deleted table comes back from Settings with its photo', async ({
 	await page.getByRole('button', { name: 'Restore Movies' }).click();
 	await expect(page.getByText('"Movies" restored')).toBeVisible();
 	await page.goto(movies.grid);
-	await expectPosterShape(posterCell(page, 'Dune').getByRole('img'), 1.5);
+	await expectThumb(page, 'Dune', 1.5);
 });
 
 test('a pasted image lands in the selected cell, and in the row sheet', async ({
@@ -220,6 +244,7 @@ test('a pasted image lands in the selected cell, and in the row sheet', async ({
 	context,
 	account
 }) => {
+	gridOnly();
 	void account;
 	const movies = await seedMovies(context.request);
 	await page.goto(movies.grid);
@@ -264,9 +289,7 @@ test('an image added offline waits on the device, then reaches the server and an
 	await expect(posterCell(page, 'Dune')).toBeVisible();
 
 	await context.setOffline(true);
-	await posterCell(page, 'Dune').click();
-	await page.keyboard.press('Enter');
-	const sheet = page.getByRole('dialog', { name: 'Poster' });
+	const sheet = await openPoster(page, 'Dune');
 	await sheet.locator('input[type="file"]:not([capture])').setInputFiles({
 		name: 'dune.jpg',
 		mimeType: 'image/jpeg',
@@ -288,7 +311,7 @@ test('an image added offline waits on the device, then reaches the server and an
 	await signIn(other, account);
 	const phone = await other.newPage();
 	await phone.goto(movies.grid);
-	await expectPosterShape(posterCell(phone, 'Dune').getByRole('img'), ref.h / ref.w);
+	await expectThumb(phone, 'Dune', ref.h / ref.w);
 	await other.close();
 });
 
@@ -525,9 +548,7 @@ test('a dropped image lands in the cell, and the file chooser adds another', asy
 	void account;
 	const movies = await seedMovies(context.request);
 	await page.goto(movies.grid);
-	await posterCell(page, 'Dune').click();
-	await page.keyboard.press('Enter');
-	const sheet = page.getByRole('dialog', { name: 'Poster' });
+	const sheet = await openPoster(page, 'Dune');
 	const group = sheet.getByRole('group', { name: 'Poster' });
 
 	await group.evaluate(
@@ -619,9 +640,7 @@ test('a device on the first local store keeps its unsent rows and takes images',
 		.toContain('Dune');
 	expect(await serverValue(context.request, rows.ids[0])).toBeNull();
 
-	await posterCell(page, 'Dune').click();
-	await page.keyboard.press('Enter');
-	const sheet = page.getByRole('dialog', { name: 'Poster' });
+	const sheet = await openPoster(page, 'Dune');
 	await sheet.locator('input[type="file"]:not([capture])').setInputFiles({
 		name: 'dune.jpg',
 		mimeType: 'image/jpeg',
@@ -668,6 +687,7 @@ test.describe('image links', () => {
 		context,
 		account
 	}) => {
+		gridOnly();
 		void account;
 		const url = await servePosters(context.request);
 		const movies = await seedMovies(context.request);
@@ -697,9 +717,7 @@ test.describe('image links', () => {
 		const movies = await seedMovies(context.request);
 		await page.goto(movies.grid);
 
-		await posterCell(page, 'Alien').click();
-		await page.keyboard.press('Enter');
-		const sheet = page.getByRole('dialog', { name: 'Poster' });
+		const sheet = await openPoster(page, 'Alien');
 		if (isMobile) {
 			await sheet.getByRole('button', { name: 'Add' }).click();
 			await page.getByRole('menuitem', { name: 'From a link' }).click();
@@ -755,7 +773,7 @@ test.describe('image links', () => {
 		await expect(page.getByRole('status')).toContainText('Poster retyped, 1 value cleared');
 		await page.keyboard.press('Escape');
 
-		await expectPosterShape(posterCell(page, 'Dune').getByRole('img'), 1.5);
+		await expectThumb(page, 'Dune', 1.5);
 		await expect(posterCell(page, 'Alien').getByRole('img')).toHaveCount(0);
 	});
 
@@ -764,6 +782,7 @@ test.describe('image links', () => {
 		context,
 		account
 	}) => {
+		gridOnly();
 		void account;
 		const films = createBase(new Workspace(), 'Films');
 		const poster = (await upload(context.request, films.id, POSTER)).ref as ImageRef;
@@ -863,9 +882,7 @@ test('a photo the server refuses stays queued and is told until it goes', async 
 			? route.fulfill({ status: 422, json: { message: 'No room left' } })
 			: route.fallback()
 	);
-	await posterCell(page, 'Dune').click();
-	await page.keyboard.press('Enter');
-	const sheet = page.getByRole('dialog', { name: 'Poster' });
+	const sheet = await openPoster(page, 'Dune');
 	await sheet.locator('input[type="file"]:not([capture])').setInputFiles({
 		name: 'dune.jpg',
 		mimeType: 'image/jpeg',
@@ -901,9 +918,7 @@ test('a photo the server refused can be discarded, and leaves with its deleted r
 			: route.fallback()
 	);
 	const attach = async (name: string): Promise<void> => {
-		await posterCell(page, 'Dune').click();
-		await page.keyboard.press('Enter');
-		const sheet = page.getByRole('dialog', { name: 'Poster' });
+		const sheet = await openPoster(page, 'Dune');
 		await sheet
 			.locator('input[type="file"]:not([capture])')
 			.setInputFiles({ name, mimeType: 'image/jpeg', buffer: POSTER });
@@ -922,11 +937,11 @@ test('a photo the server refused can be discarded, and leaves with its deleted r
 	await expect(posterCell(page, 'Dune').getByRole('img')).toBeVisible();
 	await expect(told).toBeVisible();
 
-	await page
-		.getByRole('row')
-		.filter({ hasText: 'Dune' })
-		.getByRole('button', { name: 'Open row' })
-		.click();
+	await (
+		onPhone()
+			? posterCell(page, 'Dune').getByRole('button')
+			: page.getByRole('row').filter({ hasText: 'Dune' }).getByRole('button', { name: 'Open row' })
+	).click();
 	await page.getByRole('dialog').getByRole('button', { name: 'More' }).click();
 	await page.getByRole('menuitem', { name: 'Delete row' }).click();
 	await page.reload();
@@ -993,7 +1008,7 @@ test('the toast keeps off the name of a photo field', async ({ page, context, ac
 		return tablePath(table.id);
 	});
 	await page.goto(grid);
-	await page.getByRole('button', { name: 'Open row' }).click();
+	await openRowButtons(page).click();
 	const sheet = page.getByRole('dialog');
 	await sheet
 		.getByRole('group', { name: 'Dish' })

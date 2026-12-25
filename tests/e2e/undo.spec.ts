@@ -37,7 +37,9 @@ import {
 	undo,
 	viewSettings,
 	writtenElsewhere,
-	deleteTable
+	deleteTable,
+	newRowFields,
+	showRows
 } from './harness.ts';
 
 function seedLifts(request: APIRequestContext) {
@@ -119,15 +121,12 @@ test('a row edited in its sheet, and a new row', async ({ page }) => {
 	const sheet = page.getByRole('dialog');
 	await sheet.getByLabel('Kg', { exact: true }).fill('120');
 	await sheet.getByLabel('Kg', { exact: true }).press('Enter');
-	// A phone's sheet covers the whole screen: it closes before the list is read.
-	if (test.info().project.name === 'phone') {
-		await sheet.getByRole('button', { name: 'Close' }).click();
-	}
 	await undoAndRedoInToast(page, cell(page, '100'), cell(page, '120'));
 
 	await newRowButton(page).click();
-	await sheet.getByLabel('Exercise').fill('Deadlift');
-	await sheet.getByRole('button', { name: 'Add', exact: true }).click();
+	await newRowFields(page).getByLabel('Exercise').fill('Deadlift');
+	await page.getByRole('button', { name: 'Add', exact: true }).last().click();
+	await showRows(page);
 	const added = cell(page, 'Deadlift');
 	await expect(added).toBeVisible();
 	await toastButton(page, 'Undo').click();
@@ -282,9 +281,6 @@ test('a fresh change clears redo, and the keyboard reaches both', async ({ page 
 	await openRowButtons(page).first().click();
 	await page.getByRole('dialog').getByLabel('Kg', { exact: true }).fill('90');
 	await page.getByRole('dialog').getByLabel('Kg', { exact: true }).press('Enter');
-	if (test.info().project.name === 'phone') {
-		await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
-	}
 	await expect(cell(page, '90')).toBeVisible();
 	await redo(page);
 	await expect(page.getByRole('status')).toContainText('Nothing to redo');

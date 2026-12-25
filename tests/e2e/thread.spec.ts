@@ -11,7 +11,9 @@ import {
 	script,
 	seed,
 	tablePath,
-	test
+	test,
+	cell,
+	expectColumns
 } from './harness.ts';
 
 const FAKE = process.env.TORSEL_TEST_FAKE ?? '';
@@ -141,15 +143,15 @@ test('every change applies at once, shows its before and after, and undoes alone
 
 	await seeTable(page);
 	await expect(page.getByText('3 rows')).toBeVisible();
-	await expect(page.getByRole('gridcell', { name: '110', exact: true })).toBeVisible();
-	await expect(page.getByRole('grid').getByRole('columnheader', { name: 'Reps' })).toHaveCount(0);
+	await expect(cell(page, '110')).toBeVisible();
+	await expectColumns(page, [], ['Reps']);
 
 	await openAsk(page);
 	await edited.getByRole('button', { name: 'Undo' }).click();
 	await expect(edited).toHaveAttribute('data-status', 'undone');
 	await expect(edited.getByRole('button', { name: 'Redo' })).toBeVisible();
 	await seeTable(page);
-	await expect(page.getByRole('gridcell', { name: '100', exact: true })).toBeVisible();
+	await expect(cell(page, '100')).toBeVisible();
 
 	await openAsk(page);
 	await thread(page).getByRole('button', { name: 'Undo all' }).click();
@@ -157,7 +159,7 @@ test('every change applies at once, shows its before and after, and undoes alone
 	await expect(thread(page).locator('[data-status="undone"]')).toHaveCount(3);
 	await seeTable(page);
 	await expect(page.getByText('2 rows')).toBeVisible();
-	await expect(page.getByRole('grid').getByRole('columnheader', { name: 'Reps' })).toBeVisible();
+	await expectColumns(page, ['Reps']);
 
 	await openAsk(page);
 	await thread(page).getByRole('button', { name: 'Redo all' }).click();
@@ -576,13 +578,13 @@ test("a connected tool's changes show in its own conversation, each one undone f
 	await expect(cards(page)).toHaveAttribute('data-status', 'undone');
 	await seeTable(page);
 	await expect(page.getByText('2 rows')).toBeVisible();
-	await expect(page.getByRole('gridcell', { name: 'Deadlift', exact: true })).toHaveCount(0);
+	await expect(cell(page, 'Deadlift')).toHaveCount(0);
 
 	await openAsk(page);
 	await cards(page).getByRole('button', { name: 'Redo' }).click();
 	await expect(cards(page)).toHaveAttribute('data-status', 'applied');
 	await seeTable(page);
-	await expect(page.getByRole('gridcell', { name: 'Deadlift', exact: true })).toBeVisible();
+	await expect(cell(page, 'Deadlift')).toBeVisible();
 
 	expect(
 		(
@@ -735,8 +737,8 @@ test('editing the last message takes back what its turn did and asks again', asy
 	await expect(thread(page).getByText('Logged the deadlift.')).toHaveCount(0);
 
 	await seeTable(page);
-	await expect(page.getByRole('gridcell', { name: 'Row', exact: true })).toBeVisible();
-	await expect(page.getByRole('gridcell', { name: 'Deadlift', exact: true })).toHaveCount(0);
+	await expect(cell(page, 'Row')).toBeVisible();
+	await expect(cell(page, 'Deadlift')).toHaveCount(0);
 	await expect(page.getByText('3 rows')).toBeVisible();
 
 	const { requests } = await seen(context.request, key);
@@ -946,7 +948,7 @@ test('with no key on the server there is no entry at all, and the app still work
 	});
 	await page.goto(tablePath(table));
 	await expect(page.getByRole('heading', { name: 'Lifts' })).toBeVisible();
-	await expect(page.getByRole('gridcell', { name: 'Bench' })).toBeVisible();
+	await expect(cell(page, 'Bench')).toBeVisible();
 	await expect(page.getByRole('button', { name: /^Ask/u })).toHaveCount(0);
 	await expect(panel(page)).toHaveCount(0);
 });
