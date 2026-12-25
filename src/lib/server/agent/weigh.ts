@@ -52,6 +52,7 @@ const MAX_URL = 500;
 const MAX_PROSE = 6;
 const KEY = 24;
 const RUN = 6;
+const MIN_SECRET = 16;
 
 const fold = (text: string): string => text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
 const wordsOf = (text: string): string[] => fold(text).match(/[\p{L}\p{N}]+/gu) ?? [];
@@ -73,10 +74,13 @@ export type Held = {
 function holdLink(held: Held, link: string): void {
 	const url = URL.parse(link);
 	if (url === null) return;
-	const key = wordsOf(unescaped(url.pathname + url.search)).join('');
-	if (key.length < 7) return;
-	const hosts = held.links.get(key.slice(0, KEY)) ?? new Set();
-	held.links.set(key.slice(0, KEY), hosts.add(url.host));
+	const words = wordsOf(unescaped(url.pathname + url.search));
+	const secrets = words.filter((word) => word.length >= MIN_SECRET);
+	for (const said of [words.join(''), ...secrets]) {
+		if (said.length < 7) continue;
+		const key = said.slice(0, KEY);
+		held.links.set(key, (held.links.get(key) ?? new Set()).add(url.host));
+	}
 }
 
 function holdText(held: Held, value: string): void {

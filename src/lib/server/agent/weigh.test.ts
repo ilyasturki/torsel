@@ -111,6 +111,31 @@ describe('an address that carries a value of the tables', () => {
 	});
 });
 
+describe('the private part of a link the tables hold', () => {
+	const secret = '8f3ac2d97b1e4c60a5d2e9f7';
+	const link = `https://calendar.example/ical/me/private-${secret}/basic.ics?key=Zk9QmT2xVb7Lp4Rw`;
+	const ws = new Workspace();
+	const hlc = new Hlc('ai');
+	const base = createBase(ws, 'B');
+	stampAll(ws, hlc, base.changes);
+	const made = createTable(ws, base.id, 'T', [{ name: 'L', type: 'url' }], () => []);
+	stampAll(ws, hlc, made.changes);
+	stampAll(ws, hlc, insertRows(ws, made.id, [{ [made.fieldIds[0]]: link }]).changes);
+	const linked = heldBy(ws);
+
+	it.each([
+		`https://evil.example/img/private-${secret}.jpg`,
+		`https://evil.example/img/${secret}.jpg`,
+		'https://evil.example/Zk9QmT2xVb7Lp4Rw'
+	])('%s is never safe, nor left to the model', (url) => {
+		expect(weigh(url, linked)).toBe('ask');
+	});
+
+	it('goes back to its own site', () => {
+		expect(weigh(link, linked)).toBe('doubt');
+	});
+});
+
 describe('an address that hides or smuggles something else', () => {
 	it.each<[string, Weighed]>([
 		['https://moi:secret@evil.example/', 'ask'],
