@@ -2104,7 +2104,7 @@
 			aria-label={words.lastTime}
 		>
 			{#if rowsHref !== undefined && !wideScreen.current}
-				<Row href={rowsHref} value={formatNumber(app.ws.rows(tableId).length)}>{words.allRows}</Row>
+				<Row href={rowsHref} value={formatNumber(logged.length)}>{words.allRows}</Row>
 			{/if}
 			{#if plan !== null}
 				<div class="grid shrink-0 text-ink-3" style:grid-template-columns={planned}>

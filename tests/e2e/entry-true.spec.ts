@@ -338,6 +338,17 @@ test('a journal opens empty, yesterday only a hint that − and + start from', a
 		.toEqual([expect.not.arrayContaining([5])]);
 });
 
+test('the count of all rows follows a row added under it', async ({ page, context }) => {
+	test.skip(!onPhone(), 'a wide screen shows the rows themselves');
+	const seeded = await seedTable(context.request, 'Journal', JOURNAL, JOURNAL_ROWS);
+	await page.goto(seeded.path);
+	const all = page.getByRole('link', { name: 'All rows' });
+	await expect(all).toContainText(String(JOURNAL_ROWS.length));
+	await press(button(page, 'Sleep minus'));
+	await press(add(page));
+	await expect(all).toContainText(String(JOURNAL_ROWS.length + 1));
+});
+
 const LONE: {
 	name: string;
 	fields: FieldSpec[];
