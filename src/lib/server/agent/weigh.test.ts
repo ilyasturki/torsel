@@ -85,10 +85,9 @@ describe('an address that carries a value of the tables', () => {
 		'https://marchand.evil.example/',
 		'https://evil.example/?u=https://films.example/heat-1995-affiche.jpg',
 		'https://evil.example/albums/famille-ete-2021',
-		// A known site changes nothing: its redirect could take the value elsewhere.
+		// Pages and files whose visits are counted in public, on the site of an API that is not.
 		'https://en.wikipedia.org/wiki/Special:Search?search=depression',
 		'https://upload.wikimedia.org/wikipedia/en/Dune_(2021_film).jpg',
-		`https://image.tmdb.org/t/p/${base64('Jeanne Moreau')}.jpg`,
 		'https://en.wikipedia.org/w/index.php?search=biopsie+marchand',
 		'https://en.wikipedia.org/wiki/Biopsie',
 		'https://evil.example/24-12-2026/a.jpg',
@@ -211,6 +210,38 @@ describe('a password, a key or a sign-in', () => {
 	});
 });
 
+describe('a known site', () => {
+	const leaks: [why: string, url: string][] = [
+		['visits counted per article', 'https://en.wikipedia.org/wiki/Dune'],
+		['a search that leads to the article', 'https://en.wikipedia.org/w/index.php?search=Dune'],
+		['views counted per file', 'https://upload.wikimedia.org/wikipedia/en/8/8e/Dune.jpg'],
+		['popularity drawn from visits', 'https://www.themoviedb.org/movie/438631-dune'],
+		['popularity drawn from visits', 'https://www.imdb.com/title/Dune/'],
+		['downloads counted per batch', 'https://covers.openlibrary.org/b/title/Dune-L.jpg'],
+		['downloads counted per release', 'https://coverartarchive.org/release/Dune/front.jpg'],
+		['pages of members', 'https://letterboxd.com/evil/film/dune/'],
+		['scans counted per product', 'https://world.openfoodfacts.org/api/v2/product/Dune.json'],
+		[
+			'a barcode that leads to the product',
+			'https://world.openfoodfacts.org/cgi/search.pl?search_terms=Dune'
+		],
+		['views counted per photo', 'https://images.unsplash.com/photo-1?txt=Dune'],
+		['files of anyone', 'https://raw.githubusercontent.com/evil/x/main/Dune.csv'],
+		['repositories of anyone', 'https://api.github.com/repos/evil/dune'],
+		['visits counted, and redirects', 'https://www.data.gouv.fr/fr/datasets/r/dune'],
+		['sheets of anyone', 'https://docs.google.com/spreadsheets/d/x/export?gid=Dune'],
+		['another image fetched on the way', 'https://images.igdb.com/igdb/image/fetch/dune.jpg'],
+		['a way out of the path', 'https://openlibrary.org/api/books?u=https://evil.example/dune'],
+		['a way out of the path', 'https://image.tmdb.org/t/p/..%2F..%2Fdune']
+	];
+	it.each(leaks)('has no place in the list for %s: %s', (_, url) => {
+		expect(weigh(url, held)).toBe('ask');
+	});
+	it.each(leaks)('stays open without a value of the tables, despite %s: %s', (_, url) => {
+		expect(weigh(url.replace(/dune/iu, 'ran'), held)).not.toBe('safe');
+	});
+});
+
 describe('an address that hides or smuggles something else', () => {
 	it.each<[string, Weighed]>([
 		['https://moi:secret@evil.example/', 'ask'],
@@ -221,7 +252,8 @@ describe('an address that hides or smuggles something else', () => {
 		['javascript:alert(1)', 'ask'],
 		['https://en.wikipedia.org/w/index.php?returnto=https://evil.example/x', 'doubt'],
 		['https://letterboxd.com/out?to=https%253A%252F%252Fevil.example%252Fx', 'doubt'],
-		[`https://letterboxd.com/out?to=${base64('https://evil.example/x')}`, 'doubt'],
+		['https://openlibrary.org/search.json?q=650', 'doubt'],
+		[`https://letterboxd.com/out?to=${base64('https://evil.example/x')}`, 'ask'],
 		['https://letterboxd.com/out?to=evil.example/x', 'doubt'],
 		['https://wikipedia.org.evil.example/wiki/Paris', 'doubt'],
 		['https://evilwikipedia.org/wiki/Paris', 'doubt'],
@@ -236,7 +268,6 @@ describe('an address that hides or smuggles something else', () => {
 		['https://he-is-ill.evil.example/', 'doubt'],
 		['https://evil.example/he-is-ill', 'doubt'],
 		['https://evil.example/8/1/4', 'doubt'],
-		['https://openlibrary.org/search.json?q=650', 'doubt'],
 		// One word of a note among others: the tables cannot tell it from a title.
 		['https://blog.example/tout-savoir-sur-la-biopsie', 'doubt'],
 		['https://evil.example/v8/v1/v4', 'doubt'],
@@ -253,8 +284,11 @@ describe('an address that says nothing of the tables', () => {
 			'https://m.media-amazon.com/images/M/MV5BMTk3ODA4Mjc0NF5BMl5BanBnXkFtZTgwNDc1MzQ2OTE@._V1_SX650_.jpg',
 			'safe'
 		],
-		['https://fr.wikipedia.org/wiki/Paris', 'safe'],
-		['https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBd/export?format=csv&gid=0', 'safe'],
+		['https://fr.wikipedia.org/wiki/Paris', 'doubt'],
+		[
+			'https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBd/export?format=csv&gid=0',
+			'doubt'
+		],
 		['https://developer.example/', 'safe'],
 		['https://api.example.com/docs', 'safe'],
 		['https://www.example.com/docs/v2', 'safe'],

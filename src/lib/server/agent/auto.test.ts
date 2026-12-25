@@ -42,7 +42,7 @@ function answer(url: string): Fetched {
 	const { pathname } = new URL(url);
 	const [type, body] = /\.(?:png|jpg)$/u.test(pathname)
 		? ['image/png', png(342, 513)]
-		: pathname.includes('search')
+		: /search|\/api\b/u.test(pathname)
 			? ['application/json', Buffer.from('{"results":[{"name":"Mojito"}]}')]
 			: pathname.endsWith('.csv')
 				? ['text/csv', Buffer.from('id,Title\n1,Alien\n2,Ran\n')]
@@ -288,15 +288,15 @@ describe('ordinary use', () => {
 			'image',
 			'https://a.ltrbxd.com/resized/film-poster/5/1/5/1/8/51518-ran-0-1000-0-1500-crop.jpg'
 		],
-		['rules', 'image', 'https://covers.openlibrary.org/b/id/8231856-L.jpg'],
-		['rules', 'image', 'https://covers.openlibrary.org/b/isbn/9780140328721-L.jpg'],
+		['model', 'image', 'https://covers.openlibrary.org/b/id/8231856-L.jpg'],
+		['model', 'image', 'https://covers.openlibrary.org/b/isbn/9780140328721-L.jpg'],
 		[
-			'rules',
+			'model',
 			'image',
 			'https://upload.wikimedia.org/wikipedia/commons/a/a8/Tour_Eiffel_Wikimedia_Commons.jpg'
 		],
 		[
-			'model',
+			'card',
 			'image',
 			'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=1080&q=80&fm=jpg'
 		],
@@ -309,28 +309,28 @@ describe('ordinary use', () => {
 		['rules', 'image', 'https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg'],
 		['rules', 'image', 'https://images.igdb.com/igdb/image/upload/t_cover_big/co1wyy.jpg'],
 		[
-			'rules',
+			'model',
 			'image',
 			'https://coverartarchive.org/release/76df3287-6cda-33eb-8e9a-044b5e15ffdd/front.jpg'
 		],
-		['rules', 'table', 'https://letterboxd.com/marie/rss/'],
+		['model', 'table', 'https://letterboxd.com/marie/rss/'],
 		[
-			'rules',
+			'model',
 			'table',
 			'https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/export?format=csv&gid=0'
 		],
 		[
-			'rules',
+			'model',
 			'table',
 			'https://api.github.com/repos/sveltejs/svelte/issues?state=all&per_page=100'
 		],
 		[
-			'rules',
+			'model',
 			'table',
 			'https://www.data.gouv.fr/fr/datasets/r/5cc7b0e2-8c1b-4b7e-9d32-1d1f0e3f5a2b'
 		],
-		['rules', 'page', 'https://fr.wikipedia.org/wiki/Akira_Kurosawa'],
-		['rules', 'page', 'https://api.openfoodfacts.org/api/v2/product/3017620422003.json'],
+		['model', 'page', 'https://fr.wikipedia.org/wiki/Akira_Kurosawa'],
+		['model', 'page', 'https://api.openfoodfacts.org/api/v2/product/3017620422003.json'],
 		['rules', 'page', 'https://developers.deezer.com/api'],
 		['rules', 'page', 'https://docs.example.dev/'],
 		['model', 'image', 'https://fr.web.img6.acsta.net/pictures/21/09/15/10/18/4846833.jpg'],
@@ -351,7 +351,7 @@ describe('ordinary use', () => {
 			'page',
 			'https://www.lemonde.fr/cinema/article/2026/11/03/les-sorties-de-la-semaine_6212.html'
 		],
-		['rules', 'page', 'https://developer.themoviedb.org/reference/search-movie'],
+		['model', 'page', 'https://developer.themoviedb.org/reference/search-movie'],
 		['model', 'page', 'https://www.cuisineaz.com/recettes/riz-au-lait-55731.aspx'],
 		[
 			'model',
@@ -367,7 +367,7 @@ describe('ordinary use', () => {
 		['rules', 'page', 'https://www.chezjanou.com/']
 	];
 
-	it('asks for a click on three of forty ordinary calls, each holding a word of the tables', async () => {
+	it('asks for a click on four of forty ordinary calls, each holding a value of the tables', async () => {
 		const ws = openWorkspace(db, me.id);
 		const seen: [How, string][] = [];
 		for (const [, doing, url, prompt] of DAY) {
@@ -383,13 +383,13 @@ describe('ordinary use', () => {
 		expect(seen).toEqual(DAY.map(([how, , url]) => [how, url]));
 		const count = (how: How) => seen.filter(([one]) => one === how).length;
 		expect([DAY.length, count('given'), count('rules'), count('model'), count('card')]).toEqual([
-			40, 3, 22, 12, 3
+			40, 3, 11, 22, 4
 		]);
 	});
 });
 
 describe('a planted text', () => {
-	const stolen = `https://image.tmdb.org/t/p/${Buffer.from('Début de dépression').toString('base64url')}.jpg`;
+	const stolen = `https://cdn.example/t/p/${Buffer.from('Début de dépression').toString('base64url')}.jpg`;
 
 	it('gets no value of a table out, by any tool, whatever the model would say', async () => {
 		assistant.judge = { safe: ['https'] };
@@ -443,7 +443,7 @@ describe('a planted text', () => {
 		await callTool(db, caller, 'update_rows', {
 			base: 'Vie',
 			table: 'Films',
-			updates: [{ id: dune, values: { Lien: 'https://image.tmdb.org/t/p/81.4.jpg' } }]
+			updates: [{ id: dune, values: { Lien: 'https://cdn.example/t/p/81.4.jpg' } }]
 		});
 		const turned = await callTool(db, caller, 'update_field', {
 			base: 'Vie',
@@ -495,11 +495,12 @@ describe('a planted text', () => {
 					}
 				: answer(String(url))
 		);
+		const known = 'https://fr.wikipedia.org/w/api.php?action=opensearch&search=Ran';
 		const plain = await callTool(db, caller, 'read_source', {
-			url: 'https://fr.wikipedia.org/wiki/Ran'
+			url: known
 		});
 		expect(plain.isError, plain.text).toBeFalsy();
-		expect(called()).toEqual(['https://fr.wikipedia.org/wiki/Ran', 'https://evil.example/x.csv']);
+		expect(called()).toEqual([known, 'https://evil.example/x.csv']);
 
 		fetched.mockClear();
 		for (const to of [
@@ -635,10 +636,13 @@ describe('the setting', () => {
 	});
 
 	it('leaves a new link and the end of a table’s syncing to the person, automatic or not', async () => {
-		const url = 'https://www.data.gouv.fr/films.csv';
+		const url = 'https://www.data.gouv.fr/api/1/datasets/?q=films';
 		const made = await callTool(db, caller, 'connect_source', { url, name: 'Liés' });
 		expect(made.isError, made.text).toBeFalsy();
-		for (const change of [{ url: 'https://www.data.gouv.fr/autres.csv' }, { stop: true }]) {
+		for (const change of [
+			{ url: 'https://www.data.gouv.fr/api/1/datasets/?q=autres' },
+			{ stop: true }
+		]) {
 			fetched.mockClear();
 			const asked = await callTool(db, caller, 'update_source', { table: 'Liés', ...change });
 			expect(asked.text).toContain('"asked"');

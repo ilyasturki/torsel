@@ -6,33 +6,47 @@ import type { Workspace } from '../../core/workspace.ts';
 /** `doubt` goes to the model; `ask` never does: only the person can let such an address through. */
 export type Weighed = 'safe' | 'doubt' | 'ask';
 
-// Sites whose owner shows nobody which addresses were called: a planted text gains nothing by naming one.
-// Out on purpose: github.com and imgur count their visitors for whoever uploads, storage hosts belong to anyone.
-const FAMILIAR = [
-	'wikipedia.org',
-	'wikimedia.org',
-	'wikidata.org',
-	'wiktionary.org',
-	'tmdb.org',
-	'themoviedb.org',
-	'imdb.com',
-	'media-imdb.com',
-	'media-amazon.com',
-	'openlibrary.org',
-	'letterboxd.com',
-	'ltrbxd.com',
-	'openfoodfacts.org',
-	'musicbrainz.org',
-	'coverartarchive.org',
-	'scdn.co',
-	'mzstatic.com',
-	'ytimg.com',
-	'images.unsplash.com',
-	'images.igdb.com',
-	'raw.githubusercontent.com',
-	'api.github.com',
-	'developer.mozilla.org',
-	'data.gouv.fr'
+type Known = { site: string; at: RegExp; asks?: (params: URLSearchParams) => boolean };
+
+const reads = (params: URLSearchParams): boolean =>
+	params.has('action') &&
+	params.getAll('action').every((one) => /^(?:query|opensearch|wbsearchentities)$/u.test(one));
+
+// List only what tells nobody outside the site which
+// addresses were called. That rules out public counts per page or file, redirects to a page or a site that has
+// some, and pages, files or sheets a stranger owns.
+export const KNOWN: Known[] = [
+	{ site: 'wikipedia', at: /^[a-z-]+\.wikipedia\.org\/w\/api\.php$/u, asks: reads },
+	{ site: 'wiktionary', at: /^[a-z-]+\.wiktionary\.org\/w\/api\.php$/u, asks: reads },
+	{ site: 'wikidata', at: /^www\.wikidata\.org\/w\/api\.php$/u, asks: reads },
+	{ site: 'wikimediacommons', at: /^commons\.wikimedia\.org\/w\/api\.php$/u, asks: reads },
+	{ site: 'tmdb', at: /^(?:image\.tmdb\.org\/t\/p\/|www\.themoviedb\.org\/search(?:\/|$))/u },
+	{ site: 'tmdb', at: /^api\.themoviedb\.org\/3\/search\//u },
+	{ site: 'imdb', at: /^(?:www\.imdb\.com\/find\/?$|v[23]\.sg\.media-imdb\.com\/suggestion\/)/u },
+	{ site: 'amazon', at: /^m\.media-amazon\.com\/images\/[MI]\//u },
+	{ site: 'openlibrary', at: /^openlibrary\.org\/(?:search\.json|api\/books)$/u },
+	{ site: 'letterboxd', at: /^a\.ltrbxd\.com\/resized\//u },
+	{
+		site: 'openfoodfacts',
+		at: /^(?:images\.openfoodfacts\.org\/images\/products\/|search\.openfoodfacts\.org\/search$)/u
+	},
+	{
+		site: 'openfoodfacts',
+		at: /^world\.openfoodfacts\.org\/cgi\/search\.pl$/u,
+		// Without it a barcode leads to the product's page, whose scans are public.
+		asks: (params) => params.get('json') === '1'
+	},
+	{ site: 'musicbrainz', at: /^musicbrainz\.org\/ws\/2\//u },
+	{ site: 'spotify', at: /^i\.scdn\.co\/image\//u },
+	{ site: 'apple', at: /^is\d-ssl\.mzstatic\.com\/image\//u },
+	{ site: 'youtube', at: /^i\.ytimg\.com\/vi(?:_webp)?\//u },
+	{
+		site: 'igdb',
+		at: /^images\.igdb\.com\/igdb\/image\/upload\/t_\w+\/\w+\.(?:jpg|png|webp)$/u
+	},
+	{ site: 'github', at: /^api\.github\.com\/search\//u },
+	{ site: 'mdn', at: /^developer\.mozilla\.org\/(?:[\w-]+\/docs\/|api\/v1\/search$)/u },
+	{ site: 'datagouvfr', at: /^www\.data\.gouv\.fr\/api\/1\/datasets\/$/u }
 ];
 
 // Words an address holds whatever it leads to: a cell saying only that tells nothing about anyone.
@@ -396,10 +410,13 @@ function saysOnlyNumber(held: Held, parts: string[]): boolean {
 	});
 }
 
-function isFamiliar(url: URL): boolean {
+function isKnown(url: URL): boolean {
 	if (url.protocol !== 'https:' || url.port !== '') return false;
-	if (url.hostname === 'docs.google.com') return url.pathname.startsWith('/spreadsheets/d/');
-	return FAMILIAR.some((site) => url.hostname === site || url.hostname.endsWith(`.${site}`));
+	// An escaped slash or dot could lead out of the path once the site reads it.
+	if (/%(?:2[ef5]|5c)/iu.test(url.pathname)) return false;
+	return KNOWN.some(
+		({ at, asks }) => at.test(url.hostname + url.pathname) && (asks?.(url.searchParams) ?? true)
+	);
 }
 
 /** What the rules alone say of an address nobody wrote or accepted. */
@@ -437,7 +454,7 @@ export function weigh(text: string, held: Held): Weighed {
 	// Several words in a path are a title more often than a leak: the model tells.
 	const alone = [below, ...params.flat(), ...segments.filter((one) => wordsOf(one).length <= 2)];
 	if (alone.some((part) => wordsOf(part).some((word) => held.words.has(word)))) return 'ask';
-	if (isFamiliar(url)) return nested || saysOnlyNumber(held, params.flat()) ? 'doubt' : 'safe';
+	if (isKnown(url)) return nested || saysOnlyNumber(held, params.flat()) ? 'doubt' : 'safe';
 
 	if (saysOnlyNumber(held, [...segments, ...params.flat()])) return 'ask';
 	// Joined by commas or underscores they are an API's list of fields, or a sentence the model refuses.
