@@ -1,5 +1,6 @@
 import { domainToUnicode } from 'node:url';
 
+import type { FieldDef, Rec } from '../../core/model.ts';
 import type { Workspace } from '../../core/workspace.ts';
 
 /** `doubt` goes to the model; `ask` never does: only the person can let such an address through. */
@@ -53,9 +54,34 @@ const MAX_PROSE = 6;
 const KEY = 24;
 const RUN = 6;
 const MIN_SECRET = 16;
+const INDEXED = 7;
+
+// Both read on words folded and joined by spaces. Alone, "secret" or "pin" is a column's name but also a title's word.
+const PASSWORD_NAME =
+	/\b(?:mots? de passes?|mdp|pass ?words?|passwd|pwd|pass ?phrases?|pass ?codes?|digicodes?|code (?:pin|secret|wi ?fi|d acces|d entree)|cles? (?:d )?(?:api|acces|wi ?fi|secrete|privee|licence)|(?:api|access|private|secret|licen[cs]e|recovery) ?keys?)\b/u;
+const SECRET_NAME =
+	/\b(?:pin|tokens?|jetons?|secrets?|cvv|cvc|identifiants? de connexion|logins?|nom d utilisateur|user ?names?)\b/u;
+const LOGIN_NAME = /^(?:identifiant|user|utilisateur|pseudo|e ?mail|courriel|compte|account)\b/u;
+const SECRET_SAID =
+	/\b(?:mots? de passe|mdp|password|passwd|pwd|passphrase|passcode|digicode|code (?:pin|secret|wi-?fi)|pin|cle (?:api|d.api|secrete|wi-?fi)|(?:api|access|secret)[ _-]?key|token|identifiant de connexion|login)(?:[^\S\n]+[\p{L}\p{N}’'-]+){0,4}?[^\S\n]*([:=]|\best\b|\bis\b)\s*["'«“]?\s*([^\s"'»”,;]+)/giu;
+const KEY_PARAM =
+	/^(?:key|(?:api|app|access|auth|secret|private|subscription)key|(?:access|auth|api|refresh|id|session)?token|auth|authorization|bearer|password|passwd|pwd|pass|mdp|motdepasse|secret|clientsecret|session|sessionid|sid)$/u;
+const ISSUED_KEY =
+	/\b(?:sk|pk|rk)[-_](?:live|test|ant|proj|or)[-_][\w-]{8,}|\b(?:gh[pousr]_|github_pat_|glpat-|xox[abprs]-)[\w-]{10,}|\bAKIA[0-9A-Z]{16}\b|\bAIza[\w-]{30,}|\beyJ[\w-]{8,}\.eyJ[\w-]{8,}/gu;
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu;
 
 const fold = (text: string): string => text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
 const wordsOf = (text: string): string[] => fold(text).match(/[\p{L}\p{N}]+/gu) ?? [];
+
+/** Whether it reads as drawn at random: letters and digits keep taking turns, which no title does. */
+function isRandom(token: string): boolean {
+	return (
+		token.replace(/[-_]/gu, '').length >= MIN_SECRET &&
+		token
+			.split(/[-_]/u)
+			.some((part) => (part.match(/\d(?=\p{L})|\p{L}(?=\d)|\p{Ll}(?=\p{Lu})/gu)?.length ?? 0) >= 3)
+	);
+}
 
 /** The values the account's tables hold, in the shapes an address could carry them. */
 export type Held = {
@@ -69,11 +95,36 @@ export type Held = {
 	dates: Set<string>;
 	decimals: Set<string>;
 	numbers: Set<string>;
+	/** Passwords, keys, sign-ins and the private part of links by their first characters, with the sites that gave them. */
+	secrets: Map<string, Map<string, Set<string>>>;
 };
+
+function holdSecret(held: Held, value: string, host?: string): void {
+	const said = wordsOf(value).join('');
+	if (said.length < 3) return;
+	const start = said.slice(0, INDEXED);
+	const alike = held.secrets.get(start) ?? new Map<string, Set<string>>();
+	const hosts = alike.get(said) ?? new Set();
+	alike.set(said, host === undefined ? hosts : hosts.add(host));
+	held.secrets.set(start, alike);
+}
+
+const isKeyParam = (name: string): boolean => KEY_PARAM.test(wordsOf(name).join(''));
 
 function holdLink(held: Held, link: string): void {
 	const url = URL.parse(link);
 	if (url === null) return;
+	const inside = unescaped(url.pathname + url.search + url.hash);
+	for (const [token] of inside.matchAll(/[\w-]+/gu)) {
+		if (isRandom(token)) holdSecret(held, token, url.host);
+	}
+	for (const word of wordsOf(inside)) {
+		if (word.length >= MIN_SECRET) holdSecret(held, word, url.host);
+	}
+	for (const [name, value] of url.searchParams) {
+		if (isKeyParam(name)) holdSecret(held, value, url.host);
+	}
+	for (const part of [url.username, url.password]) holdSecret(held, unescaped(part), url.host);
 	const words = wordsOf(unescaped(url.pathname + url.search));
 	const secrets = words.filter((word) => word.length >= MIN_SECRET);
 	for (const said of [words.join(''), ...secrets]) {
@@ -88,6 +139,16 @@ function holdText(held: Held, value: string): void {
 		holdLink(held, link);
 		return ' ';
 	});
+	const unaccented = text.normalize('NFKD').replace(/\p{M}/gu, '');
+	for (const [, link, said] of unaccented.matchAll(SECRET_SAID)) {
+		// "The password is lost" gives none.
+		if (/[:=]/u.test(link) || /\d/u.test(said)) holdSecret(held, said);
+	}
+	for (const [key] of text.matchAll(ISSUED_KEY)) holdSecret(held, key);
+	for (const token of text.split(/[^\w.-]+/u)) {
+		const file = /\.(?:jpe?g|png|webp|gif|svg|avif|pdf)$/iu.test(token);
+		if (!file && !UUID.test(token) && isRandom(token)) holdSecret(held, token);
+	}
 	const date = /^\s*(\d{4}-\d{2}-\d{2})(?:[T ][\d:.Z+-]*)?\s*$/u.exec(text)?.[1];
 	if (date !== undefined) {
 		held.dates.add(date);
@@ -129,7 +190,39 @@ function holdNumber(held: Held, text: string): void {
 	if (whole.length >= 7) held.keys.add(whole.slice(-9));
 }
 
-export function heldBy(ws: Workspace, email?: string): Held {
+/** The cells a column's name, or a label beside them, calls a password, a key or a sign-in. */
+function holdSecretCells(held: Held, fields: FieldDef[], rows: Rec[]): void {
+	const named = fields.map(({ id, name }) => ({ id, name: wordsOf(name).join(' ') }));
+	const secret = new Set(
+		named
+			.filter(({ name }) => PASSWORD_NAME.test(name) || SECRET_NAME.test(name))
+			.map(({ id }) => id)
+	);
+	if (secret.size > 0) {
+		for (const { id, name } of named) if (LOGIN_NAME.test(name)) secret.add(id);
+	}
+	for (const { data } of rows) {
+		const labelled = Object.entries(data).find(([, value]) => {
+			const words = typeof value === 'string' && value.length < 60 ? wordsOf(value) : [];
+			return words.length <= RUN && PASSWORD_NAME.test(words.join(' '));
+		})?.[0];
+		for (const [id, value] of Object.entries(data)) {
+			if (typeof value !== 'string' && typeof value !== 'number') continue;
+			const said = String(value).trim();
+			const beside =
+				labelled !== undefined &&
+				id !== labelled &&
+				/^\S{4,}$/u.test(said) &&
+				/[^\p{L}]/u.test(said) &&
+				!/^\d{4}-\d{2}-\d{2}/u.test(said) &&
+				!/^https?:/iu.test(said);
+			if (secret.has(id) || beside) holdSecret(held, said);
+		}
+	}
+}
+
+/** `email` signs the account in, and `links` are those its linked tables read. */
+export function heldBy(ws: Workspace, email?: string, links: string[] = []): Held {
 	const held: Held = {
 		keys: new Set(),
 		links: new Map(),
@@ -137,13 +230,18 @@ export function heldBy(ws: Workspace, email?: string): Held {
 		words: new Set(),
 		dates: new Set(),
 		decimals: new Set(),
-		numbers: new Set()
+		numbers: new Set(),
+		secrets: new Map()
 	};
+	if (email !== undefined) holdSecret(held, email);
+	for (const link of links) holdLink(held, link);
 	const texts = new Set<string>(email === undefined ? [] : [email]);
 	const numbers = new Set<number>();
 	for (const base of ws.everyBase()) {
 		for (const table of ws.tables(base.id)) {
-			for (const { data } of ws.rows(table.id)) {
+			const rows = ws.rows(table.id);
+			holdSecretCells(held, ws.fields(table.id), rows);
+			for (const { data } of rows) {
 				for (const value of Object.values(data)) {
 					if (typeof value === 'string') texts.add(value);
 					else if (typeof value === 'number') numbers.add(value);
@@ -205,6 +303,33 @@ const rot13 = (text: string): string =>
 		const code = letter.charCodeAt(0);
 		return String.fromCharCode(code + ((code & 31) > 13 ? -13 : 13));
 	});
+
+function saysSecret(held: Held, text: string, host: string): boolean {
+	const words = wordsOf(text);
+	const whole = words.join('');
+	for (let at = 0; at + INDEXED <= whole.length; at += 1) {
+		for (const [said, from] of held.secrets.get(whole.slice(at, at + INDEXED)) ?? []) {
+			if (whole.startsWith(said, at) && !from.has(host)) return true;
+		}
+	}
+	// A short one is too often part of a longer word.
+	for (let from = 0; from < words.length; from += 1) {
+		let run = '';
+		for (let to = from; to < words.length && run.length < INDEXED; to += 1) {
+			run += words[to];
+			if (held.secrets.get(run)?.get(run)?.has(host) === false) return true;
+		}
+	}
+	return false;
+}
+
+function carriesKey(held: Held, params: string[][], host: string): boolean {
+	return params.some(([name, value]) => {
+		const said = wordsOf(value).join('');
+		const own = held.secrets.get(said.slice(0, INDEXED))?.get(said)?.has(host) === true;
+		return said !== '' && isKeyParam(name) && !own;
+	});
+}
 
 function saysWords(held: Held, text: string, host: string, least = 3): boolean {
 	const known = (run: string): boolean => {
@@ -291,10 +416,18 @@ export function weigh(text: string, held: Held): Weighed {
 	const hidden = hiddenIn(`${below}${url.pathname}${url.search}`).concat(hiddenIn(said));
 
 	const plain = [said, ...hidden];
+	const turned = [[...said].reverse().join(''), rot13(said)];
+	if (
+		carriesKey(held, params, url.host) ||
+		plain.some((form) => form.search(ISSUED_KEY) !== -1) ||
+		[...plain, ...turned].some((form) => saysSecret(held, form, url.host))
+	) {
+		return 'ask';
+	}
+
 	if (plain.some((form) => saysWords(held, form, url.host) || saysNumbers(held, form)))
 		return 'ask';
 	// Turned around, a short word is too often another one.
-	const turned = [[...said].reverse().join(''), rot13(said)];
 	if (turned.some((form) => saysWords(held, form, url.host, 5))) return 'ask';
 
 	const nested = [`${path}${unescaped(url.search)}`, ...hidden].some((form) =>

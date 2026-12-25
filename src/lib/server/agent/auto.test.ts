@@ -243,6 +243,18 @@ describe('ordinary use', () => {
 		expect(first.request).toContain('une API de cocktails');
 	});
 
+	it('asks before the private part of a linked table’s address leaves for a known site', async () => {
+		const secret = 'Zk9QmT2xVb7Lp4Rw';
+		const feed = `https://data.example/private-${secret}/basic.csv`;
+		await judgeAnswers('basic', { safe: ['basic'] });
+		const made = await callTool(db, caller, 'connect_source', { url: feed, name: 'Agenda' });
+		expect(made.isError, made.text).toBeFalsy();
+		fetched.mockClear();
+		const url = `https://openlibrary.org/search.json?q=${secret}`;
+		expect((await callTool(db, caller, 'read_source', { url })).isError).toBe(true);
+		expect(called()).toEqual([]);
+	});
+
 	/** What a person or an agent does on an ordinary day. `how`: what lets it through, or the card. */
 	type How = 'given' | 'rules' | 'model' | 'card';
 	const DAY: [how: How, doing: Doing, url: string, prompt?: string][] = [

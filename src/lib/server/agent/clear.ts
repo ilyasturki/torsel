@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import type { LinkMode } from '../../core/links.ts';
 import type { Workspace } from '../../core/workspace.ts';
 import type { Database } from '../db/client.ts';
-import { users } from '../db/schema.ts';
+import { sources, users } from '../db/schema.ts';
 import type { Judge } from './judge.ts';
 import { questioned } from './outbound.ts';
 import type { ToolContext } from './toolkit.ts';
@@ -25,7 +25,16 @@ export function clearFor(
 	return async (doing, urls) => {
 		if (linkMode(db, userId) === 'ask') return new Set();
 		const email = db.select({ email: users.email }).from(users).where(eq(users.id, userId)).get();
-		const held = heldBy(ws, email?.email);
+		const links = db
+			.select({ url: sources.url })
+			.from(sources)
+			.where(eq(sources.userId, userId))
+			.all();
+		const held = heldBy(
+			ws,
+			email?.email,
+			links.map(({ url }) => url)
+		);
 		const asked = questioned(db, userId);
 		const safe = new Set<string>();
 		const doubtful: string[] = [];

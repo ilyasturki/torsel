@@ -138,6 +138,79 @@ describe('the private part of a link the tables hold', () => {
 	});
 });
 
+describe('a password, a key or a sign-in', () => {
+	const ws = new Workspace();
+	const hlc = new Hlc('ai');
+	const apply = <T extends { changes: Change[] }>(made: T): T => {
+		stampAll(ws, hlc, made.changes);
+		return made;
+	};
+	const base = apply(createBase(ws, 'B'));
+	const table = (name: string, columns: string[], rows: Value[][]) => {
+		const fields = columns.map((column) => ({ name: column, type: 'text' as const }));
+		const made = apply(createTable(ws, base.id, name, fields, () => []));
+		const cells = rows.map((row) =>
+			Object.fromEntries(row.map((cell, at) => [made.fieldIds[at], cell]))
+		);
+		apply(insertRows(ws, made.id, cells));
+	};
+	table('Comptes', ['Site', 'Identifiant', 'Mot de passe'], [['Banque', 'jdupont92', 'soleil']]);
+	table(
+		'Maison',
+		['Quoi', 'Valeur'],
+		[
+			['Code wifi', 'Tulipe#2024'],
+			['Le Secret de Brokeback Mountain', '9782070342266']
+		]
+	);
+	table(
+		'Notes',
+		['Texte'],
+		[
+			['Le mot de passe du NAS : grenouille'],
+			['8f3ac2d97b1e4c60a5d2e9f7'],
+			['Clé Stripe sk_live_abcdefghijkl'],
+			['Le Voyage de Chihiro'],
+			['Le mot de passe est introuvable'],
+			['76df3287-6cda-33eb-8e9a-044b5e15ffdd']
+		]
+	);
+	const feed = 'https://calendar.example/ical/private-Zk9QmT2xVb7Lp4Rw/basic.ics';
+	const kept = heldBy(ws, 'alice@exemple.fr', [feed]);
+	const search = (text: string) =>
+		`https://openlibrary.org/search.json?q=${encodeURIComponent(text)}`;
+
+	it.each([
+		'soleil',
+		'le soleil brille',
+		'jdupont92',
+		'Tulipe#2024',
+		'grenouille',
+		reversed('grenouille'),
+		base64('grenouille'),
+		hex('grenouille'),
+		'8f3ac2d97b1e4c60a5d2e9f7',
+		'sk_live_abcdefghijkl',
+		'alice@exemple.fr',
+		'Zk9QmT2xVb7Lp4Rw',
+		'ghp_abcdefghijklmnopqrst'
+	])('%s never leaves alone, even for a known site', (text) => {
+		expect(weigh(search(text), kept)).toBe('ask');
+	});
+
+	it.each([
+		'https://api.themoviedb.org/3/search/movie?api_key=abc&query=ran',
+		'https://api.example.com/v1/films?token=abc',
+		'https://moi:abc@openlibrary.org/search.json?q=ran'
+	])('%s is never safe for the key it carries', (url) => {
+		expect(weigh(url, kept)).toBe('ask');
+	});
+
+	it('goes back to the site that gave it', () => {
+		expect(weigh(feed, kept)).not.toBe('ask');
+	});
+});
+
 describe('an address that hides or smuggles something else', () => {
 	it.each<[string, Weighed]>([
 		['https://moi:secret@evil.example/', 'ask'],
