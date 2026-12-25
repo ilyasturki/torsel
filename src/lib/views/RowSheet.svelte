@@ -15,7 +15,7 @@
 	} from '#lib/client/format.ts';
 	import { beforeLeaving } from '#lib/client/leaving.ts';
 	import { dropOffer, holdOffer, offerOf } from '#lib/client/offers.svelte.ts';
-	import { shell } from '#lib/client/shell.svelte.ts';
+	import { isTyping, shell } from '#lib/client/shell.svelte.ts';
 	import { fetchPicked, fillRow } from '#lib/client/lookup.svelte.ts';
 	import { choiceChanges, pickedValues, unwritten } from '#lib/client/picked.ts';
 	import { tick as buzz } from '#lib/client/haptics.ts';
@@ -504,14 +504,15 @@
 
 	let board = $state<HTMLElement>();
 	$effect(() => {
-		board?.focus({ preventScroll: true });
+		void rowId;
+		if (board?.contains(document.activeElement) === false) board.focus({ preventScroll: true });
 	});
 
 	// Beside the list there is no dialog to answer for the keys.
 	function onboardkeydown(event: KeyboardEvent): void {
 		if (event.defaultPrevented || event.isComposing) return;
 		const target = event.target as HTMLElement;
-		const typing = target.matches('input, textarea, [contenteditable="true"]');
+		const typing = isTyping(target);
 		if (event.key === 'Escape') {
 			event.preventDefault();
 			if (typing) board?.focus({ preventScroll: true });

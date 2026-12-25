@@ -372,6 +372,9 @@
 	const pairOf = (fold: Fold | undefined): FieldDef[] =>
 		(fold?.pair ?? []).flatMap((id) => seen.find((field) => field.id === id) ?? []);
 
+	const broughtBack = (column: Column): boolean =>
+		!choice.plain && (column.spread !== undefined || choice.kept.includes(column.field.id));
+
 	const columnName = ({ field, fold }: Column): string =>
 		fold?.pair === undefined
 			? field.name
@@ -2046,10 +2049,13 @@
 			const group = app.apply(paste.changes, words.pasteLabel(count));
 			showToast(leftOut(paste) ?? words.pasted(count, skipped, paste.kept), group?.id ?? null);
 		}
+		// Pasted values can bring a column back between those written to.
+		const from = fields[at.col]?.id;
+		const to = fields[at.col + paste.cols - 1]?.id;
 		flushSync();
 		if (paste.rows > 0 && paste.cols > 0) {
-			select(at.row, at.col);
-			select(at.row + paste.rows - 1, at.col + paste.cols - 1, true);
+			select(at.row, fieldIndex.get(from) ?? at.col);
+			select(at.row + paste.rows - 1, fieldIndex.get(to) ?? at.col + paste.cols - 1, true);
 		}
 	}
 
@@ -2694,8 +2700,7 @@
 
 {#snippet foldButton(column: Column)}
 	{@const fold = column.fold}
-	{@const opened = column.spread !== undefined || choice.kept.includes(column.field.id)}
-	{#if fold !== undefined || (opened && !choice.plain)}
+	{#if fold !== undefined || broughtBack(column)}
 		{@const others = seen.filter(
 			(field) => fold?.members.includes(field.id) && field.id !== column.field.id
 		)}
@@ -3181,6 +3186,9 @@
 								<th
 									scope="col"
 									aria-colindex={index + 2}
+									aria-label={columns[index].fold === undefined && !broughtBack(columns[index])
+										? undefined
+										: columnName(columns[index])}
 									aria-sort={sorted === 'asc'
 										? 'ascending'
 										: sorted === 'desc'
@@ -3543,7 +3551,16 @@
 			/>
 		{/if}
 	{/if}
-	<div class={desk ? 'absolute inset-0 z-50 flex bg-raised' : 'contents'}>
+	<!-- svelte-ignore a11y_no_static_element_interactions -->
+	<div
+		class={desk ? 'absolute inset-0 z-50 flex bg-raised' : 'contents'}
+		onkeydown={(event) => {
+			if (!desk || event.key !== 'Escape' || event.defaultPrevented) return;
+			event.preventDefault();
+			if (comparing) stopComparing();
+			else rowOpen = false;
+		}}
+	>
 		{#if desk}
 			<RowIndex
 				title={look?.title?.name ?? ''}
@@ -3565,15 +3582,12 @@
 			onadded={unfoldFor}
 		/>
 		{#if desk && comparing}
-			<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 			<div
 				role="region"
 				aria-label={words.rows(compared.length)}
 				tabindex={-1}
 				class="flex min-w-0 flex-1 flex-col bg-raised outline-none"
-				onkeydown={(event) => {
-					if (event.key === 'Escape' && !event.defaultPrevented) stopComparing();
-				}}
 				{@attach (node) => node.focus({ preventScroll: true })}
 				{@attach backLayer(stopComparing)}
 			>
@@ -3793,7 +3807,14 @@
 		readFirst
 	>
 		<div class="-mx-4">
-			<RowCompare rows={compared} blocks={facing} read={readCell} {said} onopen={openRow} ondrop={pick} />
+			<RowCompare
+				rows={compared}
+				blocks={facing}
+				read={readCell}
+				{said}
+				onopen={openRow}
+				ondrop={pick}
+			/>
 		</div>
 	</Dialog>
 {/if}
