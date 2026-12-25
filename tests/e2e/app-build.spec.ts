@@ -353,3 +353,59 @@ test.describe('on a phone in French', () => {
 		await expect(page.getByRole('link', { name: shell.fr.allTables })).toBeVisible();
 	});
 });
+
+test('the Android app counts a row added by kind, through its server', async ({
+	page,
+	context
+}) => {
+	const account = newAccount();
+	await connectAndSignIn(page, account);
+	const headers = await deviceHeaders(page);
+
+	const ws = new Workspace();
+	const hlc = new Hlc('app-counted');
+	const records = new Map<string, Rec>();
+	const commit = (changes: Change[]): void => {
+		for (const change of changes) {
+			const { rec } = ws.stamp(change, hlc.tick());
+			records.set(rec.id, rec);
+		}
+	};
+	const base = createBase(ws, 'Sorties');
+	commit(base.changes);
+	const table = createTable(ws, base.id, 'Depenses', [{ name: 'Motif', type: 'text' }], () => [
+		{ name: names.en.views.entry, type: 'entry', config: {} }
+	]);
+	commit(table.changes);
+	const synced = await context.request.post(`${SERVER}/api/sync`, {
+		...RETRY_RESET,
+		headers,
+		data: { watermark: 0, push: [...records.values()] }
+	});
+	expect(synced.ok()).toBe(true);
+	const session = await context.request.get(`${SERVER}/api/auth/session`, {
+		...RETRY_RESET,
+		headers
+	});
+	const { user } = (await session.json()) as { user: { id: string } };
+
+	await page.goto('/app');
+	await openTable(page, 'Depenses');
+	const field = page.getByRole('combobox', { name: 'Motif' });
+	await field.tap();
+	await field.fill('Cinema');
+	await page.getByRole('button', { name: 'Add', exact: true }).tap();
+
+	const sent = async (): Promise<string> => {
+		const response = await context.request.get(
+			`${process.env.TORSEL_TEST_UMAMI}/__hits?account=${user.id}`
+		);
+		return ((await response.json()) as { body: string }[]).map(({ body }) => body).join('\n');
+	};
+	await expect.poll(sent).toContain('"name":"row_added"');
+	const all = await sent();
+	expect(all).toContain('"client":"app"');
+	for (const private_ of ['Cinema', 'Motif', 'Depenses', 'depenses']) {
+		expect(all).not.toContain(private_);
+	}
+});

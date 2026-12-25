@@ -1,10 +1,16 @@
 import names from '../../src/lib/i18n/names.ts';
+import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import type { APIRequestContext } from '@playwright/test';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { request as playwright } from '@playwright/test';
+import type { APIRequestContext, Locator } from '@playwright/test';
 
 import {
 	createBase,
 	createTable,
+	createView,
 	defaultViews,
 	insertRows,
 	updateRecord
@@ -13,7 +19,21 @@ import { Hlc } from '../../src/lib/core/clock.ts';
 import type { Change, Rec } from '../../src/lib/core/model.ts';
 import { Workspace } from '../../src/lib/core/workspace.ts';
 import type { UmamiHit } from './fake-umami.ts';
-import { expect, freshEmail, mailTo, mint, RETRY_RESET, seedLifts, test } from './harness.ts';
+import {
+	expect,
+	freePort,
+	freshEmail,
+	mailTo,
+	mint,
+	newAccount,
+	RETRY_RESET,
+	seed,
+	seedLifts,
+	serveBuild,
+	tablePath,
+	test,
+	toastButton
+} from './harness.ts';
 import { SITE_HOST } from '../../src/lib/site/site.ts';
 
 const UMAMI = process.env.TORSEL_TEST_UMAMI ?? '';
@@ -191,4 +211,202 @@ test('a linked table counts as created, and the rows its connector fetches count
 		['table_created', { via: 'connector', accountId: id }],
 		['table_created', { via: 'device', accountId: id }]
 	]);
+});
+
+type Counted = { name: string; data: Record<string, unknown> };
+
+async function counted(request: APIRequestContext, account: string): Promise<Counted[]> {
+	const response = await request.get(`${UMAMI}/__hits?account=${account}`);
+	const hits = (await response.json()) as UmamiHit[];
+	return hits
+		.map(({ body }) => (JSON.parse(body) as { payload: Counted }).payload)
+		.filter(({ name }) => !SERVER_EVENTS.has(name));
+}
+
+const toldOf = async (request: APIRequestContext, account: string): Promise<string[]> =>
+	(await counted(request, account)).map(({ name, data }) =>
+		[name, data.from, data.how, data.action, data.reason, data.picker].filter(Boolean).join(' ')
+	);
+
+function seedPlaces(request: APIRequestContext) {
+	return seed(request, (ws, commit) => {
+		const base = createBase(ws, 'Sorties');
+		commit(base.changes);
+		const places = createTable(
+			ws,
+			base.id,
+			'Restos secrets',
+			[
+				{ name: 'Adresse', type: 'text' },
+				{ name: 'Note', type: 'number' },
+				{ name: 'Visite', type: 'date' }
+			],
+			() => defaultViews(names.en)
+		);
+		commit(places.changes);
+		const form = createView(ws, places.id, { name: 'Saisie', type: 'entry', config: {} });
+		commit(form.changes);
+		return tablePath(places.id, form.id);
+	});
+}
+
+test('a logging session is counted by kind, sent late when offline, and names nothing', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const { request } = context;
+	const path = await seedPlaces(request);
+	const id = await accountId(request);
+	const touch = test.info().project.name === 'phone';
+	const press = (target: Locator): Promise<void> => (touch ? target.tap() : target.click());
+	await page.goto(path);
+	const address = page.getByRole('combobox', { name: 'Adresse' });
+	const note = page.getByRole('textbox', { name: 'Note' });
+	const add = page.getByRole('button', { name: 'Add', exact: true });
+
+	const logged = async (name: string): Promise<void> => {
+		await press(address);
+		await address.fill(name);
+		await press(note);
+		await note.fill('4');
+		await press(add);
+	};
+
+	await logged('Chez Gaston');
+	await expect(toastButton(page, 'Undo')).toBeVisible();
+	await press(toastButton(page, 'Undo'));
+
+	await press(note);
+	await note.fill('dix');
+	await note.blur();
+	// A second tap this soon after an Add counts as a double tap.
+	await page.waitForTimeout(600);
+	await add.click({ force: true });
+	await note.fill('');
+
+	await press(page.getByRole('button', { name: /^Visite:/u }));
+	await page.keyboard.press('Escape');
+
+	await expect
+		.poll(() => toldOf(request, id))
+		.toEqual(
+			expect.arrayContaining([
+				'screen_opened',
+				'row_added form',
+				'row_corrected form undone',
+				'action_refused add unreadable',
+				'picker_closed date'
+			])
+		);
+
+	await context.setOffline(true);
+	await logged('Le Bistrot caché');
+	const addedRows = async (): Promise<number> =>
+		(await toldOf(request, id)).filter((name) => name === 'row_added form').length;
+	expect(await addedRows()).toBe(1);
+	await context.setOffline(false);
+	await expect.poll(addedRows).toBe(2);
+
+	// Another launch: a form typed in and left.
+	await page.goto(path);
+	await press(address);
+	await address.fill('jamais ajouté');
+	await press(page.getByRole('link', { name: 'All tables' }));
+	await expect.poll(() => toldOf(request, id)).toContain('form_left form');
+
+	const response = await request.get(`${UMAMI}/__hits?account=${id}`);
+	const hits = (await response.json()) as UmamiHit[];
+	const all = hits.map(({ body }) => body).join('\n');
+	for (const private_ of ['Gaston', 'Bistrot', 'jamais', 'dix', 'Restos', 'restos', 'Adresse']) {
+		expect(all).not.toContain(private_);
+	}
+	const events = await counted(request, id);
+	expect(events.every(({ data }) => data.client === 'web')).toBe(true);
+	const added = events.find(({ name }) => name === 'row_added');
+	expect(added?.data.taps).toBeGreaterThan(0);
+
+	const read = spawnSync('node', ['../../scripts/timeline.ts', '-'], {
+		input: JSON.stringify(hits),
+		encoding: 'utf8'
+	});
+	expect(read.status, read.stderr).toBe(0);
+	expect(read.stdout).toContain('rows 2: taps');
+	expect(read.stdout).toContain('refusals: add unreadable ×1');
+	console.log(read.stdout);
+});
+
+test('the events address refuses strangers and keeps only what is on the list', async ({
+	context,
+	account,
+	request
+}) => {
+	void account;
+	const id = await accountId(context.request);
+	const event = {
+		name: 'picker_closed',
+		at: Date.now(),
+		seq: 1,
+		session: 'abcdefgh',
+		screen: 'form',
+		data: { picker: 'date', label: 'Chez Gaston' }
+	};
+	const body = { client: 'web', version: '1.0.0', events: [event] };
+
+	const stranger = await request.post('/api/events', { data: body });
+	expect(stranger.status()).toBe(401);
+
+	const post = (data: unknown) => context.request.post('/api/events', { ...RETRY_RESET, data });
+	for (const bad of [
+		{ ...body, client: 'cli' },
+		{ ...body, version: 'Chez Gaston' },
+		{ ...body, events: 'no' },
+		{ ...body, events: Array.from({ length: 51 }, () => event) }
+	]) {
+		expect((await post(bad)).status()).toBe(400);
+	}
+	expect((await post({ ...body, pad: 'x'.repeat(40_000) })).status()).toBe(413);
+
+	const answer = await post({
+		...body,
+		events: [
+			{ ...event, name: 'row_renamed' },
+			{ ...event, screen: 'restos-secrets' },
+			{ ...event, data: { picker: 'Chez Gaston' } },
+			event
+		]
+	});
+	expect(await answer.json()).toEqual({ on: true });
+	await expect.poll(async () => (await counted(context.request, id)).length).toBe(1);
+	const [only] = await counted(context.request, id);
+	expect(only.data).toMatchObject({ picker: 'date', screen: 'form', accountId: id });
+	expect(JSON.stringify(only)).not.toContain('Gaston');
+});
+
+test('a server with no Umami says so and sends nothing', async () => {
+	test.skip(test.info().project.name === 'phone', 'the server, not the screen');
+	const port = await freePort();
+	const database = join(mkdtempSync(join(tmpdir(), 'torsel-quiet-')), 'db.sqlite3');
+	const server = await serveBuild('build/server', port, {
+		DATABASE_PATH: database,
+		ORIGIN: `http://127.0.0.1:${port}`,
+		UMAMI_API_URL: ''
+	});
+	try {
+		const account = newAccount(database);
+		const api = await playwright.newContext({ baseURL: `http://127.0.0.1:${port}` });
+		const signedIn = await api.post('/api/auth/login', {
+			data: { ...account, client: 'web' }
+		});
+		expect(signedIn.status()).toBe(204);
+		const answer = await api.post('/api/events', {
+			headers: { origin: `http://127.0.0.1:${port}` },
+			data: { client: 'web', version: '1.0.0', events: [] }
+		});
+		expect(await answer.json()).toEqual({ on: false });
+		await api.dispose();
+	} finally {
+		server.kill();
+	}
 });
