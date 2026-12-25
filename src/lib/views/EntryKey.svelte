@@ -16,12 +16,15 @@
 		field,
 		value,
 		used,
+		keeps = false,
 		onpick
 	}: {
 		field: FieldDef;
 		value: Value;
 		/** The values rows hold, the most used first. */
 		used: string[];
+		/** A second tap on the picked one leaves it: the row cannot do without. */
+		keeps?: boolean;
 		onpick: (value: Value) => void;
 	} = $props();
 
@@ -69,8 +72,15 @@
 					.map((row) => ({ value: row.id, label: app.ws.rowTitle(row.id) || row.id }));
 	});
 
-	function add(): void {
-		const name = fresh.trim();
+	// Searched and not there: the name typed is the one to add.
+	const sought = $derived.by((): string => {
+		const name = search.trim();
+		const needle = name.toLowerCase();
+		return field.choices.some((choice) => choice.name.toLowerCase() === needle) ? '' : name;
+	});
+
+	function add(typed: string = fresh): void {
+		const name = typed.trim();
 		adding = false;
 		fresh = '';
 		if (name === '') return;
@@ -126,7 +136,7 @@
 					use:reveal={on}
 					onclick={() => {
 						unfold(false);
-						onpick(on ? null : choice.name);
+						if (!(on && keeps)) onpick(on ? null : choice.name);
 					}}
 				>
 					<span class="size-mark rounded-box" style={swatch(choice.color)}></span>{choice.name}
@@ -157,9 +167,14 @@
 						placeholder={words.newChoice}
 						aria-label={words.newChoice}
 						autofocus
-						onblur={add}
+						onblur={() => add()}
 					/>
 				</form>
+			{:else if owned && all && sought !== ''}
+				<button type="button" class="{chip} {chipOff}" onclick={() => add(sought)}>
+					<Icon name="plus" />
+					{sought}
+				</button>
 			{:else if owned}
 				<button type="button" class="{chip} {chipOff}" onclick={() => (adding = true)}>
 					<Icon name="plus" />

@@ -142,26 +142,11 @@ test('Entry repeats the last session, set by set, and moves to the next', async 
 	await press(logSet);
 	await expect(page.getByText('7 rows')).toBeVisible();
 	await expect(plan(page).getByRole('button', { name: 'Pick another Exercise' })).toBeVisible();
-	// Past the plan the exercise stays, and the last numbers are only hinted.
+	// Past the plan the exercise stays, with its last numbers.
 	await expect(page.getByRole('button', { name: 'dips', pressed: true })).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Today: 10 × 0' })).toBeVisible();
-	await expect(reps).toHaveValue('');
-	await expect(reps).toHaveAttribute('placeholder', '10');
-	await expect(logSet).toBeDisabled();
-
-	// The unavailable button says why, and one tap takes the grey numbers as they are.
-	// Retried: a tap right after a log counts as the second of a double tap.
-	await expect(async () => {
-		await (onPhone() ? logSet.tap : logSet.click).call(logSet, { force: true, timeout: 500 });
-		await expect(page.getByRole('button', { name: 'Missing: Reps, Kg' })).toBeDisabled({
-			timeout: 500
-		});
-	}).toPass();
-	await expect(page.getByText('7 rows')).toBeVisible();
-	await press(page.getByRole('button', { name: 'Reuse' }));
 	await expect(reps).toHaveValue('10');
 	await expect(kg).toHaveValue('0');
-	await expect(page.getByRole('button', { name: 'Reuse' })).toHaveCount(0);
 	await expect(logSet).toBeEnabled();
 
 	if (!onPhone()) {
@@ -199,7 +184,7 @@ test('a planned line can be logged out of turn, and another exercise added', asy
 
 	await press(plan(page).getByRole('button', { name: 'Pick another Exercise' }));
 	await press(page.getByRole('button', { name: 'squat', exact: true }));
-	await expect(page.getByRole('textbox', { name: 'Kg' })).toHaveValue('');
+	await expect(page.getByRole('textbox', { name: 'Kg' })).toHaveValue('100');
 	await page.getByRole('textbox', { name: 'Kg' }).fill('40');
 	await page.getByRole('textbox', { name: 'Reps' }).fill('6');
 	await press(page.getByRole('button', { name: 'Add', exact: true }));
@@ -450,7 +435,7 @@ function seedFood(request: APIRequestContext) {
 
 const box = (page: Page, name: string): Locator => page.getByRole('textbox', { name });
 
-test('nothing is filled that was not typed, and a number starts from the last one', async ({
+test('a name brings what was said of it and its last numbers, never a score', async ({
 	page,
 	context,
 	account
@@ -470,8 +455,7 @@ test('nothing is filled that was not typed, and a number starts from the last on
 	await expect(name).toHaveValue('Porridge');
 	await expect(page.getByTestId('entry-filled')).toContainText('3 High Street');
 	await expect(box(page, 'kcal')).toHaveValue('350');
-	await expect(box(page, 'Price')).toHaveValue('');
-	await expect(box(page, 'Price')).toHaveAttribute('placeholder', '12');
+	await expect(box(page, 'Price')).toHaveValue('12');
 	await expect(page.getByRole('slider', { name: 'Score' })).not.toHaveAttribute('aria-valuenow');
 
 	await press(page.getByRole('button', { name: 'Price plus' }));
@@ -937,7 +921,9 @@ test.describe('a set logged without its date in the form', () => {
 			await page.getByRole('textbox', { name: 'Poids' }).fill('50');
 			await reps.fill(String(count));
 			await press(add);
-			await expect(reps).toHaveValue('');
+			// The row is in: "last time" reads it, and its numbers stay.
+			await expect(page.getByRole('button', { name: new RegExp(`× ${count}$`, 'u') })).toBeVisible();
+			await expect(reps).toHaveValue(String(count));
 			await expect.soft(session).toHaveAttribute('aria-pressed', 'true');
 			if (count === 9) {
 				// Kept through a reload, as the exercise is.
@@ -981,7 +967,7 @@ test.describe('a set logged without its date in the form', () => {
 			await page.getByRole('textbox', { name: 'Poids' }).fill('50');
 			await page.getByRole('textbox', { name: 'Reps' }).fill(String(count));
 			await press(add);
-			await expect(page.getByRole('textbox', { name: 'Reps' })).toHaveValue('');
+			await expect(page.getByRole('button', { name: new RegExp(`× ${count}$`, 'u') })).toBeVisible();
 		};
 
 		await press(chip('Hack Squat'));

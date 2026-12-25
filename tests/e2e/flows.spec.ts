@@ -507,7 +507,7 @@ test.describe('adding and correcting rows', () => {
 		await expect(latest).toContainText('105');
 	});
 
-	test('Entry hints the last numbers, and its log keeps the earlier day', async ({
+	test('Entry fills the last numbers, and its log keeps the earlier day', async ({
 		page,
 		context,
 		account
@@ -518,8 +518,7 @@ test.describe('adding and correcting rows', () => {
 		const kg = page.getByRole('textbox', { name: 'Kg' });
 
 		await page.getByRole('button', { name: 'Squat', exact: true }).click();
-		await expect(kg).toHaveValue('');
-		await expect(kg).toHaveAttribute('placeholder', '100');
+		await expect(kg).toHaveValue('100');
 		await page.getByRole('button', { name: 'Kg plus' }).click();
 		await expect(kg).toHaveValue('102.5');
 		await page.getByRole('button', { name: 'Add', exact: true }).click();

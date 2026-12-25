@@ -91,6 +91,7 @@
 	const BOXES = ':is(input,textarea)';
 	const STEPPED = new Set(['number', 'currency', 'percent', 'duration']);
 	const PICKS = new Set(['choice', 'choices', 'link']);
+	const BOXED = new Set([...STEPPED, 'text', 'url', 'email', 'phone']);
 	// What a planned line does not hand on: it is about that day, not about the set.
 	const NOT_CARRIED = new Set(['rating', 'date', 'datetime', 'longtext', 'image']);
 
@@ -338,12 +339,23 @@
 	function shown(field: FieldDef): Value {
 		if (field.id in edits) return edits[field.id] ?? null;
 		if (field.id in filled) return filled[field.id] ?? null;
-		return carried(field);
+		return carried(field) ?? lastValue(field);
+	}
+
+	/** A measure stays at what it was last time, so the next identical row is one tap. */
+	function lastValue(field: FieldDef): Value {
+		const measure = STEPPED.has(field.type) && !keyIds.has(field.id) && field.id !== counter?.id;
+		// A folded field is out of sight: nothing is written into it unseen.
+		if (!measure || !(headed || offered.includes(field))) return null;
+		return reference?.data[field.id] ?? null;
 	}
 
 	const reference = $derived.by((): Rec | undefined => {
 		if (line?.planned != null) return line.planned;
-		if (grouping !== undefined && items.some((field) => blank(keyValue(field)))) return undefined;
+		// A blank key would match every row, and show another key's numbers.
+		if ((sets || title === undefined) && items.some((field) => blank(keyValue(field)))) {
+			return undefined;
+		}
 		return lastLike(
 			ordered,
 			done,
@@ -436,6 +448,11 @@
 		return out;
 	});
 
+	const boxAfter = (field: FieldDef): boolean =>
+		inputs
+			.slice(inputs.indexOf(field) + 1)
+			.some((other) => BOXED.has(other.type) && !keyIds.has(other.id));
+
 	// A number's unit is said beside its box, so the box holds the number alone.
 	function boxed(field: FieldDef, value: Value): string {
 		if (typeof value !== 'number' || field.type === 'duration') return editText(field, value);
@@ -472,12 +489,8 @@
 		delete texts[field.id];
 	}
 
-	function placeholderOf(field: FieldDef): Value {
-		return STEPPED.has(field.type) ? (reference?.data[field.id] ?? null) : null;
-	}
-
 	function step(field: FieldDef, direction: 1 | -1): void {
-		const current = shown(field) ?? placeholderOf(field);
+		const current = shown(field);
 		if (field.type === 'duration') {
 			set(field, durationStep(current, direction));
 			return;
@@ -620,24 +633,6 @@
 		return words.missing(wanted.map((field) => field.name).join(', '));
 	});
 
-	// The grey numbers of the boxes on screen, which one tap takes as they are.
-	const hinted = $derived(
-		inputs.filter(
-			(field) =>
-				STEPPED.has(field.type) &&
-				!keyIds.has(field.id) &&
-				shown(field) === null &&
-				!texts[field.id] &&
-				placeholderOf(field) !== null
-		)
-	);
-
-	function reuse(): void {
-		// Every hint is read before the first is taken: a taken value can change the reference.
-		const taken = hinted.map((field) => [field, placeholderOf(field)] as const);
-		for (const [field, value] of taken) set(field, value);
-	}
-
 	// A table filled by a source takes no rows from here: its history stays to open.
 	const adds = $derived.by(() => {
 		void app.version;
@@ -742,6 +737,16 @@
 	}
 
 	function pickKey(field: FieldDef, value: Value): void {
+		const before = keyValue(field);
+		// Numbers typed for one key are not another's.
+		if (sets && !blank(before) && !sameValue(before, value)) {
+			for (const other of others.filter((other) => STEPPED.has(other.type))) {
+				delete edits[other.id];
+				delete texts[other.id];
+				delete over[other.id];
+				kept = kept.filter((id) => id !== other.id);
+			}
+		}
 		edits[field.id] = value;
 		showAll = false;
 		if (field.id !== grouping?.id) return;
@@ -843,8 +848,12 @@
 			field.id !== readDay?.id &&
 			!['image', 'longtext', 'formula', 'url'].includes(field.type);
 		if (roomy.current) return all.filter(usable).slice(0, 6);
+		// The set's number is told by the order of the rows, and would take a measure's column.
 		const numbers = others.filter(
-			(field) => usable(field) && (isNumeric(field.type) || field.type === 'rating')
+			(field) =>
+				usable(field) &&
+				field.id !== counter?.id &&
+				(isNumeric(field.type) || field.type === 'rating')
 		);
 		const rating = numbers.find((field) => field.type === 'rating');
 		const amounts = numbers.filter((field) => field.type !== 'rating');
@@ -935,6 +944,7 @@
 		{field}
 		value={keyValue(field)}
 		used={usedOf(field)}
+		keeps={sets}
 		onpick={(next) => pickKey(field, next)}
 	/>
 {/snippet}
@@ -957,28 +967,16 @@
 		{#if keyIds.has(field.id)}
 			{@render key(field)}
 		{:else if STEPPED.has(field.type)}
-			{@const hint = placeholderOf(field)}
-			<span class="flex min-w-0 items-baseline justify-between gap-2 text-sm">
-				<label for="entry-{field.id}" class="truncate text-ink-3">{field.name}</label>
-				{#if !sets && value === null && hint !== null && reference !== undefined && measured.length === 1}
-					<button
-						type="button"
-						class="shrink-0 rounded-box text-ink-3 transition-colors motion hover:underline pointer-coarse:-mt-6 pointer-coarse:-mb-1 pointer-coarse:pt-6 pointer-coarse:pb-1 {focus}"
-						onclick={() => reference && open(reference)}
-					>
-						{words.lastValue(formatValue(field, hint), dayName(dayOf(reference)))}
-					</button>
-				{/if}
-			</span>
+			{@render label(field)}
 			<Stepper
 				id="entry-{field.id}"
 				label={field.name}
 				text={textOf(field)}
-				placeholder={hint === null ? undefined : boxed(field, hint)}
 				unit={field.type === 'currency' || field.type === 'percent' || field.unit
 					? formatValue(field, 0).replace(/[\d\s., ]/gu, '')
 					: undefined}
 				inputmode={field.type === 'duration' ? 'text' : 'decimal'}
+				enterkeyhint={boxAfter(field) ? 'next' : 'done'}
 				invalid={unreadable(field)}
 				oninput={(text) => type(field, text)}
 				onstep={(direction) => step(field, direction)}
@@ -1150,7 +1148,7 @@
 					{/if}
 
 					{#if (sets || (measured.length > 1 && keys.length > 0 && picked.length === keys.length)) && reference !== undefined && summary(reference) !== ''}
-						<p class="flex items-center justify-between gap-2 text-sm text-ink-3">
+						<p class="text-sm text-ink-3">
 							<button
 								type="button"
 								class="min-w-0 rounded-box text-left transition-colors motion hover:underline {touchArea} {focus}"
@@ -1159,11 +1157,6 @@
 								{words.ofDay(dayName(dayOf(reference)))}
 								<b class="font-semibold text-ink">{summary(reference)}</b>
 							</button>
-							{#if hinted.length > 0}
-								<button type="button" class="{chip} {chipOff} -my-1.5 text-base" onclick={reuse}>
-									{words.reuse}
-								</button>
-							{/if}
 						</p>
 					{/if}
 

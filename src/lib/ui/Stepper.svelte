@@ -13,6 +13,7 @@
 		id,
 		placeholder,
 		inputmode = 'decimal',
+		enterkeyhint,
 		invalid = false,
 		unit,
 		oninput,
@@ -25,6 +26,7 @@
 		id?: string;
 		placeholder?: string;
 		inputmode?: HTMLInputAttributes['inputmode'];
+		enterkeyhint?: HTMLInputAttributes['enterkeyhint'];
 		invalid?: boolean;
 		unit?: string;
 		oninput: (text: string) => void;
@@ -45,6 +47,7 @@
 			class="field-sizing-content h-full max-w-full min-w-8 bg-transparent text-right text-title font-semibold tight text-ink outline-none placeholder:font-normal placeholder:text-ink-3"
 			{id}
 			{inputmode}
+			{enterkeyhint}
 			{placeholder}
 			autocomplete="off"
 			aria-label={label}
