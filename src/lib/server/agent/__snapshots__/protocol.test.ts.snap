@@ -671,6 +671,9 @@ exports[`lists the same tools in every era 1`] = `
                           },
                           "type": "array",
                         },
+                        "cover": {
+                          "type": "string",
+                        },
                         "daily": {
                           "items": {
                             "type": "string",
@@ -2767,6 +2770,18 @@ exports[`lists the same tools in every era 1`] = `
               ],
               "description": "grid: colour rules in order, the first a row meets colours it, such as [{"when": {"field": "RPE", "op": "gte", "value": 9}, "color": "red"}, {"choices": "Status"}]; a scale shades its own cells",
             },
+            "cover": {
+              "anyOf": [
+                {
+                  "type": "string",
+                },
+                {
+                  "description": "clears it: no cover",
+                  "type": "null",
+                },
+              ],
+              "description": "list: an image field whose first image tops each row, laid out as cards",
+            },
             "daily": {
               "description": "entry: fields picked once a day and kept for the rows added that day, such as ["Shop"]",
               "items": {
@@ -3770,6 +3785,18 @@ exports[`lists the same tools in every era 1`] = `
                 },
               ],
               "description": "grid: colour rules in order, the first a row meets colours it, such as [{"when": {"field": "RPE", "op": "gte", "value": 9}, "color": "red"}, {"choices": "Status"}]; a scale shades its own cells",
+            },
+            "cover": {
+              "anyOf": [
+                {
+                  "type": "string",
+                },
+                {
+                  "description": "clears it: no cover",
+                  "type": "null",
+                },
+              ],
+              "description": "list: an image field whose first image tops each row, laid out as cards",
             },
             "daily": {
               "description": "entry: fields picked once a day and kept for the rows added that day, such as ["Shop"]",

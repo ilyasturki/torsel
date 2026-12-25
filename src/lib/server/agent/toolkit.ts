@@ -1131,6 +1131,9 @@ const VIEW_CONFIG = z
 			.optional()
 			.describe('list: the field shown as the title'),
 		show: z.array(z.string()).optional().describe('list: the fields shown under the title'),
+		cover: fieldOrNull('no cover')
+			.optional()
+			.describe('list: an image field whose first image tops each row, laid out as cards'),
 		kind: z.enum(['bar', 'line']).optional().describe('chart'),
 		x: fieldOrNull('no x').optional().describe('chart: the x field, often a date'),
 		bucket: z
@@ -1243,6 +1246,11 @@ function viewConfig(
 	}
 	if (input.title !== undefined) config.title = id(input.title);
 	if (input.show !== undefined) config.show = ids(input.show);
+	if (input.cover !== undefined) {
+		config.cover = id(input.cover);
+		if (config.cover !== null && ws.field(config.cover)?.type !== 'image')
+			throw new ToolError(`${input.cover} holds no images to lay rows out by`);
+	}
 	if (input.kind !== undefined) config.kind = input.kind;
 	if (input.x !== undefined) {
 		config.x = id(input.x);
@@ -1686,6 +1694,7 @@ const VIEW_OUT = z.strictObject({
 		group: fieldOrNull('no groups').optional(),
 		title: z.string().optional(),
 		show: z.array(z.string()).optional(),
+		cover: z.string().optional(),
 		kind: z.enum(['bar', 'line']).optional(),
 		x: z.string().optional(),
 		bucket: z.enum(['day', 'week', 'month']).nullable().optional(),
@@ -1719,7 +1728,7 @@ export function describeView(ws: Workspace, view: ViewDef): z.infer<typeof VIEW_
 		const ids = config[key];
 		if (ids !== undefined) out[key] = ids.map(name);
 	}
-	for (const key of ['group', 'title', 'x', 'y', 'color'] as const) {
+	for (const key of ['group', 'title', 'cover', 'x', 'y', 'color'] as const) {
 		const id = config[key];
 		if (typeof id === 'string') out[key] = name(id);
 	}
