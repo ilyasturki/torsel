@@ -37,6 +37,7 @@
 	import Dialog from '#lib/ui/Dialog.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import IconButton from '#lib/ui/IconButton.svelte';
+	import { wide } from '#lib/ui/media.svelte.ts';
 	import Menu from '#lib/ui/Menu.svelte';
 	import MenuItem from '#lib/ui/MenuItem.svelte';
 	import Stepper from '#lib/ui/Stepper.svelte';
@@ -53,13 +54,15 @@
 		open = $bindable(false),
 		tableId,
 		rowId = null,
-		order
+		order,
+		onadded
 	}: {
 		open?: boolean;
 		tableId: string;
 		rowId?: string | null;
 		/** The rows ↑ and ↓ walk through, as the view shows them; the table's order otherwise. */
 		order?: string[];
+		onadded?: (rowId: string) => void;
 	} = $props();
 
 	const PICKED = new Set(['check', 'choice', 'choices', 'link', 'rating', 'image']);
@@ -483,7 +486,22 @@
 		load(next);
 	}
 
+	// A phone fills a column with one keyboard: Enter in a number goes on to the next row.
+	function carryOn(): boolean {
+		const box = document.activeElement;
+		const field = fields.find((item) => box?.id === `row-${item.id}`);
+		const next = walk[at + 1];
+		if (wide.current || current === null || next === undefined) return false;
+		if (field === undefined || !STEPPED.has(field.type) || unreadable(field)) return false;
+		keep(field);
+		close();
+		load(next);
+		void tick().then(() => document.getElementById(`row-${field.id}`)?.focus());
+		return true;
+	}
+
 	function submit(): void {
+		if (current !== null && carryOn()) return;
 		if (current === null) {
 			const bad = fields.find(unreadable);
 			if (bad !== undefined) {
@@ -495,6 +513,7 @@
 			const group = app.apply([...choiceChanges(app.ws, values), ...changes], words.rowAdded);
 			showToast(words.rowAdded, group?.id ?? null);
 			addedRow('sheet', ids[0], group?.id);
+			onadded?.(ids[0]);
 			if (picking !== null && values[picking.field.id] === picking.found.title) {
 				void fillRow(group, words.rowAdded, ids[0], picking.field, picking.found);
 			}
@@ -649,6 +668,9 @@
 										? formatValue(field, 0).replace(/[\d\s., ]/gu, '')
 										: undefined}
 									inputmode={field.type === 'duration' ? 'text' : 'decimal'}
+									enterkeyhint={wide.current || at === -1 || at >= walk.length - 1
+										? undefined
+										: 'next'}
 									invalid={unreadable(field)}
 									oninput={(text) => {
 										// Another currency is named at once and never read as this one.

@@ -10,6 +10,7 @@
 	import { rules as ruleWords } from '#lib/i18n/rules.ts';
 	import { views as viewWords } from '#lib/i18n/views.ts';
 	import Button from '#lib/ui/Button.svelte';
+	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import Chip from '#lib/ui/Chip.svelte';
 	import { rowTint, scaleStep } from '#lib/ui/colors.ts';
 	import Empty from '#lib/ui/Empty.svelte';
@@ -39,6 +40,8 @@
 		searching,
 		filtered,
 		sorted,
+		ticks,
+		oncheck,
 		onopen,
 		onmenu,
 		ontoggle,
@@ -60,6 +63,9 @@
 		searching: boolean;
 		filtered: boolean;
 		sorted: boolean;
+		/** The checkboxes a row is ticked by without opening it. */
+		ticks: FieldDef[];
+		oncheck: (rowId: string, field: FieldDef) => void;
 		onopen: (rowId: string) => void;
 		onmenu: (rowId: string) => void;
 		ontoggle: (key: string) => void;
@@ -147,14 +153,30 @@
 	</span>
 {/snippet}
 
+{#snippet tick(row: Rec, field: FieldDef, labelled: boolean)}
+	{#if labelled}
+		<Checkbox checked={row.data[field.id] === true} onchange={() => oncheck(row.id, field)}>
+			{field.name}
+		</Checkbox>
+	{:else}
+		<Checkbox
+			aria-label={field.name}
+			checked={row.data[field.id] === true}
+			onchange={() => oncheck(row.id, field)}
+		/>
+	{/if}
+{/snippet}
+
 {#snippet line(row: Rec)}
 	{@const title = look.title}
-	{@const written = look.values.filter((field) => !blank(valueOf(row, field)))}
+	{@const written = look.values.filter(
+		(field) => !ticks.includes(field) && !blank(valueOf(row, field))
+	)}
 	{@const picture = look.pictures
 		.map((field) => ({ field, image: imagesOf(row.data[field.id])[0] }))
 		.find((found) => found.image !== undefined)}
 	{@const heading = title === undefined ? '' : cellText(app.ws, title, valueOf(row, title) ?? null)}
-	<div data-row={row.id} data-fresh={fresh.has(row.id) || undefined} style={tint(row)}>
+	{#snippet opener()}
 		<Row
 			tall
 			onclick={() => onopen(row.id)}
@@ -186,6 +208,25 @@
 				{/if}
 			{/snippet}
 		</Row>
+	{/snippet}
+	<div data-row={row.id} data-fresh={fresh.has(row.id) || undefined} style={tint(row)}>
+		{#if ticks.length === 1}
+			<div class="flex items-center">
+				<div class="min-w-0 flex-1">{@render opener()}</div>
+				<span class="grid shrink-0 place-items-center pr-4">
+					{@render tick(row, ticks[0], false)}
+				</span>
+			</div>
+		{:else}
+			{@render opener()}
+			{#if ticks.length > 1}
+				<div class="flex flex-wrap gap-x-4 px-4">
+					{#each ticks as field (field.id)}
+						{@render tick(row, field, true)}
+					{/each}
+				</div>
+			{/if}
+		{/if}
 	</div>
 {/snippet}
 

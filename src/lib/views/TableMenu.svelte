@@ -134,6 +134,19 @@
 						rules('colors', ruleWords.colors, 'color', (config.colors ?? []).length)
 					]
 				: []),
+			// A grid carries its own add at the head of the next column; a phone's list has none.
+			...(type === 'grid' && owned && !wide.current
+				? [
+						{
+							label: words.addField,
+							icon: 'plus' as const,
+							hands: true,
+							act: () => {
+								shell.addingField = true;
+							}
+						}
+					]
+				: []),
 			{ label: viewWords.display, icon: 'settings', act: ondisplay }
 		];
 	});
