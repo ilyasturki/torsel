@@ -2,7 +2,7 @@ import { navigating } from '$app/state';
 import type { Attachment } from 'svelte/attachments';
 
 // The layers on screen (sheet, menu, dialog, photo), the latest last: Back closes them before it leaves the page.
-const closers: (() => void)[] = [];
+const closers: { close: () => void; node: Element }[] = [];
 
 const MARK = 'torsel.layer';
 
@@ -31,15 +31,19 @@ function guard(): void {
 
 /** Makes Back call `close` while the element it is attached to is on screen. */
 export function backLayer(close: () => void): Attachment {
-	return () => {
-		closers.push(close);
+	return (node) => {
+		const layer = { close, node };
+		closers.push(layer);
 		// At once: a Back pressed before the guard is in would leave the page under the layer.
 		queueMicrotask(guard);
 		return () => {
-			closers.splice(closers.lastIndexOf(close), 1);
+			closers.splice(closers.indexOf(layer), 1);
 		};
 	};
 }
+
+/** What Back would close first. */
+export const topLayer = (): Element | undefined => closers.at(-1)?.node;
 
 /** Whether Back has nothing left to do but drop a spent guard on the first page. */
 export const atSpentGuard = (): boolean =>
@@ -71,7 +75,7 @@ function onpopstate(event: PopStateEvent): void {
 		history.back();
 		return;
 	}
-	closers.at(-1)?.();
+	closers.at(-1)?.close();
 	// A layer that stayed (a sheet asking before it drops a draft) takes the guard back: forward needs no user gesture, a push would.
 	setTimeout(() => {
 		if (closers.length > 0 && !marked(history.state)) {

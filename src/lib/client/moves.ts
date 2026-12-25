@@ -26,11 +26,18 @@ function aim(): void {
 	style.setProperty('--from-y', `${box.y + box.height / 2}px`);
 }
 
+/** Set by a Back gesture that has already moved the screen. */
+export const skipMove = { next: false };
+
 /** A screen one level down comes over the last one, and leaves the way it came. */
 export function followMoves(): void {
 	onNavigate((navigation) => {
 		const { from, to } = navigation;
 		if (from === null || to === null) return;
+		if (skipMove.next) {
+			skipMove.next = false;
+			return;
+		}
 		if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 		if (typeof document.startViewTransition !== 'function') return;
 		// A back gesture the browser already animated.

@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { atSpentGuard, followBack, goUp } from '#lib/client/back.ts';
+	import { followAppBack, keepScreen, screenLanded } from '#lib/client/app-back.ts';
+	import { followBack, goUp } from '#lib/client/back.ts';
 	import { onMount, untrack } from 'svelte';
 
 	import { dev } from '$app/env';
@@ -128,10 +129,12 @@
 	onMount(watchEvents);
 
 	let leftAt = 0;
-	beforeNavigate(() => {
+	beforeNavigate(({ from }) => {
 		leftAt = performance.now();
+		if (from) keepScreen(from.url.pathname);
 	});
 	afterNavigate(() => {
+		screenLanded();
 		if (leftAt > 0) took('screen', performance.now() - leftAt);
 		leftAt = 0;
 	});
@@ -143,17 +146,7 @@
 		untrack(() => took('start', performance.now()));
 	});
 
-	onMount(() => {
-		if (!import.meta.env.APP_BUILD) return;
-		const listening = import('@capacitor/app').then(({ App }) =>
-			App.addListener('backButton', ({ canGoBack }) => {
-				if (canGoBack && !atSpentGuard()) history.back();
-				// Not exitApp: the process, and with it what is typed, stays.
-				else void App.minimizeApp();
-			})
-		);
-		return () => void listening.then((handle) => handle.remove());
-	});
+	onMount(() => (import.meta.env.APP_BUILD ? followAppBack() : undefined));
 
 	const bare = $derived(
 		page.url.pathname === LOGIN ||
@@ -536,7 +529,7 @@
 {:else if sealed}
 	<OtherAccount />
 {:else}
-	<div class="relative flex h-dvh flex-col overflow-clip pt-safe">
+	<div class="relative flex h-dvh flex-col overflow-clip pt-safe" data-screen={view?.type ?? ''}>
 		<header class="flex shrink-0 flex-col px-gutter">
 			<div class="flex min-h-16 items-center gap-2 py-2 sm:min-h-14 sm:py-3">
 				{#if up !== null}
