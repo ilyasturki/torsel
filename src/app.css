@@ -481,7 +481,7 @@
 	}
 
 	&[data-ending-style] {
-		pointer-events: none;
+		pointer-events: none !important;
 	}
 }
 
@@ -496,7 +496,7 @@
 	}
 
 	&[data-ending-style] {
-		pointer-events: none;
+		pointer-events: none !important;
 	}
 }
 
@@ -509,7 +509,7 @@
 	}
 
 	&[data-ending-style] {
-		pointer-events: none;
+		pointer-events: none !important;
 	}
 }
 

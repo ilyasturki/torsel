@@ -160,6 +160,7 @@
 			}}
 		/>
 		<Dialog.Content
+			preventBodyPointerEvents={false}
 			{@attach open ? backLayer(() => (confirming ? keepEditing() : close())) : undefined}
 			class="rises fixed inset-x-0 bottom-0 z-50 flex max-h-sheet-max flex-col rounded-panel bg-float pb-safe shadow-float outline-none sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-w-[calc(100vw-2rem)] {wide ===
 			'people'

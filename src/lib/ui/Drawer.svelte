@@ -64,6 +64,7 @@
 	<Dialog.Portal>
 		<Dialog.Overlay class="fades fixed inset-0 z-50 bg-scrim" />
 		<Dialog.Content
+			preventBodyPointerEvents={false}
 			{@attach open ? backLayer(dismiss) : undefined}
 			bind:ref={sheet}
 			class="rises fixed inset-x-0 bottom-0 z-50 flex max-h-sheet-max flex-col rounded-panel bg-float pb-safe shadow-float outline-none {dragging

@@ -64,6 +64,7 @@
 	<Dialog.Portal>
 		<Dialog.Overlay class="fades fixed inset-0 z-40 bg-shade" />
 		<Dialog.Content
+			preventBodyPointerEvents={false}
 			{@attach open ? backLayer(() => (open = false)) : undefined}
 			class="fades fixed inset-0 z-50 pt-safe pb-safe outline-none"
 			aria-label={label}
