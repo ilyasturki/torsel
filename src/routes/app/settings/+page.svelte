@@ -235,6 +235,9 @@
 			{/if}
 			<Row aria-haspopup="dialog" onclick={() => (agentsOpen = true)}>{words.agents}</Row>
 			<p class="px-4 pt-2 text-sm text-ink-3">{syncedLine(sync.at)}</p>
+			{#if needsServer}
+				<p class="px-4 text-ink-3">{unreached}</p>
+			{/if}
 		</div>
 	{:else if base && me.account === null}
 		<div class="flex flex-col items-start gap-2 px-4">

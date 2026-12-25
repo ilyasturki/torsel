@@ -648,7 +648,7 @@ test('the header keeps Ask’s place: held while the answer is unknown, drawn at
 	account
 }) => {
 	void account;
-	await seedLifts(context.request);
+	const lifts = await seedLifts(context.request);
 	let assistant = true;
 	let release = (): void => {};
 	let held = Promise.resolve();
@@ -666,14 +666,14 @@ test('the header keeps Ask’s place: held while the answer is unknown, drawn at
 	const ask = page.getByRole('button', { name: 'Ask', exact: true });
 	const beside = header.getByRole('button', { name: 'More' });
 	const settled = async (): Promise<number> => {
-		await expect(page.getByRole('main').getByText('Lifts')).toBeVisible();
+		await expect(header.getByRole('heading', { name: 'Lifts' })).toBeVisible();
 		await expect(beside).toBeVisible();
 		await page.evaluate(() => document.fonts.ready.then(() => undefined));
 		return (await beside.boundingBox())?.x ?? 0;
 	};
 
 	hold();
-	await page.goto('/app');
+	await page.goto(lifts);
 	const unknown = await settled();
 	await expect(ask).toHaveCount(0);
 	release();

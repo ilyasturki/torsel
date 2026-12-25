@@ -333,7 +333,9 @@ export async function openTable(page: Page, name: string): Promise<void> {
 
 // A table of another space is listed with that space's name after its own.
 const listedTables = (list: Locator, name: string): Locator =>
-	list.getByRole('option').filter({ has: list.page().getByText(name, { exact: true }) });
+	list.getByRole('option', {
+		name: new RegExp(`^${RegExp.escape(name)}(, (?!Shared)[^,]+)?$`, 'u')
+	});
 
 /** The header's list holds `name` `count` times; the list closes again after. */
 export async function expectListed(page: Page, name: string | RegExp, count = 1): Promise<void> {

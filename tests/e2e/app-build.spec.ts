@@ -65,8 +65,8 @@ test('a phone with no server stays silent and keeps its data', async ({ page }) 
 	await page.goto('/app');
 	await expect(page.getByText(home.en.noTablesApp, { exact: true })).toBeVisible();
 	const main = page.locator('main');
-	await expect(main.getByRole('link')).toHaveText([home.en.signIn]);
-	await expect(main.getByRole('link')).toHaveAttribute('href', '/app/login?to=%2Fapp');
+	await expect(main.getByRole('link')).toHaveText([home.en.signIn, shell.en.settings]);
+	await expect(main.getByRole('link').first()).toHaveAttribute('href', '/app/login?to=%2Fapp');
 	await expect(main.getByRole('button')).toHaveText([home.en.newTable, home.en.importFile]);
 	await page.getByRole('button', { name: 'New table' }).first().click();
 	await nameTable(page);
@@ -82,7 +82,7 @@ test('a phone with no server stays silent and keeps its data', async ({ page }) 
 		'placeholder',
 		'https://torsel.example.com'
 	);
-	await expect(page.getByText('Leaving this device for good?')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Erase this device' })).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Settings' })).toHaveCount(0);
 	await expect(
 		page.getByRole('link', { name: 'Back' }),
@@ -103,7 +103,7 @@ test('the assistant stays hidden until signed in, a server connected or not', as
 
 	await page.getByLabel('Server address').fill(SERVER);
 	await page.getByRole('button', { name: 'Connect' }).click();
-	await expect(page.getByRole('button', { name: /^Account/u })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
 	await expect(page.getByRole('button', { name: /^Ask/u })).toHaveCount(0);
 });
 
@@ -111,7 +111,7 @@ test('the first screen of a phone on a server offers to sign in', async ({ page 
 	await page.goto('/app/settings');
 	await page.getByLabel('Server address').fill(SERVER);
 	await page.getByRole('button', { name: 'Connect' }).click();
-	await expect(page.getByRole('button', { name: /^Account/u })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
 
 	await page.goto('/app');
 	await page.getByRole('link', { name: 'Sign in', exact: true }).click();
