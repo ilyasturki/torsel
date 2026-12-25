@@ -18,6 +18,8 @@ export const shell = $state({
 	newRow: false,
 	/** The draft each row sheet on screen writes to. */
 	rowSheets: [] as string[],
+	/** Raised to open again the sheets closed on a draft. */
+	reopen: 0,
 	importing: null as ImportStart | null,
 	/** A table asked for and not yet named: nothing is created until it is. */
 	askingTable: null as { base?: string } | null,

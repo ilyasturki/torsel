@@ -7,16 +7,18 @@ import { draftKeys } from './drafts.ts';
 import { countOutbox, outbox } from './images.svelte.ts';
 import { holdsUnsent } from './local.ts';
 import { me } from './session.svelte.ts';
+import { shell } from './shell.svelte.ts';
 import { sync, syncNow } from './sync.svelte.ts';
 import { typedTables } from './typed.ts';
 
 const ANSWERED = 'torsel.moved';
 const TOLD = 'torsel.onlyHere';
 
-/** `left`: what Continue found still to save, which keeps the offer up. */
+/** `left`: what is still to save, which keeps the offer up. `draft`: the row sheet it sits in. */
 export const move = $state({
 	offered: false,
 	left: null as string | null,
+	draft: null as string | null,
 	onlyHere: null as string | null
 });
 
@@ -26,6 +28,8 @@ async function leftHere(aside: boolean): Promise<string | null> {
 	await countOutbox();
 	const keys = draftKeys().filter((key) => aside || !key.startsWith('offer.'));
 	const tables = [...new Set(typedTables(app.ws, keys))];
+	move.draft =
+		keys.find((key) => key.startsWith('row.') && typedTables(app.ws, [key]).length > 0) ?? null;
 	if (tables.length > 0) {
 		return words.movedUnsaved(tables.map((id) => app.ws.table(id)?.name).join(', '));
 	}
@@ -42,9 +46,15 @@ export async function considerMove(): Promise<void> {
 	}
 	const aside = move.left !== null;
 	const left = await leftHere(aside);
-	if (move.left === null) move.offered = left === null;
-	// Begun before Continue, it did not look at texts set aside: it has nothing to say.
-	else if (aside) move.left = left;
+	if (move.left !== null) {
+		// Begun before Continue, it did not look at texts set aside: it has nothing to say.
+		if (aside) move.left = left;
+		return;
+	}
+	// A closed sheet's draft would otherwise hold the offer back for good, with nothing said.
+	const closed = move.draft !== null && !shell.newRow && shell.rowSheets.length === 0;
+	move.offered = left === null || closed;
+	move.left = closed ? left : null;
 }
 
 /** A change takes the offer back until it is up, unless Continue is waiting on it. */

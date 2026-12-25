@@ -1,7 +1,10 @@
 <script lang="ts">
 	import { tick, type Snippet } from 'svelte';
 
+	import { goto } from '$app/navigation';
+
 	import { declineMove, followMove, move, toldOnlyHere } from '#lib/client/move.svelte.ts';
+	import { tableUrl } from '#lib/client/nav.ts';
 	import { shell } from '#lib/client/shell.svelte.ts';
 	import { sync } from '#lib/client/sync.svelte.ts';
 	import { notice, runToastAction, toast } from '#lib/client/toast.svelte.ts';
@@ -78,6 +81,13 @@
 		};
 	}
 
+	async function showDraft(): Promise<void> {
+		const table = move.draft?.split('.')[1];
+		if (table === undefined) return;
+		await goto(tableUrl(table));
+		shell.reopen += 1;
+	}
+
 	/** Undo from the keyboard leaves focus on the Redo that replaces it. */
 	async function act(event: MouseEvent): Promise<void> {
 		const keyboard = (event.currentTarget as HTMLElement).matches(':focus-visible');
@@ -127,6 +137,16 @@
 	</button>
 {/snippet}
 
+{#snippet show()}
+	<button
+		type="button"
+		class="shrink-0 self-stretch rounded-box px-2 font-semibold {focus}"
+		onclick={showDraft}
+	>
+		{words.movedShow}
+	</button>
+{/snippet}
+
 {#snippet signIn()}
 	<a
 		class="flex shrink-0 items-center self-stretch rounded-box px-2 font-semibold {focus}"
@@ -167,7 +187,11 @@
 		>
 			{#if move.offered && sync.movedTo !== null}
 				{@const offer = words.moved(new URL(sync.movedTo).host)}
-				{@render pill(move.left === null ? offer : `${offer}. ${move.left}`, carryOn, declineMove)}
+				{@render pill(
+					move.left === null ? offer : `${offer}. ${move.left}`,
+					move.left !== null && move.draft !== null ? show : carryOn,
+					declineMove
+				)}
 			{/if}
 			{#if move.onlyHere}
 				{@render pill(move.onlyHere, signIn, () => (move.onlyHere = null), toldOnlyHere)}
