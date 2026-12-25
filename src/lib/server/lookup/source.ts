@@ -22,18 +22,23 @@ export type Source = {
 	/** The shape an id must have before it reaches a URL. */
 	id: RegExp;
 	search(q: string, query: Query): Promise<Searched>;
-	items(ids: string[], language: Locale): Promise<[string, Item][]>;
+	/** A `partial` item lacks what a failed source holds: not to be cached. */
+	items(ids: string[], language: Locale): Promise<[string, Item, partial?: boolean][]>;
 	credits(ids: string[]): string[];
 };
 
 // The software and where it lives, nothing about the account: what the providers ask to be told.
 const USER_AGENT = 'Torsel (+https://github.com/ilyasturki/torsel)';
 
-export async function getJson(url: URL, maxBytes = 2 * 1024 * 1024): Promise<unknown> {
+export async function getJson(
+	url: URL,
+	maxBytes = 2 * 1024 * 1024,
+	timeoutMs = 15_000
+): Promise<unknown> {
 	const answer = await guardedFetch(url, {
 		accept: 'application/json',
 		headers: { 'user-agent': USER_AGENT },
-		timeoutMs: 15_000,
+		timeoutMs,
 		maxBytes,
 		maxRedirects: 2
 	});
@@ -75,6 +80,11 @@ export function list(value: unknown): unknown[] {
 
 export function str(value: unknown): string {
 	return typeof value === 'string' ? value.trim() : '';
+}
+
+/** An address on one line, for a field with none beside it for the town. */
+export function wholeAddress(street: string, postcode: string, city: string): string {
+	return street && city ? `${street}, ${[postcode, city].filter(Boolean).join(' ')}` : street;
 }
 
 export function valuesOf(entries: Record<string, unknown>): Record<string, string> {

@@ -1,33 +1,36 @@
 import type { Found, Item } from '../../core/lookup.ts';
-import type { Locale } from '../../i18n/locale.ts';
 import { lookup as words } from '../../i18n/lookup.ts';
 import { fold } from './match.ts';
+import { REACH_KM, inFrance, km } from './france.ts';
+import { register, registeredById } from './register.ts';
+import type { Registered } from './register.ts';
 import type { Source } from './source.ts';
-import { getJson, list, record, spaced, str, urlWith, valuesOf } from './source.ts';
+import { getJson, list, record, spaced, str, urlWith, valuesOf, wholeAddress } from './source.ts';
 
 const PHOTON = 'https://photon.komoot.io/api/';
-const NOMINATIM = 'https://nominatim.openstreetmap.org/lookup';
+const OVERPASS = 'https://overpass-api.de/api/interpreter';
 
 // Without a kind, a venue's first letters return villages and streets.
 const VENUES = ['amenity', 'tourism', 'shop', 'leisure'];
 const AREAS = ['place', 'boundary:administrative'];
 
-// Nominatim's policy: at most one request a second, and none for suggestions.
-const nominatimTurn = spaced(1000);
+// A public instance shared by everyone: one request a second is polite.
+const overpassTurn = spaced(1000);
 
 function street(address: Record<string, unknown>): string {
-	const road = str(address.road) || str(address.pedestrian) || str(address.street);
-	return [str(address.house_number) || str(address.housenumber), road].filter(Boolean).join(' ');
+	return [str(address.housenumber), str(address.street)].filter(Boolean).join(' ');
 }
 
-function cityOf(address: Record<string, unknown>): string {
-	return (
-		str(address.city) ||
-		str(address.town) ||
-		str(address.village) ||
-		str(address.municipality) ||
-		str(address.hamlet)
-	);
+// What a search knew of each place: OpenStreetMap's own tags often leave the town out.
+type Searched = { title: string; address: string; postcode: string; city: string };
+
+const searched = new Map<string, Searched>();
+const SEARCHED = 2000;
+
+function remember(id: string, place: Searched): void {
+	searched.delete(id);
+	if (searched.size >= SEARCHED) searched.delete(searched.keys().next().value as string);
+	searched.set(id, place);
 }
 
 /** The first of OpenStreetMap's `;`-separated cuisines that has a name. */
@@ -47,12 +50,7 @@ function webAddress(value: unknown): string {
 
 type Place = Found & { at: [number, number] | null };
 
-const REACH_KM = 50;
-
-function km([lat, lon]: [number, number], [toLat, toLon]: [number, number]): number {
-	const east = (toLon - lon) * Math.cos((lat * Math.PI) / 180);
-	return Math.hypot(toLat - lat, east) * 111;
-}
+const OSM = /^[NWR]\d/u;
 
 // Photon forgives little: without its article, or a letter short, a name is read as a beginning.
 function looser(q: string): string {
@@ -60,22 +58,57 @@ function looser(q: string): string {
 	return bare !== q ? bare : q.replace(/(?<=\p{L}{3})\p{L}$/u, '');
 }
 
-function itemOf(entry: Record<string, unknown>): Item {
-	const address = record(entry.address);
-	const tags = record(entry.extratags);
+function itemOf(id: string, tags: Record<string, unknown>): Item {
+	const tag = (name: string): string => str(tags[`addr:${name}`]) || str(tags[`contact:${name}`]);
+	const own = { housenumber: tag('housenumber'), street: tag('street') || tag('place') };
+	const found = searched.get(id);
+	const address = found?.address || street(own);
+	const city = found?.city || tag('city');
 	return {
-		title: str(entry.name),
+		title: str(tags.name) || (found?.title ?? ''),
 		values: valuesOf({
-			address: street(address),
-			city: cityOf(address),
+			address,
+			city,
+			full: wholeAddress(address, found?.postcode || tag('postcode'), city),
 			cuisine: cuisineOf(tags.cuisine),
 			website: webAddress(tags.website) || webAddress(tags['contact:website'])
 		})
 	};
 }
 
+const KINDS = { N: 'node', W: 'way', R: 'relation' } as const;
+
+// The public instance is often slow or down, and a pick from a search only lacks the extras.
+const EXTRAS_WAIT_MS = 3000;
+
+async function tagged(ids: string[]): Promise<[string, Item, partial?: boolean][]> {
+	const wanted = Object.entries(KINDS).flatMap(([letter, kind]) => {
+		const numbers = ids.filter((id) => id.startsWith(letter)).map((id) => id.slice(1));
+		return numbers.length === 0 ? [] : [`${kind}(id:${numbers.join(',')});`];
+	});
+	const known = ids.filter((id) => searched.has(id));
+	let answer: unknown;
+	try {
+		await overpassTurn();
+		answer = await getJson(
+			urlWith(OVERPASS, { data: `[out:json][timeout:10];(${wanted.join('')});out tags;` }),
+			undefined,
+			known.length === ids.length ? EXTRAS_WAIT_MS : undefined
+		);
+	} catch (error) {
+		if (known.length === 0) throw error;
+		console.warn('lookup overpass:', error instanceof Error ? error.message : error);
+		return known.map((id) => [id, itemOf(id, {}), true]);
+	}
+	return list(record(answer).elements).map((value) => {
+		const element = record(value);
+		const id = `${str(element.type).charAt(0).toUpperCase()}${String(element.id)}`;
+		return [id, itemOf(id, record(element.tags))];
+	});
+}
+
 export const places: Source = {
-	id: /^[NWR]\d{1,19}$/u,
+	id: /^(?:[NWR]\d{1,19}|S\d{14})$/u,
 
 	async search(q, { language, near, area }) {
 		const [lat, lon] = near === null ? [] : near.split(',');
@@ -94,7 +127,13 @@ export const places: Source = {
 				const [x, y] = list(record(record(feature).geometry).coordinates);
 				const id = `${str(properties.osm_type)}${String(properties.osm_id)}`;
 				const title = str(properties.name);
-				if (!places.id.test(id) || title === '') return [];
+				if (!OSM.test(id) || title === '') return [];
+				remember(id, {
+					title,
+					address: street(properties),
+					postcode: str(properties.postcode),
+					city: str(properties.city)
+				});
 				const at: Place['at'] = typeof x === 'number' && typeof y === 'number' ? [y, x] : null;
 				const subtitle = [street(properties), str(properties.city), str(properties.country)]
 					.filter(Boolean)
@@ -105,43 +144,58 @@ export const places: Source = {
 
 		const all = await search(q);
 		const centre: [number, number] | null = near === null ? null : [Number(lat), Number(lon)];
-		const close = all.filter(
-			(place) =>
-				fold(place.title).includes(fold(q)) &&
-				(centre === null || (place.at !== null && km(centre, place.at) <= REACH_KM))
-		);
+		const answers = (place: Place): boolean =>
+			fold(place.title).includes(fold(q)) &&
+			(centre === null || (place.at !== null && km(centre, place.at) <= REACH_KM));
+		const close = all.filter(answers);
 		const loose = looser(q);
 		const more =
 			close.length < (near === null ? 3 : 1) && loose !== q
 				? await search(loose).catch((): Place[] => [])
 				: [];
+		// Only a name OpenStreetMap lacks goes to the register, so no other waits for it.
+		const lacked =
+			!area &&
+			q.length >= 4 &&
+			close.length === 0 &&
+			!more.some(answers) &&
+			(centre === null ? language === 'fr' : inFrance(...centre));
+		let partial = false;
+		const registered = lacked
+			? await register(q, centre).catch((error: unknown): Registered[] => {
+					partial = true;
+					console.warn('lookup register:', error instanceof Error ? error.message : error);
+					return [];
+				})
+			: [];
+
 		// Photon repeats an object that carries two of the tags asked for.
-		const unique = new Map([...close, ...more, ...all].map((place) => [place.id, place]));
+		const unique = new Map(
+			[...close, ...registered, ...more, ...all].map((place) => [place.id, place])
+		);
 		return {
-			found: [...unique.values()].slice(0, 8).map(({ at, ...found }) => ({
-				...found,
+			found: [...unique.values()].slice(0, 8).map(({ id, title, subtitle, at }) => ({
+				id,
+				title,
+				subtitle,
 				...(at === null ? {} : { near: `${at[0].toFixed(5)},${at[1].toFixed(5)}` })
-			}))
+			})),
+			known: registered.map(({ id, item }): [string, Item] => [id, item]),
+			partial
 		};
 	},
 
-	async items(ids, language: Locale) {
-		await nominatimTurn();
-		const answer = await getJson(
-			urlWith(NOMINATIM, {
-				osm_ids: ids.join(','),
-				format: 'jsonv2',
-				addressdetails: '1',
-				extratags: '1',
-				'accept-language': language
-			})
-		);
-		return list(answer).map((value) => {
-			const entry = record(value);
-			const id = `${str(entry.osm_type).charAt(0).toUpperCase()}${String(entry.osm_id)}`;
-			return [id, itemOf(entry)];
-		});
+	async items(ids) {
+		const mapped = ids.filter((id) => OSM.test(id));
+		const [osm, companies] = await Promise.all([
+			mapped.length === 0 ? [] : tagged(mapped),
+			Promise.all(ids.filter((id) => !OSM.test(id)).map((id) => registeredById(id.slice(1))))
+		]);
+		return [...osm, ...companies.flat()];
 	},
 
-	credits: () => [words.credits.openStreetMap]
+	credits: (ids) => [
+		...(ids.some((id) => OSM.test(id)) ? [words.credits.openStreetMap] : []),
+		...(ids.some((id) => !OSM.test(id)) ? [words.credits.register] : [])
+	]
 };

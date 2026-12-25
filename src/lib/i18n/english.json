@@ -347,6 +347,8 @@
 	"src/lib/server/lookup/foods.ts\tCiqual",
 	"src/lib/server/lookup/foods.ts\tOpen Food Facts",
 	"src/lib/server/lookup/match.ts\tfilet de $1",
+	"src/lib/server/lookup/places.ts\t[out:json][timeout:10];({wanted.join('')});out tags;",
+	"src/lib/server/lookup/places.ts\t{kind}(id:{numbers.join(',')});",
 	"src/lib/server/net/guard.ts\tTorsel",
 	"src/lib/server/oauth/flow.ts\tBearer",
 	"src/lib/server/oauth/flow.ts\tPKCE with code_challenge_method S256 is required",

@@ -25,7 +25,9 @@ export function pickedValues(ws: Workspace, field: FieldDef, item: Item): Picked
 	}
 
 	for (const [output, id] of Object.entries(spec.map)) {
-		const raw = item.values[output]?.trim();
+		// With no field for its town, a venue's address carries it itself.
+		const whole = output === 'address' && spec.map.city === undefined;
+		const raw = (whole ? (item.values.full ?? item.values.address) : item.values[output])?.trim();
 		const target = ws.field(id);
 		if (!raw || target === undefined || target.id === field.id || target.table !== field.table) {
 			continue;

@@ -155,10 +155,11 @@ async function held(
 	}
 	if (missing.length > 0) {
 		const call = JSON.stringify(['items', provider, missing, language]);
-		const read = await answered<[string, Item][]>(call, ITEMS_WAIT_MS, [], async () => {
+		type Read = Awaited<ReturnType<Source['items']>>;
+		const read = await answered<Read>(call, ITEMS_WAIT_MS, [], async () => {
 			try {
 				const items = await source.items(missing, language);
-				for (const [id, item] of items) keep(keyOf(id), item);
+				for (const [id, item, partial] of items) if (partial !== true) keep(keyOf(id), item);
 				return items;
 			} catch (error) {
 				warn(provider, error);

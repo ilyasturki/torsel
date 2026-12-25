@@ -1,0 +1,39 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API via overpass-rust v.0.3.6",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-25T03:27:51Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "node",
+  "id": 2386622236,
+  "tags": {
+    "amenity": "restaurant",
+    "check_date": "2025-11-30",
+    "contact:city": "Paris",
+    "contact:housenumber": "13",
+    "contact:postcode": "75006",
+    "contact:street": "Rue de l'Ancienne Comédie",
+    "cuisine": "french",
+    "heritage": "3",
+    "heritage:operator": "mhs",
+    "mhs:inscription_date": "1962-01-20",
+    "name": "Le Procope",
+    "name:zh": "普罗科普咖啡馆（巴黎现存最古老的咖啡馆）",
+    "old_name": "Café Procope",
+    "opening_hours": "12:00-24:00",
+    "phone": "+33 1 40 46 79 00",
+    "ref:mhs": "PA00088496",
+    "source:heritage": "Ministère de la Culture - 2026-09",
+    "website": "https://www.procope.com",
+    "wheelchair": "no",
+    "wikidata": "Q751293",
+    "wikipedia": "fr:Café Procope"
+  }
+}
+
+  ]
+}

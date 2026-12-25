@@ -1,12 +1,14 @@
 // Test support: the providers' recorded answers, standing in for the network.
 import type { guardedFetch } from '../net/guard.ts';
 import ban from './fixtures/ban.json' with { type: 'json' };
-import nominatim from './fixtures/nominatim.json' with { type: 'json' };
 import offProduct from './fixtures/off-product.json' with { type: 'json' };
 import offSearch from './fixtures/off-search.json' with { type: 'json' };
 import openlibrary from './fixtures/openlibrary.json' with { type: 'json' };
+import overpass from './fixtures/overpass.json' with { type: 'json' };
 import photonStreets from './fixtures/photon-streets.json' with { type: 'json' };
 import photon from './fixtures/photon.json' with { type: 'json' };
+import register from './fixtures/register.json' with { type: 'json' };
+import reverse from './fixtures/reverse.json' with { type: 'json' };
 import claims from './fixtures/wikidata-claims.json' with { type: 'json' };
 import labels from './fixtures/wikidata-labels.json' with { type: 'json' };
 import names from './fixtures/wikidata-names.json' with { type: 'json' };
@@ -16,11 +18,13 @@ function answerTo(url: URL): unknown {
 	const params = url.searchParams;
 	switch (url.host) {
 		case 'data.geopf.fr':
-			return ban;
+			return url.pathname.endsWith('/reverse') ? reverse : ban;
+		case 'recherche-entreprises.api.gouv.fr':
+			return register;
 		case 'photon.komoot.io':
 			return params.has('layer') ? photonStreets : photon;
-		case 'nominatim.openstreetmap.org':
-			return nominatim;
+		case 'overpass-api.de':
+			return overpass;
 		case 'search.openfoodfacts.org':
 			return offSearch;
 		case 'world.openfoodfacts.org':

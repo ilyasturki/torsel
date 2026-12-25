@@ -1,0 +1,31 @@
+{
+	"results": [
+		{
+			"nom_complet": "HEAVA ST LAZARE",
+			"nature_juridique": "5499",
+			"siege": {
+				"siret": "10474602900024",
+				"adresse": "14 RUE SAINT-LAZARE 75009 PARIS",
+				"latitude": "48.8768943366875",
+				"longitude": "2.33795302428645",
+				"etat_administratif": "A",
+				"liste_enseignes": null,
+				"nom_commercial": null,
+				"activite_principale": "56.10C"
+			},
+			"matching_etablissements": [
+				{
+					"siret": "10474602900024",
+					"adresse": "14 RUE SAINT-LAZARE 75009 PARIS",
+					"latitude": "48.8768943366875",
+					"longitude": "2.33795302428645",
+					"etat_administratif": "A",
+					"liste_enseignes": null,
+					"nom_commercial": null,
+					"activite_principale": "56.10C"
+				}
+			]
+		}
+	],
+	"total_results": 1
+}

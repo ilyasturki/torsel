@@ -90,6 +90,119 @@ describe('addresses', () => {
 });
 
 describe('places', () => {
+	const hosts = (): string[] => urls().map((url) => url.host);
+	const around = { near: '48.877,2.337', language: 'fr' as const };
+
+	it('finds in the company register a venue OpenStreetMap lacks', async () => {
+		const { items, attribution } = await suggest('places', 'HEAVA', around);
+
+		expect(items[0]).toEqual({
+			id: 'S10474602900024',
+			title: 'Heava St Lazare',
+			subtitle: '14 Rue Saint-Lazare, Paris',
+			near: '48.87689,2.33795'
+		});
+		expect(attribution).toContain('Annuaire des Entreprises');
+		expect(urls().at(-1)?.searchParams.get('departement')).toBe('75');
+		const before = fetched.mock.calls.length;
+		const held = await details('places', ['S10474602900024'], 'fr');
+		expect(held.get('S10474602900024')?.values).toEqual({
+			address: '14 Rue Saint-Lazare',
+			city: 'Paris',
+			full: '14 Rue Saint-Lazare, 75009 Paris'
+		});
+		expect(fetched.mock.calls).toHaveLength(before);
+	});
+
+	it('asks the register when the only namesakes are far away', async () => {
+		fetched.mockImplementation(async (url, options) =>
+			(url as URL).host === 'photon.komoot.io'
+				? answers({
+						features: [
+							{
+								properties: { osm_type: 'N', osm_id: 7, name: 'Heava', city: 'La Broque' },
+								geometry: { coordinates: [7.21, 48.47] }
+							}
+						]
+					})(url, options)
+				: recorded(url, options)
+		);
+
+		const { items } = await suggest('places', 'HEAVA', around);
+
+		expect(items.map((one) => one.id)).toEqual(['S10474602900024', 'N7']);
+	});
+
+	it('reads a venue of the register again once forgotten', async () => {
+		const held = await details('places', ['S10474602900024']);
+
+		expect(held.get('S10474602900024')?.title).toBe('Heava St Lazare');
+		expect(urls()[0].searchParams.get('q')).toBe('10474602900024');
+	});
+
+	it.each([
+		['a name OpenStreetMap has nearby', 'Le Procop', '48.853,2.338'],
+		['a point outside France', 'HEAVA', '51.5,-0.12'],
+		['a name too short to tell', 'HEA', '48.877,2.337']
+	])('leaves the register alone for %s', async (_why, q, near) => {
+		await suggest('places', q, { near });
+
+		expect(hosts()).not.toContain('recherche-entreprises.api.gouv.fr');
+	});
+
+	it('never shows a sole trader who has no shop sign, nor a closed shop', async () => {
+		const shop = {
+			siret: '12345678900012',
+			adresse: '3 RUE HAUTE 75009 PARIS',
+			latitude: '48.877',
+			longitude: '2.337',
+			etat_administratif: 'A',
+			liste_enseignes: null
+		};
+		fetched.mockImplementation(async (url, options) =>
+			(url as URL).host === 'recherche-entreprises.api.gouv.fr'
+				? answers({
+						results: [
+							{
+								nom_complet: 'JEANNE HEAVA',
+								nature_juridique: '1000',
+								matching_etablissements: [shop]
+							},
+							{
+								nom_complet: 'HEAVA ANCIEN',
+								nature_juridique: '5499',
+								matching_etablissements: [{ ...shop, etat_administratif: 'F' }]
+							}
+						]
+					})(url, options)
+				: recorded(url, options)
+		);
+
+		const { items } = await suggest('places', 'Heava', around);
+
+		expect(items.filter((one) => one.id.startsWith('S'))).toEqual([]);
+	});
+
+	it('keeps the street and town when OpenStreetMap tags cannot be read', async () => {
+		await suggest('places', 'Le Procop', { near: '48.853,2.338' });
+		fetched.mockImplementation(answers({}, 504));
+
+		const held = await details('places', ['N2386622236']);
+
+		expect(held.get('N2386622236')).toEqual({
+			title: 'Le Procope',
+			values: {
+				address: "Rue de l'Ancienne Comédie",
+				city: 'Paris',
+				full: expect.stringContaining('Paris')
+			}
+		});
+
+		fetched.mockImplementation(recorded);
+		const again = await details('places', ['N2386622236']);
+		expect(again.get('N2386622236')?.values.cuisine).toBe('French');
+	});
+
 	it('suggests venues around a point, then reads the picked one', async () => {
 		const { items, attribution } = await suggest('places', 'Le Procop', { near: '48.853,2.338' });
 
@@ -114,11 +227,13 @@ describe('places', () => {
 			values: {
 				address: "Rue de l'Ancienne Comédie",
 				city: 'Paris',
+				full: "Rue de l'Ancienne Comédie, 75006 Paris",
 				cuisine: 'French',
 				website: 'https://www.procope.com'
 			}
 		});
-		expect(urls().at(-1)?.host).toBe('nominatim.openstreetmap.org');
+		expect(urls().at(-1)?.host).toBe('overpass-api.de');
+		expect(urls().at(-1)?.searchParams.get('data')).toContain('node(id:2386622236);');
 	});
 
 	it('lists a place once when the provider repeats it', async () => {
@@ -135,7 +250,6 @@ describe('places', () => {
 		const held = await inLocale('fr', () => details('places', ['N2386622236']));
 
 		expect(held.get('N2386622236')?.values.cuisine).toBe('Française');
-		expect(urls()[0].searchParams.get('accept-language')).toBe('fr');
 	});
 
 	it('tells the provider the software and its repository, nothing else', async () => {

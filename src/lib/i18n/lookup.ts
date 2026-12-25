@@ -40,6 +40,7 @@ const en = {
 	credits: {
 		openStreetMap: '© OpenStreetMap contributors',
 		addresses: 'Base Adresse Nationale',
+		register: 'Annuaire des Entreprises',
 		ciqual: 'Anses, table Ciqual 2025 (CC BY 4.0)',
 		openFoodFacts: 'Open Food Facts (ODbL)',
 		openLibrary: 'Open Library',
@@ -129,6 +130,7 @@ const fr: typeof en = {
 	credits: {
 		openStreetMap: '© les contributeurs d’OpenStreetMap',
 		addresses: 'Base Adresse Nationale',
+		register: 'Annuaire des Entreprises',
 		ciqual: 'Anses, table Ciqual 2025 (CC BY 4.0)',
 		openFoodFacts: 'Open Food Facts (ODbL)',
 		openLibrary: 'Open Library',

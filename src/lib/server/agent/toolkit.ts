@@ -704,11 +704,13 @@ function typed(
 	values: Record<string, string>
 ): Record<string, string | number | string[]> {
 	return Object.fromEntries(
-		Object.entries(values).map(([output, text]) => {
+		Object.entries(values).flatMap(([output, text]): [string, string | number | string[]][] => {
 			const type = outputType(provider, output);
-			if (type === 'number') return [output, Number(text)];
-			if (type === 'choices') return [output, text.split(';').map((name) => name.trim())];
-			return [output, text];
+			// What no field takes by name, such as a whole address on one line.
+			if (type === undefined) return [];
+			if (type === 'number') return [[output, Number(text)]];
+			if (type === 'choices') return [[output, text.split(';').map((name) => name.trim())]];
+			return [[output, text]];
 		})
 	);
 }
