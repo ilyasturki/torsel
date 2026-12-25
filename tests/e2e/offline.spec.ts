@@ -113,8 +113,8 @@ test.describe('in a build', () => {
 		await newRowButton(page).click();
 		const sheet = page.getByRole('dialog');
 		await sheet.getByLabel('Exercise').fill('Deadlift');
-		await sheet.getByLabel('Kg').fill('140');
-		await sheet.getByLabel('Kg').press('Enter');
+		await sheet.getByLabel('Kg', { exact: true }).fill('140');
+		await sheet.getByLabel('Kg', { exact: true }).press('Enter');
 		await expect(cell(page, 'Deadlift')).toBeVisible();
 		await expect(page.getByText('Offline, 1 to send')).toBeVisible();
 

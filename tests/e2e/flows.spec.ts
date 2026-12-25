@@ -185,8 +185,8 @@ test.describe('the first table', () => {
 		await newRowButton(page).click();
 		const sheet = page.getByRole('dialog');
 		await sheet.getByLabel('Day').fill('30/10/2026');
-		await sheet.getByLabel('Kg').fill('81,5');
-		await sheet.getByLabel('Kg').press('Enter');
+		await sheet.getByLabel('Kg', { exact: true }).fill('81,5');
+		await sheet.getByLabel('Kg', { exact: true }).press('Enter');
 
 		await expect(cell(page, '81.5')).toBeVisible();
 		await expect(cell(page, 'Oct 30, 2026').or(cell(page, 'Oct 30'))).toBeVisible();
@@ -715,8 +715,8 @@ test.describe('fields and views', () => {
 		const dialog = page.getByRole('dialog');
 
 		await newRowButton(page).click();
-		await dialog.getByLabel('Reps').fill('9');
-		await dialog.getByLabel('Reps').press('Enter');
+		await dialog.getByLabel('Reps', { exact: true }).fill('9');
+		await dialog.getByLabel('Reps', { exact: true }).press('Enter');
 		await expect(dialog).toHaveCount(0);
 		await expect(cell(page, '9')).toBeVisible();
 

@@ -114,14 +114,14 @@ for (const [name, leave] of Object.entries(LEAVES)) {
 	test(`a new row typed in its dialog survives ${name}`, async ({ page, pageErrors }) => {
 		await addRow(page).click();
 		await dialog(page).getByLabel('Exercise').fill('Deadlift');
-		await dialog(page).getByLabel('Kg').fill('14x');
+		await dialog(page).getByLabel('Kg', { exact: true }).fill('14x');
 
 		const next = await left(page, leave, pageErrors);
 		await expect(dialog(next).getByLabel('Exercise')).toHaveValue('Deadlift');
-		await expect(dialog(next).getByLabel('Kg')).toHaveValue('14x');
+		await expect(dialog(next).getByLabel('Kg', { exact: true })).toHaveValue('14x');
 		await dialog(next).getByRole('button', { name: 'Add', exact: true }).click();
 		await expect(next.getByText('"14x" isn\'t a number.')).toBeVisible();
-		await dialog(next).getByLabel('Kg').fill('140');
+		await dialog(next).getByLabel('Kg', { exact: true }).fill('140');
 		await dialog(next).getByRole('button', { name: 'Add', exact: true }).click();
 		await expect(cell(next, 'Deadlift')).toBeVisible();
 		await next.reload();
@@ -303,7 +303,7 @@ test('text a number field cannot read never erases the number in the row dialog'
 	page
 }) => {
 	await openRow(page);
-	await dialog(page).getByLabel('Kg').fill('12abc');
+	await dialog(page).getByLabel('Kg', { exact: true }).fill('12abc');
 	await dialog(page).getByLabel('Exercise').focus();
 	await expect(page.getByText('"12abc" isn\'t a number.')).toBeVisible();
 	await page.keyboard.press('Escape');
@@ -344,20 +344,20 @@ test('a row dialog field changed elsewhere keeps the newer value and offers the 
 }) => {
 	await openRow(page);
 	await dialog(page).getByLabel('Exercise').fill('Bench');
-	await dialog(page).getByLabel('Kg').fill('95');
+	await dialog(page).getByLabel('Kg', { exact: true }).fill('95');
 	const gone = await LEAVES['a killed app'](page);
 	watchErrors(gone, pageErrors);
 	await writtenElsewhere(context.request, 100, 82);
 	await gone.goto(path);
 
-	await expect(dialog(gone).getByLabel('Kg')).toHaveValue('82');
+	await expect(dialog(gone).getByLabel('Kg', { exact: true })).toHaveValue('82');
 	await expect(dialog(gone).getByLabel('Exercise')).toHaveValue('Bench');
 	// The grid cell behind offers the same value, in a dialog of its own.
 	const offered = gone.getByRole('dialog', { name: 'Bench' }).getByTestId('typed-offer');
 	await expect(offered).toHaveCount(1);
 	await expect(offered).toContainText('You typed "95"');
 	await offered.getByRole('button', { name: 'Replace' }).click();
-	await expect(dialog(gone).getByLabel('Kg')).toHaveValue('95');
+	await expect(dialog(gone).getByLabel('Kg', { exact: true })).toHaveValue('95');
 	await expect(offer(gone)).toHaveCount(0);
 	await expect.poll(() => serverRecords(context.request)).toContain(':95');
 });

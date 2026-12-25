@@ -356,8 +356,8 @@ test.describe('every type in the row sheet', () => {
 		const sheet = page.getByRole('dialog');
 		await expect(sheet.getByLabel('Title')).toHaveValue('Dune');
 		await expect(sheet.getByLabel('Notes')).toHaveValue('First line\nSecond line');
-		await expect(sheet.getByLabel('Year')).toHaveValue('12021');
-		await expect(sheet.getByLabel('Price')).toHaveValue('12.50');
+		await expect(sheet.getByLabel('Year', { exact: true })).toHaveValue('12021');
+		await expect(sheet.getByLabel('Price', { exact: true })).toHaveValue('12.50');
 		await expect(sheet.getByText('€', { exact: true })).toBeVisible();
 		await expect(sheet.getByLabel('Share')).toHaveValue('40');
 		await expect(sheet.getByRole('slider', { name: 'Score' })).toHaveAttribute(
@@ -395,8 +395,8 @@ test.describe('every type in the row sheet', () => {
 		);
 
 		await sheet.getByLabel('Notes').fill('Rewritten\non two lines');
-		await sheet.getByLabel('Year').fill('2021');
-		await sheet.getByLabel('Price').fill('15');
+		await sheet.getByLabel('Year', { exact: true }).fill('2021');
+		await sheet.getByLabel('Price', { exact: true }).fill('15');
 		await sheet.getByLabel('Share').fill('55.5');
 		await sheet.getByRole('slider', { name: 'Score' }).focus();
 		await page.keyboard.press('ArrowRight');
@@ -474,9 +474,9 @@ test.describe('every type in fr-FR', () => {
 
 		await page.getByRole('button', { name: grid.fr.openRow }).first().click();
 		const sheet = page.getByRole('dialog');
-		await expect(sheet.getByLabel('Price')).toHaveValue('9,99');
-		await sheet.getByLabel('Price').fill('1 234,5');
-		await sheet.getByLabel('Price').press('Enter');
+		await expect(sheet.getByLabel('Price', { exact: true })).toHaveValue('9,99');
+		await sheet.getByLabel('Price', { exact: true }).fill('1 234,5');
+		await sheet.getByLabel('Price', { exact: true }).press('Enter');
 
 		await expect.poll(() => stored(page, movies)).toMatchObject({ Price: 1234.5, Share: 12.5 });
 	});
