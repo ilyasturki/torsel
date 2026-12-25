@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { site as t } from '#lib/i18n/site.ts';
 
+	import Doubt from './Doubt.svelte';
+
 	import { decimal } from '../figures.ts';
 
 	let { written = false, locale }: { written?: boolean; locale: string } = $props();
@@ -19,7 +21,7 @@
 			{#each t.workouts.noted as day, i (day)}
 				<p><span>{day}</span><span>{decimal(KILOS[i], locale)}</span></p>
 			{/each}
-			<p><b>{t.workouts.doubt}</b></p>
+			<Doubt words={t.workouts.doubt} />
 		</div>
 	</div>
 {:else}

@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { site as t } from '#lib/i18n/site.ts';
 
+	import Doubt from './Doubt.svelte';
+
 	let { written = false }: { written?: boolean } = $props();
 </script>
 
@@ -11,7 +13,7 @@
 			<p><span>{name}</span><span>{planned}</span><span>{spent}</span></p>
 		{/each}
 		<p></p>
-		<p><b>{t.budget.doubt}</b></p>
+		<Doubt words={t.budget.doubt} />
 	</div>
 {:else}
 	<p class="made-name">{t.budget.name}</p>

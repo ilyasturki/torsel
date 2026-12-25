@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { site as t } from '#lib/i18n/site.ts';
 
+	import Doubt from './Doubt.svelte';
+
 	let { written = false }: { written?: boolean } = $props();
 </script>
 
@@ -11,7 +13,7 @@
 			<p class={[i === 3 && 'ink-struck']}><span>{name}</span><span>{state}</span></p>
 		{/each}
 		<p></p>
-		<p><b>{t.search.doubt}</b></p>
+		<Doubt words={t.search.doubt} />
 	</div>
 {:else}
 	<p class="made-name">{t.search.name}</p>

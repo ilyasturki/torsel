@@ -32,7 +32,7 @@ const en = {
 			['going out', '150', '62 + 24'],
 			['transport', '100', '71']
 		],
-		doubt: 'what’s left ???',
+		doubt: 'what’s left',
 		name: 'Budget',
 		columns: ['Category', 'Planned', 'Spent', 'Left'],
 		rows: [
@@ -60,7 +60,7 @@ const en = {
 		result: 'The squat record week by week, from 60 to 80\u00a0kg.',
 		note: 'squat',
 		noted: ['Oct 21', 'Oct 28', 'Nov 4', 'Nov 11', 'Nov 18', 'Nov 25', 'Dec 2', 'Dec 9', 'Dec 16'],
-		doubt: 'my best ???',
+		doubt: 'my best',
 		name: 'Squat, record',
 		best: '80\u00a0kg',
 		gain: '+2.5\u00a0kg in a week'
@@ -75,7 +75,7 @@ const en = {
 			['Otter Press', 'dec 18'],
 			['Marlow & Co', 'no']
 		],
-		doubt: 'who to chase ???',
+		doubt: 'who to chase',
 		name: 'Job search',
 		groups: [
 			['Sent', '2'],
@@ -178,7 +178,7 @@ const fr: typeof en = {
 			['sorties', '150', '62 + 24'],
 			['transport', '100', '71']
 		],
-		doubt: 'il reste ???',
+		doubt: 'il reste',
 		name: 'Budget',
 		columns: ['Catégorie', 'Prévu', 'Dépensé', 'Il reste'],
 		rows: [
@@ -206,7 +206,7 @@ const fr: typeof en = {
 		result: 'Le record au squat, semaine après semaine, de 60 à 80\u00a0kg.',
 		note: 'squat',
 		noted: ['21 oct', '28 oct', '4 nov', '11 nov', '18 nov', '25 nov', '2 déc', '9 déc', '16 déc'],
-		doubt: 'mon record ???',
+		doubt: 'mon record',
 		name: 'Squat, record',
 		best: '80\u00a0kg',
 		gain: '+2,5\u00a0kg en une semaine'
@@ -221,7 +221,7 @@ const fr: typeof en = {
 			['Maison Tilleul', '18 déc'],
 			['Éditions Sauge', 'non']
 		],
-		doubt: 'relancer qui ???',
+		doubt: 'relancer qui',
 		name: 'Candidatures',
 		groups: [
 			['Envoyée', '2'],

@@ -259,6 +259,15 @@
 	}
 }
 
+.ink .ink-doubt {
+	display: inline-block;
+	width: auto;
+	height: 1.35em;
+	margin-left: 0.1em;
+	vertical-align: -0.2em;
+	stroke-width: 2.8;
+}
+
 .ink-title {
 	font-size: 1.15em;
 }
