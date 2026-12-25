@@ -1,7 +1,13 @@
 import names from '../../src/lib/i18n/names.ts';
 import type { Page } from '@playwright/test';
 
-import { createBase, createTable, defaultViews, insertRows } from '../../src/lib/core/actions.ts';
+import {
+	createBase,
+	createTable,
+	createView,
+	defaultViews,
+	insertRows
+} from '../../src/lib/core/actions.ts';
 import {
 	expect,
 	expectListed,
@@ -531,6 +537,59 @@ test.describe('local data at sign-in', () => {
 		expect(await page.evaluate(() => sessionStorage.getItem('drawn'))).toBeNull();
 		await passwordSignIn(page, first);
 		await expect.poll(() => serverRecords(page)).toContain('Table 1');
+	});
+
+	test('a half-typed entry stays out of reach of another account, and waits for its own', async ({
+		page
+	}) => {
+		const first = newAccount();
+		await signIn(page.context(), first);
+		const form = await seed(page.request, (ws, commit) => {
+			const base = createBase(ws, 'Gym');
+			commit(base.changes);
+			const ledger = createTable(ws, base.id, 'Ledger', [{ name: 'Name', type: 'text' }], () =>
+				defaultViews(names.en)
+			);
+			commit(ledger.changes);
+			const entry = createView(ws, ledger.id, { name: 'Quick add', type: 'entry' });
+			commit(entry.changes);
+			return tablePath(ledger.id, entry.id);
+		});
+		await page.goto(form);
+		await page.getByRole('combobox', { name: 'Name' }).fill('Half typed');
+		await page.goto('/app/settings');
+		await openAccount(page);
+		await page.getByRole('button', { name: 'Sign out' }).click();
+		const asked = page.getByRole('dialog', { name: 'Sign out?' });
+		await asked.getByRole('button', { name: 'Sign out' }).click();
+		await expect(page.getByText('Signed out')).toBeVisible();
+		await page.getByRole('link', { name: 'Sign in', exact: true }).click();
+		await expect(passwordField(page).or(page.getByLabel('Email'))).toBeVisible();
+		await page.evaluate(() => {
+			new MutationObserver(() => {
+				if (/Ledger|Quick add/u.test(document.body.textContent ?? '')) {
+					sessionStorage.setItem('drawn', '1');
+				}
+			}).observe(document, { subtree: true, childList: true, characterData: true });
+		});
+		await passwordSignIn(page, newAccount());
+
+		for (const path of [undefined, form, '/app']) {
+			if (path !== undefined) await page.goto(path);
+			await expect(page.getByRole('status')).toContainText('another account’s data');
+			await expect(page.getByRole('textbox').or(page.getByRole('combobox'))).toHaveCount(0);
+			await expect(newRowButton(page)).toHaveCount(0);
+			await expect(page.getByText(/Ledger|Quick add/u)).toHaveCount(0);
+		}
+		expect(await page.evaluate(() => sessionStorage.getItem('drawn'))).toBeNull();
+		await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+		await page.waitForURL('**/app/login');
+		await passwordSignIn(page, first);
+		await page.waitForURL('**/app');
+		await page.goto(form);
+
+		await expect(page.getByRole('combobox', { name: 'Name' })).toHaveValue('Half typed');
+		expect(await serverRecords(page)).not.toContain('Half typed');
 	});
 
 	test('signing out stays in the app, keeps the data and asks nothing', async ({

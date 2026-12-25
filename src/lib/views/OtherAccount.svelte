@@ -2,7 +2,6 @@
 	import { app } from '#lib/client/app.svelte.ts';
 	import { LOGIN } from '#lib/client/nav.ts';
 	import { signOut } from '#lib/client/sync.svelte.ts';
-	import { showToast } from '#lib/client/toast.svelte.ts';
 	import Rich from '#lib/i18n/Rich.svelte';
 	import { settings as settingsWords } from '#lib/i18n/settings.ts';
 	import { shell as words } from '#lib/i18n/shell.ts';
@@ -10,13 +9,13 @@
 	import Logo from '#lib/ui/Logo.svelte';
 
 	import LeaveDialog from './LeaveDialog.svelte';
-	import Toast from './Toast.svelte';
 
 	let erasing = $state(false);
+	let stuck = $state(false);
 
 	async function leave(): Promise<void> {
 		// Straight to the sign-in screen: signed out, the app draws the store again.
-		if (!(await signOut(LOGIN))) showToast(settingsWords.stillSignedIn);
+		stuck = !(await signOut(LOGIN));
 	}
 </script>
 
@@ -32,10 +31,11 @@
 		</p>
 		<p class="text-ink-3">{words.otherUnsent}</p>
 		<Button variant="primary" onclick={() => void leave()}>{settingsWords.signOut}</Button>
+		{#if stuck}
+			<p role="alert">{settingsWords.stillSignedIn}</p>
+		{/if}
 	</div>
 </main>
-
-<Toast />
 
 <LeaveDialog
 	bind:open={erasing}
