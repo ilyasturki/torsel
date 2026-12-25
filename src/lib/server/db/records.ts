@@ -678,7 +678,7 @@ export function loadReached(
 			.where(and(eq(records.userId, userId), where));
 		for (const row of found.all()) ws.put(row.record);
 	};
-	load(ne(kind, 'row'));
+	load(sql`${kind} <> 'row'`);
 	const tables = [...reached(ws)];
 	const homes = [...new Set(tables.flatMap((id) => ws.get(id)?.base ?? []))];
 	load(and(inArray(records.baseId, homes), eq(kind, 'row'), inArray(parent, tables)) as SQL);

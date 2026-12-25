@@ -24,7 +24,7 @@ import { Workspace } from '../../core/workspace.ts';
 import { createUser } from '../auth/accounts.ts';
 import { createDatabase } from './client.ts';
 import { runMigrations } from './migrate.ts';
-import { loadWorkspace, syncExchange, writeChanges } from './records.ts';
+import { loadReached, loadWorkspace, syncExchange, writeChanges } from './records.ts';
 import { records } from './schema.ts';
 
 async function setup(): Promise<{ db: ReturnType<typeof createDatabase>; userId: string }> {
@@ -211,6 +211,19 @@ describe('sync', () => {
 		}
 
 		expect(loadWorkspace(db, userId).base(base.id)?.name).toBe('Second');
+	});
+});
+
+describe('loading what a query reaches', () => {
+	it('reads the account’s shape without going through its rows', async () => {
+		const { db, userId } = await setup();
+		const prepare = vi.spyOn(db.$client, 'prepare');
+		loadReached(db, userId, () => []);
+		const [shape] = prepare.mock.calls[0];
+		prepare.mockRestore();
+
+		const plan = db.$client.prepare(`explain query plan ${shape}`).all();
+		expect(JSON.stringify(plan)).toContain('records_user_shape_idx');
 	});
 });
 

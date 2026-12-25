@@ -7,6 +7,7 @@ import {
 	text,
 	uniqueIndex
 } from 'drizzle-orm/sqlite-core';
+import { sql } from 'drizzle-orm';
 
 import type { Change, Rec } from '../../core/model.ts';
 import type { ConnectorAuth, ConnectorValue, Sample } from '../../core/connector.ts';
@@ -192,7 +193,11 @@ export const records = sqliteTable(
 	(table) => [
 		primaryKey({ columns: [table.userId, table.id] }),
 		index('records_user_seq_idx').on(table.userId, table.seq),
-		index('records_user_base_idx').on(table.userId, table.baseId)
+		index('records_user_base_idx').on(table.userId, table.baseId),
+		// SQLite uses it only for a query that spells the same condition, literal included.
+		index('records_user_shape_idx')
+			.on(table.userId)
+			.where(sql`json_extract(${table.record}, '$.kind') <> 'row'`)
 	]
 );
 
