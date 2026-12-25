@@ -101,18 +101,13 @@ function fakeSources(ws: Workspace, linked: Set<string>): SourceHost {
 			known(table);
 			return Promise.resolve({ ok: true, added: 0, changed: 1, removed: 0, problem: null });
 		},
-		update: (table, patch) => {
+		update: (table) => {
 			known(table);
-			return Promise.resolve(
-				patch.url === undefined
-					? null
-					: { ok: true, added: 0, changed: 1, removed: 0, problem: null }
-			);
+			return Promise.resolve({ every: 'hour', missing: 'remove' });
 		},
-		stop: (table) => {
+		relink: (table, url) => {
 			known(table);
-			linked.delete(table);
-			return Promise.resolve();
+			return { url, was: MOVIES.url };
 		}
 	};
 }

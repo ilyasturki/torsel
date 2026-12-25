@@ -2,7 +2,8 @@ import type { Server } from 'node:http';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { RequestEvent } from '@sveltejs/kit';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createBase, addField, createTable, defaultViews, updateRow } from '../../core/actions.ts';
 import names from '../../i18n/names.ts';
@@ -18,6 +19,16 @@ import { readSource, updateSource } from '../sources/store.ts';
 import type { McpCaller } from './mcp.ts';
 import type { SourceHost } from './source-tools.ts';
 import { callTool, within } from './mcp.fixture.test.ts';
+import { listThreads, readActions } from './threads.ts';
+
+const shared = vi.hoisted(() => ({ db: undefined as unknown }));
+
+vi.mock('../db/client.ts', async (original) => ({
+	...(await original<typeof import('../db/client.ts')>()),
+	getDatabase: () => shared.db
+}));
+
+const { PATCH } = await import('../../../routes/api/sources/[table]/+server.ts');
 
 const MOVIES = 'id,Title\n1,Alien\n2,Heat\n';
 
@@ -61,6 +72,7 @@ afterAll(() => {
 beforeEach(async () => {
 	db = createDatabase(':memory:');
 	runMigrations(db);
+	shared.db = db;
 	userId = (await createUser(db, 'me@example.com', 'correct horse')).id;
 	const ws = loadWorkspace(db, userId);
 	const base = createBase(ws, 'Notes');
@@ -151,23 +163,9 @@ describe('mcp source tools inside the account turn', () => {
 		expect(answer.isError, answer.text).toBeFalsy();
 		await laterWriteLands();
 	});
-
-	it('update_source stop resolves, and a later write too', async () => {
-		await linked();
-		const answer = await within(tool('update_source', { table: 'Movies', stop: true }));
-		expect(answer.isError, answer.text).toBeFalsy();
-		await laterWriteLands();
-	});
-
-	it('update_source with a new link resolves, and a later write too', async () => {
-		await linked();
-		const answer = await within(tool('update_source', { table: 'Movies', url: `${link}?v=2` }));
-		expect(answer.isError, answer.text).toBeFalsy();
-		await laterWriteLands();
-	});
 });
 
-describe('update_source with a new link', () => {
+describe('update_source', () => {
 	function movieTable(): string {
 		const ws = loadWorkspace(db, userId);
 		const table = ws
@@ -177,42 +175,86 @@ describe('update_source with a new link', () => {
 		return table?.id ?? '';
 	}
 
-	function refreshes(count: number): void {
-		for (let hit = 0; hit < count; hit += 1) overLimit('refresh', userId);
-	}
+	const asked = () =>
+		listThreads(db, userId)
+			.flatMap((thread) => readActions(db, thread.id))
+			.flatMap((action) => action.connection ?? []);
 
-	it('is refused before the link is saved once the minute’s reads are used, so a paused source keeps its link', async () => {
+	it('leaves a new link on a card with the old one, and changes nothing before the yes', async () => {
 		await linked();
-		const table = movieTable();
-		updateSource(db, userId, table, { nextAt: null });
-		refreshes(20);
-		const answer = await within(tool('update_source', { table: 'Movies', url: `${link}?v=2` }));
-		expect(answer.isError).toBe(true);
-		expect(answer.text).toContain('too many links read');
-		const source = readSource(db, userId, table);
-		expect(source?.url).toBe(link);
-		expect(source?.nextAt).toBeNull();
-	});
-
-	it('takes one read from the minute’s budget: the last one left saves and reads the link', async () => {
-		await linked();
-		const table = movieTable();
-		refreshes(19);
 		const answer = await within(tool('update_source', { table: 'Movies', url: `${link}?v=2` }));
 		expect(answer.isError, answer.text).toBeFalsy();
+		expect(JSON.parse(answer.text)).toMatchObject({ asked: 'link' });
+		expect(asked()).toEqual([{ ask: 'link', id: movieTable(), url: `${link}?v=2`, was: link }]);
+		expect(readSource(db, userId, movieTable())?.url).toBe(link);
+	});
+
+	it('leaves a stop on a card, and the table linked before the yes', async () => {
+		await linked();
+		const answer = await within(tool('update_source', { table: 'Movies', stop: true }));
+		expect(answer.isError, answer.text).toBeFalsy();
+		expect(asked()).toEqual([{ ask: 'stop', id: movieTable() }]);
+		expect(readSource(db, userId, movieTable())?.url).toBe(link);
+	});
+
+	it('answers with the settings it replaced, there being no card to undo them from', async () => {
+		await linked();
+		const answer = await within(tool('update_source', { table: 'Movies', every: 'day' }));
+		expect(JSON.parse(answer.text)).toMatchObject({ was: { every: 'hour', missing: 'remove' } });
+		expect(readSource(db, userId, movieTable())?.every).toBe('day');
+	});
+
+	it('refuses a link that is none, or the one it has, without a card', async () => {
+		await linked();
+		for (const url of ['nowhere', link]) {
+			const answer = await within(tool('update_source', { table: 'Movies', url }));
+			expect(answer.isError, answer.text).toBe(true);
+		}
+		expect(asked()).toEqual([]);
+	});
+
+	it('leaves undo on the last write, never on the card', async () => {
+		await linked();
+		await laterWriteLands();
+		await within(tool('update_source', { table: 'Movies', stop: true }));
+		const undone = await within(tool('undo', {}));
+		expect(JSON.parse(undone.text)).toMatchObject({ undone: 'Add 1 row to Notes' });
+	});
+});
+
+describe('the yes to a new link', () => {
+	const confirm = (table: string) =>
+		(PATCH as unknown as (event: RequestEvent) => Promise<Response>)({
+			request: new Request('http://torsel.test/', {
+				method: 'PATCH',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ url: `${link}?v=2` })
+			}),
+			params: { table },
+			locals: { credential: { user: { id: userId } } }
+		} as unknown as RequestEvent);
+
+	it('is refused before the link is saved once the minute’s reads are used, so a paused source keeps its link', async () => {
+		const { table } = await within(sourceHost(db, userId).connect(movies()));
+		updateSource(db, userId, table, { nextAt: null });
+		for (let hit = 0; hit < 19; hit += 1) overLimit('refresh', userId);
+
+		expect((await within(confirm(table))).status).toBe(200);
 		expect(readSource(db, userId, table)?.url).toBe(`${link}?v=2`);
+
+		updateSource(db, userId, table, { nextAt: null, url: link });
+		await expect(confirm(table)).rejects.toMatchObject({ status: 429 });
+		expect(readSource(db, userId, table)).toMatchObject({ url: link, nextAt: null });
 	});
 });
 
 describe('a slow source fetch', () => {
 	it('leaves the account turn free for other writes', async () => {
 		await linked('Movies');
-		await linked('Films');
 		slow.hold = true;
 		const fetching = [
 			tool('connect_source', { url: link, name: 'Series', key: 'id' }),
-			tool('refresh_source', { table: 'Movies' }),
-			tool('update_source', { table: 'Films', url: `${link}?v=2` })
+			tool('refresh_source', { table: 'Movies' })
 		];
 		let settled = 0;
 		for (const call of fetching) void call.finally(() => (settled += 1));
@@ -239,12 +281,11 @@ describe('a slow source fetch', () => {
 });
 
 describe("the assistant's source host", () => {
-	it('connects, refreshes and stops, and the account turn is free after', async () => {
+	it('connects and refreshes, and the account turn is free after', async () => {
 		const sources = sourceHost(db, userId);
 		const made = await within(sources.connect(movies()));
 		expect(made.run.ok).toBe(true);
 		expect((await within(sources.refresh(made.table))).ok).toBe(true);
-		await within(sources.stop(made.table));
 		expect(await within(serially(userId, async () => 'free'))).toBe('free');
 	});
 });

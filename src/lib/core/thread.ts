@@ -33,11 +33,17 @@ export type ThreadAction = {
 	// What takes it back, in the order to stamp it; a deletion holds the whole record it removed.
 	before: Change[];
 	status: ActionStatus;
-	connection?: ConnectionAsk | null;
+	connection?: CardAsk | null;
 };
 
-/** A connected service the person is asked to approve or to remove, on the card. */
+/** What the card asks the person before anything is done: `id` is a connected service. */
 export type ConnectionAsk = { id: string; ask: 'approve' | 'remove' };
+
+/** `id` is a linked table: read `url` instead of `was`, or stop syncing. */
+export type SourceAsk =
+	{ id: string; ask: 'link'; url: string; was: string } | { id: string; ask: 'stop' };
+
+export type CardAsk = ConnectionAsk | SourceAsk;
 
 /** What the person sees, where the assistant can act from. */
 export type Screen = 'home' | 'settings' | 'table';

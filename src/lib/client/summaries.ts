@@ -38,6 +38,8 @@ const NAMED = [
 	'connected',
 	'newConnection',
 	'dropConnection',
+	'changeLink',
+	'stopSource',
 	'restore'
 ] as const;
 

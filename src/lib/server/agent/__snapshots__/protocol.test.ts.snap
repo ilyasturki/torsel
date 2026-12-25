@@ -5377,7 +5377,7 @@ exports[`lists the same tools in every era 1`] = `
       "openWorldHint": true,
       "readOnlyHint": false,
     },
-    "description": "Changes how often a linked table refreshes (every), what becomes of rows gone from the source (missing), or the link it reads (url, read at once; never with a key in it); stop: true stops syncing, which keeps the rows and makes every field editable, and cannot be undone.",
+    "description": "Changes how often a linked table refreshes (every) or what becomes of rows gone from the source (missing) at once, and answers with what they were (was). A new link (url, never with a key in it) and stop: true, which stops syncing for good, keeps the rows and makes every field editable, are only asked for: they leave a card, and nothing changes until the person confirms on it.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
@@ -5405,7 +5405,7 @@ exports[`lists the same tools in every era 1`] = `
           "type": "string",
         },
         "url": {
-          "description": "a new link for the same rows, read at once",
+          "description": "a new link for the same rows, read once the person confirms",
           "type": "string",
         },
       },
@@ -5419,20 +5419,16 @@ exports[`lists the same tools in every era 1`] = `
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
       "properties": {
-        "added": {
-          "type": "number",
-        },
-        "changed": {
-          "type": "number",
+        "asked": {
+          "description": "what waits for the person on the card: it is not done yet",
+          "enum": [
+            "link",
+            "stop",
+          ],
+          "type": "string",
         },
         "omitted": {
           "description": "rows written but not repeated here",
-          "type": "number",
-        },
-        "problem": {
-          "type": "string",
-        },
-        "removed": {
           "type": "number",
         },
         "uncomputed": {
@@ -5448,6 +5444,31 @@ exports[`lists the same tools in every era 1`] = `
         "url": {
           "description": "opens the table or view written to in the app: give it to the person",
           "type": "string",
+        },
+        "was": {
+          "additionalProperties": false,
+          "properties": {
+            "every": {
+              "enum": [
+                "manual",
+                "hour",
+                "day",
+              ],
+              "type": "string",
+            },
+            "missing": {
+              "enum": [
+                "remove",
+                "keep",
+              ],
+              "type": "string",
+            },
+          },
+          "required": [
+            "every",
+            "missing",
+          ],
+          "type": "object",
         },
         "written": {
           "description": "the rows as stored, by field name with "_id": formulas computed, a link as the text of the linked row, empty cells left out",

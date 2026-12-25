@@ -7,6 +7,7 @@ import { FIELD_TYPES } from '../../core/model.ts';
 import type { Column, Every, Missing } from '../../core/source.ts';
 import { EVERY, MISSING, SOURCE_TYPES, sourceMark, sourceName } from '../../core/source.ts';
 import type { Workspace } from '../../core/workspace.ts';
+import { assistant } from '../../i18n/assistant.ts';
 import { sources as words } from '../../i18n/sources.ts';
 import type { Auth, AuthKind } from '../sources/fetch.ts';
 import { AUTH_KINDS } from '../sources/fetch.ts';
@@ -42,6 +43,8 @@ export type RunResult =
 	| { ok: true; added: number; changed: number; removed: number; problem: string | null }
 	| { ok: false; problem: string };
 
+export type Settings = { every: Every; missing: Missing };
+
 /** What the server does for the tools that link tables: fetch, create, run. Never handed a key. */
 export type SourceHost = {
 	preview(input: { url: string; auth: Auth; rows: string | null }): Promise<SourcePreview>;
@@ -49,12 +52,10 @@ export type SourceHost = {
 		request: SourceRequest
 	): Promise<{ table: string; base: string; changes: Change[]; run: RunResult }>;
 	refresh(table: string): Promise<RunResult>;
-	/** A new url is read at once: the run comes back, else null. */
-	update(
-		table: string,
-		patch: { every?: Every; missing?: Missing; url?: string }
-	): Promise<RunResult | null>;
-	stop(table: string): Promise<void>;
+	/** The settings it replaced. */
+	update(table: string, patch: { every?: Every; missing?: Missing }): Promise<Settings>;
+	/** Checks a new link without reading or saving it: only the person's yes does. */
+	relink(table: string, url: string): { url: string; was: string };
 };
 
 /** A failure the host reports by its code: what the model is told it means. */
@@ -421,20 +422,24 @@ export function sourceTools(
 			name: 'update_source',
 			title: 'Change a linked table’s source',
 			description:
-				'Changes how often a linked table refreshes (every), what becomes of rows gone from the source (missing), or the link it reads (url, read at once; never with a key in it); stop: true stops syncing, which keeps the rows and makes every field editable, and cannot be undone.',
+				'Changes how often a linked table refreshes (every) or what becomes of rows gone from the source (missing) at once, and answers with what they were (was). A new link (url, never with a key in it) and stop: true, which stops syncing for good, keeps the rows and makes every field editable, are only asked for: they leave a card, and nothing changes until the person confirms on it.',
 			input: z.strictObject({
 				table: z.string().describe('name or id of the linked table'),
 				every: z.enum(EVERY).optional(),
 				missing: z.enum(MISSING).optional(),
-				url: z.string().optional().describe('a new link for the same rows, read at once'),
+				url: z
+					.string()
+					.optional()
+					.describe('a new link for the same rows, read once the person confirms'),
 				stop: z.boolean().optional()
 			}),
 			output: z.strictObject({
 				updated: z.string(),
-				added: z.number().optional(),
-				changed: z.number().optional(),
-				removed: z.number().optional(),
-				problem: z.string().optional()
+				was: z.strictObject({ every: z.enum(EVERY), missing: z.enum(MISSING) }).optional(),
+				asked: z
+					.enum(['link', 'stop'])
+					.optional()
+					.describe('what waits for the person on the card: it is not done yet')
 			}),
 			kind: 'write',
 			destructive: true,
@@ -447,32 +452,38 @@ export function sourceTools(
 				const table = sourceTable(ctx.ws, input.table, fail);
 				const sources = host(ctx, fail);
 				if (input.stop === true) {
-					await hosted(() => sources.stop(table.id), fail);
-				} else {
-					const patch = { every: input.every, missing: input.missing, url: input.url };
-					const run = await hosted(
-						() =>
-							sources.update(table.id, patch).catch((error: unknown) => {
-								if (error instanceof SourceFailure && error.code === 'unchanged') {
-									unchanged(`"${table.name}"`);
-								}
-								throw error;
-							}),
-						fail
-					);
-					if (run !== null) {
-						if (!run.ok) return { updated: table.id, problem: problemText(run.problem) };
-						const { added, changed, removed } = run;
-						return {
-							updated: table.id,
-							added,
-							changed,
-							removed,
-							...(run.problem === null ? {} : { problem: problemText(run.problem) })
-						};
-					}
+					ctx.commit({
+						summary: assistant.stopSource(table.name),
+						changes: [],
+						applied: true,
+						connection: { id: table.id, ask: 'stop' }
+					});
+					return { updated: table.id, asked: 'stop' };
 				}
-				return { updated: table.id };
+				const { every, missing, url } = input;
+				const same = <T>(work: () => Promise<T>): Promise<T> =>
+					hosted(work, (message) =>
+						message === 'unchanged' ? unchanged(`"${table.name}"`) : fail(message)
+					);
+				const link =
+					url === undefined ? null : await same(async () => sources.relink(table.id, url));
+				const was =
+					link !== null && every === undefined && missing === undefined
+						? null
+						: await same(() => sources.update(table.id, { every, missing }));
+				if (link !== null) {
+					ctx.commit({
+						summary: assistant.changeLink(table.name),
+						changes: [],
+						applied: true,
+						connection: { id: table.id, ask: 'link', ...link }
+					});
+				}
+				return {
+					updated: table.id,
+					...(was === null ? {} : { was }),
+					...(link === null ? {} : { asked: 'link' })
+				};
 			}
 		}
 	];

@@ -542,16 +542,16 @@ describe('the assistant’s source host', () => {
 			spec('/movies.csv', { auth: { kind: 'query', name: 'key' }, secret: 'k1' })
 		);
 		const host = sourceHost(db, userId);
-		await expect(host.update(made.table, { url: `${base}/films.csv?key=leaked` })).rejects.toThrow(
-			expect.objectContaining({ code: 'inline' })
-		);
+		const code = (expected: string) => expect.objectContaining({ code: expected });
+		expect(() => host.relink(made.table, `${base}/films.csv?key=leaked`)).toThrow(code('inline'));
+		expect(() => host.relink(made.table, 'ftp://x')).toThrow(code('url'));
+		expect(host.relink(made.table, `${base}/films.csv`)).toEqual({
+			url: `${base}/films.csv`,
+			was: `${base}/movies.csv`
+		});
 		expect(readSource(db, userId, made.table)?.url).toBe(`${base}/movies.csv`);
-		await host.update(made.table, { url: `${base}/films.csv` });
-		expect(readSource(db, userId, made.table)?.url).toBe(`${base}/films.csv`);
-		await expect(host.update(made.table, { url: 'ftp://x' })).rejects.toThrow(
-			expect.objectContaining({ code: 'url' })
-		);
 	});
+
 	it('refuses a change that sets what a link already has', async () => {
 		const made = await createSource(db, userId, spec('/movies.csv'));
 		const host = sourceHost(db, userId);

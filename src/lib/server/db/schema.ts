@@ -11,7 +11,7 @@ import { sql } from 'drizzle-orm';
 
 import type { Change, Rec } from '../../core/model.ts';
 import type { ConnectorAuth, ConnectorValue, Sample } from '../../core/connector.ts';
-import type { ActionStatus, ConnectionAsk, RowMeta } from '../../core/thread.ts';
+import type { ActionStatus, CardAsk, RowMeta } from '../../core/thread.ts';
 
 export const users = sqliteTable(
 	'users',
@@ -292,8 +292,8 @@ export const threadActions = sqliteTable(
 		changes: text('changes', { mode: 'json' }).notNull().$type<Change[]>(),
 		before: text('before', { mode: 'json' }).notNull().$type<Change[]>(),
 		status: text('status').notNull().$type<ActionStatus>(),
-		// A connected service the card asks the person about.
-		connection: text('connection', { mode: 'json' }).$type<ConnectionAsk>(),
+		// What the card asks the person, such as approving a connected service.
+		connection: text('connection', { mode: 'json' }).$type<CardAsk>(),
 		reported: integer('reported', { mode: 'boolean' }).notNull().default(false)
 	},
 	(table) => [primaryKey({ columns: [table.threadId, table.id] })]

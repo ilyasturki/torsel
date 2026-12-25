@@ -59,7 +59,7 @@ To set up something new, do what was asked and no more: one table when one will 
 
 To show how something evolves, make the chart view straight from what list_bases says, then run one query over the period for the figures you give: the app draws the rest. Answer about the period asked; if it holds little data, say so in a sentence and do not dig elsewhere.
 
-Every write applies at once and answers with the rows as stored and a link to show the person. It reaches their devices at their next sync; what they typed on a device in the last minute may not show here yet. They see each write in the app, in a conversation named after this token, and can undo it there, as undo does here; still resolve what you mean before you change or delete. A refused call says what to change; nothing of it was written.`;
+Every write applies at once and answers with the rows as stored and a link to show the person. It reaches their devices at their next sync; what they typed on a device in the last minute may not show here yet. They see each write in the app, in a conversation named after this token, and can undo it there, as undo does here; still resolve what you mean before you change or delete. A linked table's source is apart: undo leaves it alone, update_source answers with the settings it replaced, and a new link or the end of its syncing waits on a card the person confirms in the app. A refused call says what to change; nothing of it was written.`;
 
 const READ_ONLY = `This token reads only: the tools that change data are not here. A read and write token, from Settings, Agents (MCP), can change data.`;
 

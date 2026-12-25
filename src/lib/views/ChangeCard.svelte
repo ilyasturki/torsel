@@ -21,6 +21,7 @@
 	import CellValue from './CellValue.svelte';
 	import { phraseText } from './rules.ts';
 	import ConnectionAsk from './ConnectionAsk.svelte';
+	import SourceAsk from './SourceAsk.svelte';
 	import SourceKey from './SourceKey.svelte';
 
 	// `onshow` stands in for the table link where the table lives only in this page (the landing).
@@ -260,7 +261,7 @@
 			</a>
 		{/if}
 		{#if action.connection}
-			<!-- A question about a service: nothing was written that could be undone. -->
+			<!-- A question: nothing was written that could be undone. -->
 		{:else if action.status === 'applied'}
 			<button
 				type="button"
@@ -387,7 +388,9 @@
 	{/if}
 
 	<SourceKey {action} />
-	{#if action.connection}
+	{#if action.connection?.ask === 'link' || action.connection?.ask === 'stop'}
+		<SourceAsk ask={action.connection} />
+	{:else if action.connection}
 		<ConnectionAsk ask={action.connection} />
 	{/if}
 </div>

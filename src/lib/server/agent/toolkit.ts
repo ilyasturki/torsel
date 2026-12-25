@@ -55,7 +55,6 @@ import {
 	duplicateView
 } from '../../core/duplicate.ts';
 import type { ColorRule, Condition, Total } from '../../core/conditions.ts';
-import type { ConnectionAsk } from '../../core/thread.ts';
 import {
 	OPS,
 	RELATIVE_DAYS,
@@ -127,7 +126,7 @@ import { sourceMark } from '../../core/source.ts';
 import type { SqlValue } from '../../core/sql.ts';
 import { computeRecords } from '../../core/sql.ts';
 import { MAX_CELL, cellLength, coerce, parseCheck, ratingScale } from '../../core/values.ts';
-import type { Effect } from '../../core/thread.ts';
+import type { CardAsk, Effect } from '../../core/thread.ts';
 import { Workspace } from '../../core/workspace.ts';
 import { DATA_COLORS, isDataColor, nextChoice } from '../../ui/colors.ts';
 import type { ImageHost } from '../images/host.ts';
@@ -157,8 +156,8 @@ export type Action = {
 	applied?: boolean;
 	// The change this one takes back.
 	undoes?: string;
-	// What the person is asked about a connected service, on the card.
-	connection?: ConnectionAsk;
+	// What the person is asked on the card: nothing is done until they answer.
+	connection?: CardAsk;
 };
 
 export type ToolContext = {

@@ -2,14 +2,7 @@ import { DELETED } from '../../core/model.ts';
 import type { RunResult, SourceHost } from '../agent/source-tools.ts';
 import { SourceFailure } from '../agent/source-tools.ts';
 import type { Database } from '../db/client.ts';
-import {
-	SourceRefused,
-	createSource,
-	patchSource,
-	previewSource,
-	splitKey,
-	stopSource
-} from './connect.ts';
+import { SourceRefused, createSource, patchSource, previewSource, splitKey } from './connect.ts';
 import { PullFailed } from './fetch.ts';
 import { authOf, runSource } from './run.ts';
 import type { Limited } from './limits.ts';
@@ -63,12 +56,6 @@ export function sourceHost(db: Database, userId: string): SourceHost {
 			coded(async () => {
 				const source = readSource(db, userId, table);
 				if (source === undefined) throw new SourceRefused('gone');
-				// A key only ever comes from the person, typed in the table's source, never from a conversation.
-				if (patch.url !== undefined && splitKey(patch.url, authOf(source), null).secret !== null) {
-					throw new SourceFailure('inline');
-				}
-				// Limited before the write, as the REST PATCH: a link saved but never read leaves a paused source asleep.
-				if (patch.url !== undefined) within('refresh', userId);
 				const same = (key: 'every' | 'missing'): boolean =>
 					patch[key] === undefined || patch[key] === source[key];
 				// Setting its schedule again is what wakes a paused source.
@@ -77,16 +64,22 @@ export function sourceHost(db: Database, userId: string): SourceHost {
 					patch.every !== 'manual' &&
 					source.nextAt === null &&
 					source.problem !== null;
-				if (patch.url === undefined && !wakes && same('every') && same('missing')) {
-					throw new SourceFailure('unchanged');
-				}
+				if (!wakes && same('every') && same('missing')) throw new SourceFailure('unchanged');
 				await patchSource(db, userId, table, patch);
-				return patch.url === undefined ? null : runSource(db, userId, table);
+				return { every: source.every, missing: source.missing };
 			}),
-		stop: (table) =>
-			coded(async () => {
-				if (readSource(db, userId, table) === undefined) throw new SourceRefused('gone');
-				await stopSource(db, userId, table);
-			})
+		relink: (table, url) => {
+			try {
+				const source = readSource(db, userId, table);
+				if (source === undefined) throw new SourceRefused('gone');
+				const link = splitKey(url, authOf(source), null);
+				// A key only ever comes from the person, typed in the table's source, never from a conversation.
+				if (link.secret !== null) throw new SourceFailure('inline');
+				if (link.url === source.url) throw new SourceFailure('unchanged');
+				return { url: link.url, was: source.url };
+			} catch (error) {
+				throw codeOf(error);
+			}
+		}
 	};
 }
