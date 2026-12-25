@@ -154,6 +154,8 @@ export type TurnEvent =
 			content: string;
 			action: ThreadAction | null;
 			effect: Effect | null;
+			// The server wrote records of its own, a linked table's rows: only a pull brings them.
+			pull?: true;
 	  }
 	| { type: 'event'; event: EventContent }
 	| { type: 'title'; title: string }

@@ -28,7 +28,6 @@ import type { Database } from '../db/client.ts';
 import { openWorkspace } from '../db/records.ts';
 import { imageHost } from '../images/host.ts';
 import { connectorHost } from '../connectors/host.ts';
-import { sourceHost } from '../sources/host.ts';
 import { readSource } from '../sources/store.ts';
 import { problemText } from './source-tools.ts';
 import { envText } from '../env.ts';
@@ -50,6 +49,7 @@ import { followUp, tablesNote } from './followup.ts';
 import type { Meter } from './quota.ts';
 import { generateTitle } from './title.ts';
 import { reachFor } from './outbound.ts';
+import { turnSources } from './turn-sources.ts';
 import type { Action, ToolContext } from './toolkit.ts';
 import { TOOLS, describeView, runTool, toolNamed } from './toolkit.ts';
 
@@ -527,13 +527,14 @@ export async function runTurn(turn: Turn): Promise<void> {
 	let committed: ThreadAction | null = null;
 	let shown: Effect | null = null;
 	let files: ReturnType<typeof readFiles> | undefined;
+	const sources = turnSources(db, userId, ws);
 	const ctx: ToolContext = {
 		ws,
 		actor: { user: userId, path: 'assistant' },
 		mayReach: reachFor(db, userId, () =>
 			rows.flatMap((row) => (row.role === 'user' && row.meta !== null ? [row.meta.prompt] : []))
 		),
-		sources: sourceHost(db, userId),
+		sources: sources.host,
 		connectors: connectorHost(db, userId),
 		images: imageHost(db, userId, () => (files ??= readFiles(db, threadId))),
 		commit(action: Action) {
@@ -711,6 +712,7 @@ export async function runTurn(turn: Turn): Promise<void> {
 					outcome = { ok: false, error: 'this call failed on the server' };
 				}
 
+				const pull = sources.catchUp();
 				const action = committed as ThreadAction | null;
 				const body = outcome.ok ? JSON.stringify(outcome.result) : outcome.error;
 				if (action !== null) {
@@ -728,7 +730,8 @@ export async function runTurn(turn: Turn): Promise<void> {
 					isError: !outcome.ok,
 					content: body,
 					action,
-					effect: shown
+					effect: shown,
+					...(pull ? { pull } : {})
 				});
 			}
 
