@@ -84,7 +84,7 @@
 		<IconButton
 			icon="arrow-up"
 			label={words.moveUp}
-			class="{at === 0 ? 'invisible' : ''} {'when' in editing.rows[at] ? 'max-sm:mt-2' : ''}"
+			class={at === 0 ? 'invisible' : ''}
 			onclick={() => editing.set(shifted(editing.rows, at, -1))}
 		/>
 	{/if}
@@ -93,9 +93,7 @@
 {#snippet colorButton(at: number, color: string, scale: boolean)}
 	<button
 		type="button"
-		class="flex size-control shrink-0 items-center {scale
-			? ''
-			: 'max-sm:mt-2'} justify-center rounded-box hover:bg-tint {focus}"
+		class="flex size-control shrink-0 items-center justify-center rounded-box hover:bg-tint {focus}"
 		aria-label={words.colorNames[isDataColor(color) ? color : 'gray']}
 		onclick={() => recolor(at)}
 	>
@@ -129,10 +127,10 @@
 	{/if}
 	{#each editing.rows as rule, at (at)}
 		{#if 'when' in rule}
-			<div class="flex items-start gap-1">
+			<div class="flex items-start gap-1 max-sm:flex-wrap">
 				{@render moveUp(at)}
 				{@render colorButton(at, rule.color, false)}
-				<div class="min-w-0 flex-1">
+				<div class="min-w-0 flex-1 max-sm:basis-full">
 					<ConditionRow
 						{tableId}
 						condition={rule.when}
