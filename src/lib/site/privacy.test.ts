@@ -22,15 +22,21 @@ it.each([
 });
 
 it.each([
-	['En', /the AI may send a word from your tables to sites like (\S+) or (\S+)\./u, 'Always ask'],
+	[
+		'En',
+		/the AI may send a title, a name or a few words from your tables to sites like (\S+) or (\S+)\./u,
+		'Always ask',
+		/in Settings, except for web search and record lookups\./u
+	],
 	[
 		'Fr',
-		/l’IA peut envoyer un mot de tes tables à des sites comme (\S+) ou (\S+)\./u,
-		'Toujours demander'
+		/l’IA peut envoyer un titre, un nom ou quelques mots de tes tables à des sites comme (\S+) ou (\S+)\./u,
+		'Toujours demander',
+		/dans les Réglages, sauf pour la recherche web et la recherche de fiches\./u
 	]
 ])(
 	'the privacy page (%s) says table content may go to known sites, and the way out',
-	(page, sends, choice) => {
+	(page, sends, choice, except) => {
 		const [, ...examples] = sends.exec(said(page)) ?? [];
 		expect(examples).toHaveLength(2);
 		for (const site of examples) {
@@ -38,6 +44,7 @@ it.each([
 			expect(KNOWN.map((known) => known.site)).toContain(name);
 		}
 		expect(said(page)).toContain(choice);
+		expect(said(page)).toMatch(except);
 		expect(read('../i18n/settings.ts')).toContain(`alwaysAsk: '${choice}'`);
 	}
 );

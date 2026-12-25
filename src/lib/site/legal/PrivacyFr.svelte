@@ -27,8 +27,9 @@
 		ses modèles avec.
 	</p>
 	<p>
-		Pour chercher une information ou une image, l’IA peut envoyer un mot de tes tables à des sites
-		comme Wikipédia ou TMDB. Tu peux choisir « Toujours demander » dans les Réglages.
+		Pour chercher une information ou une image, l’IA peut envoyer un titre, un nom ou quelques mots
+		de tes tables à des sites comme Wikipédia ou TMDB. Tu peux choisir « Toujours demander » dans
+		les Réglages, sauf pour la recherche web et la recherche de fiches.
 	</p>
 	<p>
 		Un champ qui suggère un lieu, un livre ou un film envoie ce que tu y tapes à des bases comme

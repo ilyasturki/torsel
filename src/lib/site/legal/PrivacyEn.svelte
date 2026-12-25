@@ -27,8 +27,9 @@
 		its models on any of this.
 	</p>
 	<p>
-		To look up a fact or a picture, the AI may send a word from your tables to sites like Wikipedia
-		or TMDB. You can choose “Always ask” in Settings.
+		To look up a fact or a picture, the AI may send a title, a name or a few words from your tables
+		to sites like Wikipedia or TMDB. You can choose “Always ask” in Settings, except for web search
+		and record lookups.
 	</p>
 	<p>
 		A field that suggests a place, a book or a film sends what you type in it to databases like
