@@ -242,6 +242,15 @@ function alreadyApplied(action: ThreadAction): boolean {
 	});
 }
 
+// `$state` proxies plain arrays only: an import's tens of thousands of changes stay as they came.
+class Changes extends Array<Change> {}
+
+const unproxied = (action: ThreadAction): ThreadAction => ({
+	...action,
+	changes: Changes.from(action.changes),
+	before: Changes.from(action.before)
+});
+
 // IndexedDB can't clone a state proxy; the cast stops `snapshot` recursing through `Value`.
 const plain = (changes: Change[]): Change[] => $state.snapshot(changes as unknown[]) as Change[];
 
@@ -468,7 +477,7 @@ function onEvent(event: TurnEvent): void {
 				meta: null
 			});
 			if (event.action !== null) {
-				assistant.actions.push(event.action);
+				assistant.actions.push(unproxied(event.action));
 				settle();
 				// The server wrote it (a linked table): only a pull brings it here.
 				if (event.action.status === 'applied') void syncNow();
@@ -686,7 +695,7 @@ async function refresh(id: string): Promise<void> {
 	assistant.actions = thread.actions.map((action) => {
 		const local = assistant.actions.find((candidate) => candidate.id === action.id);
 		return {
-			...action,
+			...unproxied(action),
 			status:
 				held.find((decision) => decision.id === action.id)?.status ??
 				(local !== undefined && local.status !== 'pending' ? local.status : action.status)
@@ -710,7 +719,7 @@ export async function openThread(id: string): Promise<void> {
 	assistant.kind = thread.kind;
 	assistant.rows = thread.rows;
 	assistant.actions = thread.actions.map((action) => ({
-		...action,
+		...unproxied(action),
 		status: held.find((decision) => decision.id === action.id)?.status ?? action.status
 	}));
 	assistant.listing = false;
