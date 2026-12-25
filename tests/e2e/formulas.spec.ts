@@ -8,7 +8,7 @@ import {
 	defaultViews,
 	insertRows
 } from '../../src/lib/core/actions.ts';
-import { expect, openTable, seed, showRows, tablePath, test } from './harness.ts';
+import { expect, openTable, seed, showRows, tablePath, test, gridOnly } from './harness.ts';
 
 const isPhone = (): boolean => test.info().project.name === 'phone';
 
@@ -127,6 +127,7 @@ test.describe('formulas through links', () => {
 	});
 
 	test('a rollup folds the rows linking here', async ({ page, context, account }) => {
+		gridOnly();
 		void account;
 		const paths = await seedGym(context.request);
 		await open(page, paths.exercises);
@@ -149,6 +150,7 @@ test.describe('formulas through links', () => {
 	});
 
 	test('the field sheet completes a lookup too', async ({ page, context, account }) => {
+		gridOnly();
 		void account;
 		const paths = await seedGym(context.request);
 		await open(page, paths.sets);
@@ -169,6 +171,7 @@ test.describe('formulas through links', () => {
 	});
 
 	test('a table outside an aggregate is refused in words', async ({ page, context, account }) => {
+		gridOnly();
 		void account;
 		const paths = await seedGym(context.request);
 		await open(page, paths.exercises);

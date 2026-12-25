@@ -972,7 +972,7 @@ test.describe('a set logged without its date in the form', () => {
 			]);
 
 		await page.goto(seeded.grid);
-		await expect(page.getByRole('grid')).toBeVisible();
+		await expect(page.getByRole('grid').or(page.locator('[data-row]').first())).toBeVisible();
 
 		await page.goto(seeded.chart);
 		const chart = page.getByRole('img', { name: /^Somme de début de séance/iu });

@@ -21,7 +21,8 @@ import {
 	tablePath,
 	test,
 	watchErrors,
-	writtenElsewhere
+	writtenElsewhere,
+	showRows
 } from './harness.ts';
 
 type Leave = (page: Page) => Promise<Page>;
@@ -116,6 +117,7 @@ for (const [name, leave] of Object.entries(LEAVES)) {
 	});
 
 	test(`a new row typed in its dialog survives ${name}`, async ({ page, pageErrors }) => {
+		gridOnly();
 		await addRow(page).click();
 		await dialog(page).getByLabel('Exercise').fill('Deadlift');
 		await dialog(page).getByLabel('Kg', { exact: true }).fill('14x');
@@ -176,6 +178,7 @@ test('a new row typed before the first sync answer keeps its one dialog, and is 
 	page,
 	context
 }) => {
+	gridOnly();
 	const answer = await reloadBeforeSync(page, context.request);
 	await addRow(page).click();
 	await dialog(page).getByLabel('Exercise').fill('Deadlift');
@@ -205,6 +208,7 @@ test('a new row and an edited one left typed come back one after the other', asy
 	page,
 	pageErrors
 }) => {
+	gridOnly();
 	await openRow(page);
 	await dialog(page).getByLabel('Exercise').fill('Bench');
 	const kept = await page.evaluate(() => ({ ...localStorage }));

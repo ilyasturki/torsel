@@ -1,13 +1,15 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import { expect, pick, test } from './harness.ts';
+
+// A grid cell from `sm` up, a word of the list's line on a phone.
+const benchPress = (page: Page): Locator =>
+	page.locator('#grid').getByText('Bench press', { exact: true }).locator('visible=true').first();
 
 async function open(page: Page): Promise<void> {
 	await page.goto('/dev/ui');
 	await expect(page.getByRole('heading', { name: 'Design system' })).toBeVisible();
-	await expect(
-		page.locator('#grid').getByRole('gridcell', { name: 'Bench press' }).first()
-	).toBeVisible();
+	await expect(benchPress(page)).toBeVisible();
 }
 
 test('the design system shows every section, stays out of search, and fits the screen', async ({
@@ -50,9 +52,7 @@ test('a direct load of an anchor below the views lands on its section once they 
 		['viewsheet', 'ViewSheet']
 	]) {
 		await page.goto(`/dev/ui#${id}`);
-		await expect(
-			page.locator('#grid').getByRole('gridcell', { name: 'Bench press' }).first()
-		).toBeVisible();
+		await expect(benchPress(page)).toBeVisible();
 		await expect(page.getByRole('heading', { name, exact: true })).toBeInViewport();
 	}
 });

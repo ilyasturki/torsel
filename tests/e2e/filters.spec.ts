@@ -18,7 +18,10 @@ import {
 	tableMenu,
 	tablePath,
 	test,
-	undo
+	undo,
+	cell,
+	gridOnly,
+	openColumnMenu
 } from './harness.ts';
 
 function seedSets(
@@ -166,17 +169,19 @@ test('the assistant filters a grid and sets a colour rule, both undone from its 
 	await expect(card).toContainText('RPE is at least 9.5: Red');
 
 	await seeTable(page);
-	const grid = page.getByRole('grid');
 	await expect(said(page, /, 2 of 4$/u)).toBeVisible();
-	await expect(grid.getByRole('gridcell', { name: 'Squat' })).toHaveCount(0);
-	await expect(grid.getByRole('gridcell', { name: '85', exact: true })).toBeVisible();
-	await expect(grid.locator('tr[data-color="red"]')).toHaveCount(1);
-	await expect(grid.locator('tr[data-color="red"]')).toContainText('85');
+	await expect(cell(page, 'Squat')).toHaveCount(0);
+	await expect(cell(page, '85')).toBeVisible();
+	// Only the grid names the colour it paints a row.
+	if (!isPhone()) {
+		await expect(page.locator('tr[data-color="red"]')).toHaveCount(1);
+		await expect(page.locator('tr[data-color="red"]')).toContainText('85');
+	}
 
 	if (isPhone()) await tapAsk(page);
 	await card.getByRole('button', { name: 'Undo' }).click();
 	await seeTable(page);
-	await expect(grid.getByRole('gridcell', { name: 'Squat' })).toBeVisible();
+	await expect(cell(page, 'Squat')).toBeVisible();
 });
 
 function seedLog(request: APIRequestContext) {
@@ -256,10 +261,11 @@ test('a column totals the shown rows from its menu, and the totals row takes it 
 	const { table } = await seedSets(context.request);
 	await page.goto(tablePath(table));
 	const grid = page.getByRole('grid');
-	await expect(grid.getByRole('gridcell', { name: 'Squat' })).toBeVisible();
-	await expect(grid.locator('tfoot')).toHaveCount(0);
+	const sum = page.getByRole('button', { name: /^Sum of Kg/u });
+	await expect(cell(page, 'Squat')).toBeVisible();
+	await expect(isPhone() ? sum : grid.locator('tfoot')).toHaveCount(0);
 
-	await grid.getByRole('columnheader', { name: 'Kg', exact: true }).getByRole('button').click();
+	await openColumnMenu(page, 'Kg');
 	if (isPhone()) {
 		await expect(page.getByRole('dialog').getByText('Calculate', { exact: true })).toBeVisible();
 		await page.getByRole('combobox', { name: 'Calculate' }).click();
@@ -268,21 +274,24 @@ test('a column totals the shown rows from its menu, and the totals row takes it 
 		await page.getByRole('menuitem', { name: 'Calculate' }).click();
 		await page.getByRole('menuitem', { name: 'Sum' }).click();
 	}
-	const total = grid.locator('[data-total="Kg"]');
+	const total = isPhone() ? sum : grid.locator('[data-total="Kg"]');
 	await expect(total).toHaveText(/265/u);
-	await expect(total).toHaveAttribute('title', 'Sum of Kg');
+	if (!isPhone()) await expect(total).toHaveAttribute('title', 'Sum of Kg');
+	if (isPhone()) await page.keyboard.press('Escape');
 
-	await grid
-		.getByRole('columnheader', { name: 'Exercise', exact: true })
-		.getByRole('button')
-		.click();
+	await openColumnMenu(page, 'Exercise');
 	await page.getByRole('textbox', { name: 'Filter Exercise' }).fill('bench');
 	await page.keyboard.press('Enter');
 	await expect(total).toHaveText(/165/u);
 
 	await total.click();
-	await page.getByRole('menuitem', { name: 'None' }).click();
-	await expect(grid.locator('tfoot')).toHaveCount(0);
+	if (isPhone()) {
+		await page.getByRole('combobox', { name: 'Calculate' }).click();
+		await page.getByRole('option', { name: 'None' }).click();
+	} else {
+		await page.getByRole('menuitem', { name: 'None' }).click();
+	}
+	await expect(isPhone() ? sum : grid.locator('tfoot')).toHaveCount(0);
 });
 
 test('the last row stays above the totals row when the keyboard reaches it', async ({
@@ -290,6 +299,7 @@ test('the last row stays above the totals row when the keyboard reaches it', asy
 	context,
 	account
 }) => {
+	gridOnly();
 	void account;
 	const { table } = await seed(context.request, (ws, commit) => {
 		const base = createBase(ws, 'Gym');
@@ -344,7 +354,7 @@ test('the header filters the grid by several typed conditions and colours its ro
 	const { table } = await seedSets(context.request);
 	await page.goto(tablePath(table));
 	const grid = page.getByRole('grid');
-	await expect(grid.getByRole('gridcell', { name: 'Squat' })).toBeVisible();
+	await expect(cell(page, 'Squat')).toBeVisible();
 
 	let editor = await openRules(page, 'Filter');
 	await editor.getByRole('button', { name: 'Add condition' }).click();
@@ -378,11 +388,13 @@ test('the header filters the grid by several typed conditions and colours its ro
 	await rule.getByRole('textbox', { name: 'Value' }).fill('9.5');
 	await rule.getByRole('textbox', { name: 'Value' }).press('Enter');
 	await page.keyboard.press('Escape');
-	await expect(grid.locator('tr[data-color="red"]')).toHaveCount(1);
-	await expect(grid.locator('tr[data-color="red"]')).toContainText('85');
+	if (!isPhone()) {
+		await expect(grid.locator('tr[data-color="red"]')).toHaveCount(1);
+		await expect(grid.locator('tr[data-color="red"]')).toContainText('85');
 
-	await undo(page);
-	await expect(grid.locator('tr[data-color="red"]')).toHaveCount(0);
+		await undo(page);
+		await expect(grid.locator('tr[data-color="red"]')).toHaveCount(0);
+	}
 });
 
 test('a custom formula filters by any expression, and a refused one says why', async ({
@@ -393,7 +405,7 @@ test('a custom formula filters by any expression, and a refused one says why', a
 	void account;
 	const { table } = await seedSets(context.request);
 	await page.goto(tablePath(table));
-	await expect(page.getByRole('grid').getByRole('gridcell', { name: 'Squat' })).toBeVisible();
+	await expect(cell(page, 'Squat')).toBeVisible();
 
 	const editor = await openRules(page, 'Filter');
 	await editor.getByRole('button', { name: 'Add condition' }).click();
@@ -418,7 +430,7 @@ test('a date filter takes the last so many days, weeks or months', async ({
 	void account;
 	const { table } = await seedDays(context.request);
 	await page.goto(tablePath(table));
-	await expect(page.getByRole('grid').getByRole('gridcell', { name: '40 ago' })).toBeVisible();
+	await expect(cell(page, '40 ago')).toBeVisible();
 
 	const editor = await openRules(page, 'Filter');
 	await editor.getByRole('button', { name: 'Add condition' }).click();
@@ -476,6 +488,7 @@ test.describe('in French', () => {
 		context,
 		account
 	}) => {
+		gridOnly();
 		void account;
 		const { table } = await seedSets(context.request, ([exercise, , kg]) => ({
 			filters: [

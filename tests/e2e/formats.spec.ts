@@ -5,7 +5,7 @@ import publish from '../../src/lib/i18n/publish.ts';
 import type { APIRequestContext } from '@playwright/test';
 
 import { createBase, createTable, defaultViews, insertRows } from '../../src/lib/core/actions.ts';
-import { columnMenu, expect, pick, seed, tablePath, test, tableMenu } from './harness.ts';
+import { columnMenu, expect, pick, seed, tablePath, test, tableMenu, cell } from './harness.ts';
 
 const FRENCH_MONTH =
 	/^(janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre) \d{4}$/u;
@@ -62,9 +62,9 @@ test.describe('French system languages in a browser whose own locale is en-US', 
 			])
 		).toEqual(['en-US', 'fr-FR']);
 
-		await expect(page.getByRole('gridcell', { name: '90,7', exact: true })).toBeVisible();
-		await expect(page.getByRole('gridcell', { name: '24 oct.', exact: true })).toBeVisible();
-		await expect(page.getByRole('gridcell', { name: /^10,00\s€$/u })).toBeVisible();
+		await expect(cell(page, '90,7')).toBeVisible();
+		await expect(cell(page, '24 oct.')).toBeVisible();
+		await expect(cell(page, /^10,00\s€$/u)).toBeVisible();
 
 		await page.goto(weighIns.entry);
 		await page.getByRole('button', { name: /^Date\s?:/iu }).click();
@@ -101,7 +101,7 @@ test.describe('French system languages in a browser whose own locale is en-US', 
 		await expect(link).toHaveValue(/\/v\/[\w-]{22}$/u);
 
 		await page.goto(await link.inputValue());
-		await expect(page.getByRole('gridcell', { name: '90,7', exact: true })).toBeVisible();
-		await expect(page.getByRole('gridcell', { name: '24 oct.', exact: true })).toBeVisible();
+		await expect(cell(page, '90,7')).toBeVisible();
+		await expect(cell(page, '24 oct.')).toBeVisible();
 	});
 });

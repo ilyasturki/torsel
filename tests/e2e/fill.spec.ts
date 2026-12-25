@@ -18,7 +18,8 @@ import {
 	tablePath,
 	test,
 	toastButton,
-	openMore
+	openMore,
+	openColumnMenu
 } from './harness.ts';
 
 const FAKE = process.env.TORSEL_TEST_FAKE ?? '';
@@ -164,7 +165,7 @@ test.describe('fr-FR', () => {
 		await expect(sheet.getByLabel('Remplir avec l’IA')).toBeChecked();
 		await expect(sheet.getByLabel('Consigne')).toHaveValue('IMDb rating of {Title}');
 		await sheet.getByRole('button', { name: 'Fermer' }).click();
-		await page.getByRole('columnheader', { name: 'IMDb', exact: true }).getByRole('button').click();
+		await openColumnMenu(page, 'IMDb');
 		await openMore(page);
 		await expect(page.getByText('Remplir les cellules vides')).toBeVisible();
 	});

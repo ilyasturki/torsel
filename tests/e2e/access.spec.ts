@@ -19,7 +19,10 @@ import {
 	tablePath,
 	test,
 	undo,
-	columnMenu
+	columnMenu,
+	gridOnly,
+	openRowButtons,
+	editCell
 } from './harness.ts';
 
 const FAKE = process.env.TORSEL_TEST_FAKE ?? '';
@@ -70,6 +73,7 @@ test('a synced field takes no edit in the grid, and the table no new or deleted 
 	account,
 	isMobile
 }) => {
+	gridOnly();
 	const movies = await seedMovies(context.request);
 	syncFromSource(account, 'Movies', ['Title', 'Rating']);
 	await page.goto(tablePath(movies.table));
@@ -166,7 +170,7 @@ test('the row sheet shows synced values with no input, and keeps the rest editab
 	syncFromSource(account, 'Movies', ['Title', 'Rating']);
 	await page.goto(tablePath(movies.table));
 
-	await page.getByRole('button', { name: 'Open row' }).first().click();
+	await openRowButtons(page).first().click();
 	const sheet = page.getByRole('dialog');
 	await expect(sheet.locator('[aria-readonly="true"]').filter({ hasText: 'Alien' })).toBeVisible();
 	await expect(sheet.getByRole('textbox', { name: 'Title' })).toHaveCount(0);
@@ -210,14 +214,15 @@ test('an offline edit of a field that became synced comes back after sync, with 
 	await expect(cell(page, 'Alien')).toBeVisible();
 
 	await context.setOffline(true);
-	await typeInto(page, cell(page, 'Alien'), 'Aliens', isMobile);
+	if (isMobile) await editCell(page, 'Alien', 'Aliens');
+	else await typeInto(page, cell(page, 'Alien'), 'Aliens', isMobile);
 	await expect(cell(page, 'Aliens')).toBeVisible();
 
 	syncFromSource(account, 'Movies', ['Title', 'Rating']);
 	await context.setOffline(false);
 
 	await expect(cell(page, 'Alien')).toBeVisible();
-	await expect(cell(page, 'Alien')).toHaveAttribute('aria-readonly', 'true');
+	if (!isMobile) await expect(cell(page, 'Alien')).toHaveAttribute('aria-readonly', 'true');
 	const toast = page.getByRole('status').filter({ hasText: 'Couldn’t change synced data' });
 	await expect(toast).toHaveCount(1);
 });

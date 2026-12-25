@@ -37,7 +37,8 @@ import {
 	test,
 	toastButton,
 	watchErrors,
-	showRows
+	showRows,
+	openRowButtons
 } from './harness.ts';
 
 type Guest = { account: Account; context: BrowserContext; page: Page };
@@ -781,8 +782,13 @@ test('an editor who loses the right to write, or a row, offline reads what was n
 
 	await guest.context.setOffline(true);
 	await editCell(guest.page, '100', '105');
-	await cell(page, 'Squat').click();
-	await page.getByRole('button', { name: 'Open row' }).first().click();
+	// A phone's line opens its sheet; a grid takes the cell, then its gutter.
+	if (test.info().project.name === 'phone') {
+		await openRowButtons(page).filter({ hasText: 'Squat' }).click();
+	} else {
+		await cell(page, 'Squat').click();
+		await openRowButtons(page).first().click();
+	}
 	const row = page.getByRole('dialog', { name: 'Squat' });
 	await row.getByRole('button', { name: 'More' }).click();
 	const deleted = synced(page);
