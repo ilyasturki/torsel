@@ -12,17 +12,7 @@ import type { Value } from '../../src/lib/core/model.ts';
 import names from '../../src/lib/i18n/names.ts';
 import { saveConnector } from '../../src/lib/server/connectors/store.ts';
 import { createDatabase } from '../../src/lib/server/db/client.ts';
-import {
-	expect,
-	openAsk,
-	pick,
-	script,
-	seed,
-	showRows,
-	tablePath,
-	test,
-	toastButton
-} from './harness.ts';
+import { expect, openAsk, pick, script, seed, tablePath, test, toastButton } from './harness.ts';
 import type { Account } from './harness.ts';
 
 const press = (target: Locator): Promise<void> =>
@@ -191,14 +181,15 @@ test('a field whose connection was removed says so and offers to choose again', 
 		commit(insertRows(ws, made.id, [{ [made.fieldIds[0]]: 'Emma' }]).changes);
 		return made.id;
 	});
-	expect((await context.request.delete(`/api/connectors/${waiting.id}`)).status()).toBe(204);
+	expect(
+		(await context.request.delete(`/api/connectors/${waiting.id}`, { data: {} })).status()
+	).toBe(204);
 	const refused: number[] = [];
 	page.on('response', (response) => {
 		if (response.url().includes('/api/lookup') && !response.ok()) refused.push(response.status());
 	});
 
 	await page.goto(tablePath(table));
-	await showRows(page);
 	const emma = page.getByRole('gridcell', { name: 'Emma', exact: true });
 	await (test.info().project.name === 'phone' ? emma.tap() : emma.dblclick());
 	await page.getByRole('combobox', { name: 'Title' }).fill('Dune');
