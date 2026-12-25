@@ -200,7 +200,7 @@
 			onchange={(next) => change(row, field, next)}
 		/>
 	{:else if !blank(current)}
-		<span class="inline-flex min-w-0 items-center gap-1.5">
+		<span class="inline-flex max-w-full min-w-0 flex-wrap items-center gap-x-1.5">
 			{#if !BARE.has(field.type) && (!wide.current || bare(field, current))}<span
 					class="text-ink-3"
 				>

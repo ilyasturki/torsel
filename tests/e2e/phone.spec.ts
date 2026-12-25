@@ -1,7 +1,13 @@
 import names from '../../src/lib/i18n/names.ts';
 import type { APIRequestContext, Locator } from '@playwright/test';
 
-import { createBase, createTable, defaultViews, insertRows } from '../../src/lib/core/actions.ts';
+import {
+	createBase,
+	createTable,
+	createView,
+	defaultViews,
+	insertRows
+} from '../../src/lib/core/actions.ts';
 import { chartSettings, expect, expectView, newView, seed, tablePath, test } from './harness.ts';
 
 test.beforeEach(() => {
@@ -115,4 +121,42 @@ test('the keyboard stays down until a field is tapped', async ({ page, context, 
 	await expect(sheet).toBeFocused();
 	await expect(sheet.getByRole('textbox', { name: 'File or link' })).not.toBeFocused();
 	await sheet.getByRole('button', { name: 'Close' }).click();
+});
+
+test('a named date stays inside its card', async ({ page, context, account: _account }) => {
+	const { table, view } = await seed(context.request, (ws, commit) => {
+		const base = createBase(ws, 'Home');
+		commit(base.changes);
+		const plants = createTable(
+			ws,
+			base.id,
+			'TEST plants',
+			[
+				{ name: 'Name', type: 'text' },
+				{ name: 'Photo', type: 'image' },
+				{ name: 'Prochain arrosage', type: 'date' }
+			],
+			() => defaultViews(names.en)
+		);
+		commit(plants.changes);
+		const [name, photo, due] = plants.fieldIds;
+		commit(insertRows(ws, plants.id, [{ [name]: 'TEST monstera', [due]: '2027-01-12' }]).changes);
+		const cards = createView(ws, plants.id, {
+			name: 'TEST cards',
+			type: 'list',
+			config: { group: null, title: name, cover: photo, show: [due] }
+		});
+		commit(cards.changes);
+		return { table: plants.id, view: cards.id };
+	});
+
+	await page.goto(tablePath(table, view));
+	await expect(page.getByText('TEST monstera')).toBeVisible();
+	await page.screenshot({ path: test.info().outputPath('cards.png') });
+	const cover = await page.getByRole('button', { name: 'Untitled' }).first().boundingBox();
+	const date = await page
+		.getByText(/Jan 12, 2027|12 Jan 2027/u)
+		.first()
+		.boundingBox();
+	expect(date!.x + date!.width).toBeLessThanOrEqual(cover!.x + cover!.width + 0.5);
 });
