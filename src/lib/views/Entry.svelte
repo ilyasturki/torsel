@@ -129,6 +129,12 @@
 		fresh?: string;
 		/** Whether it holds more than picks a new row starts from. */
 		said?: boolean;
+		parked?: Record<string, Parked>;
+	};
+
+	/** What stood open for a day, its numbers typed and not added, while another day shows. */
+	type Parked = Pick<Draft, 'edits' | 'texts' | 'chosen' | 'over' | 'fresh'> & {
+		added: Record<string, Value>;
 	};
 
 	/** The choices picked by hand while logging a day's sets; null is one cleared. */
@@ -259,6 +265,7 @@
 	let form = $state<HTMLElement>();
 	let over: Record<string, Value> = {};
 	let picks = $state<Picks>({ day: '', values: {} });
+	let parked = $state<Record<string, Parked>>({});
 	// The option picked that its linked table has no row for: logging it makes the row.
 	let fresh = $state('');
 	// The fields a page that died left typed, until they are typed in again.
@@ -273,6 +280,7 @@
 				({ edits, texts, filled, opened, chosen, offers = {}, pickedOn = '0', fresh = '' } = draft);
 				over = draft.over ?? {};
 				picks = draft.picks ?? picks;
+				parked = draft.parked ?? {};
 				const typed = new Set([...Object.keys(edits), ...Object.keys(texts)]);
 				kept = others.filter((field) => typed.has(field.id)).map((field) => field.id);
 			}
@@ -287,6 +295,7 @@
 			Object.keys(edits).some(says) ||
 			Object.keys(texts).some(says) ||
 			Object.keys(filled).length > 0 ||
+			Object.keys(parked).length > 0 ||
 			(picks.day >= today && Object.keys(picks.values).length > 0);
 		if (typed)
 			writeDraft(`entry.${view.id}`, {
@@ -300,7 +309,9 @@
 				picks,
 				pickedOn,
 				fresh,
+				parked,
 				said:
+					Object.keys(parked).length > 0 ||
 					Object.keys(filled).length > 0 ||
 					unscoped.some((field) => (field.id in edits || field.id in texts) && says(field.id))
 			});
@@ -346,6 +357,13 @@
 			return;
 		}
 		touch();
+		const from = formDay;
+		const open = [...keys, scopeField]
+			.filter((field) => field !== undefined)
+			.map((field) => ({
+				id: field.id,
+				value: keyIds.has(field.id) ? keyValue(field) : (edits[field.id] ?? carried(field))
+			}));
 		const under = scopeField && (edits[scopeField.id] ?? carried(scopeField));
 		const before = fields
 			.filter((field) => field.id === grouping?.id || daily.has(field.id))
@@ -356,16 +374,46 @@
 		if (value === null) delete edits[dateField.id];
 		else edits[dateField.id] = value;
 		pickedOn = value === null ? '' : todayIso();
+		if (formDay === from) return;
 		const other = before.some(({ field, value }) => {
 			const own = field.id in held ? held[field.id] : dayValue(field);
 			if (blank(value) || blank(own)) return false;
 			return !sameName(nameOf(app.ws, field, own), nameOf(app.ws, field, value));
 		});
-		if (other) leaveDay();
+		const back = parked[formDay];
+		if (other || back !== undefined) {
+			park(from, open);
+			leaveDay();
+			if (back !== undefined) unpark(back);
+		}
 		// What was picked goes to the day chosen, unless that day already has its own.
 		else if (scopeField && !blank(under) && blank(carried(scopeField))) {
 			picks = { day: formDay, values: { [scopeField.id]: under ?? null } };
 		}
+	}
+
+	function park(day: string, open: { id: string; value: Value }[]): void {
+		const numbers = others.filter((other) => STEPPED.has(other.type)).map((other) => other.id);
+		if (!numbers.some((id) => !empty(edits[id]) || (texts[id] ?? '') !== '')) return;
+		const only = <T,>(from: Record<string, T>): Record<string, T> =>
+			Object.fromEntries(Object.entries(from).filter(([id]) => numbers.includes(id)));
+		const on = open.filter(({ value }) => !blank(value)).map(({ id, value }) => [id, value]);
+		parked[day] = {
+			edits: { ...Object.fromEntries(on), ...only(edits) },
+			texts: only(texts),
+			over: only(over),
+			added,
+			chosen,
+			fresh
+		};
+	}
+
+	function unpark(back: Parked): void {
+		Object.assign(edits, back.edits);
+		Object.assign(texts, back.texts);
+		Object.assign(over, back.over);
+		({ added, chosen, fresh = '' } = back);
+		delete parked[formDay];
 	}
 
 	/** Drops what was open and filled for another day's session. */
