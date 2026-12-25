@@ -20,8 +20,7 @@ import {
 	tablePath,
 	test,
 	watchErrors,
-	writtenElsewhere,
-	showRows
+	writtenElsewhere
 } from './harness.ts';
 
 type Leave = (page: Page) => Promise<Page>;
@@ -64,9 +63,12 @@ const openRow = (page: Page) => openRowButtons(page).click();
 
 let path: string;
 
+// With no form, a phone's new rows open in a sheet as a desk's do.
+const withForm = (): boolean => test.info().project.name !== 'phone';
+
 test.beforeEach(async ({ page, context, account }) => {
 	void account;
-	path = await seedLifts(context.request);
+	path = await seedLifts(context.request, { form: withForm() });
 	await page.goto(path);
 	await expect(cell(page, 'Squat')).toBeVisible();
 });
@@ -116,7 +118,6 @@ for (const [name, leave] of Object.entries(LEAVES)) {
 	});
 
 	test(`a new row typed in its dialog survives ${name}`, async ({ page, pageErrors }) => {
-		gridOnly();
 		await addRow(page).click();
 		await dialog(page).getByLabel('Exercise').fill('Deadlift');
 		await dialog(page).getByLabel('Kg', { exact: true }).fill('14x');
@@ -253,7 +254,7 @@ function seedRuns(request: APIRequestContext): Promise<string> {
 		const base = createBase(ws, 'Road');
 		commit(base.changes);
 		const runs = createTable(ws, base.id, 'Runs', [{ name: 'Route', type: 'text' }], () =>
-			defaultViews(names.en)
+			defaultViews(names.en).filter((view) => withForm() || view.type !== 'entry')
 		);
 		commit(runs.changes);
 		commit(insertRows(ws, runs.id, [{ [runs.fieldIds[0]]: 'Canal' }]).changes);
@@ -283,7 +284,6 @@ test('a row sheet brought back keeps what it holds when its table is left', asyn
 	await jumpTo(next, 'Runs');
 	await expect(sheets(next)).toHaveCount(0);
 	await jumpTo(next, 'Lifts');
-	await showRows(next);
 	await expect(cell(next, 'Bench')).toBeVisible();
 	await expect(sheets(next)).toHaveCount(0);
 });
@@ -303,10 +303,8 @@ test('a new row brought back stays with its table', async ({ page, context, page
 	await dialog(next).getByRole('button', { name: 'Add', exact: true }).click();
 	await expect(dialog(next).getByLabel('Route')).toHaveValue('Hill');
 	await dialog(next).getByRole('button', { name: 'Add', exact: true }).click();
-	await showRows(next);
 	await expect(cell(next, 'Hill')).toBeVisible();
 	await jumpTo(next, 'Lifts');
-	await showRows(next);
 	await expect(cell(next, 'Deadlift')).toBeVisible();
 });
 

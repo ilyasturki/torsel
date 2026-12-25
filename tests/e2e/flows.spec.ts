@@ -42,7 +42,9 @@ import {
 	deleteTable,
 	expectColumns,
 	newRowFields,
-	gridOnly
+	gridOnly,
+	editCell,
+	openAddField
 } from './harness.ts';
 
 const header = (page: Page, name: string): Locator =>
@@ -51,14 +53,6 @@ const header = (page: Page, name: string): Locator =>
 const onPhone = (): boolean => test.info().project.name === 'phone';
 
 const press = (target: Locator): Promise<void> => (onPhone() ? target.tap() : target.click());
-
-async function editCell(page: Page, from: string, to: string): Promise<void> {
-	await cell(page, from).dblclick();
-	const editor = page.getByRole('gridcell').getByRole('textbox');
-	await editor.fill(to);
-	await editor.press('Enter');
-	await expect(cell(page, to)).toBeVisible();
-}
 
 async function openField(page: Page, name: string): Promise<Locator> {
 	await columnMenu(page, name, 'Edit field');
@@ -378,7 +372,7 @@ test.describe('the first table', () => {
 		await field.fill('Day');
 		await field.press('Enter');
 		await field.press('Escape');
-		await expect(header(page, 'Day')).toBeVisible();
+		await expectColumns(page, ['Day']);
 
 		await dropFile(page, 'lifts.csv', 'exercise,kg\nSquat,100\n');
 		const sheet = page.getByRole('dialog', { name: 'Import' });
@@ -388,8 +382,7 @@ test.describe('the first table', () => {
 		await page.keyboard.press('Enter');
 
 		await expect(cell(page, 'Squat')).toBeVisible();
-		await expect(header(page, 'Day')).toBeVisible();
-		await expect(header(page, 'Name')).toHaveCount(0);
+		await expectColumns(page, ['Day'], ['Name']);
 	});
 });
 
@@ -471,14 +464,14 @@ test.describe('adding and correcting rows', () => {
 			await page.goto(tablePath(table, view));
 			const taps = await countTaps(page);
 			await button.click();
-			if (phone && button === header) {
-				await expect(page.getByRole('group', { name: 'New row' })).toBeVisible();
+			if (phone) {
+				const form = page.getByRole('group', { name: 'New row', exact: true });
+				await expect(form.getByRole('button', { name: 'Date: Today' })).toBeVisible();
 				expect(await taps()).toBe(1);
 				continue;
 			}
 			const date = sheet.getByLabel('Date', { exact: true });
-			if (phone) await expect(date).toHaveText(today);
-			else await expect(date).toHaveValue(today);
+			await expect(date).toHaveValue(today);
 			expect(await taps()).toBe(1);
 			await page.keyboard.press('Escape');
 			await expect(sheet).toHaveCount(0);
@@ -592,12 +585,21 @@ test.describe('fields and views', () => {
 		const { table, list } = await seedGym(context.request);
 		await page.goto(tablePath(table));
 
-		const names = (): Promise<string[]> =>
-			page
-				.locator('thead th button')
-				.evaluateAll((items) =>
-					items.map((item) => item.textContent?.trim() ?? '').filter((name) => name !== '')
-				);
+		const names = async (): Promise<string[]> => {
+			if (!onPhone()) {
+				return page
+					.locator('thead th button')
+					.evaluateAll((items) =>
+						items.map((item) => item.textContent?.trim() ?? '').filter((name) => name !== '')
+					);
+			}
+			await viewSettings(page);
+			const shown = page.getByRole('group', { name: 'Fields shown' }).locator('label');
+			const texts = await shown.allInnerTexts();
+			await page.keyboard.press('Escape');
+			await expect(page.getByRole('dialog')).toHaveCount(0);
+			return texts.map((text) => text.trim()).filter(Boolean);
+		};
 		await expect.poll(names).toEqual(['Date', 'Exercise', 'Kg', 'Reps']);
 
 		await openField(page, 'Kg');
@@ -630,22 +632,33 @@ test.describe('fields and views', () => {
 		await expect(page.getByRole('dialog').getByRole('button', { name: /^Sort/u })).toHaveCount(0);
 		await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
 
-		const firstRow = page.locator('tbody tr').first();
+		const firstRow = page.locator('tbody tr, [data-row]').first();
+		// A head's arrow, or on a phone the list's sort button held down.
+		const marked = async (name: string, sorted: boolean): Promise<void> => {
+			if (!onPhone()) {
+				await expect(header(page, name).locator('svg')).toHaveCount(sorted ? 1 : 0);
+				return;
+			}
+			await expect(page.getByRole('button', { name: 'Sort', exact: true })).toHaveAttribute(
+				'aria-pressed',
+				String(sorted)
+			);
+		};
 		await columnMenu(page, 'Kg', 'Sort descending');
 		await expect(firstRow).toContainText('100');
-		await expect(header(page, 'Kg').locator('svg')).toBeVisible();
+		await marked('Kg', true);
 
 		await undo(page);
-		await expect(header(page, 'Kg').locator('svg')).toHaveCount(0);
+		await marked('Kg', false);
 		await redo(page);
-		await expect(header(page, 'Kg').locator('svg')).toBeVisible();
+		await marked('Kg', true);
 
 		await columnMenu(page, 'Exercise', 'Add to sort');
 		await columnMenu(page, 'Kg', 'Clear sort');
-		await expect(header(page, 'Kg').locator('svg')).toHaveCount(0);
+		if (!onPhone()) await marked('Kg', false);
 		await expect(firstRow).toContainText('Bench');
 		await columnMenu(page, 'Exercise', 'Clear sort');
-		await expect(header(page, 'Exercise').locator('svg')).toHaveCount(0);
+		await marked('Exercise', false);
 	});
 
 	test('a view changes type and keeps its place', async ({ page, context, account }) => {
@@ -734,16 +747,17 @@ test.describe('fields and views', () => {
 		const dialog = page.getByRole('dialog');
 
 		await newRowButton(page).click();
-		await dialog.getByLabel('Reps', { exact: true }).fill('9');
-		await dialog.getByLabel('Reps', { exact: true }).press('Enter');
+		await newRowFields(page).getByLabel('Reps', { exact: true }).fill('9');
+		await newRowFields(page).getByLabel('Reps', { exact: true }).press('Enter');
 		await expect(dialog).toHaveCount(0);
+		await showRows(page);
 		await expect(cell(page, '9')).toBeVisible();
 
 		await openField(page, 'Reps');
 		await dialog.getByLabel('Name').fill('Repetitions');
 		await dialog.getByLabel('Name').press('Enter');
 		await expect(dialog).toHaveCount(0);
-		await expect(header(page, 'Repetitions')).toBeVisible();
+		await expectColumns(page, ['Repetitions']);
 
 		await viewSettings(page);
 		const settings = page.getByRole('dialog', { name: 'Display' });
@@ -932,7 +946,7 @@ test.describe('importing', () => {
 		await openTable(other, 'Lifts');
 		await showRows(other);
 		await expect(other.getByText('2 rows')).toBeVisible();
-		await expect(other.getByRole('gridcell', { name: 'Squat' })).toBeVisible();
+		await expect(cell(other, 'Squat')).toBeVisible();
 		await device.close();
 	});
 
@@ -986,7 +1000,7 @@ test.describe('importing', () => {
 		await expect(page.getByRole('heading', { name: 'kilorep-sets-2026-10-31' })).toBeVisible();
 		await expect(page.getByText(`${rows.count} rows`, { exact: true })).toBeVisible();
 
-		await expect(header(page, 'load_mode')).toBeAttached();
+		await expectColumns(page, ['load_mode']);
 
 		await switchView(page, 'Entry');
 		const plan = page.getByRole('group', { name: 'Last time' });
@@ -1030,9 +1044,15 @@ test.describe('the audit’s core jobs, at or below their old count, two dearer 
 		let taps = await countTaps(page);
 
 		await newRowButton(page).click();
-		await page.keyboard.press('Enter');
+		// A phone's Add opens the form, which takes a value before it adds.
+		if (onPhone()) {
+			const kg = newRowFields(page).getByLabel('Kg', { exact: true });
+			await kg.click();
+			await kg.fill('60');
+			await kg.press('Enter');
+		} else await page.keyboard.press('Enter');
 		await expect(page.getByText('3 rows')).toBeVisible();
-		expect(await taps()).toBe(1);
+		expect(await taps()).toBe(onPhone() ? 2 : 1);
 
 		await page.goto(tablePath(table, entry));
 		await expect(page.getByRole('button', { name: 'Add', exact: true })).toBeVisible();
@@ -1087,20 +1107,34 @@ test.describe('the audit’s core jobs, at or below their old count, two dearer 
 		});
 		await page.goto(path);
 		await expect(cell(page, 'Squat')).toBeVisible();
+		const line = page.locator('[data-row]').filter({ hasText: 'Squat' });
 		const row = page.getByRole('row').filter({ hasText: 'Squat' });
 
 		let taps = await countTaps(page);
-		await press(row.getByRole('gridcell').nth(1));
-		await page
-			.getByRole('listbox', { name: 'Style' })
-			.getByRole('option', { name: 'Tempo' })
-			.click();
+		if (onPhone()) {
+			await line.getByRole('button').tap();
+			const sheet = page.getByRole('dialog');
+			await sheet.getByRole('button', { name: 'Tempo', exact: true }).tap();
+			await sheet.getByRole('button', { name: 'Close' }).tap();
+			await expect(sheet).toHaveCount(0);
+		} else {
+			await press(row.getByRole('gridcell').nth(1));
+			await page
+				.getByRole('listbox', { name: 'Style' })
+				.getByRole('option', { name: 'Tempo' })
+				.click();
+		}
 		await expect(cell(page, 'Tempo')).toBeVisible();
 		expect(await taps()).toBeLessThanOrEqual(3);
 
 		taps = await countTaps(page);
-		await press(row.getByRole('gridcell').nth(2));
-		await expect(row.getByRole('img', { name: 'Yes' })).toBeVisible();
+		if (onPhone()) {
+			await line.getByRole('checkbox', { name: 'Done' }).tap();
+			await expect(line.getByRole('checkbox', { name: 'Done' })).toBeChecked();
+		} else {
+			await press(row.getByRole('gridcell').nth(2));
+			await expect(row.getByRole('img', { name: 'Yes' })).toBeVisible();
+		}
 		expect(await taps()).toBe(1);
 	});
 
@@ -1111,17 +1145,20 @@ test.describe('the audit’s core jobs, at or below their old count, two dearer 
 		await expect(cell(page, '100')).toBeVisible();
 		const taps = await countTaps(page);
 
-		await page.getByRole('button', { name: 'Add a field' }).click();
+		await openAddField(page);
 		await page.getByRole('textbox', { name: 'Field name' }).fill('RPE');
 		await page.keyboard.press('Enter');
-		await expect(header(page, 'RPE')).toBeVisible();
-		expect(await taps()).toBe(1);
+		await expect(page.getByRole('status')).toContainText('RPE');
+		// A phone's add is in the table's menu, one tap before it.
+		expect(await taps()).toBe(onPhone() ? 2 : 1);
 
 		await page.getByRole('textbox', { name: 'Field name' }).fill('Done');
 		await pick(page.getByRole('combobox', { name: 'Field type' }), 'Checkbox');
 		await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
-		await expect(header(page, 'Done')).toBeVisible();
+		await expect(page.getByRole('status')).toContainText('Done');
 		expect(await taps()).toBeLessThanOrEqual(5);
+		await page.keyboard.press('Escape');
+		await expectColumns(page, ['RPE', 'Done']);
 	});
 
 	test('switch view: was 1, two on a phone where the views are a menu', async ({

@@ -219,10 +219,7 @@ for (const kind of KINDS) {
 }
 
 test('an undo survives a reload, and its redo with it', async ({ page }) => {
-	await cell(page, 'Squat').dblclick();
-	await page.getByRole('gridcell').getByRole('textbox').fill('Bench');
-	await page.getByRole('gridcell').getByRole('textbox').press('Enter');
-	await expect(cell(page, 'Bench')).toBeVisible();
+	await editCell(page, 'Squat', 'Bench');
 
 	await undo(page);
 	await page.reload();

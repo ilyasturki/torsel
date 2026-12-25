@@ -22,7 +22,10 @@ import {
 	showRows,
 	tablePath,
 	test,
-	gridOnly
+	gridOnly,
+	cell,
+	openAddField,
+	expectColumns
 } from './harness.ts';
 
 const FIELDS: FieldSpec[] = [
@@ -551,9 +554,9 @@ test.describe('the assistant', () => {
 		if (!onPhone()) await expect(page.getByTestId('thread').getByText('Ready.')).toBeVisible();
 
 		await showRows(page);
-		await expect(page.getByRole('gridcell', { name: '10984', exact: true })).toBeVisible();
+		await expect(cell(page, '10984')).toBeVisible();
 		await expect(
-			page.getByRole('gridcell').getByRole('img', { name: '9 out of 10' })
+			page.locator('[data-row], [role="gridcell"]').getByRole('img', { name: '9 out of 10' })
 		).toBeVisible();
 
 		await expect
@@ -569,7 +572,7 @@ test.describe('the type picker', () => {
 		const movies = await seedMovies(context.request);
 		await page.goto(movies.grid);
 
-		await page.getByRole('button', { name: 'Add a field' }).click();
+		await openAddField(page);
 		const popover = page.getByRole('dialog', { name: 'Add a field' });
 		await popover.getByLabel('Field name').fill('Mood');
 		await page.keyboard.press('Tab');
@@ -582,8 +585,9 @@ test.describe('the type picker', () => {
 		await page.keyboard.press('Tab');
 		await page.keyboard.press('Enter');
 
-		await expect(page.getByRole('columnheader', { name: 'Mood' })).toBeVisible();
 		await expect.poll(() => fieldData(page, 'Mood')).toMatchObject({ type: 'rating' });
+		await page.keyboard.press('Escape');
+		await expectColumns(page, ['Mood']);
 	});
 
 	test('groups the types, and a new scale says what it clears', async ({
