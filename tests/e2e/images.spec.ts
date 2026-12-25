@@ -29,11 +29,11 @@ import {
 	rpc,
 	seed,
 	signIn,
-	tableMenu,
 	tablePath,
 	test,
 	toastButton,
-	viewSettings
+	viewSettings,
+	deleteTable
 } from './harness.ts';
 
 const POSTER = readFileSync(join(import.meta.dirname, 'images/poster.jpg'));
@@ -205,7 +205,7 @@ test('a deleted table comes back from Settings with its photo', async ({
 	const movies = await seedFor(context.request, films, [{ ...poster, name: 'dune.jpg' }]);
 	await page.goto(movies.grid);
 	await expectPosterShape(posterCell(page, 'Dune').getByRole('img'), 1.5);
-	await tableMenu(page, 'Delete table');
+	await deleteTable(page);
 	await expect(page).toHaveURL(/\/app$/u);
 
 	await page.goto('/app/settings');

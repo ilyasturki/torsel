@@ -157,6 +157,11 @@ export async function tableMenu(page: Page, item: string): Promise<void> {
 		.click();
 }
 
+export async function deleteTable(page: Page): Promise<void> {
+	await tableMenu(page, 'Delete table');
+	await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
+}
+
 /** A settings row's sheet, by the name the row and the sheet share. */
 async function openSheet(page: Page, name: RegExp): Promise<Locator> {
 	await page.getByRole('main').getByRole('button', { name }).click();

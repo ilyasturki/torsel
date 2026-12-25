@@ -19,7 +19,8 @@ import {
 	tablePath,
 	test,
 	toastButton,
-	undo
+	undo,
+	deleteTable
 } from './harness.ts';
 
 const at = (path: string): RegExp => new RegExp(`${path}$`, 'u');
@@ -134,7 +135,7 @@ test('two tables with one name each get their own address', async ({ page, conte
 
 	const twin = hrefs.find((href) => href !== first) ?? '';
 	await page.goto('/app/t/sets');
-	await tableMenu(page, 'Delete table');
+	await deleteTable(page);
 	await expect(page).toHaveURL(/\/app$/u);
 	await expect(link).toHaveCount(0);
 	await page.getByRole('tab', { name: spaces[hrefs.indexOf(twin)] }).click();

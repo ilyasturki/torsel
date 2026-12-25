@@ -3,11 +3,10 @@
 
 	import { app } from '#lib/client/app.svelte.ts';
 	import { gridJump } from '#lib/client/grid.svelte.ts';
-	import { HOME, tableUrl } from '#lib/client/nav.ts';
+	import { tableUrl } from '#lib/client/nav.ts';
 	import { me } from '#lib/client/session.svelte.ts';
 	import { downloadCsv, shell } from '#lib/client/shell.svelte.ts';
-	import { applyWithUndo, showToast } from '#lib/client/toast.svelte.ts';
-	import { deleteRecords } from '#lib/core/actions.ts';
+	import { applyWithUndo } from '#lib/client/toast.svelte.ts';
 	import { duplicateTable } from '#lib/core/duplicate.ts';
 	import { numberedName } from '#lib/core/names.ts';
 	import { sortsOf, type TableDef, type ViewDef } from '#lib/core/model.ts';
@@ -31,6 +30,7 @@
 	import MenuSub from '#lib/ui/MenuSub.svelte';
 	import Row from '#lib/ui/Row.svelte';
 
+	import DeleteTableDialog from './DeleteTableDialog.svelte';
 	import LeaveTableDialog from './LeaveTableDialog.svelte';
 	import MoveDialog from './MoveDialog.svelte';
 	import PublishDialog from './PublishDialog.svelte';
@@ -76,6 +76,7 @@
 	let sharing = $state(false);
 	let moving = $state(false);
 	let leaving = $state(false);
+	let deleting = $state(false);
 
 	$effect(() => {
 		if (!open) more = false;
@@ -210,7 +211,7 @@
 	});
 
 	const last = $derived.by((): Item | null => {
-		if (owned) return { label: words.deleteTable, icon: 'x', act: remove };
+		if (owned) return { label: words.deleteTable, icon: 'x', act: () => (deleting = true) };
 		return guest ? { label: shareWords.leave, icon: 'x', act: () => (leaving = true) } : null;
 	});
 
@@ -238,13 +239,6 @@
 		const made = duplicateTable(app.ws, table.id, name);
 		applyWithUndo(made.changes, words.tableDuplicated(name));
 		void goto(tableUrl(made.id));
-	}
-
-	function remove(): void {
-		const label = words.tableDeleted(table.name);
-		const group = app.apply(deleteRecords(app.ws, [table.id]), label);
-		showToast(label, group?.id ?? null);
-		void goto(HOME);
 	}
 </script>
 
@@ -322,3 +316,4 @@
 <ShareDialog bind:open={sharing} {table} />
 <MoveDialog bind:open={moving} table={table.id} />
 <LeaveTableDialog bind:open={leaving} {table} />
+<DeleteTableDialog bind:open={deleting} {table} />
