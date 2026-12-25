@@ -39,7 +39,7 @@ const DAYS = 10;
 const PER_DAY = 6;
 
 /** Ten days of deliveries, six a day: a shelf follows its item, a driver their day. */
-function seedStock(request: APIRequestContext): Promise<string> {
+function seedStock(request: APIRequestContext, days = DAYS): Promise<string> {
 	return seed(request, (ws, commit) => {
 		const base = createBase(ws, 'Shop');
 		commit(base.changes);
@@ -69,13 +69,13 @@ function seedStock(request: APIRequestContext): Promise<string> {
 			insertRows(
 				ws,
 				table.id,
-				Array.from({ length: DAYS * PER_DAY }, (_, at): Record<string, Value> => {
+				Array.from({ length: days * PER_DAY }, (_, at): Record<string, Value> => {
 					const [what, where] = ITEMS[at % ITEMS.length];
 					const on = Math.floor(at / PER_DAY);
 					return {
 						[item]: what,
 						[shelf]: where,
-						[day]: `2026-03-${String(on + 2).padStart(2, '0')}`,
+						[day]: new Date(Date.UTC(2026, 2, on + 2)).toISOString().slice(0, 10),
 						[driver]: `Driver ${on + 1}`,
 						[units]: 2 + (at % 7),
 						[price]: 3 + (at % 5),
@@ -376,6 +376,32 @@ test.describe('a wide table on a phone', () => {
 		const sheet = page.getByRole('dialog', { name: '2 rows' });
 		await expect(sheet.locator('[data-differs="Batch"]')).toContainText('B-60');
 		await expect(sheet.locator('[data-differs="Depot"]')).toHaveCount(0);
+	});
+
+	test('keeps rows under the finger all the way down a long list', async ({
+		page,
+		context,
+		account
+	}) => {
+		void account;
+		await page.goto(await seedStock(context.request, 60));
+		const rows = page.locator('[data-row]');
+		await expect(rows.first()).toContainText('B-360');
+		for (const part of [0.3, 0.6, 1]) {
+			await rows.first().evaluate((row, share) => {
+				const list = row.parentElement as HTMLElement;
+				list.scrollTop = list.scrollHeight * share;
+			}, part);
+			await expect
+				.poll(() =>
+					page.evaluate(() => {
+						const at = document.elementsFromPoint(innerWidth / 2, innerHeight / 2);
+						return at.some((node) => node.closest('[data-row], h2') !== null);
+					})
+				)
+				.toBe(true);
+		}
+		await expect(rows.filter({ hasText: /B-1\b/u })).toBeInViewport();
 	});
 
 	test('changes a shared value on all its rows', async ({ page, context, account }) => {
