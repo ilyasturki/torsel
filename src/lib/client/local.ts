@@ -4,6 +4,7 @@ import { openDB } from 'idb';
 import type { ImageRef } from '../core/images.ts';
 import type { Rec } from '../core/model.ts';
 import { storedOff } from '../core/lookup.ts';
+import { isSharedBase } from '../core/shared.ts';
 import type { Cursor } from '../core/protocol.ts';
 import type { ActionStatus } from '../core/thread.ts';
 import { dropDrafts } from './drafts.ts';
@@ -92,7 +93,9 @@ export async function rewriteStoredOff(db: LocalDb): Promise<void> {
 		const records = tx.objectStore('records');
 		for (const stored of await records.getAll()) {
 			const rec = storedOff(stored.rec);
-			if (rec !== undefined) await records.put({ ...stored, rec });
+			if (rec === undefined) continue;
+			// Sent too: the server converted only what it held then. Another's table is theirs to send.
+			await records.put({ ...stored, rec, dirty: stored.dirty || !isSharedBase(rec.base) });
 		}
 		await meta.put(true, OFF_REWRITTEN);
 	}

@@ -284,11 +284,15 @@ it('rewrites a stored switch-off once, leaving what was unsent unsent', async ()
 	});
 	const lookups = async () =>
 		(await db.getAll('records')).map(({ id, dirty, rec }) => [id, dirty, rec.data.lookup]);
-	await save(db, [off('clean', false), off('unsent', true)]);
+	const theirs = off('shared', false);
+	theirs.rec.base = 's_1_0123456789ab';
+	await save(db, [off('clean', false), off('unsent', true), theirs]);
 
 	await rewriteStoredOff(db);
 	expect(await lookups()).toEqual([
-		['clean', false, { provider: 'none' }],
+		// Sent, as the server converted only what it held then; never for another's table.
+		['clean', true, { provider: 'none' }],
+		['shared', false, { provider: 'none' }],
 		['unsent', true, { provider: 'none' }]
 	]);
 
