@@ -737,8 +737,10 @@ moving(
 
 		await context.clearCookies();
 		await addRow(page, 'Never sent');
+		// Left first: an open page would log the restart.
+		await page.goto('about:blank');
 		await site.move();
-		await page.reload();
+		await page.goto(`${site.former}/app`);
 		await expect(page.getByText('1 change is only here. Sign in to send it.')).toBeVisible();
 		await expect(page.getByText('Your tables are only here')).toHaveCount(0);
 	}
