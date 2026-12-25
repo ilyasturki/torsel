@@ -105,6 +105,8 @@
 	});
 	const empty = $derived(sections.every((section) => section.rows.length === 0));
 
+	const tall = (rows: number): string => `${rows * rowHeight}px`;
+
 	const around = (index: number): number =>
 		Math.max(0, Math.floor((index - SPAN * 0.4) / STEP) * STEP);
 
@@ -334,11 +336,11 @@
 					</Button>
 				</h2>
 			{/if}
-			<div style:height.px={section.before * rowHeight}></div>
+			<div style:height={tall(section.before)}></div>
 			{#each section.rows as row (row.id)}
 				{@render line(row)}
 			{/each}
-			<div style:height.px={section.after * rowHeight}></div>
+			<div style:height={tall(section.after)}></div>
 		{/each}
 		{#if empty && all.length > 0}
 			<Empty text={words.noMatch} />
