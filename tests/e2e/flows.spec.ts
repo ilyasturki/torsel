@@ -38,7 +38,8 @@ import {
 	viewSettings,
 	newRowButton,
 	nameTable,
-	showRows
+	showRows,
+	deleteTable
 } from './harness.ts';
 
 const header = (page: Page, name: string): Locator =>
@@ -927,7 +928,7 @@ test.describe('importing', () => {
 		await exportTo(page, file);
 
 		await page.goto(path);
-		await tableMenu(page, 'Delete table');
+		await deleteTable(page);
 		await expect(page).toHaveURL(/\/app$/u);
 		await expectListed(page, 'Lifts', 0);
 

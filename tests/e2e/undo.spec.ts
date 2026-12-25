@@ -29,13 +29,13 @@ import {
 	script,
 	seed,
 	switchView,
-	tableMenu,
 	tablePath,
 	test,
 	toastButton,
 	undo,
 	viewSettings,
-	writtenElsewhere
+	writtenElsewhere,
+	deleteTable
 } from './harness.ts';
 
 function seedLifts(request: APIRequestContext) {
@@ -236,13 +236,13 @@ test('a table deleted, and a base deleted', async ({ page }) => {
 	const lifts = home.getByRole('link', { name: /^Lifts/u });
 	const money = page.getByRole('tab', { name: 'Money' });
 
-	await tableMenu(page, 'Delete table');
+	await deleteTable(page);
 	await expect(page).toHaveURL(/\/app$/u);
 	await expect(lifts).toHaveCount(0);
 	await toastButton(page, 'Undo').click();
 	await expect(lifts).toBeVisible();
 	await lifts.click();
-	await tableMenu(page, 'Delete table');
+	await deleteTable(page);
 	await expect(page).toHaveURL(/\/app$/u);
 	await expect(lifts).toHaveCount(0);
 	await undo(page);

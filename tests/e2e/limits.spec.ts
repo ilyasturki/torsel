@@ -4,9 +4,9 @@ import {
 	expect,
 	seedLifts,
 	signIn,
-	tableMenu,
 	test,
-	watchErrors
+	watchErrors,
+	deleteTable
 } from './harness.ts';
 
 const LONGEST = 50_000;
@@ -94,6 +94,6 @@ test('a row too large for the server is named, and the rest syncs', async ({
 	await expect(cell(second, 'Giant')).toHaveCount(0);
 	await other.close();
 
-	await tableMenu(page, 'Delete table');
+	await deleteTable(page);
 	await expect(named).toHaveCount(0);
 });

@@ -9,6 +9,9 @@ const en = {
 	importHere: 'Import into this table',
 	exportCsv: 'Export as CSV',
 	deleteTable: 'Delete table',
+	deleteAsk: (name: string) => `Delete "${name}"?`,
+	deleteMeans: (rows: number) =>
+		rows === 0 ? 'It has no rows.' : rows === 1 ? 'Its row goes too.' : `Its ${rows} rows go too.`,
 	newTable: 'New table',
 	jump: 'Jump to a table',
 	tableRenamed: 'Table renamed',
@@ -41,6 +44,13 @@ const fr: typeof en = {
 	importHere: 'Importer dans cette table',
 	exportCsv: 'Exporter en CSV',
 	deleteTable: 'Supprimer la table',
+	deleteAsk: (name) => `Supprimer « ${name} » ?`,
+	deleteMeans: (rows) =>
+		rows === 0
+			? 'Elle n’a aucune ligne.'
+			: rows === 1
+				? 'Sa ligne part avec.'
+				: `Ses ${rows} lignes partent avec.`,
 	newTable: 'Nouvelle table',
 	jump: 'Aller à une table',
 	tableRenamed: 'Table renommée',

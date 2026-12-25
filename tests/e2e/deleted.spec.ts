@@ -12,9 +12,9 @@ import {
 	rpc,
 	seed,
 	seedLifts,
-	tableMenu,
 	test,
-	toastButton
+	toastButton,
+	deleteTable
 } from './harness.ts';
 
 const deleted = (page: Page, title = 'Recently deleted'): Locator =>
@@ -32,7 +32,7 @@ test('a deleted table comes back from Settings with its rows, and Undo takes it 
 	await expect(deleted(page)).toHaveCount(0);
 
 	await page.goto(path);
-	await tableMenu(page, 'Delete table');
+	await deleteTable(page);
 	await expect(page).toHaveURL(/\/app$/u);
 	await page.goto('/app/settings');
 	await expect(deleted(page)).toContainText(/Lifts\s*Table, 1 row, deleted /u);
