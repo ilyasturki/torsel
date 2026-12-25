@@ -136,7 +136,7 @@ describe('the lookup setting', () => {
 		['Nom', { provider: 'places', fields: { address: 'Nom' } }, 'already takes the name'],
 		['Nom', { provider: 'places', fields: { address: 'Note' } }, 'address needs a text field'],
 		['Nom', { provider: 'places', near: 'Paris' }, 'near is "latitude,longitude"'],
-		['Nom', { provider: 'films', near: '48,2' }, 'only places take near']
+		['Nom', { provider: 'films', near: '48,2' }, 'only places and address take near']
 	])('refuses it on %s: %o', async (field, lookup, message) => {
 		const { call, at } = await restaurants();
 

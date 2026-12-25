@@ -48,6 +48,7 @@ const SAME = new Set([
 	'lookup.cuisines.sushi',
 	'lookup.cuisines.tapas',
 	'lookup.credits.ciqual',
+	'lookup.credits.addresses',
 	'lookup.credits.openFoodFacts',
 	'lookup.credits.openLibrary',
 	'lookup.credits.wikidata',

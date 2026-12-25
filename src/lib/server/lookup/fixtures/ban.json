@@ -1,0 +1,98 @@
+{
+	"type": "FeatureCollection",
+	"features": [
+		{
+			"type": "Feature",
+			"geometry": {
+				"type": "Point",
+				"coordinates": [
+					2.336693,
+					48.875995
+				]
+			},
+			"properties": {
+				"label": "33 Rue de Châteaudun 75009 Paris",
+				"score": 0.8920454008006544,
+				"housenumber": "33",
+				"id": "75109_1920_00033",
+				"banId": "4c1f9691-e9a5-47da-be52-d47dc141146a",
+				"name": "33 Rue de Châteaudun",
+				"postcode": "75009",
+				"citycode": "75109",
+				"x": 651349.37,
+				"y": 6864201.28,
+				"city": "Paris",
+				"district": "Paris 9e Arrondissement",
+				"context": "75, Paris, Île-de-France",
+				"type": "housenumber",
+				"importance": 0.70455,
+				"depcode": "75",
+				"street": "Rue de Châteaudun",
+				"distance": 113,
+				"_type": "address"
+			}
+		},
+		{
+			"type": "Feature",
+			"geometry": {
+				"type": "Point",
+				"coordinates": [
+					2.334758,
+					48.879413
+				]
+			},
+			"properties": {
+				"label": "33 Rue Catherine de la Rochefoucauld 75009 Paris",
+				"score": 0.891794208431481,
+				"housenumber": "33",
+				"id": "75109_1602_00033",
+				"banId": "ce59aae0-bc3b-4f0e-a79b-2fa38c626b51",
+				"name": "33 Rue Catherine de la Rochefoucauld",
+				"postcode": "75009",
+				"citycode": "75109",
+				"x": 651210.65,
+				"y": 6864582.53,
+				"city": "Paris",
+				"district": "Paris 9e Arrondissement",
+				"context": "75, Paris, Île-de-France",
+				"type": "housenumber",
+				"importance": 0.70157,
+				"depcode": "75",
+				"street": "Rue Catherine de la Rochefoucauld",
+				"distance": 314,
+				"_type": "address"
+			}
+		},
+		{
+			"type": "Feature",
+			"geometry": {
+				"type": "Point",
+				"coordinates": [
+					2.336657,
+					48.879037
+				]
+			},
+			"properties": {
+				"label": "33 Rue Notre-Dame de Lorette 75009 Paris",
+				"score": 0.8914624377489931,
+				"housenumber": "33",
+				"id": "75109_6832_00033",
+				"banId": "e11353b2-c42c-4bea-a2f6-23a7df7aed2a",
+				"name": "33 Rue Notre-Dame de Lorette",
+				"postcode": "75009",
+				"citycode": "75109",
+				"x": 651349.57,
+				"y": 6864539.55,
+				"city": "Paris",
+				"district": "Paris 9e Arrondissement",
+				"context": "75, Paris, Île-de-France",
+				"type": "housenumber",
+				"importance": 0.69757,
+				"depcode": "75",
+				"street": "Rue Notre-Dame de Lorette",
+				"distance": 227,
+				"_type": "address"
+			}
+		}
+	]
+}

@@ -1,13 +1,11 @@
 import { updateRecord } from '../core/actions.ts';
 import { fillValue } from '../core/autofill.ts';
-import { fold } from '../core/form.ts';
-import { LOOKUP_OUTPUTS, outputFits } from '../core/lookup.ts';
-import type { Item, LookupProvider } from '../core/lookup.ts';
+import { outputFits } from '../core/lookup.ts';
+import type { Item } from '../core/lookup.ts';
 import type { Change, FieldDef, Value } from '../core/model.ts';
 import { hasChoices } from '../core/model.ts';
 import type { Workspace } from '../core/workspace.ts';
 import { nextChoice } from '../ui/colors.ts';
-import called from './lookup-fields.json' with { type: 'json' };
 
 export type Picked = {
 	values: Record<string, Value>;
@@ -21,6 +19,10 @@ export function pickedValues(ws: Workspace, field: FieldDef, item: Item): Picked
 	const offers: Record<string, string[]> = {};
 	const spec = field.lookup;
 	if (spec === null) return { values, offers };
+	// With no field for its town, an address carries it itself.
+	if (spec.provider === 'address' && Object.keys(spec.map).length === 0) {
+		values[field.id] = item.values.full ?? item.title;
+	}
 
 	for (const [output, id] of Object.entries(spec.map)) {
 		const raw = item.values[output]?.trim();
@@ -73,31 +75,4 @@ export function choiceChanges(ws: Workspace, values: Record<string, Value>): Cha
 			choices: choices.map((choice) => ({ name: choice.name, color: choice.color }))
 		});
 	});
-}
-
-/** Output → the field its name and type point at; a field takes one output at most. */
-export function guessTargets(
-	provider: LookupProvider,
-	fields: readonly FieldDef[],
-	self: string
-): Record<string, string> {
-	const map: Record<string, string> = {};
-	const taken = new Set([self]);
-	const outputs = Object.keys(LOOKUP_OUTPUTS[provider]) as (keyof typeof called)[];
-	for (const exact of [true, false]) {
-		for (const output of outputs) {
-			if (output in map) continue;
-			const found = fields.find((field) => {
-				if (taken.has(field.id) || !outputFits(provider, output, field.type)) return false;
-				const name = fold(field.name);
-				const words = name.split(/[^\p{L}\d]+/u);
-				return called[output].some((word) => (exact ? name === word : words.includes(word)));
-			});
-			if (found !== undefined) {
-				map[output] = found.id;
-				taken.add(found.id);
-			}
-		}
-	}
-	return map;
 }

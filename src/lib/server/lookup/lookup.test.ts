@@ -25,6 +25,70 @@ beforeEach(() => {
 	vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
 
+describe('addresses', () => {
+	const hosts = (): string[] => urls().map((url) => url.host);
+
+	it('gives the streets of the French base around the point, one call a suggestion', async () => {
+		const { items, attribution } = await suggest('address', '33 ru', { near: '48.877,2.337' });
+
+		expect(items[0]).toEqual({
+			id: '75109_1920_00033',
+			title: '33 Rue de Châteaudun',
+			subtitle: '75009 Paris'
+		});
+		expect(attribution).toEqual(['Base Adresse Nationale']);
+		expect(urls()[0].searchParams.get('lat')).toBe('48.877');
+		const held = await details('address', ['75109_1920_00033']);
+		expect(held.get('75109_1920_00033')?.values).toEqual({
+			postcode: '75009',
+			city: 'Paris',
+			full: '33 Rue de Châteaudun, 75009 Paris'
+		});
+		expect(hosts()).toEqual(['data.geopf.fr']);
+	});
+
+	it('asks OpenStreetMap when the French base only has a poor match', async () => {
+		fetched.mockImplementation(async (url, options) =>
+			(url as URL).host === 'data.geopf.fr'
+				? answers({
+						features: [{ properties: { id: '1_2', name: 'Rue Downing', score: 0.3 } }]
+					})(url, options)
+				: recorded(url, options)
+		);
+
+		const { items, attribution } = await suggest('address', '10 downing street');
+
+		expect(items[0]).toMatchObject({
+			title: '10 Downing Street',
+			subtitle: expect.stringContaining('London')
+		});
+		// The rest of the answer is buildings merely called that.
+		expect(items.map((one) => one.title)).toEqual(['10 Downing Street']);
+		expect(attribution).toEqual(['© OpenStreetMap contributors']);
+		expect(hosts()).toEqual(['data.geopf.fr', 'photon.komoot.io']);
+	});
+
+	it('asks OpenStreetMap first around a point outside France', async () => {
+		await suggest('address', '10 downing', { near: '51.5,-0.12' });
+
+		expect(hosts()).toEqual(['photon.komoot.io']);
+		expect(urls()[0].searchParams.getAll('layer')).toEqual(['house', 'street']);
+	});
+
+	it('still answers when the French base is down, and asks it again next time', async () => {
+		fetched.mockImplementation(async (url, options) =>
+			(url as URL).host === 'data.geopf.fr'
+				? answers({}, 503)(url, options)
+				: recorded(url, options)
+		);
+
+		expect((await suggest('address', '10 downing')).items).not.toEqual([]);
+		await suggest('address', '10 downing');
+
+		expect(hosts().filter((host) => host === 'data.geopf.fr')).toHaveLength(2);
+	});
+});
+
 describe('places', () => {
 	it('suggests venues around a point, then reads the picked one', async () => {
 		const { items, attribution } = await suggest('places', 'Le Procop', { near: '48.853,2.338' });

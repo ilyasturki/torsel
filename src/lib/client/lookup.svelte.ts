@@ -16,11 +16,10 @@ import type { Picked } from './picked.ts';
 const WAIT_MS = 300;
 const SHORTEST = 3;
 
-function query(field: FieldDef, params: Record<string, string>): string {
-	const spec = field.lookup;
+function query(field: FieldDef, provider: string, params: Record<string, string>): string {
 	const language = tableLanguage(app.ws, field.table);
 	return new URLSearchParams({
-		provider: spec?.provider ?? '',
+		provider,
 		...params,
 		...(language === null ? {} : { language })
 	}).toString();
@@ -33,7 +32,7 @@ export class Outside {
 	private timer: ReturnType<typeof setTimeout> | undefined;
 	private asked = 0;
 
-	/** `area` searches where a places field can be near, not what fills it. */
+	/** `area` searches where a field's suggestions can be near, not what fills it. */
 	public ask(field: FieldDef, text: string, area = false): void {
 		const spec = field.lookup;
 		const q = text.trim();
@@ -50,7 +49,7 @@ export class Outside {
 					? {}
 					: { near: spec.near };
 			const answer = await request<{ items: Found[]; attribution: string[] }>(
-				`/api/lookup?${query(field, { q, ...near })}`
+				`/api/lookup?${query(field, area ? 'places' : spec.provider, { q, ...near })}`
 			).catch(() => null);
 			if (asked !== this.asked) return;
 			this.credit = answer?.attribution.join(', ') ?? '';
@@ -91,7 +90,7 @@ export function pastNames(field: FieldDef, text: string): Source[] {
 
 export async function fetchPicked(field: FieldDef, found: Found): Promise<Item | null> {
 	const answer = await request<{ item: Item | null }>(
-		`/api/lookup/item?${query(field, { id: found.id })}`
+		`/api/lookup/item?${query(field, field.lookup?.provider ?? '', { id: found.id })}`
 	).catch(() => null);
 	return answer?.item ?? null;
 }

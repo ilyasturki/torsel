@@ -101,6 +101,7 @@ exports[`lists the same tools in every era 1`] = `
                               "provider": {
                                 "enum": [
                                   "places",
+                                  "address",
                                   "foods",
                                   "books",
                                   "films",
@@ -379,6 +380,7 @@ exports[`lists the same tools in every era 1`] = `
                         "provider": {
                           "enum": [
                             "places",
+                            "address",
                             "foods",
                             "books",
                             "films",
@@ -1887,7 +1889,7 @@ exports[`lists the same tools in every era 1`] = `
                   "type": "object",
                 },
                 "near": {
-                  "description": "places only: "latitude,longitude" to suggest around, such as 48.877,2.341",
+                  "description": "places and address only: "latitude,longitude" to suggest around, such as 48.877,2.341",
                   "type": "string",
                 },
                 "nearName": {
@@ -1897,6 +1899,7 @@ exports[`lists the same tools in every era 1`] = `
                 "provider": {
                   "enum": [
                     "places",
+                    "address",
                     "foods",
                     "books",
                     "films",
@@ -1913,7 +1916,7 @@ exports[`lists the same tools in every era 1`] = `
               "type": "null",
             },
           ],
-          "description": "for a text field holding a name: suggest real things as it is typed, the pick filling other fields. Outputs by provider, food values per 100 g: places: address, city, cuisine, website; foods: kcal, protein, serving, brand, barcode; books: author, year, pages, isbn; films: year, director, genres, minutes. It replaces the whole setting, so give near and fields again to keep them. null turns it off",
+          "description": "for a text field holding a name or a street address (address: a field named as one has it already): suggest real things as it is typed, the pick filling other fields. Outputs by provider, food values per 100 g: places: address, city, cuisine, website; address: postcode, city; foods: kcal, protein, serving, brand, barcode; books: author, year, pages, isbn; films: year, director, genres, minutes. It replaces the whole setting, so give near and fields again to keep them. null turns it off",
         },
         "max": {
           "description": "rating: the highest score, 5 when left out",
@@ -2228,7 +2231,7 @@ exports[`lists the same tools in every era 1`] = `
                   "type": "object",
                 },
                 "near": {
-                  "description": "places only: "latitude,longitude" to suggest around, such as 48.877,2.341",
+                  "description": "places and address only: "latitude,longitude" to suggest around, such as 48.877,2.341",
                   "type": "string",
                 },
                 "nearName": {
@@ -2238,6 +2241,7 @@ exports[`lists the same tools in every era 1`] = `
                 "provider": {
                   "enum": [
                     "places",
+                    "address",
                     "foods",
                     "books",
                     "films",
@@ -2254,7 +2258,7 @@ exports[`lists the same tools in every era 1`] = `
               "type": "null",
             },
           ],
-          "description": "for a text field holding a name: suggest real things as it is typed, the pick filling other fields. Outputs by provider, food values per 100 g: places: address, city, cuisine, website; foods: kcal, protein, serving, brand, barcode; books: author, year, pages, isbn; films: year, director, genres, minutes. It replaces the whole setting, so give near and fields again to keep them. null turns it off",
+          "description": "for a text field holding a name or a street address (address: a field named as one has it already): suggest real things as it is typed, the pick filling other fields. Outputs by provider, food values per 100 g: places: address, city, cuisine, website; address: postcode, city; foods: kcal, protein, serving, brand, barcode; books: author, year, pages, isbn; films: year, director, genres, minutes. It replaces the whole setting, so give near and fields again to keep them. null turns it off",
         },
         "max": {
           "description": "rating: the highest score, 5 when left out",
@@ -4021,7 +4025,7 @@ exports[`lists the same tools in every era 1`] = `
       "openWorldHint": true,
       "readOnlyHint": true,
     },
-    "description": "Real things matching a name, from open data: places (OpenStreetMap), foods (the French Ciqual table and packaged products, per 100 g), books (Open Library), films (Wikidata). Each comes with what it holds (places: address, city, cuisine, website; foods: kcal, protein, serving, brand, barcode; books: author, year, pages, isbn; films: year, director, genres, minutes). Use it to add one by name: write the values of the right one, in the fields the table's lookup names. Give table, so that they come in the language it is written in. An empty list means nothing was found or the provider did not answer.",
+    "description": "Real things matching a name, from open data: places (OpenStreetMap), address (street addresses: the French national base, OpenStreetMap elsewhere), foods (the French Ciqual table and packaged products, per 100 g), books (Open Library), films (Wikidata). Each comes with what it holds (places: address, city, cuisine, website; address: postcode, city; foods: kcal, protein, serving, brand, barcode; books: author, year, pages, isbn; films: year, director, genres, minutes). Use it to add one by name: write the values of the right one, in the fields the table's lookup names. Give table, so that they come in the language it is written in. An empty list means nothing was found or the provider did not answer.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
@@ -4031,12 +4035,13 @@ exports[`lists the same tools in every era 1`] = `
           "type": "string",
         },
         "near": {
-          "description": "places only: "latitude,longitude" to prefer results around, such as a field's own near",
+          "description": "places and address only: "latitude,longitude" to prefer results around, such as a field's own near",
           "type": "string",
         },
         "provider": {
           "enum": [
             "places",
+            "address",
             "foods",
             "books",
             "films",

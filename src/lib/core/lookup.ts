@@ -1,17 +1,19 @@
 import type { Locale } from '../i18n/locale.ts';
 import words from './written-words.json' with { type: 'json' };
-import type { FieldType, Value } from './model.ts';
+import called from './lookup-fields.json' with { type: 'json' };
+import type { FieldDef, FieldType, Value } from './model.ts';
 import type { Workspace } from './workspace.ts';
 
 /** A text field's `lookup`: typing a name suggests things from outside, and the pick fills other fields. */
 
-export const LOOKUP_PROVIDERS = ['places', 'foods', 'books', 'films'] as const;
+export const LOOKUP_PROVIDERS = ['places', 'address', 'foods', 'books', 'films'] as const;
 
 export type LookupProvider = (typeof LOOKUP_PROVIDERS)[number];
 
 /** What each provider can fill, with the type of field that fits it. Food values are per 100 g. */
 export const LOOKUP_OUTPUTS = {
 	places: { address: 'text', city: 'text', cuisine: 'choice', website: 'url' },
+	address: { postcode: 'text', city: 'text' },
 	foods: { kcal: 'number', protein: 'number', serving: 'number', brand: 'text', barcode: 'text' },
 	books: { author: 'text', year: 'number', pages: 'number', isbn: 'text' },
 	films: { year: 'number', director: 'text', genres: 'choices', minutes: 'number' }
@@ -36,13 +38,16 @@ export function outputFits(provider: LookupProvider, output: string, type: Field
 
 export type LookupSpec = {
 	provider: LookupProvider;
-	// Places only: "lat,lon" the suggestions are preferred around.
+	// Places and addresses only: "lat,lon" the suggestions are preferred around.
 	near: string | null;
 	/** The place `near` is, as a person reads it: screens show this, never the coordinates. */
 	nearName?: string;
 	/** Output → id of the field it fills; an output with no target is left out. */
 	map: Record<string, string>;
 };
+
+// What a person's turning suggestions off stores: null there would let a name bring them back.
+export const NO_LOOKUP = { provider: 'none' };
 
 export const NEAR = /^-?\d{1,2}(\.\d{1,8})?,-?\d{1,3}(\.\d{1,8})?$/u;
 
@@ -75,6 +80,58 @@ export type Found = { id: string; title: string; subtitle: string; near?: string
 
 /** What a picked suggestion fills: its name, and each output it knows, as text. */
 export type Item = { title: string; values: Record<string, string> };
+
+/** Google Maps on a row's place or address: a link the person follows, nothing fetched. */
+export function mapsUrl(ws: Workspace, rowId: string): string | null {
+	const row = ws.live(rowId);
+	if (row === undefined) return null;
+	const fields = ws.fields(row.parent);
+	const held = (provider: LookupProvider): string => {
+		for (const field of fields) {
+			const value = row.data[field.id];
+			if (field.lookup?.provider === provider && typeof value === 'string' && value !== '') {
+				return value;
+			}
+		}
+		return '';
+	};
+	const address = held('address');
+	const place = held('places') || (address === '' ? '' : ws.rowTitle(rowId));
+	const query = [...new Set([place, address])].join(' ').trim();
+	return query === ''
+		? null
+		: `https://www.google.com/maps/search/?${new URLSearchParams({ api: '1', query })}`;
+}
+
+const bare = (text: string): string =>
+	text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+
+/** Output → the field its name and type point at; a field takes one output at most. */
+export function guessTargets(
+	provider: LookupProvider,
+	fields: readonly FieldDef[],
+	self: string
+): Record<string, string> {
+	const map: Record<string, string> = {};
+	const taken = new Set([self]);
+	const outputs = Object.keys(LOOKUP_OUTPUTS[provider]) as (keyof typeof called)[];
+	for (const exact of [true, false]) {
+		for (const output of outputs) {
+			if (output in map) continue;
+			const found = fields.find((field) => {
+				if (taken.has(field.id) || !outputFits(provider, output, field.type)) return false;
+				const name = bare(field.name);
+				const words = name.split(/[^\p{L}\d]+/u);
+				return called[output].some((word) => (exact ? name === word : words.includes(word)));
+			});
+			if (found !== undefined) {
+				map[output] = found.id;
+				taken.add(found.id);
+			}
+		}
+	}
+	return map;
+}
 
 // Names a table of one language has and the other lacks.
 const FRENCH = new Set(words.fr.split(' '));

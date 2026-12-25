@@ -1,7 +1,13 @@
 import { area } from './runtime.ts';
 
 const en = {
-	providers: { places: 'Places', foods: 'Foods', books: 'Books', films: 'Films' },
+	providers: {
+		places: 'Places',
+		address: 'Addresses',
+		foods: 'Foods',
+		books: 'Books',
+		films: 'Films'
+	},
 	suggestions: 'Suggestions',
 	none: 'None',
 	near: 'Near',
@@ -11,6 +17,7 @@ const en = {
 	/** Also the name a new field takes. */
 	outputs: {
 		address: 'Address',
+		postcode: 'Postcode',
 		city: 'City',
 		cuisine: 'Cuisine',
 		website: 'Website',
@@ -32,6 +39,7 @@ const en = {
 	/** What each source's licence asks to be shown with its suggestions. */
 	credits: {
 		openStreetMap: '© OpenStreetMap contributors',
+		addresses: 'Base Adresse Nationale',
 		ciqual: 'Anses, table Ciqual 2025 (CC BY 4.0)',
 		openFoodFacts: 'Open Food Facts (ODbL)',
 		openLibrary: 'Open Library',
@@ -84,7 +92,13 @@ const en = {
 };
 
 const fr: typeof en = {
-	providers: { places: 'Lieux', foods: 'Aliments', books: 'Livres', films: 'Films' },
+	providers: {
+		places: 'Lieux',
+		address: 'Adresses',
+		foods: 'Aliments',
+		books: 'Livres',
+		films: 'Films'
+	},
 	suggestions: 'Suggestions',
 	none: 'Aucune',
 	near: 'Près de',
@@ -93,6 +107,7 @@ const fr: typeof en = {
 	newField: 'Nouveau champ',
 	outputs: {
 		address: 'Adresse',
+		postcode: 'Code postal',
 		city: 'Ville',
 		cuisine: 'Cuisine',
 		website: 'Site web',
@@ -113,6 +128,7 @@ const fr: typeof en = {
 	badRequest: 'Requête invalide',
 	credits: {
 		openStreetMap: '© les contributeurs d’OpenStreetMap',
+		addresses: 'Base Adresse Nationale',
 		ciqual: 'Anses, table Ciqual 2025 (CC BY 4.0)',
 		openFoodFacts: 'Open Food Facts (ODbL)',
 		openLibrary: 'Open Library',

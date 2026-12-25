@@ -6,7 +6,8 @@ import type { LookupSpec } from '../core/lookup.ts';
 import type { Change } from '../core/model.ts';
 import { Workspace } from '../core/workspace.ts';
 import names from '../i18n/names.ts';
-import { choiceChanges, guessTargets, pickedValues } from './picked.ts';
+import { guessTargets } from '../core/lookup.ts';
+import { choiceChanges, pickedValues } from './picked.ts';
 
 function table() {
 	const ws = new Workspace();

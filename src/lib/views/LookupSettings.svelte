@@ -1,11 +1,12 @@
 <script lang="ts">
 	import { app } from '#lib/client/app.svelte.ts';
-	import { guessTargets } from '#lib/client/picked.ts';
 	import { applyWithUndo } from '#lib/client/toast.svelte.ts';
 	import { addField, updateRecord } from '#lib/core/actions.ts';
 	import {
 		LOOKUP_OUTPUTS,
 		LOOKUP_PROVIDERS,
+		NO_LOOKUP,
+		guessTargets,
 		isLookupProvider,
 		outputFits,
 		outputType
@@ -13,6 +14,7 @@
 	import type { LookupSpec } from '#lib/core/lookup.ts';
 	import type { Change, FieldDef, Value } from '#lib/core/model.ts';
 	import { numberedName } from '#lib/core/names.ts';
+	import { nearby } from '#lib/core/implied.ts';
 	import { fields as fieldWords } from '#lib/i18n/fields.ts';
 	import { lookup as words } from '#lib/i18n/lookup.ts';
 	import Field from '#lib/ui/Field.svelte';
@@ -43,7 +45,10 @@
 
 	function apply(next: LookupSpec | null, changes: Change[] = []): void {
 		applyWithUndo(
-			[...changes, ...updateRecord(app.ws, field.id, { lookup: next as unknown as Value })],
+			[
+				...changes,
+				...updateRecord(app.ws, field.id, { lookup: (next ?? NO_LOOKUP) as unknown as Value })
+			],
 			fieldWords.changed(field.name)
 		);
 	}
@@ -53,7 +58,8 @@
 			apply(null);
 			return;
 		}
-		apply({ provider, near: null, map: guessTargets(provider, others, field.id) });
+		const around = provider === 'address' ? nearby(app.ws, field.table) : { near: null };
+		apply({ provider, ...around, map: guessTargets(provider, others, field.id) });
 	}
 
 	function aim(output: keyof typeof words.outputs, target: string): void {
@@ -114,7 +120,7 @@
 				</Field>
 			{/each}
 		</div>
-		{#if spec.provider === 'places'}
+		{#if spec.provider === 'places' || spec.provider === 'address'}
 			<div class="flex flex-col gap-1">
 				<span class="text-sm font-medium text-ink-3">{words.near}</span>
 				<Suggest

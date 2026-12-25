@@ -3,13 +3,14 @@ import type { Locale } from '../../i18n/locale.ts';
 import { locale } from '../../i18n/runtime.ts';
 import { slidingWindow } from '../auth/rate-limit.ts';
 import { inLocale } from '../http/locale-store.ts';
+import { address } from './address.ts';
 import { books } from './books.ts';
 import { films } from './films.ts';
 import { foods } from './foods.ts';
 import { places } from './places.ts';
 import type { Query, Source } from './source.ts';
 
-const SOURCES: Record<LookupProvider, Source> = { places, foods, books, films };
+const SOURCES: Record<LookupProvider, Source> = { places, address, foods, books, films };
 
 export const MIN_QUERY = 2;
 export const MAX_QUERY = 200;

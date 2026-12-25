@@ -14,12 +14,14 @@
 	import { deleteRecords, insertRows, updateRow } from '#lib/core/actions.ts';
 	import type { ImageRef } from '#lib/core/images.ts';
 	import { imagesOf, imagesValue } from '#lib/core/images.ts';
+	import { mapsUrl } from '#lib/core/lookup.ts';
 	import type { Found } from '#lib/core/lookup.ts';
 	import type { FieldDef, Value } from '#lib/core/model.ts';
 	import { isContact, isDated, isNumeric } from '#lib/core/model.ts';
 	import { coerce, freshValue } from '#lib/core/values.ts';
 	import { common } from '#lib/i18n/common.ts';
 	import { shell as shellWords } from '#lib/i18n/shell.ts';
+	import { grid as gridWords } from '#lib/i18n/grid.ts';
 	import { table as words } from '#lib/i18n/table.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
@@ -89,6 +91,11 @@
 	const stored = $derived.by(() => {
 		void app.version;
 		return current === null ? undefined : app.ws.live(current);
+	});
+
+	const maps = $derived.by(() => {
+		void app.version;
+		return current === null ? null : mapsUrl(app.ws, current);
 	});
 
 	const computed = $derived.by(() => {
@@ -461,12 +468,17 @@
 					onclick={() => step(1)}
 				/>
 			{/if}
-			{#if !fixed}
+			{#if !fixed || maps !== null}
 				<Menu bind:open={menu} label={words.row} align="end">
 					{#snippet trigger(props)}
 						<IconButton {...props} icon="more" label={common.more} tooltip={false} />
 					{/snippet}
-					<MenuItem icon="x" onSelect={remove}>{words.deleteRow}</MenuItem>
+					{#if maps !== null}
+						<MenuItem icon="link" onSelect={() => window.open(maps, '_blank', 'noopener')}>
+							{gridWords.openMaps}
+						</MenuItem>
+					{/if}
+					{#if !fixed}<MenuItem icon="x" onSelect={remove}>{words.deleteRow}</MenuItem>{/if}
 				</Menu>
 			{/if}
 		{/if}

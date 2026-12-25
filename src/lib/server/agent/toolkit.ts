@@ -2,10 +2,12 @@ import { isDeepStrictEqual } from 'node:util';
 
 import { canFill, promptToStored } from '../../core/autofill.ts';
 import { changedParts, compositeOf } from '../../core/parts.ts';
+import { nearby } from '../../core/implied.ts';
 import type { LookupProvider, LookupSpec } from '../../core/lookup.ts';
 import {
 	LOOKUP_OUTPUTS,
 	LOOKUP_PROVIDERS,
+	NO_LOOKUP,
 	NEAR,
 	outputFits,
 	outputType,
@@ -661,7 +663,9 @@ const LOOKUP_SET = z
 		near: z
 			.string()
 			.optional()
-			.describe('places only: "latitude,longitude" to suggest around, such as 48.877,2.341'),
+			.describe(
+				'places and address only: "latitude,longitude" to suggest around, such as 48.877,2.341'
+			),
 		nearName: z
 			.string()
 			.optional()
@@ -675,7 +679,7 @@ const LOOKUP_SET = z
 	})
 	.nullable()
 	.describe(
-		`for a text field holding a name: suggest real things as it is typed, the pick filling other fields. Outputs by provider, food values per 100 g: ${OUTPUTS}. It replaces the whole setting, so give near and fields again to keep them. null turns it off`
+		`for a text field holding a name or a street address (address: a field named as one has it already): suggest real things as it is typed, the pick filling other fields. Outputs by provider, food values per 100 g: ${OUTPUTS}. It replaces the whole setting, so give near and fields again to keep them. null turns it off`
 	);
 
 type LookupInput = {
@@ -721,8 +725,8 @@ function lookupSpec(
 	if (input === null) return null;
 	if (type !== 'text') throw new ToolError(`only a text field can suggest, not a ${type} field`);
 	const { provider } = input;
-	if (input.near !== undefined && provider !== 'places')
-		throw new ToolError('only places take near');
+	if (input.near !== undefined && provider !== 'places' && provider !== 'address')
+		throw new ToolError('only places and address take near');
 	const map: Record<string, string> = {};
 	for (const [output, ref] of Object.entries(input.fields ?? {})) {
 		if (outputType(provider, output) === undefined) {
@@ -740,8 +744,12 @@ function lookupSpec(
 		}
 		map[output] = target.id;
 	}
-	const near = nearOf(input.near);
-	const nearName = input.nearName?.trim() || (prior?.near === near ? prior?.nearName : undefined);
+	const around = provider === 'address' && input.near === undefined ? nearby(ws, tableId) : null;
+	const near = around === null ? nearOf(input.near) : around.near;
+	const nearName =
+		input.nearName?.trim() ||
+		around?.nearName ||
+		(prior?.near === near ? prior?.nearName : undefined);
 	return { provider, near, ...(near === null || !nearName ? {} : { nearName }), map };
 }
 
@@ -2019,7 +2027,8 @@ const ALL: Tool[] = [
 			if (input.description !== undefined) set.description = input.description;
 			if (input.fill !== undefined) set.fill = fillSet(ctx.ws, field, type, input.fill);
 			if (input.lookup !== undefined)
-				set.lookup = lookupSpec(ctx.ws, table.id, type, input.lookup, field.id, field.lookup);
+				set.lookup =
+					lookupSpec(ctx.ws, table.id, type, input.lookup, field.id, field.lookup) ?? NO_LOOKUP;
 			let expr: string | null = null;
 			if (input.formula !== undefined) {
 				if (type !== 'formula') throw new ToolError(`"${field.name}" is not a computed field`);
@@ -2586,7 +2595,7 @@ const ALL: Tool[] = [
 	{
 		name: 'lookup',
 		title: TITLES.lookup,
-		description: `Real things matching a name, from open data: places (OpenStreetMap), foods (the French Ciqual table and packaged products, per 100 g), books (Open Library), films (Wikidata). Each comes with what it holds (${OUTPUTS}). Use it to add one by name: write the values of the right one, in the fields the table's lookup names. Give table, so that they come in the language it is written in. An empty list means nothing was found or the provider did not answer.`,
+		description: `Real things matching a name, from open data: places (OpenStreetMap), address (street addresses: the French national base, OpenStreetMap elsewhere), foods (the French Ciqual table and packaged products, per 100 g), books (Open Library), films (Wikidata). Each comes with what it holds (${OUTPUTS}). Use it to add one by name: write the values of the right one, in the fields the table's lookup names. Give table, so that they come in the language it is written in. An empty list means nothing was found or the provider did not answer.`,
 		input: z.strictObject({
 			provider: z.enum(LOOKUP_PROVIDERS),
 			query: z.string().min(2).max(MAX_QUERY).describe('the name, or a barcode for a food'),
@@ -2594,7 +2603,7 @@ const ALL: Tool[] = [
 				.string()
 				.optional()
 				.describe(
-					'places only: "latitude,longitude" to prefer results around, such as a field\'s own near'
+					'places and address only: "latitude,longitude" to prefer results around, such as a field\'s own near'
 				),
 			base: BASE,
 			table: z.string().optional().describe('the table the values are for')

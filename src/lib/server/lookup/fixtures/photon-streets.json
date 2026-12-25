@@ -1,0 +1,89 @@
+{
+	"type": "FeatureCollection",
+	"features": [
+		{
+			"type": "Feature",
+			"properties": {
+				"osm_type": "R",
+				"osm_id": 1879842,
+				"osm_key": "office",
+				"osm_value": "government",
+				"type": "house",
+				"housenumber": "10",
+				"name": "10 Downing Street",
+				"street": "Downing Street",
+				"locality": "Westminster",
+				"district": "Covent Garden",
+				"city": "London",
+				"state": "England",
+				"country": "United Kingdom",
+				"postcode": "SW1A 2AA",
+				"countrycode": "GB",
+				"extent": [
+					-0.1277991,
+					51.5036913,
+					-0.1273088,
+					51.5033074
+				]
+			},
+			"geometry": {
+				"type": "Point",
+				"coordinates": [
+					-0.1276965,
+					51.5034878
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"osm_type": "N",
+				"osm_id": 7123865288,
+				"osm_key": "amenity",
+				"osm_value": "pub",
+				"type": "house",
+				"name": "10 Downing Street",
+				"street": "Gachibowli - Miyapur Highway",
+				"locality": "Studiorigin - Interior Designer in Hyderabad",
+				"district": "Ward 106 Serilingampally",
+				"county": "Serilingampalle mandal",
+				"state": "Telangana",
+				"country": "India",
+				"postcode": "500084",
+				"countrycode": "IN"
+			},
+			"geometry": {
+				"type": "Point",
+				"coordinates": [
+					78.3632696,
+					17.4526995
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"osm_type": "N",
+				"osm_id": 4443683686,
+				"osm_key": "amenity",
+				"osm_value": "bar",
+				"type": "house",
+				"name": "10 Downing Street",
+				"street": "Magneto The Mall,Raipur",
+				"city": "Raipur",
+				"county": "Raipur Tahsil",
+				"state": "Chhattisgarh",
+				"country": "India",
+				"postcode": "492001",
+				"countrycode": "IN"
+			},
+			"geometry": {
+				"type": "Point",
+				"coordinates": [
+					81.6842484,
+					21.2413091
+				]
+			}
+		}
+	]
+}

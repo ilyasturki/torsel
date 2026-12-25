@@ -14,5 +14,6 @@
 	"isbn": ["isbn"],
 	"director": ["realisation", "realisateur", "realisatrice", "director", "directed by"],
 	"genres": ["genres", "genre"],
-	"minutes": ["minutes", "duree", "duration", "runtime"]
+	"minutes": ["minutes", "duree", "duration", "runtime"],
+	"postcode": ["code postal", "cp", "postcode", "postal code", "zip", "zip code"]
 }

@@ -46,6 +46,7 @@
 		ViewDef
 	} from '#lib/core/model.ts';
 	import { wallTime } from '#lib/core/clock.ts';
+	import { mapsUrl } from '#lib/core/lookup.ts';
 	import type { Condition, Paint, Total } from '#lib/core/conditions.ts';
 	import { colorTest, totalsFor } from '#lib/core/conditions.ts';
 	import { sameValue } from '#lib/core/entry.ts';
@@ -1090,6 +1091,12 @@
 			};
 		});
 	}
+
+	const menuMaps = $derived.by(() => {
+		void app.version;
+		const [row, ...more] = rowMenuOpen ? rangeRows() : [];
+		return row === undefined || more.length > 0 ? null : mapsUrl(app.ws, row.id);
+	});
 
 	function rangeRows(): Rec[] {
 		return rows.slice(Math.max(0, top), Math.min(rows.length, bottom + 1));
@@ -2925,6 +2932,7 @@
 		rowOpen = rowId !== null;
 	}}
 	fixed={!adds}
+	maps={menuMaps}
 	oninsert={insertRow}
 	onduplicate={duplicateRange}
 	ondelete={deleteRows}

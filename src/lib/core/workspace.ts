@@ -1,6 +1,7 @@
 import { fillOf } from './autofill.ts';
 import type { Clock } from './clock.ts';
 import { isSqlName } from './ids.ts';
+import { impliedLookup } from './implied.ts';
 import { lookupOf } from './lookup.ts';
 import { merge, sameRec } from './merge.ts';
 import { changedParts, compositeOf, withParts } from './parts.ts';
@@ -157,6 +158,7 @@ export class Workspace {
 	private readonly inBase = new Map<string, Set<string>>();
 	private readonly revisions = new Map<string, number>();
 	private changes = 0;
+	private fieldChanges = 0;
 
 	public get(id: string): Rec | undefined {
 		return this.records.get(id);
@@ -197,11 +199,16 @@ export class Workspace {
 		if (existing === undefined) {
 			this.index(merged);
 		}
-		if (merged.kind === 'row' || merged.kind === 'field') {
-			this.revisions.set(merged.parent, (this.changes += 1));
-		}
+		this.touch(merged);
 
 		return true;
+	}
+
+	private touch(rec: Rec): void {
+		if (rec.kind === 'field') this.fieldChanges += 1;
+		if (rec.kind === 'row' || rec.kind === 'field') {
+			this.revisions.set(rec.parent, (this.changes += 1));
+		}
 	}
 
 	/** Puts a record in place of the one held, whichever clocks are newer. */
@@ -216,14 +223,17 @@ export class Workspace {
 		this.records.delete(id);
 		this.children.get(`${rec.parent}/${rec.kind}`)?.delete(id);
 		this.inBase.get(rec.base)?.delete(id);
-		if (rec.kind === 'row' || rec.kind === 'field') {
-			this.revisions.set(rec.parent, (this.changes += 1));
-		}
+		this.touch(rec);
 	}
 
 	/** Moves whenever a row or a field of the table changes: what its SQL copy is built from. */
 	public revision(tableId: string): number {
 		return this.revisions.get(tableId) ?? 0;
+	}
+
+	/** Moves whenever a field of any table changes. */
+	public fieldsRevision(): number {
+		return this.fieldChanges;
 	}
 
 	public stamp(change: Change, clock: Clock): Stamped {
@@ -331,8 +341,14 @@ export class Workspace {
 	public fields(tableId: string): FieldDef[] {
 		return this.liveChildren(tableId, 'field')
 			.filter((rec) => isSqlName(rec.id))
-			.map(fieldDef)
+			.map((rec) => this.withImplied(rec))
 			.sort(byOrder);
+	}
+
+	private withImplied(rec: Rec): FieldDef {
+		const def = fieldDef(rec);
+		if (def.type === 'text') def.lookup ??= impliedLookup(this, rec);
+		return def;
 	}
 
 	public views(tableId: string): ViewDef[] {
@@ -357,7 +373,7 @@ export class Workspace {
 
 	public field(id: string): FieldDef | undefined {
 		const rec = isSqlName(id) ? this.live(id) : undefined;
-		return rec?.kind === 'field' ? fieldDef(rec) : undefined;
+		return rec?.kind === 'field' ? this.withImplied(rec) : undefined;
 	}
 
 	public view(id: string): ViewDef | undefined {

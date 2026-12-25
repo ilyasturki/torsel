@@ -1,6 +1,6 @@
 import { OPS, TOTALS, arity } from './conditions.ts';
 import { imagesOf } from './images.ts';
-import { lookupOf } from './lookup.ts';
+import { NO_LOOKUP, lookupOf } from './lookup.ts';
 import type { FieldType, Value, ViewConfig } from './model.ts';
 import { FIELD_TYPES, FORMAT_KEYS, isDated, isNumeric } from './model.ts';
 import type { Role } from './shared.ts';
@@ -139,6 +139,7 @@ export function shownField(data: Record<string, Value>, role: Role): Record<stri
 	if (data.type === 'formula' && isText(data.expr ?? null)) out.expr = data.expr;
 	const lookup = role === 'editor' && data.type === 'text' ? lookupOf(data.lookup) : null;
 	if (lookup !== null) out.lookup = { provider: lookup.provider, near: null, map: lookup.map };
+	else if (data.type === 'text' && data.lookup) out.lookup = NO_LOOKUP;
 	return out;
 }
 

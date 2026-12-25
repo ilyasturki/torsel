@@ -14,6 +14,7 @@
 		rows,
 		cells,
 		fixed = false,
+		maps = null,
 		onopen,
 		oninsert,
 		onduplicate,
@@ -27,6 +28,8 @@
 		cells: number;
 		/** The rows come from a source: none is added or deleted here. */
 		fixed?: boolean;
+		/** Where the one row is on Google Maps. */
+		maps?: string | null;
 		onopen: () => void;
 		oninsert: (below: boolean) => void;
 		onduplicate: () => void;
@@ -38,6 +41,10 @@
 	const remove = $derived(words.deleteRows(rows));
 	const copy = $derived(words.copyCells(cells));
 
+	function openMaps(): void {
+		if (maps !== null) window.open(maps, '_blank', 'noopener');
+	}
+
 	function run(action: () => void): void {
 		open = false;
 		action();
@@ -47,6 +54,7 @@
 {#if wide.current}
 	<Menu bind:open {anchor} label={words.row} {onCloseAutoFocus}>
 		{#if rows === 1}<MenuItem icon="open" onSelect={onopen}>{words.openRow}</MenuItem>{/if}
+		{#if maps !== null}<MenuItem icon="link" onSelect={openMaps}>{words.openMaps}</MenuItem>{/if}
 		{#if !fixed}
 			<MenuItem icon="arrow-up" onSelect={() => oninsert(false)}>{words.insertAbove}</MenuItem>
 			<MenuItem icon="arrow-down" onSelect={() => oninsert(true)}>{words.insertBelow}</MenuItem>
@@ -61,6 +69,11 @@
 {:else}
 	<Dialog bind:open title={words.rows(rows)} {onCloseAutoFocus}>
 		<div class="-mx-2 flex flex-col items-stretch">
+			{#if maps !== null}
+				<Button variant="ghost" class="justify-start" onclick={() => run(openMaps)}>
+					{words.openMaps}
+				</Button>
+			{/if}
 			{#if !fixed}
 				<Button variant="ghost" class="justify-start" onclick={() => run(() => oninsert(false))}>
 					{words.insertAbove}
