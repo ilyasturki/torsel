@@ -24,19 +24,20 @@ export function repeats(field: FieldDef, rows: Rec[]): boolean {
 	return new Set(values.map((value) => JSON.stringify(value))).size * 2 <= values.length;
 }
 
-/** Today's rows pair in turn with the last earlier day's rows of the same `items`; the extra ones get lines of their own. */
+/** Today's rows pair with the last earlier day's rows of the same `items`, by their `number` first and else in turn; the extra ones get lines of their own. */
 export function entryPlan(
 	rows: Rec[],
 	options: {
 		group: FieldDef;
 		value: Value;
 		items: FieldDef[];
+		number?: FieldDef;
 		dayOf: (row: Rec) => string;
 		today: string;
 		done: (row: Rec) => boolean;
 	}
 ): Plan | null {
-	const { group, value, items, dayOf, today, done } = options;
+	const { group, value, items, number, dayOf, today, done } = options;
 	const mine = rows.filter((row) => sameValue(row.data[group.id], value));
 	const past = mine.filter((row) => done(row) && dayOf(row) < today);
 	const day = past.reduce((latest, row) => (dayOf(row) > latest ? dayOf(row) : latest), '');
@@ -58,9 +59,20 @@ export function entryPlan(
 	for (const row of past.filter((candidate) => dayOf(candidate) === day)) {
 		groupOf(row).lines.push({ planned: row, logged: null });
 	}
-	for (const row of mine.filter((candidate) => dayOf(candidate) === today)) {
+	const free = (line: PlanLine): boolean => line.planned !== null && line.logged === null;
+	const unplaced = mine.filter((row) => {
+		if (dayOf(row) !== today) return false;
+		const at = number === undefined ? null : (row.data[number.id] ?? null);
+		const own =
+			at === null
+				? undefined
+				: groupOf(row).lines.find((line) => free(line) && line.planned?.data[number!.id] === at);
+		if (own !== undefined) own.logged = row;
+		return own === undefined;
+	});
+	for (const row of unplaced) {
 		const { lines } = groupOf(row);
-		const open = lines.find((line) => line.planned !== null && line.logged === null);
+		const open = lines.find(free);
 		if (open === undefined) {
 			lines.push({ planned: null, logged: row });
 		} else {

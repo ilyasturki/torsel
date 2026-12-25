@@ -201,13 +201,9 @@ test('a planned line can be logged out of turn, and another exercise added', asy
 	await expect(plan(page).getByRole('button', { name: /^Logged/u })).toHaveCount(2);
 });
 
-test('a set beyond the plan takes the next number, beside last time', async ({
-	page,
-	context,
-	account
-}) => {
-	void account;
-	const path = await seed(context.request, (ws, commit) => {
+/** Two sessions of two numbered sets of the bench, planned from the last. */
+function seedNumbered(request: APIRequestContext) {
+	return seed(request, (ws, commit) => {
 		const base = createBase(ws, 'Gym');
 		commit(base.changes);
 		const choices = (list: string[]) => list.map((name) => ({ name, color: null }));
@@ -251,6 +247,15 @@ test('a set beyond the plan takes the next number, beside last time', async ({
 		commit(entry.changes);
 		return tablePath(sets.id, entry.id);
 	});
+}
+
+test('a set beyond the plan takes the next number, beside last time', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const path = await seedNumbered(context.request);
 	await page.goto(path);
 	const logSet = page.getByRole('button', { name: 'Add', exact: true });
 	const lines = plan(page).getByRole('button', { name: /^(Logged )?\d/u });
@@ -267,6 +272,19 @@ test('a set beyond the plan takes the next number, beside last time', async ({
 	await expect(page.getByText('7 rows')).toBeVisible();
 	await expect(lines).toHaveCount(3);
 	await expect(page.getByText('Set 4', { exact: true })).toBeVisible();
+});
+
+test('the second set logged first stays the second', async ({ page, context, account }) => {
+	void account;
+	await page.goto(await seedNumbered(context.request));
+	const lines = plan(page).getByRole('button', { name: /^(Logged )?\d/u });
+
+	await press(lines.nth(1));
+	await press(page.getByRole('button', { name: 'Add', exact: true }));
+	await expect(page.getByText('5 rows')).toBeVisible();
+	await expect(lines.nth(1)).toHaveAccessibleName(/^Logged 2\b/u);
+	await expect(lines.nth(0)).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.getByText('Set 1', { exact: true })).toBeVisible();
 });
 
 test('a double click on Add logs one row, and the desktop button is mouse-sized', async ({

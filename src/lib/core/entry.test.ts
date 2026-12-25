@@ -34,6 +34,28 @@ const plan = (rows: Rec[], value = 'push b') =>
 const names = (rows: (Rec | null)[]) => rows.map((row) => row?.data.reps ?? null);
 
 describe('entry plan', () => {
+	const at = (row: Rec, n: number): Rec => ({ ...row, data: { ...row.data, n } });
+
+	it("gives a numbered row its own number's line, the others the lines left in turn", () => {
+		const past = [1, 2, 3].map((n) => at(set('2026-05-07', 'push b', 'bench', n), n));
+		const third = at(set('2026-11-04', 'push b', 'bench', 13), 3);
+		const unnumbered = set('2026-11-04', 'push b', 'bench', 14);
+		const first = at(set('2026-11-04', 'push b', 'bench', 11), 1);
+		const lines = (today: Rec[]) =>
+			entryPlan([...past, ...today], {
+				group: session,
+				value: 'push b',
+				items: [exercise],
+				number: field('n'),
+				dayOf: (row) => String(row.data.day),
+				today: '2026-11-04',
+				done: () => true
+			})?.groups[0].lines.map((line) => line.logged?.data.reps ?? null);
+
+		expect(lines([third])).toEqual([null, null, 13]);
+		expect(lines([third, unnumbered, first])).toEqual([11, 14, 13]);
+	});
+
 	const may = [
 		set('2026-05-07', 'push b', 'bench', 6),
 		set('2026-05-07', 'push b', 'bench', 7),
