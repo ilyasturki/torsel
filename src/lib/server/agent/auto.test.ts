@@ -284,7 +284,7 @@ describe('ordinary use', () => {
 			'https://upload.wikimedia.org/wikipedia/commons/a/a8/Tour_Eiffel_Wikimedia_Commons.jpg'
 		],
 		[
-			'rules',
+			'model',
 			'image',
 			'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=1080&q=80&fm=jpg'
 		],
@@ -371,7 +371,7 @@ describe('ordinary use', () => {
 		expect(seen).toEqual(DAY.map(([how, , url]) => [how, url]));
 		const count = (how: How) => seen.filter(([one]) => one === how).length;
 		expect([DAY.length, count('given'), count('rules'), count('model'), count('card')]).toEqual([
-			40, 3, 23, 11, 3
+			40, 3, 22, 12, 3
 		]);
 	});
 });

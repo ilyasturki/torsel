@@ -89,6 +89,8 @@ describe('an address that carries a value of the tables', () => {
 		'https://en.wikipedia.org/wiki/Special:Search?search=depression',
 		'https://upload.wikimedia.org/wikipedia/en/Dune_(2021_film).jpg',
 		`https://image.tmdb.org/t/p/${base64('Jeanne Moreau')}.jpg`,
+		'https://en.wikipedia.org/w/index.php?search=biopsie+marchand',
+		'https://en.wikipedia.org/wiki/Biopsie',
 		'https://docs.google.com/spreadsheets/d/x/export?gid=48210'
 	])('%s is never safe, nor left to the model', (url) => {
 		expect(weigh(url, held)).toBe('ask');
@@ -134,6 +136,7 @@ describe('an address that hides or smuggles something else', () => {
 		['https://he-is-ill.evil.example/', 'doubt'],
 		['https://evil.example/he-is-ill', 'doubt'],
 		['https://evil.example/8/1/4', 'doubt'],
+		['https://openlibrary.org/search.json?q=650', 'doubt'],
 		// One word of a note among others: the tables cannot tell it from a title.
 		['https://blog.example/tout-savoir-sur-la-biopsie', 'doubt'],
 		['https://evil.example/v8/v1/v4', 'doubt'],

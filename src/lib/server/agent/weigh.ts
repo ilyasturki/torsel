@@ -293,14 +293,14 @@ export function weigh(text: string, held: Held): Weighed {
 	const nested = [`${path}${unescaped(url.search)}`, ...hidden].some((form) =>
 		/:\/\/|\/\/\w|www\.|[?&=][\w-]+(?:\.[\w-]+)+\//iu.test(form)
 	);
-	if (isFamiliar(url)) return nested ? 'doubt' : 'safe';
-
 	const segments = path.split('/').filter((segment) => segment !== '');
-	if (saysOnlyNumber(held, [...segments, ...params.flat()])) return 'ask';
-	if (params.some(([, value = '']) => wordsOf(value).length > MAX_PROSE)) return 'ask';
 	// Several words in a path are a title more often than a leak: the model tells.
 	const alone = [below, ...params.flat(), ...segments.filter((one) => wordsOf(one).length <= 2)];
 	if (alone.some((part) => wordsOf(part).some((word) => held.words.has(word)))) return 'ask';
+	if (isFamiliar(url)) return nested || saysOnlyNumber(held, params.flat()) ? 'doubt' : 'safe';
+
+	if (saysOnlyNumber(held, [...segments, ...params.flat()])) return 'ask';
+	if (params.some(([, value = '']) => wordsOf(value).length > MAX_PROSE)) return 'ask';
 	if (hidden.some((form) => form.length >= 6)) return 'ask';
 
 	const bare =
