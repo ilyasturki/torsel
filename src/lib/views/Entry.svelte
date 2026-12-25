@@ -868,7 +868,8 @@
 		if (picking !== asked) return;
 		picking = null;
 		if (item === null || shown(field) !== found.title) return;
-		const picked = pickedValues(app.ws, field, item);
+		const held = Object.fromEntries(fields.map((one) => [one.id, shown(one)]));
+		const picked = pickedValues(app.ws, field, item, { ...filled, ...held });
 		offers = picked.offers;
 		set(field, picked.values[field.id]);
 		for (const [id, value] of Object.entries(picked.values)) {

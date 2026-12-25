@@ -1,6 +1,6 @@
 import { updateRecord } from '../core/actions.ts';
 import { fillValue } from '../core/autofill.ts';
-import { isConnector, outputFits } from '../core/lookup.ts';
+import { bare, isConnector, outputFits } from '../core/lookup.ts';
 import type { Item } from '../core/lookup.ts';
 import type { Change, FieldDef, Value } from '../core/model.ts';
 import { hasChoices } from '../core/model.ts';
@@ -13,13 +13,30 @@ export type Picked = {
 	offers: Record<string, string[]>;
 };
 
+const filled = (value: Value | undefined): value is Value =>
+	value !== undefined && value !== null && value !== '' && !(Array.isArray(value) && !value.length);
+
 /** What a picked suggestion writes: the name into its field, each mapped value it knows into its own. */
-export function pickedValues(ws: Workspace, field: FieldDef, item: Item): Picked {
+export function pickedValues(
+	ws: Workspace,
+	field: FieldDef,
+	item: Item,
+	held: Record<string, Value> = {}
+): Picked {
 	const values: Record<string, Value> = { [field.id]: item.title };
 	const offers: Record<string, string[]> = {};
 	const spec = field.lookup;
 	if (spec === null) return { values, offers };
-	const townless = spec.map.city === undefined || ws.field(spec.map.city) === undefined;
+	// A setting nobody chose never replaces what a cell already says.
+	const guessed = ws.live(field.id)?.data.lookup == null;
+	const kept = (output: string): boolean => {
+		const value = held[spec.map[output]];
+		return guessed && filled(value) && bare(String(value)) !== bare(item.values[output] ?? '');
+	};
+	const townless =
+		spec.map.city === undefined ||
+		ws.field(spec.map.city) === undefined ||
+		(spec.provider === 'address' && (kept('city') || kept('postcode')));
 	// With no field for its town, an address carries it itself.
 	if (spec.provider === 'address' && townless) {
 		values[field.id] = item.values.full ?? item.title;
@@ -33,6 +50,7 @@ export function pickedValues(ws: Workspace, field: FieldDef, item: Item): Picked
 		if (!raw || target === undefined || target.id === field.id || target.table !== field.table) {
 			continue;
 		}
+		if (kept(output)) continue;
 		// A connected service's own types live on the server: what fits the field is what gets in.
 		if (!isConnector(spec.provider) && !outputFits(spec.provider, output, target.type)) continue;
 		if (!hasChoices(target.type)) {

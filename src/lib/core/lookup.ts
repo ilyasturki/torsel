@@ -117,7 +117,7 @@ export function mapsUrl(ws: Workspace, rowId: string): string | null {
 		: `https://www.google.com/maps/search/?${new URLSearchParams({ api: '1', query })}`;
 }
 
-const bare = (text: string): string =>
+export const bare = (text: string): string =>
 	text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 
 /** Output → the field its name and type point at; a field takes one output at most. */

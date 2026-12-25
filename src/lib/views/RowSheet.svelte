@@ -324,7 +324,7 @@
 		if (picking !== asked) return;
 		picking = null;
 		if (item === null || !open || values[field.id] !== found.title) return;
-		const picked = pickedValues(app.ws, field, item);
+		const picked = pickedValues(app.ws, field, item, values);
 		offers = picked.offers;
 		Object.assign(values, picked.values);
 	}

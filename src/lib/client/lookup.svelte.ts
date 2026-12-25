@@ -144,7 +144,7 @@ export async function fillRow(
 	const item = await fetchPicked(field, found);
 	const row = app.ws.live(rowId);
 	if (item === null || row === undefined || row.data[field.id] !== found.title) return null;
-	const picked = pickedValues(app.ws, field, item);
+	const picked = pickedValues(app.ws, field, item, row.data);
 	const values = Object.fromEntries(
 		Object.entries(picked.values).filter(
 			([id]) => JSON.stringify(row.data[id]) === JSON.stringify(before[id])

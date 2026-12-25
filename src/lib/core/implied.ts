@@ -1,9 +1,10 @@
-import { guessTargets, lookupOf } from './lookup.ts';
+import { bare, guessTargets, lookupOf } from './lookup.ts';
 import type { LookupSpec } from './lookup.ts';
 import type { Rec } from './model.ts';
 import { isDeleted } from './model.ts';
 import { fieldDef } from './workspace.ts';
 import type { Workspace } from './workspace.ts';
+import called from './lookup-fields.json' with { type: 'json' };
 
 /** The address suggestions a text field has without anyone setting them: by its name or its values. */
 
@@ -25,6 +26,20 @@ const STREETS = [
 	/^\d{1,4}\s*(?:bis|ter|quater)?\s*,?\s+(?:rue|avenue|av\.?|boulevard|bd\.?|place|chemin|impasse|allée|allee|route|cours|quai|square|passage|faubourg)\s/iu,
 	/^\d{1,5}[a-z]?\s+(?:[\p{L}'.-]+\s+){1,4}(?:street|st|road|rd|avenue|ave|lane|drive|boulevard|blvd|square|way)\b/iu
 ];
+// What names the kind of a field rather than which address it belongs to.
+const KIND = new Set([
+	...[...called.address, ...called.city, ...called.postcode].flatMap((each) => each.split(' ')),
+	...['de', 'd', 'du', 'la', 'le', 'l', 'of', 'the', 's', '']
+]);
+
+/** "Ville d'arrivée" and "Adresse d'arrivée" are both "arrivee". */
+function qualifier(rec: Rec): string {
+	return bare(String(rec.data.name ?? ''))
+		.split(/[^\p{L}\d]+/u)
+		.filter((word) => !KIND.has(word))
+		.join(' ');
+}
+
 // Fewer filled cells say nothing yet; past the last of them, older habits don't count.
 const ENOUGH = 3;
 const READ = 50;
@@ -90,16 +105,31 @@ export function impliedLookup(ws: Workspace, field: Rec): LookupSpec | null {
 	return spec && { ...spec };
 }
 
-function implied(ws: Workspace, field: Rec): LookupSpec | null {
-	const siblings = liveOf(ws, field.parent, 'field');
-	const address =
+function isAddress(ws: Workspace, field: Rec, siblings: Rec[]): boolean {
+	return (
 		namedAsOne(String(field.data.name ?? '')) ||
 		siblings.some((other) => lookupOf(other.data.lookup)?.map.address === field.id) ||
-		holdsStreets(ws, field);
-	if (!address) return null;
+		holdsStreets(ws, field)
+	);
+}
+
+/** With several addresses, only a town or postcode named after this one is surely its own. */
+function besides(ws: Workspace, field: Rec, siblings: Rec[]): Rec[] {
+	const others = siblings.filter(
+		(other) => other.id !== field.id && other.data.type === 'text' && isAddress(ws, other, siblings)
+	);
+	if (others.length === 0) return siblings;
+	const mine = qualifier(field);
+	if (others.some((other) => qualifier(other) === mine)) return [];
+	return siblings.filter((one) => qualifier(one) === mine);
+}
+
+function implied(ws: Workspace, field: Rec): LookupSpec | null {
+	const siblings = liveOf(ws, field.parent, 'field');
+	if (!isAddress(ws, field, siblings)) return null;
 	return {
 		provider: 'address',
 		...nearby(ws, field.parent),
-		map: guessTargets('address', siblings.map(fieldDef), field.id)
+		map: guessTargets('address', besides(ws, field, siblings).map(fieldDef), field.id)
 	};
 }

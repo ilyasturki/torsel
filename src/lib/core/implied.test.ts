@@ -69,6 +69,23 @@ describe('a text field used as an address', () => {
 		});
 	});
 
+	it('with two addresses, fills only the town named after each', () => {
+		const shared = table(['Adresse départ', 'Adresse arrivée', 'Ville']);
+		expect(shared.lookup('Adresse départ')?.map).toEqual({});
+		expect(shared.lookup('Adresse arrivée')?.map).toEqual({});
+
+		const paired = table(['Adresse départ', 'Ville départ', 'Adresse arrivée', 'Ville']);
+		expect(paired.lookup('Adresse départ')?.map).toEqual({ city: paired.field('Ville départ').id });
+		expect(paired.lookup('Adresse arrivée')?.map).toEqual({});
+
+		const main = table(['Adresse', 'Ville', 'Code postal', 'Adresse du bureau']);
+		expect(main.lookup('Adresse')?.map).toEqual({
+			city: main.field('Ville').id,
+			postcode: main.field('Code postal').id
+		});
+		expect(main.lookup('Adresse du bureau')?.map).toEqual({});
+	});
+
 	it('suggests near where the account looks for places', () => {
 		const t = table(['Restaurant', 'Where']);
 		t.apply(

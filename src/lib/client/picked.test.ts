@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { createBase, createTable, defaultViews } from '../core/actions.ts';
+import { createBase, createTable, defaultViews, updateRecord } from '../core/actions.ts';
 import { Hlc } from '../core/clock.ts';
 import type { LookupSpec } from '../core/lookup.ts';
 import type { Change } from '../core/model.ts';
@@ -76,6 +76,31 @@ describe('picking a suggestion', () => {
 		expect(picked.values).toEqual({
 			[t.title]: '33 Rue de Châteaudun, 75009 Paris',
 			[t.director]: '75009'
+		});
+	});
+
+	it.each([
+		['a guessed setting keeps a typed town, and the address says its own', null, 'Lyon'],
+		['a chosen setting writes it', 'chosen', 'Paris']
+	])('%s', (_, chosen, town) => {
+		const t = table();
+		t.commit(updateRecord(t.ws, t.title, { name: 'Adresse' }));
+		t.commit(updateRecord(t.ws, t.director, { name: 'Ville' }));
+		if (chosen !== null) {
+			const lookup = { provider: 'address', near: null, map: { city: t.director } };
+			t.commit(updateRecord(t.ws, t.title, { lookup }));
+		}
+		const field = t.ws.field(t.title)!;
+		expect(field.lookup?.map).toEqual({ city: t.director });
+		const item = {
+			title: '33 Rue de Châteaudun',
+			values: { city: 'Paris', full: '33 Rue de Châteaudun, 75009 Paris' }
+		};
+		const picked = pickedValues(t.ws, field, item, { [t.director]: 'Lyon' });
+
+		expect({ [t.director]: 'Lyon', ...picked.values }).toEqual({
+			[t.title]: chosen === null ? item.values.full : item.title,
+			[t.director]: town
 		});
 	});
 
