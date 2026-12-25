@@ -4,7 +4,7 @@
 	import { app } from '#lib/client/app.svelte.ts';
 	import { dropDraft, readDraft, writeDraft } from '#lib/client/drafts.ts';
 	import { addedRow, openedForm, refused, typedIn } from '#lib/client/events.ts';
-	import { editText, formatValue, readValue } from '#lib/client/format.ts';
+	import { editText, formatNumber, formatValue, readValue } from '#lib/client/format.ts';
 	import { beforeLeaving } from '#lib/client/leaving.ts';
 	import { dropOffer, holdOffer, offerOf } from '#lib/client/offers.svelte.ts';
 	import { shell } from '#lib/client/shell.svelte.ts';
@@ -12,26 +12,31 @@
 	import { choiceChanges, pickedValues } from '#lib/client/picked.ts';
 	import { applyWithUndo, showToast } from '#lib/client/toast.svelte.ts';
 	import { deleteRecords, insertRows, updateRow } from '#lib/core/actions.ts';
+	import { mostUsed, stepOf } from '#lib/core/form.ts';
+	import { tokenIds } from '#lib/core/formula.ts';
 	import type { ImageRef } from '#lib/core/images.ts';
 	import { imagesOf, imagesValue } from '#lib/core/images.ts';
 	import { mapsUrl } from '#lib/core/lookup.ts';
 	import type { Found } from '#lib/core/lookup.ts';
 	import type { FieldDef, Value } from '#lib/core/model.ts';
 	import { isContact, isDated, isNumeric } from '#lib/core/model.ts';
-	import { coerce, freshValue } from '#lib/core/values.ts';
+	import { coerce, freshValue, isAddress } from '#lib/core/values.ts';
 	import { common } from '#lib/i18n/common.ts';
+	import { fields as fieldWords } from '#lib/i18n/fields.ts';
 	import { shell as shellWords } from '#lib/i18n/shell.ts';
 	import { grid as gridWords } from '#lib/i18n/grid.ts';
 	import { table as words } from '#lib/i18n/table.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
-	import { fieldIcon } from '#lib/ui/field-icons.ts';
 	import Icon from '#lib/ui/Icon.svelte';
 	import IconButton from '#lib/ui/IconButton.svelte';
 	import Menu from '#lib/ui/Menu.svelte';
 	import MenuItem from '#lib/ui/MenuItem.svelte';
+	import Stepper from '#lib/ui/Stepper.svelte';
 
 	import CellValue from './CellValue.svelte';
+	import { durationStep } from './dates.ts';
+	import EntryKey from './EntryKey.svelte';
 	import FieldInput from './FieldInput.svelte';
 	import Offers from './Offers.svelte';
 	import { invalidText } from './invalid.ts';
@@ -51,6 +56,11 @@
 	} = $props();
 
 	const PICKED = new Set(['check', 'choice', 'choices', 'link', 'rating', 'image']);
+	const STEPPED = new Set(['number', 'currency', 'percent', 'duration']);
+	// Their control needs the sheet's whole width, under its name.
+	const ROOMY = new Set(['rating', 'choices', 'image', 'longtext']);
+	const MAPS =
+		/^https:\/\/(maps\.google\.|(www\.)?google\.[a-z.]+\/maps|maps\.app\.goo\.gl|maps\.apple\.com|(www\.)?openstreetmap\.org)/u;
 
 	let current = $state<string | null>(null);
 	let values = $state<Record<string, Value>>({});
@@ -374,6 +384,63 @@
 		if (row === current) values[field.id] = original[field.id] = next;
 	}
 
+	const opens = (value: Value | undefined): string =>
+		typeof value === 'string' && MAPS.test(value) ? fieldWords.openInMaps : fieldWords.open;
+
+	/** A formula's address shows beside the last text it is made of, the row's name aside. */
+	const beside = $derived.by(() => {
+		void app.version;
+		const primary = app.ws.primaryField(tableId)?.id;
+		const found = new Map<string, FieldDef[]>();
+		const moved = new Set<string>();
+		for (const formula of fields) {
+			if (formula.type !== 'formula' || !isAddress(computed?.[formula.id])) continue;
+			const reads = new Set(tokenIds(formula.expr ?? ''));
+			const text = fields.findLast(
+				(field) =>
+					field.type === 'text' &&
+					field.id !== primary &&
+					reads.has(field.id) &&
+					Boolean(stored?.data[field.id])
+			);
+			if (text === undefined) continue;
+			found.set(text.id, [...(found.get(text.id) ?? []), formula]);
+			moved.add(formula.id);
+		}
+		return { found, moved };
+	});
+
+	/** What a number's box says: what is typed while it still reads as the value. */
+	function boxed(field: FieldDef): string {
+		const typed = texts[field.id];
+		if (
+			typed !== undefined &&
+			(unreadable(field) || same(readValue(field, typed), values[field.id]))
+		) {
+			return typed;
+		}
+		const value = values[field.id];
+		if (typeof value !== 'number' || field.type === 'duration') return editText(field, value);
+		return formatNumber(value, {
+			edit: true,
+			decimals: field.decimals ?? null,
+			grouping: field.grouping !== false
+		});
+	}
+
+	function nudge(field: FieldDef, direction: 1 | -1): void {
+		const current = values[field.id];
+		delete texts[field.id];
+		if (field.type === 'duration') {
+			set(field, durationStep(current, direction));
+			return;
+		}
+		const base = typeof current === 'number' ? current : 0;
+		const next = base + direction * stepOf(field, app.ws.rows(tableId));
+		const floor = Math.min(field.min ?? 0, base);
+		set(field, Math.max(floor, Math.round(next * 1000) / 1000));
+	}
+
 	function set(field: FieldDef, value: Value): void {
 		if (!same(values[field.id], value)) {
 			delete restored[field.id];
@@ -448,6 +515,7 @@
 	{title}
 	{dirty}
 	wide
+	screen
 	readFirst={current !== null}
 	onsubmit={submit}
 	footer={current === null ? adding : undefined}
@@ -487,12 +555,18 @@
 		{/if}
 	{/snippet}
 
-	<div class="flex flex-col gap-2">
-		{#each fields as field (`${current}-${field.id}-${redrawn[field.id] ?? 0}`)}
+	<div class="-mx-4 flex flex-col divide-y divide-hair">
+		{#each fields.filter((field) => !beside.moved.has(field.id)) as field (`${current}-${field.id}-${redrawn[field.id] ?? 0}`)}
 			{@const row = current}
 			{@const typed = offerFor(field)}
+			{@const free = field.type !== 'formula' && !locked.has(field.id)}
+			{@const keyed = free && field.type === 'choice'}
+			{@const links = beside.found.get(field.id) ?? []}
+			{@const roomy = keyed || links.length > 0 || (free && ROOMY.has(field.type))}
 			<div
-				class="grid items-center gap-1 sm:grid-cols-props sm:gap-2"
+				class="grid min-w-0 items-center gap-x-3 gap-y-1 px-4 py-2 {roomy
+					? ''
+					: 'grid-cols-sheet sm:grid-cols-props'}"
 				data-enters
 				onfocusout={(event) => leave(field, event)}
 				oninput={(event) => {
@@ -509,19 +583,20 @@
 					}
 				}}
 			>
-				<label
-					for="row-{field.id}"
-					class="flex min-w-0 items-center gap-2 px-2 text-ink-3 max-sm:text-sm"
-				>
-					<Icon name={fieldIcon(field.type)} class="size-4 shrink-0 text-ink-3" />
-					<span class="truncate">{field.name}</span>
-				</label>
+				{#if !keyed}
+					<label for="row-{field.id}" class="line-clamp-2 min-w-0 text-sm text-ink-3">
+						{field.name}
+					</label>
+				{/if}
 				{#if field.type === 'formula'}
-					<p id="row-{field.id}" class="flex min-h-control min-w-0 items-center px-2">
-						<span class="min-w-0 truncate">
-							<CellValue {field} value={computed?.[field.id] ?? null} />
-						</span>
-					</p>
+					{@const value = computed?.[field.id] ?? null}
+					<div id="row-{field.id}" class="flex min-h-control min-w-0 items-center px-2">
+						{#if isAddress(value)}
+							<Button class="-ml-2" href={value}>{opens(value)}</Button>
+						{:else}
+							<span class="min-w-0 truncate"><CellValue {field} {value} /></span>
+						{/if}
+					</div>
 				{:else if locked.has(field.id)}
 					<p
 						id="row-{field.id}"
@@ -534,28 +609,64 @@
 						{#if edits}<Icon name="lock" class="ml-auto size-4 shrink-0 text-ink-3" />{/if}
 					</p>
 				{:else}
-					<div class="min-w-0 {field.type === 'check' ? 'flex h-control items-center px-2' : ''}">
-						<FieldInput
-							id="row-{field.id}"
-							{field}
-							bind:value={() => values[field.id], (next) => set(field, next ?? null)}
-							onimages={(added, shown) => addImagesTo(row, field, added, shown)}
-							onfound={(found) => void pick(field, found)}
-						/>
-						{#if offers[field.id] !== undefined}
-							<div class="pt-1">
-								<Offers
-									id={field.id}
-									names={offers[field.id]}
-									value={values[field.id]}
+					<div class="flex min-w-0 flex-col items-start gap-1">
+						<div
+							class="w-full min-w-0 {field.type === 'check'
+								? 'flex h-control items-center px-2'
+								: ''}"
+							id={keyed ? `row-${field.id}` : undefined}
+							role={keyed ? 'group' : undefined}
+							aria-label={keyed ? field.name : undefined}
+						>
+							{#if keyed}
+								<EntryKey
+									{field}
+									value={values[field.id] ?? null}
+									used={mostUsed(app.ws.rows(tableId).toReversed(), field)}
 									onpick={(next) => set(field, next)}
 								/>
-							</div>
-						{/if}
+							{:else if STEPPED.has(field.type)}
+								<Stepper
+									id="row-{field.id}"
+									label={field.name}
+									text={boxed(field)}
+									unit={field.type === 'currency' || field.type === 'percent' || field.unit
+										? formatValue(field, 0).replace(/[\d\s., ]/gu, '')
+										: undefined}
+									inputmode={field.type === 'duration' ? 'text' : 'decimal'}
+									invalid={unreadable(field)}
+									oninput={(text) => set(field, readValue(field, text) ?? null)}
+									onstep={(direction) => nudge(field, direction)}
+								/>
+							{:else}
+								<FieldInput
+									id="row-{field.id}"
+									{field}
+									quiet
+									bind:value={() => values[field.id], (next) => set(field, next ?? null)}
+									onimages={(added, shown) => addImagesTo(row, field, added, shown)}
+									onfound={(found) => void pick(field, found)}
+								/>
+							{/if}
+							{#if offers[field.id] !== undefined}
+								<div class="pt-1">
+									<Offers
+										id={field.id}
+										names={offers[field.id]}
+										value={values[field.id]}
+										onpick={(next) => set(field, next)}
+									/>
+								</div>
+							{/if}
+						</div>
+						{#each links as link (link.id)}
+							{@const href = String(computed?.[link.id])}
+							<Button {href}>{opens(href)}</Button>
+						{/each}
 					</div>
 				{/if}
 				{#if typed !== null && row !== null}
-					<div class="sm:col-start-2">
+					<div class={roomy ? '' : 'col-start-2'}>
 						<TypedOffer
 							text={typed}
 							onreplace={() => takeOffer(field)}

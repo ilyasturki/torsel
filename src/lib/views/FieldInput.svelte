@@ -34,6 +34,7 @@
 		computed = null,
 		id,
 		used,
+		quiet = false,
 		onimages,
 		onfound
 	}: {
@@ -43,6 +44,8 @@
 		id?: string;
 		/** A multi-choice's values, the most used first: given, only the leading ones show. */
 		used?: string[];
+		/** Empty, it shows nothing: its label stands beside it. */
+		quiet?: boolean;
 		onimages?: (added: ImageRef[], shown: boolean) => void;
 		/** Given where a picked outside suggestion fills the row; without it the box suggests nothing. */
 		onfound?: (found: Found) => void;
@@ -76,6 +79,8 @@
 		return [...field.choices, ...unknown.map((name) => ({ name, color: null }))];
 	});
 
+	const hint = $derived(quiet ? undefined : field.name);
+
 	function addChoice(name: string): void {
 		app.apply(
 			updateRecord(app.ws, field.id, {
@@ -97,9 +102,9 @@
 {:else if field.type === 'duration'}
 	<DurationInput {id} {field} label={field.name} bind:value />
 {:else if isNumeric(field.type)}
-	<AmountInput {id} {field} bind:value placeholder={field.name} />
+	<AmountInput {id} {field} bind:value placeholder={hint} />
 {:else if field.type === 'date' || field.type === 'datetime'}
-	<DateInput {id} {field} label={field.name} bind:value />
+	<DateInput {id} {field} label={field.name} {quiet} bind:value />
 {:else if field.type === 'choice'}
 	<Select
 		{id}
@@ -112,7 +117,7 @@
 			}))
 		]}
 		value={typeof value === 'string' ? value : ''}
-		placeholder={field.name}
+		placeholder={hint}
 		onchange={(picked) => (value = picked || null)}
 	/>
 {:else if field.type === 'choices'}
@@ -135,7 +140,7 @@
 			...targets.map((target) => ({ value: target.id, label: target.title }))
 		]}
 		value={typeof value === 'string' ? value : ''}
-		placeholder={field.name}
+		placeholder={hint}
 		onchange={(picked) => (value = picked || null)}
 	/>
 {:else if field.type === 'image'}
@@ -155,7 +160,7 @@
 			rows={3}
 			class="min-w-0 flex-1"
 			maxRows={12}
-			placeholder={field.name}
+			placeholder={hint}
 			value={typeof value === 'string' ? value : ''}
 			oninput={(event) => type(event.currentTarget)}
 			onkeydown={(event) => insertStamp(event, field)}
@@ -167,7 +172,7 @@
 		{id}
 		field={{ ...field, type: field.type as 'url' | 'email' | 'phone' }}
 		bind:value
-		placeholder={field.name}
+		placeholder={hint}
 	/>
 {:else if field.lookup !== null && onfound !== undefined}
 	{@const text = typeof value === 'string' ? value : ''}
@@ -175,7 +180,7 @@
 		{id}
 		{field}
 		label={field.name}
-		placeholder={field.name}
+		placeholder={hint}
 		{text}
 		sources={pastNames(field, text)}
 		oninput={(_, box) => type(box)}
@@ -190,7 +195,7 @@
 		<Input
 			class="flex-1"
 			{id}
-			placeholder={field.name}
+			placeholder={hint}
 			value={typeof value === 'string' ? value : ''}
 			oninput={(event) => type(event.currentTarget)}
 			onkeydown={(event) => insertStamp(event, field)}

@@ -187,6 +187,7 @@
 	let code = $state('');
 	let kg = $state('102.5');
 	let dialogOpen = $state(false);
+	let screenOpen = $state(false);
 	let lightboxOpen = $state(false);
 	let lightboxAt = $state(0);
 
@@ -915,6 +916,12 @@
 		</Section>
 
 		<Section name="Dialog" from="ui/Dialog.svelte">
+			<Specimen label="screen: the whole phone screen, closed from the top left">
+				<Button onclick={() => (screenOpen = true)}>Open a screen dialog</Button>
+				<Dialog bind:open={screenOpen} title="Dayz" screen>
+					<Button href="https://example.com">A link button</Button>
+				</Dialog>
+			</Specimen>
 			<Specimen label="centred from sm, a sheet on phones; dirty asks before closing">
 				<Button onclick={() => (dialogOpen = true)}>Open a dialog</Button>
 				<Dialog

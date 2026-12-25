@@ -23,7 +23,8 @@
 		label,
 		value = $bindable(),
 		id,
-		asChip = false
+		asChip = false,
+		quiet = false
 	}: {
 		field: FieldFormat;
 		label: string;
@@ -31,6 +32,8 @@
 		id?: string;
 		/** A button that says the day, for a date that is seldom changed. */
 		asChip?: boolean;
+		/** Empty, it shows nothing: its label stands beside it. */
+		quiet?: boolean;
 	} = $props();
 
 	const said = $derived.by(() => {
@@ -132,7 +135,7 @@
 			{id}
 			class="h-full min-w-0 flex-1 bg-transparent px-2 outline-none placeholder:text-ink-3"
 			aria-label={label}
-			placeholder={label}
+			placeholder={quiet ? undefined : label}
 			autocomplete="off"
 			aria-invalid={(text.trim() !== '' && read === undefined) || undefined}
 			aria-expanded={open}
@@ -176,7 +179,9 @@
 			name={field.type === 'datetime' ? 'date-time' : 'date'}
 			class="size-4 shrink-0 text-ink-3"
 		/>
-		<span class="min-w-0 truncate {text === '' ? 'text-ink-3' : 'text-ink'}">{text || label}</span>
+		<span class="min-w-0 truncate {text === '' ? 'text-ink-3' : 'text-ink'}">
+			{text || (quiet ? '' : label)}
+		</span>
 	</button>
 	<Drawer bind:open title={label}>
 		<DatePanel {field} {label} {value} onchoose={choose} />

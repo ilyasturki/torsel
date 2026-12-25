@@ -19,6 +19,7 @@
 		typeOnOpen = true,
 		wide = false,
 		readFirst = false,
+		screen = false,
 		onsubmit,
 		onCloseAutoFocus,
 		children,
@@ -34,6 +35,8 @@
 		wide?: boolean | 'people';
 		/** Opens on the sheet itself, no field in edit, for content read before it is changed. */
 		readFirst?: boolean;
+		/** Takes the whole phone screen, closed from the top left. */
+		screen?: boolean;
 		onsubmit?: () => void;
 		/** Called as the sheet hands focus back to what opened it; preventing it keeps focus where an action put it. */
 		onCloseAutoFocus?: (event: Event) => void;
@@ -138,7 +141,9 @@
 				? 'sm:w-sheet-people'
 				: wide
 					? 'sm:w-sheet-wide'
-					: 'sm:w-sheet'} sm:pops sm:-translate-x-1/2 sm:-translate-y-1/2 sm:pb-0"
+					: 'sm:w-sheet'} {screen
+				? 'max-sm:top-0 max-sm:max-h-none max-sm:rounded-none max-sm:pt-safe'
+				: ''} sm:pops sm:-translate-x-1/2 sm:-translate-y-1/2 sm:pb-0"
 			onOpenAutoFocus={focusFirstControl}
 			{onCloseAutoFocus}
 			onEscapeKeydown={guard}
@@ -155,12 +160,31 @@
 			}}
 			{onkeydown}
 		>
-			<div class="relative flex shrink-0 items-center gap-3 p-4 pb-2">
+			<div
+				class="relative flex shrink-0 items-center gap-3 p-4 pb-2 {screen
+					? 'max-sm:gap-1 max-sm:px-1 max-sm:pt-2'
+					: ''}"
+			>
+				{#if screen}
+					<IconButton
+						icon="arrow-left"
+						label={common.close}
+						tooltip={false}
+						class="sm:hidden"
+						onclick={close}
+					/>
+				{/if}
 				<Dialog.Title class="min-w-0 flex-1 truncate text-title font-semibold tight">
 					{title}
 				</Dialog.Title>
 				{@render actions?.()}
-				<IconButton icon="x" label={common.close} tooltip={false} onclick={close} />
+				<IconButton
+					icon="x"
+					label={common.close}
+					tooltip={false}
+					class={screen ? 'max-sm:hidden' : ''}
+					onclick={close}
+				/>
 				{#if confirming}
 					<div
 						class="absolute inset-x-0 top-full z-10 flex flex-wrap items-center justify-end gap-2 border-b border-hair bg-float px-4 pb-2"
