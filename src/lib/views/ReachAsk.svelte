@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { approveReach, assistant } from '#lib/client/assistant.svelte.ts';
+	import { approveReach, assistant, withdrawReach } from '#lib/client/assistant.svelte.ts';
 	import { ApiError } from '#lib/client/api.ts';
 	import { refusedOffline } from '#lib/client/events.ts';
 	import type { ReachAsk, ThreadAction } from '#lib/core/thread.ts';
@@ -21,13 +21,13 @@
 
 	const urls = $derived(open ? ask.urls : ask.urls.slice(0, SHOWN));
 
-	async function approve(): Promise<void> {
+	async function answer(send: (action: ThreadAction) => Promise<void>): Promise<void> {
 		if (busy) return;
 		busy = true;
 		problem = '';
 		try {
-			await approveReach(action);
-			onapproved?.();
+			await send(action);
+			if (send === approveReach) onapproved?.();
 		} catch (error) {
 			refusedOffline('assistant', error);
 			problem = error instanceof ApiError ? error.message : '';
@@ -55,12 +55,15 @@
 	{/if}
 	{#if ask.approved}
 		<p class="text-sm text-ink-3">{words.approved}</p>
+		<Button class="self-start" disabled={busy} onclick={() => void answer(withdrawReach)}>
+			{words.remove}
+		</Button>
 	{:else}
 		<Button
 			class="self-start"
 			variant="primary"
 			disabled={busy || assistant.busy}
-			onclick={() => void approve()}
+			onclick={() => void answer(approveReach)}
 		>
 			{words.approve}
 		</Button>

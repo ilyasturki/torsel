@@ -16,7 +16,7 @@ import { png } from '../images/pixels.fixture.test.ts';
 import type { McpCaller } from './mcp.ts';
 import { execute } from './mcp.ts';
 import { callTool } from './mcp.fixture.test.ts';
-import { foundBy, reachFor, wrote } from './outbound.ts';
+import { approveReach, foundBy, reachFor, wrote } from './outbound.ts';
 import { appendMessages, listThreads, readActions } from './threads.ts';
 import { toolNamed } from './toolkit.ts';
 import type { Assistant } from './turn.fixture.test.ts';
@@ -29,7 +29,8 @@ vi.mock('../db/client.ts', async (original) => ({
 	getDatabase: () => shared.db
 }));
 
-const { POST } = await import('../../../routes/api/ai/threads/[id]/actions/[action]/+server.ts');
+const { POST, DELETE } =
+	await import('../../../routes/api/ai/threads/[id]/actions/[action]/+server.ts');
 
 let server: Server;
 let site: string;
@@ -104,15 +105,13 @@ const cards = () =>
 		)
 	);
 
-async function approve(by = userId): Promise<number> {
+async function approve(by = userId, answerWith: unknown = POST): Promise<number> {
 	const [{ thread, action }] = cards();
 	try {
-		const answer = await (POST as unknown as (event: RequestEvent) => Response | Promise<Response>)(
-			{
-				params: { id: thread, action },
-				locals: { credential: { user: { id: by } } }
-			} as unknown as RequestEvent
-		);
+		const answer = await (answerWith as (event: RequestEvent) => Response | Promise<Response>)({
+			params: { id: thread, action },
+			locals: { credential: { user: { id: by } } }
+		} as unknown as RequestEvent);
 		return answer.status;
 	} catch (thrown) {
 		return (thrown as { status: number }).status;
@@ -228,6 +227,21 @@ describe('an address the model chose', () => {
 		const block = { type: 'web_search_tool_result', content: [{ url: secure }] };
 		const found = foundBy([{ role: 'assistant', content: [block] }]);
 		expect([found(secure), found('http://a.example/log')]).toEqual([true, false]);
+	});
+
+	it('is asked about again once its own account takes the yes back', async () => {
+		const input = { url: stolen() };
+		await callTool(db, caller, 'read_source', input);
+		await assistant.say('what is new?', [tool('read_source', input)]);
+		for (const { thread, action } of cards()) approveReach(db, userId, thread, action);
+
+		expect(await approve(await account('other@example.com'), DELETE)).toBe(404);
+		expect((await callTool(db, caller, 'read_source', input)).isError).toBeFalsy();
+
+		expect(await approve(userId, DELETE)).toBe(204);
+		expect(cards().map(({ ask }) => ask.approved)).toEqual([undefined, undefined]);
+		expect((await callTool(db, caller, 'read_source', input)).isError).toBe(true);
+		expect(await approve(userId, DELETE)).toBe(404);
 	});
 
 	it('is approved by its own account only', async () => {

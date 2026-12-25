@@ -359,6 +359,13 @@ export async function approveReach(action: ThreadAction): Promise<void> {
 	if (action.connection?.ask === 'reach') action.connection.approved = true;
 }
 
+export async function withdrawReach(action: ThreadAction): Promise<void> {
+	await request(`/api/ai/threads/${assistant.id}/actions/${encodeURIComponent(action.id)}`, {
+		method: 'DELETE'
+	});
+	if (action.connection?.ask === 'reach') delete action.connection.approved;
+}
+
 export function undoChange(action: ThreadAction): void {
 	undoOne(action);
 }

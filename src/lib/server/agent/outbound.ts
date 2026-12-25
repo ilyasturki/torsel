@@ -3,10 +3,11 @@ import { and, eq, sql } from 'drizzle-orm';
 
 import { sentUrl } from '../../core/connector.ts';
 import type { ConnectorSpec } from '../../core/connector.ts';
-import type { ThreadAction } from '../../core/thread.ts';
+import type { ReachAsk, ThreadAction } from '../../core/thread.ts';
 import { assistant as words } from '../../i18n/assistant.ts';
 import { listConnectors } from '../connectors/store.ts';
 import type { Database } from '../db/client.ts';
+import { WRITER } from '../db/client.ts';
 import { sources, threadActions, threads } from '../db/schema.ts';
 import type { ToolContext } from './toolkit.ts';
 
@@ -94,16 +95,17 @@ export function wrote(prompts: string[]): (address: Address) => boolean {
 	};
 }
 
-/** Tells the addresses the person already said yes to: on a card, or by linking or connecting them. */
-function accepted(db: Database, userId: string): (url: string) => boolean {
-	const linked = db
-		.select({ url: sources.url })
-		.from(sources)
-		.where(eq(sources.userId, userId))
-		.all();
-	const connected = listConnectors(db, userId).filter((row) => row.approvedAt !== null);
-	const approved = db
-		.select({ ask: threadActions.connection })
+/** The cards whose addresses the person approved, in every conversation of the account. */
+function approvals(
+	db: Database,
+	userId: string
+): { thread: string; action: string; ask: ReachAsk }[] {
+	return db
+		.select({
+			thread: threadActions.threadId,
+			action: threadActions.id,
+			ask: threadActions.connection
+		})
 		.from(threadActions)
 		.innerJoin(threads, eq(threads.id, threadActions.threadId))
 		.where(
@@ -113,7 +115,18 @@ function accepted(db: Database, userId: string): (url: string) => boolean {
 			)
 		)
 		.all()
-		.flatMap(({ ask }) => (ask?.ask === 'reach' ? ask.urls : []));
+		.flatMap(({ ask, ...at }) => (ask?.ask === 'reach' ? [{ ...at, ask }] : []));
+}
+
+/** Tells the addresses the person already said yes to: on a card, or by linking or connecting them. */
+function accepted(db: Database, userId: string): (url: string) => boolean {
+	const linked = db
+		.select({ url: sources.url })
+		.from(sources)
+		.where(eq(sources.userId, userId))
+		.all();
+	const connected = listConnectors(db, userId).filter((row) => row.approvedAt !== null);
+	const approved = approvals(db, userId).flatMap(({ ask }) => ask.urls);
 	return among([...linked.map((row) => row.url), ...connected.map((row) => row.url), ...approved]);
 }
 
@@ -213,5 +226,27 @@ export function approveReach(
 		.set({ connection: { ...ask, approved: true } })
 		.where(and(eq(threadActions.threadId, threadId), eq(threadActions.connection, ask)))
 		.run();
+	return true;
+}
+
+/** Takes back the yes to a card's addresses, wherever else it was given; whether there was one. */
+export function withdrawReach(
+	db: Database,
+	userId: string,
+	threadId: string,
+	actionId: string
+): boolean {
+	const given = approvals(db, userId);
+	const card = given.find(({ thread, action }) => thread === threadId && action === actionId);
+	if (card === undefined) return false;
+	db.transaction((tx) => {
+		for (const { thread, action, ask } of given) {
+			if (!ask.urls.some((url) => card.ask.urls.includes(url))) continue;
+			tx.update(threadActions)
+				.set({ connection: { ask: 'reach', urls: ask.urls } })
+				.where(and(eq(threadActions.threadId, thread), eq(threadActions.id, action)))
+				.run();
+		}
+	}, WRITER);
 	return true;
 }

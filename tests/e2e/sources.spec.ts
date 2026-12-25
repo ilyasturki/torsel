@@ -404,6 +404,9 @@ test.describe('tables from a link', () => {
 		await expect(ask).toContainText('Approved');
 		await expect(ask).toHaveCount(1);
 		expect(await links.hits()).not.toEqual([]);
+
+		await ask.getByRole('button', { name: 'Remove' }).click();
+		await expect(ask.getByRole('button', { name: 'Approve' })).toBeVisible();
 	});
 
 	test('a new link and a stop the assistant asks for are done from their cards', async ({
