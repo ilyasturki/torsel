@@ -256,7 +256,8 @@
 		untrack(() => {
 			const draft = readDraft<Draft>(`entry.${view.id}`);
 			if (draft !== null) {
-				({ edits, texts, filled, opened, chosen, offers = {}, pickedOn = '', fresh = '' } = draft);
+				// A draft from before pickedOn existed holds a date of unknown day: '0' lets it go.
+				({ edits, texts, filled, opened, chosen, offers = {}, pickedOn = '0', fresh = '' } = draft);
 				over = draft.over ?? {};
 				picks = draft.picks ?? picks;
 				const typed = new Set([...Object.keys(edits), ...Object.keys(texts)]);
@@ -1036,8 +1037,8 @@
 	}
 
 	function oneMore(): void {
+		if (settling) return;
 		finish();
-		settling = false;
 		commit();
 	}
 
@@ -1283,6 +1284,7 @@
 		} else if (next.logged !== null) {
 			void revise(next.logged);
 		} else if (next.planned !== null) {
+			finish();
 			touch();
 			chosen = next.planned.id;
 			const date = dateField === undefined ? undefined : edits[dateField.id];
@@ -1295,6 +1297,7 @@
 	}
 
 	function another(): void {
+		finish();
 		kept = [];
 		sticky = Object.fromEntries(items.map((field) => [field.id, keyValue(field)]));
 		chosen = FREE;
@@ -1305,8 +1308,16 @@
 		rowOpen = true;
 	}
 
+	function openFields(): void {
+		const row = edited;
+		if (!row) return;
+		finish();
+		open(row);
+	}
+
 	/** Stands the boxes on a logged row; a second tap leaves it. */
 	async function revise(row: Rec): Promise<void> {
+		if (settling) return;
 		const again = editing === row.id;
 		finish();
 		if (again) return;
@@ -1348,6 +1359,7 @@
 		editGroup = null;
 		editTexts = {};
 		finish();
+		settle();
 		// The rows numbered after it close the gap.
 		const after = counter === undefined ? [] : following(row, counter.id);
 		applyWithUndo(
@@ -1779,7 +1791,7 @@
 			<Button variant="ghost" class={docked ? 'max-sm:hidden' : ''} onclick={removeRow}>
 				{common.delete}
 			</Button>
-			<Button variant="ghost" onclick={() => edited && open(edited)}>{words.allFields}</Button>
+			<Button variant="ghost" onclick={openFields}>{words.allFields}</Button>
 			<Button variant="primary" class={docked ? 'max-sm:hidden' : ''} onclick={leave}>
 				{common.done}
 			</Button>
