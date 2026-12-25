@@ -1250,3 +1250,52 @@ test('an unreadable number left in a correction is named as typed', async ({ pag
 	await expect(box(page, 'Kg')).toHaveValue('40');
 	await expect(page.getByText(/^.abc. isn.t a number\.$/u)).toBeVisible();
 });
+
+async function correcting(page: Page, request: APIRequestContext) {
+	const seeded = await seedSets(request);
+	await startPull(page, seeded.path);
+	await press(add(page));
+	await expect(progress(page, '1 of 2')).toBeVisible();
+	await pause(page);
+	await press(button(page, /^1\b.*40/u));
+	await expect(button(page, 'Done').last()).toBeVisible();
+	await pause(page);
+	return seeded;
+}
+
+const sets = async (context: BrowserContext, seeded: Seeded) =>
+	(await stored(context, seeded.table))
+		.map((row) => `${row[seeded.ids[4]]} × ${row[seeded.ids[5]]}`)
+		.toSorted();
+
+async function tapTwice(page: Page, target: Locator): Promise<void> {
+	const at = (await target.boundingBox())!;
+	const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
+	for (let n = 0; n < 2; n++) {
+		await (onPhone() ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+	}
+}
+
+test('a planned lift tapped during a correction leaves the logged set alone', async ({
+	page,
+	context
+}) => {
+	const seeded = await correcting(page, context.request);
+	await press(option(page, /^Curl/u));
+	await pause(page);
+	await box(page, 'Kg').fill('22');
+	await box(page, 'Reps').fill('7');
+	await press(add(page));
+	await expect.poll(() => sets(context, seeded)).toEqual(['22 × 7', '40 × 10']);
+});
+
+test('a double tap on Delete in a correction deletes one set and adds none', async ({
+	page,
+	context
+}) => {
+	const seeded = await correcting(page, context.request);
+	await tapTwice(page, button(page, 'Delete').filter({ visible: true }).last());
+	await expect.poll(async () => (await stored(context, seeded.table)).length).toBe(0);
+	await pause(page);
+	expect(await stored(context, seeded.table)).toHaveLength(0);
+});
