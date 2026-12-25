@@ -1,4 +1,5 @@
 import { updateRecord } from '../core/actions.ts';
+import { sameValue } from '../core/entry.ts';
 import { fillValue } from '../core/autofill.ts';
 import { bare, isConnector, outputFits } from '../core/lookup.ts';
 import type { Item } from '../core/lookup.ts';
@@ -27,10 +28,16 @@ function says(address: Value | undefined, output: 'city' | 'postcode', part: Val
 	return new RegExp(around, 'u').test(bare(String(address)));
 }
 
-/**
- * What a picked suggestion writes: the name into its field, each mapped value it knows into its own.
- * `held` is the row as it was, its old address in the field's place.
- */
+export function unwritten(
+	held: Record<string, Value>,
+	wrote: Record<string, Value> = {}
+): Record<string, Value> {
+	return Object.fromEntries(
+		Object.entries(held).filter(([id, value]) => !(id in wrote) || !sameValue(value, wrote[id]))
+	);
+}
+
+// `held` is the row as it was, with the field's old address rather than what was typed to search.
 export function pickedValues(
 	ws: Workspace,
 	field: FieldDef,

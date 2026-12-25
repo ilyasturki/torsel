@@ -9,7 +9,7 @@
 	import { dropOffer, holdOffer, offerOf } from '#lib/client/offers.svelte.ts';
 	import { shell } from '#lib/client/shell.svelte.ts';
 	import { fetchPicked, fillRow } from '#lib/client/lookup.svelte.ts';
-	import { choiceChanges, pickedValues } from '#lib/client/picked.ts';
+	import { choiceChanges, pickedValues, unwritten } from '#lib/client/picked.ts';
 	import { applyWithUndo, showToast } from '#lib/client/toast.svelte.ts';
 	import { deleteRecords, insertRows, updateRow } from '#lib/core/actions.ts';
 	import type { ImageRef } from '#lib/core/images.ts';
@@ -67,6 +67,7 @@
 	let offers = $state<Record<string, string[]>>({});
 	// A new row's pick whose values are still on their way.
 	let picking: { field: FieldDef; found: Found } | null = null;
+	let pickWrote: Record<string, Value> = {};
 
 	const fields = $derived.by(() => {
 		void app.version;
@@ -194,6 +195,7 @@
 	function load(id: string | null): void {
 		current = id;
 		picking = null;
+		pickWrote = {};
 		offers = {};
 		const row = id === null ? undefined : app.ws.live(id);
 		const start: Record<string, Value> = {};
@@ -325,7 +327,8 @@
 		if (picking !== asked) return;
 		picking = null;
 		if (item === null || !open || values[field.id] !== found.title) return;
-		const picked = pickedValues(app.ws, field, item, values);
+		const picked = pickedValues(app.ws, field, item, unwritten(values, pickWrote));
+		pickWrote = { ...pickWrote, ...picked.values };
 		offers = picked.offers;
 		Object.assign(values, picked.values);
 	}

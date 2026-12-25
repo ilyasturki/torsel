@@ -13,7 +13,7 @@
 	} from '#lib/client/format.ts';
 	import { fetchPicked, fillRow } from '#lib/client/lookup.svelte.ts';
 	import { dropOffer, holdOffer, offerOf } from '#lib/client/offers.svelte.ts';
-	import { choiceChanges, pickedValues } from '#lib/client/picked.ts';
+	import { choiceChanges, pickedValues, unwritten } from '#lib/client/picked.ts';
 	import { rowsView } from '#lib/client/directory.svelte.ts';
 	import { rowsUrl } from '#lib/client/nav.ts';
 	import { shell } from '#lib/client/shell.svelte.ts';
@@ -258,6 +258,7 @@
 	let editGroup: number | null = null;
 	// The row under correction before anything was typed: a picked address is compared with it.
 	let editFrom: Rec['data'] = {};
+	let pickWrote: Record<string, Value> = {};
 	const edited = $derived.by((): Rec | undefined => {
 		void app.version;
 		return editing === null ? undefined : app.ws.live(editing);
@@ -955,10 +956,13 @@
 			void focusAfter(field);
 			const item = await fetchPicked(field, found);
 			if (item === null || app.ws.live(row)?.data[field.id] !== found.title) return;
-			const held = { ...app.ws.live(row)?.data, [field.id]: was ?? null };
-			const { values } = pickedValues(app.ws, field, item, held);
-			if (editing === row) bring(values);
-			else applyWithUndo(updateRow(app.ws, row, values), tableWords.rowChanged);
+			const data = unwritten(app.ws.live(row)?.data ?? {}, pickWrote);
+			const { values } = pickedValues(app.ws, field, item, { ...data, [field.id]: was ?? null });
+			if (editing !== row) applyWithUndo(updateRow(app.ws, row, values), tableWords.rowChanged);
+			else {
+				pickWrote = { ...pickWrote, ...values };
+				bring(values);
+			}
 			return;
 		}
 		if (field.id === title?.id) filled = offers = {};
@@ -972,10 +976,10 @@
 		if (item === null || shown(field) !== found.title) return;
 		const held = Object.fromEntries(fields.map((one) => [one.id, shown(one)]));
 		const picked = pickedValues(app.ws, field, item, {
-			...filled,
-			...held,
+			...unwritten({ ...filled, ...held }, pickWrote),
 			[field.id]: was
 		});
+		pickWrote = { ...pickWrote, ...picked.values };
 		offers = picked.offers;
 		set(field, picked.values[field.id]);
 		for (const [id, value] of Object.entries(picked.values)) {
@@ -1201,6 +1205,7 @@
 		edits = sets && dateField !== undefined && date !== undefined ? { [dateField.id]: date } : {};
 		texts = {};
 		filled = {};
+		pickWrote = {};
 		offers = {};
 		fresh = '';
 		left = {};
@@ -1416,6 +1421,7 @@
 		finish();
 		if (again) return;
 		editFrom = { ...row.data };
+		pickWrote = {};
 		editing = row.id;
 		offers = {};
 		await tick();
