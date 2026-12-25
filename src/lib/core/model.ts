@@ -95,7 +95,8 @@ export type BaseDef = {
 	role: Role | null;
 };
 
-export type TableDef = { id: string; base: string; name: string; order: number };
+// `base` is where the table's records are written, `space` the base it is shown in: a move changes only that.
+export type TableDef = { id: string; base: string; space: string; name: string; order: number };
 
 /** How a date reads: `short` is "28 Dec", with its year when not this year. */
 export const DATE_STYLES = ['short', 'numeric', 'weekday', 'long', 'iso'] as const;

@@ -526,16 +526,27 @@ export function createNamedViews(engine: Engine, ws: Workspace, baseId: string):
 	}
 }
 
+/** A space's tables, those of `also`, and whatever any of them links to from another space. */
 export function materializeBase(
 	engine: Engine,
 	ws: Workspace,
 	baseId: string,
-	named = false
+	named = false,
+	also: string[] = []
 ): Map<string, FormulaProblems> {
 	const out = new Map<string, FormulaProblems>();
+	const ids = new Set([...ws.tables(baseId).map((table) => table.id), ...also]);
 
-	for (const table of ws.tables(baseId)) {
-		out.set(table.id, materializeTable(engine, ws, table.id));
+	// A set grows while it is walked, so a target's own links follow.
+	for (const id of ids) {
+		for (const field of ws.fields(id)) {
+			if (field.type === 'link' && field.target !== null && ws.table(field.target) !== undefined) {
+				ids.add(field.target);
+			}
+		}
+	}
+	for (const id of ids) {
+		if (ws.table(id) !== undefined) out.set(id, materializeTable(engine, ws, id));
 	}
 
 	if (named) {

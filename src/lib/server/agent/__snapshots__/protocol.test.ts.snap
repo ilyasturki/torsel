@@ -3244,7 +3244,7 @@ exports[`lists the same tools in every era 1`] = `
       "openWorldHint": false,
       "readOnlyHint": false,
     },
-    "description": "Deletes a base, table, field or view by its id. A base goes with its tables, a table with its rows. The last base stays.",
+    "description": "Deletes a base, table, field or view by its id. A base goes with its tables, a table with its rows; the person can restore them. The last base stays.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
@@ -4242,7 +4242,7 @@ exports[`lists the same tools in every era 1`] = `
       "openWorldHint": false,
       "readOnlyHint": false,
     },
-    "description": "Moves a field among the fields of its table, or a view among the tabs of its table, to a position: 1 for first.",
+    "description": "Moves one thing. With to, a table to another base, last there: its rows, links and sharing stay. Else to a position, 1 for first: a field among the fields of its table, a view among the tabs of its table, a table among the tables of its base, or, given base alone, that base among the bases.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
@@ -4264,15 +4264,15 @@ exports[`lists the same tools in every era 1`] = `
           "description": "name or id of the table",
           "type": "string",
         },
+        "to": {
+          "description": "name or id of the base the table goes to",
+          "type": "string",
+        },
         "view": {
           "description": "name or id of the view to move",
           "type": "string",
         },
       },
-      "required": [
-        "table",
-        "position",
-      ],
       "type": "object",
     },
     "name": "move",
@@ -4281,6 +4281,10 @@ exports[`lists the same tools in every era 1`] = `
       "additionalProperties": false,
       "properties": {
         "moved": {
+          "type": "string",
+        },
+        "name": {
+          "description": "the new name of a table whose own was taken there",
           "type": "string",
         },
         "omitted": {
@@ -4348,7 +4352,7 @@ exports[`lists the same tools in every era 1`] = `
       ],
       "type": "object",
     },
-    "title": "Move a field or view",
+    "title": "Move a table, field or view",
   },
   {
     "annotations": {

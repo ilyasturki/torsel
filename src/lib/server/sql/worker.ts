@@ -27,7 +27,7 @@ const sqlite3 = await init();
 function run(engine: MemoryEngine, ws: Workspace, job: SqlJob): SqlResult[SqlJob['task']['kind']] {
 	const { task } = job;
 	engine.bound(job.limits);
-	materializeBase(engine, ws, job.base, task.kind === 'query');
+	materializeBase(engine, ws, job.base, task.kind === 'query', 'table' in task ? [task.table] : []);
 	engine.readOnly();
 
 	switch (task.kind) {

@@ -39,6 +39,7 @@ import {
 	formulasSaying,
 	homeBase,
 	insertRows,
+	moveTable,
 	reorder,
 	respellChoices,
 	shifted,
@@ -229,7 +230,7 @@ const TITLES = {
 	open: 'Open a table or page',
 	export: 'Download a backup',
 	export_table: 'Download a table as CSV',
-	move: 'Move a field or view',
+	move: 'Move a table, field or view',
 	lookup: 'Look up a name',
 	undo: 'Undo the last change',
 	add_photo: 'Upload a photo',
@@ -322,8 +323,66 @@ function sharedAs({ name, role }: BaseDef): { shared?: { by: string; role: Role 
 	return role === null ? {} : { shared: { by: name, role } };
 }
 
-export function findTable(ws: Workspace, baseId: string, ref: string): TableDef {
-	return resolve(ws.tables(baseId), ref, 'table', `in ${ws.base(baseId)?.name ?? baseId}`);
+export function findTable(
+	ws: Workspace,
+	baseId: string,
+	ref: string,
+	among = ws.tables(baseId)
+): TableDef {
+	return resolve(among, ref, 'table', `in ${ws.base(baseId)?.name ?? baseId}`);
+}
+
+const tablesOf = (ws: Workspace, bases: BaseDef[]): TableDef[] =>
+	bases.flatMap((base) => ws.tables(base.id));
+
+const namedBy =
+	(ref: string) =>
+	(item: { id: string; name: string }): boolean =>
+		item.id === ref || sameName(item.name, ref);
+
+/** The table a call names, with the base that shows it: looked up in all of them when none is given. */
+export function locate(
+	ws: Workspace,
+	baseRef: string | undefined,
+	ref: string
+): { base: BaseDef; table: TableDef } {
+	let table: TableDef;
+	if (baseRef === undefined) {
+		if (ws.everyBase().length === 0) findBase(ws, undefined);
+		const own = tablesOf(ws, ws.bases());
+		table = resolve(own.some(namedBy(ref)) ? own : tablesOf(ws, ws.everyBase()), ref, 'table', '');
+	} else {
+		const { id } = findBase(ws, baseRef);
+		const here = ws.tables(id);
+		// A table moved since the caller learnt its base is still found through it.
+		const left = here.some(namedBy(ref))
+			? []
+			: tablesOf(ws, ws.bases()).filter((item) => item.base === id && item.space !== id);
+		table = findTable(ws, id, ref, [...here, ...left]);
+	}
+	return { base: findBase(ws, table.space), table };
+}
+
+/** A link's target: a table of the same base first, else of any. */
+function linkTarget(ws: Workspace, baseId: string, ref: string): TableDef {
+	const near = ws.tables(baseId);
+	return findTable(ws, baseId, ref, near.some(namedBy(ref)) ? near : ws.reach(baseId));
+}
+
+/** A record a call names by id, through the base that shows it or the one holding its records. */
+function byId(
+	ws: Workspace,
+	baseRef: string | undefined,
+	id: string
+): { base: BaseDef; rec: Rec | undefined } {
+	const rec = ws.live(id);
+	const table = rec?.kind === 'table' ? rec : ws.get(rec?.parent ?? '');
+	const shown = table?.kind === 'table' ? ws.spaceOf(table) : rec?.base;
+	const base = findBase(ws, baseRef ?? shown);
+	if (rec === undefined || (shown !== base.id && rec.base !== base.id)) {
+		return { base, rec: undefined };
+	}
+	return { base: findBase(ws, shown), rec };
 }
 
 export function findField(ws: Workspace, tableId: string, ref: string): FieldDef {
@@ -472,10 +531,6 @@ function formulaRefusal(message: string): string {
 		: `SQLite refuses the formula: ${message}`;
 }
 
-function baseRecords(ws: Workspace, baseId: string): Rec[] {
-	return [...ws.records.values()].filter((rec) => rec.base === baseId);
-}
-
 async function inWorker<K extends SqlTask['kind']>(
 	ws: Workspace,
 	baseId: string,
@@ -483,7 +538,7 @@ async function inWorker<K extends SqlTask['kind']>(
 	refusal: (message: string) => string
 ): Promise<SqlResult[K]> {
 	try {
-		return await sqlPool.run(baseRecords(ws, baseId), baseId, task);
+		return await sqlPool.run(ws.reachRecords(baseId), baseId, task);
 	} catch (error) {
 		throw error instanceof SqlRefusal ? new ToolError(refusal(error.message)) : error;
 	}
@@ -507,7 +562,7 @@ async function validateFormula(ws: Workspace, tableId: string, stored: string): 
 	}
 	const problem = await inWorker(
 		ws,
-		table.base,
+		table.space,
 		{ kind: 'formula-problem', table: tableId, stored },
 		formulaRefusal
 	);
@@ -814,7 +869,7 @@ function fieldSpec(ws: Workspace, baseId: string, input: FieldInput, tableId?: s
 		if (input.target === undefined) {
 			throw new ToolError('a link field needs target');
 		}
-		spec.target = findTable(ws, baseId, input.target).id;
+		spec.target = linkTarget(ws, baseId, input.target).id;
 	}
 	if (input.type === 'formula') {
 		if (input.formula === undefined || tableId === undefined) {
@@ -946,7 +1001,11 @@ function describeCondition(
 ): z.infer<typeof CONDITION> {
 	if (condition.op === 'formula') {
 		const stored = typeof condition.value === 'string' ? condition.value : '';
-		return { field: null, op: 'formula', value: toDisplay(stored, namesIn(ws, view.base)) };
+		return {
+			field: null,
+			op: 'formula',
+			value: toDisplay(stored, namesIn(ws, ws.table(view.table)?.space ?? view.base))
+		};
 	}
 	const field = condition.field === null ? undefined : ws.field(condition.field);
 	const out: z.infer<typeof CONDITION> = {
@@ -1342,11 +1401,11 @@ const MAX_SHOWN_BYTES = 3_700_000;
 /** Links, attached files and stored ids given for image fields, as the images they name; any one that fails refuses the call. */
 async function storedImages(
 	ctx: ToolContext,
-	baseId: string,
-	tableId: string,
+	table: TableDef,
 	rows: Record<string, unknown>[],
 	where: (index: number) => string
 ): Promise<Record<string, unknown>[]> {
+	const { id: tableId, base: baseId, space } = table;
 	type Item = { at: string; given: string; ref: ImageRef | null };
 	const wanted: { row: number; field: string; items: Item[] }[] = [];
 	for (const [index, values] of rows.entries()) {
@@ -1368,8 +1427,11 @@ async function storedImages(
 				const text = item.trim();
 				let attached: ImageRef | null;
 				try {
-					attached =
-						(isImageId(text) ? host.fromId(baseId, text) : null) ?? host.fromFile(baseId, text);
+					const stored = isImageId(text)
+						? (host.fromId(baseId, text) ??
+							(space === baseId ? null : host.adopt(baseId, space, text)))
+						: null;
+					attached = stored ?? host.fromFile(baseId, text);
 				} catch (error) {
 					if (!(error instanceof IngestFailed)) throw error;
 					throw new ToolError(
@@ -1543,7 +1605,7 @@ function describeField(ws: Workspace, field: FieldDef): z.infer<typeof FIELD_OUT
 		field.type === 'link' && field.target !== null ? ws.table(field.target) : undefined;
 	if (target !== undefined) out.target = target.name;
 	if (field.type === 'formula' && field.expr !== null)
-		out.formula = toDisplay(field.expr, namesIn(ws, field.base));
+		out.formula = toDisplay(field.expr, namesIn(ws, ws.table(field.table)?.space ?? field.base));
 	if (field.description !== null) out.description = field.description;
 	if (field.lookup !== null) {
 		const { provider, near, nearName, map } = field.lookup;
@@ -1850,14 +1912,13 @@ const ALL: Tool[] = [
 				before?: string;
 			}
 		) => {
-			const base = findBase(ctx.ws, input.base);
-			const table = findTable(ctx.ws, base.id, input.table);
+			const { table } = locate(ctx.ws, input.base, input.table);
 			const span = rowSpan(ctx.ws, table, input.after, input.before);
 			const where = (index: number) => `rows[${index}]`;
 			const { rows, fieldChanges, created } = rowsByName(
 				ctx.ws,
 				table.id,
-				await storedImages(ctx, base.id, table.id, input.rows, where),
+				await storedImages(ctx, table, input.rows, where),
 				where
 			);
 			const inserted = insertRows(ctx.ws, table.id, rows);
@@ -1900,8 +1961,7 @@ const ALL: Tool[] = [
 				updates: { id: string; values: Record<string, unknown> }[];
 			}
 		) => {
-			const base = findBase(ctx.ws, input.base);
-			const table = findTable(ctx.ws, base.id, input.table);
+			const { table } = locate(ctx.ws, input.base, input.table);
 			for (const update of input.updates) {
 				requireRow(ctx.ws, table, update.id);
 			}
@@ -1911,8 +1971,7 @@ const ALL: Tool[] = [
 				table.id,
 				await storedImages(
 					ctx,
-					base.id,
-					table.id,
+					table,
 					input.updates.map((update) => update.values),
 					where
 				),
@@ -1949,8 +2008,7 @@ const ALL: Tool[] = [
 		destructive: true,
 		idempotent: true,
 		run: (ctx, input: { base?: string; table: string; ids: string[] }) => {
-			const base = findBase(ctx.ws, input.base);
-			const table = findTable(ctx.ws, base.id, input.table);
+			const { table } = locate(ctx.ws, input.base, input.table);
 			const ids = [...new Set(input.ids)];
 			for (const id of ids) {
 				requireRow(ctx.ws, table, id);
@@ -2054,8 +2112,7 @@ const ALL: Tool[] = [
 				lookup?: LookupInput;
 			}
 		) => {
-			const base = findBase(ctx.ws, input.base);
-			const table = findTable(ctx.ws, base.id, input.table);
+			const { base, table } = locate(ctx.ws, input.base, input.table);
 			const name = freeName(ctx.ws.fields(table.id), input.name, 'field', table.name);
 			const near = alike(ctx.ws.fields(table.id), name);
 			const { position, lookup, ...field } = input;
@@ -2145,8 +2202,7 @@ const ALL: Tool[] = [
 				lookup?: LookupInput;
 			}
 		) => {
-			const base = findBase(ctx.ws, input.base);
-			const table = findTable(ctx.ws, base.id, input.table);
+			const { base, table } = locate(ctx.ws, input.base, input.table);
 			const field = findField(ctx.ws, table.id, input.field);
 			const type = input.type ?? field.type;
 			const set: Record<string, Value> = {};
@@ -2204,7 +2260,9 @@ const ALL: Tool[] = [
 					const host = links.length === 0 ? null : imageHostOf(ctx);
 					fetched = new Map();
 					if (host !== null) {
-						for (const [link, got] of await ingestAll(links, (url) => host.fromUrl(base.id, url))) {
+						for (const [link, got] of await ingestAll(links, (url) =>
+							host.fromUrl(table.base, url)
+						)) {
 							if (got instanceof IngestFailed && got.problem === 'busy') {
 								throw new ToolError(`"${field.name}" was not converted: ${FETCH_PROBLEMS.busy}`);
 							}
@@ -2222,7 +2280,7 @@ const ALL: Tool[] = [
 						target:
 							input.target === undefined
 								? field.target
-								: findTable(ctx.ws, base.id, input.target).id,
+								: linkTarget(ctx.ws, base.id, input.target).id,
 						expr: expr ?? field.expr,
 						choices,
 						checkWords: { yes: fieldWords.yes, no: fieldWords.no }
@@ -2277,8 +2335,7 @@ const ALL: Tool[] = [
 				config?: z.infer<typeof VIEW_CONFIG>;
 			}
 		) => {
-			const base = findBase(ctx.ws, input.base);
-			const table = findTable(ctx.ws, base.id, input.table);
+			const { table } = locate(ctx.ws, input.base, input.table);
 			const name = givenName(input.name, 'view');
 			const config = viewConfig(ctx.ws, table.id, input.config ?? {});
 			if (input.type === 'entry' && config.fields !== undefined) {
@@ -2309,21 +2366,16 @@ const ALL: Tool[] = [
 		name: 'delete',
 		title: TITLES.delete,
 		description:
-			'Deletes a base, table, field or view by its id. A base goes with its tables, a table with its rows. The last base stays.',
+			'Deletes a base, table, field or view by its id. A base goes with its tables, a table with its rows; the person can restore them. The last base stays.',
 		input: z.strictObject({ base: BASE, id: z.string() }),
 		output: z.strictObject({ deleted: z.string() }),
 		kind: 'write',
 		destructive: true,
 		idempotent: true,
 		run: (ctx, input: { base?: string; id: string }) => {
-			const base = findBase(ctx.ws, input.base);
-			const rec = ctx.ws.live(input.id);
-			if (
-				rec === undefined ||
-				rec.base !== base.id ||
-				!['base', 'table', 'field', 'view'].includes(rec.kind)
-			) {
-				if (rec?.kind === 'row' && rec.base === base.id) {
+			const { base, rec } = byId(ctx.ws, input.base, input.id);
+			if (rec === undefined || !['base', 'table', 'field', 'view'].includes(rec.kind)) {
+				if (rec?.kind === 'row') {
 					throw new ToolError(`${input.id} is a row; delete_rows deletes rows`);
 				}
 				throw new ToolError(
@@ -2362,16 +2414,11 @@ const ALL: Tool[] = [
 		destructive: true,
 		idempotent: true,
 		run: (ctx, input: { base?: string; id: string; name: string }) => {
-			const base = findBase(ctx.ws, input.base);
-			const rec = ctx.ws.live(input.id);
-			if (rec?.kind === 'field' && rec.base === base.id) {
+			const { base, rec } = byId(ctx.ws, input.base, input.id);
+			if (rec?.kind === 'field') {
 				throw new ToolError(`${input.id} is a field; update_field renames fields`);
 			}
-			if (
-				rec === undefined ||
-				rec.base !== base.id ||
-				!['base', 'table', 'view'].includes(rec.kind)
-			) {
+			if (rec === undefined || !['base', 'table', 'view'].includes(rec.kind)) {
 				throw new ToolError(
 					`no base, table or view ${input.id} in ${base.name}; describe_base gives the ids`
 				);
@@ -2430,8 +2477,7 @@ const ALL: Tool[] = [
 				name?: string;
 			}
 		) => {
-			const base = findBase(ctx.ws, input.base);
-			const table = findTable(ctx.ws, base.id, input.table);
+			const { base, table } = locate(ctx.ws, input.base, input.table);
 			if (input.rows !== undefined) {
 				const id = input.rows.find((row) => {
 					const rec = ctx.ws.live(row);
@@ -2502,8 +2548,7 @@ const ALL: Tool[] = [
 				config?: z.infer<typeof VIEW_CONFIG>;
 			}
 		) => {
-			const base = findBase(ctx.ws, input.base);
-			const table = findTable(ctx.ws, base.id, input.table);
+			const { table } = locate(ctx.ws, input.base, input.table);
 			const view = findView(ctx.ws, table, input.view);
 			const set: Record<string, Value> = {};
 			if (input.name !== undefined) set.name = givenName(input.name, 'view');
@@ -2678,46 +2723,104 @@ const ALL: Tool[] = [
 		name: 'move',
 		title: TITLES.move,
 		description:
-			'Moves a field among the fields of its table, or a view among the tabs of its table, to a position: 1 for first.',
+			'Moves one thing. With to, a table to another base, last there: its rows, links and sharing stay. Else to a position, 1 for first: a field among the fields of its table, a view among the tabs of its table, a table among the tables of its base, or, given base alone, that base among the bases.',
 		input: z.strictObject({
 			base: BASE,
-			table: TABLE,
+			table: TABLE.optional(),
 			field: z.string().optional().describe('name or id of the field to move'),
 			view: z.string().optional().describe('name or id of the view to move'),
-			position: z.number().int().min(1)
+			to: z.string().optional().describe('name or id of the base the table goes to'),
+			position: z.number().int().min(1).optional()
 		}),
-		output: z.strictObject({ moved: z.string(), position: z.number() }),
+		output: z.strictObject({
+			moved: z.string(),
+			position: z.number(),
+			name: z.string().optional().describe('the new name of a table whose own was taken there')
+		}),
 		kind: 'write',
 		destructive: false,
 		idempotent: true,
 		run: (
 			ctx,
-			input: { base?: string; table: string; field?: string; view?: string; position: number }
+			input: {
+				base?: string;
+				table?: string;
+				field?: string;
+				view?: string;
+				to?: string;
+				position?: number;
+			}
 		) => {
-			const base = findBase(ctx.ws, input.base);
-			const table = findTable(ctx.ws, base.id, input.table);
-			if ((input.field === undefined) === (input.view === undefined)) {
+			const inTable = input.field !== undefined || input.view !== undefined;
+			if (input.field !== undefined && input.view !== undefined) {
 				throw new ToolError('give field or view, one of them');
 			}
-			const moved =
-				input.field === undefined
-					? findView(ctx.ws, table, input.view as string)
-					: findField(ctx.ws, table.id, input.field);
-			const ids = (
-				input.field === undefined ? ctx.ws.views(table.id) : ctx.ws.fields(table.id)
-			).map((item) => item.id);
-			const to = Math.min(input.position, ids.length) - 1;
-			const changes = reorder(ctx.ws, shifted(ids, moved.id, to - ids.indexOf(moved.id)));
-			if (changes.length > 0) {
-				ctx.commit({
-					summary:
-						input.field === undefined
-							? words.moveView(moved.name, table.name)
-							: words.moveField(moved.name, table.name),
-					changes
-				});
+			if (input.table === undefined && (inTable || input.to !== undefined)) {
+				throw new ToolError('give the table');
 			}
-			return { moved: moved.id, position: to + 1 };
+			if (input.to !== undefined && inTable) {
+				throw new ToolError('to moves a table: give it without field or view');
+			}
+			if ((input.to === undefined) === (input.position === undefined)) {
+				throw new ToolError('give position or to, one of them');
+			}
+			const found = input.table === undefined ? undefined : locate(ctx.ws, input.base, input.table);
+			const own = (base: BaseDef): BaseDef => {
+				if (base.role !== null) {
+					throw new ToolError(`${base.name} holds a table shared with the person, and stays put`);
+				}
+				return base;
+			};
+			const place = (ids: string[], id: string): { position: number; changes: Change[] } => {
+				const to = Math.min(input.position as number, ids.length) - 1;
+				return {
+					position: to + 1,
+					changes: reorder(ctx.ws, shifted(ids, id, to - ids.indexOf(id)))
+				};
+			};
+
+			if (found !== undefined && input.to !== undefined) {
+				own(found.base);
+				const space = own(findBase(ctx.ws, input.to));
+				const { table } = found;
+				const { name, changes } = moveTable(ctx.ws, table.id, space.id);
+				if (changes.length > 0) {
+					ctx.commit({ summary: words.moveTable(table.name, space.name), changes });
+				}
+				const at = changes.length > 0 ? ctx.ws.tables(space.id) : ctx.ws.tables(table.space);
+				const position = at.findIndex((item) => item.id === table.id) + 1;
+				return { moved: table.id, position, ...(name !== table.name && { name }) };
+			}
+
+			let moved: { id: string; name: string };
+			let ids: string[];
+			let summary: (name: string) => string;
+			if (found === undefined) {
+				const base = own(findBase(ctx.ws, input.base));
+				[moved, ids, summary] = [base, ctx.ws.bases().map((item) => item.id), words.moveBase];
+			} else if (!inTable) {
+				own(found.base);
+				moved = found.table;
+				ids = ctx.ws.tables(found.base.id).map((item) => item.id);
+				summary = words.moveTablePlace;
+			} else {
+				const { table } = found;
+				const field = input.field;
+				moved =
+					field === undefined
+						? findView(ctx.ws, table, input.view as string)
+						: findField(ctx.ws, table.id, field);
+				ids = (field === undefined ? ctx.ws.views(table.id) : ctx.ws.fields(table.id)).map(
+					(item) => item.id
+				);
+				const word = field === undefined ? words.moveView : words.moveField;
+				summary = (name) => word(name, table.name);
+			}
+			const placed = place(ids, moved.id);
+			if (placed.changes.length > 0) {
+				ctx.commit({ summary: summary(moved.name), changes: placed.changes });
+			}
+			return { moved: moved.id, position: placed.position };
 		}
 	},
 	{
@@ -2878,8 +2981,7 @@ const ALL: Tool[] = [
 			ctx,
 			input: { base?: string; table: string; row: string; field: string; index?: number }
 		) => {
-			const base = findBase(ctx.ws, input.base);
-			const table = findTable(ctx.ws, base.id, input.table);
+			const { table } = locate(ctx.ws, input.base, input.table);
 			const field = findField(ctx.ws, table.id, input.field);
 			if (field.type !== 'image') {
 				throw new ToolError(`${field.name} is not an image field`);
@@ -2895,7 +2997,7 @@ const ALL: Tool[] = [
 						: `${field.name} holds ${images.length} on that row, not ${index}`
 				);
 			}
-			const found = imageHostOf(ctx).read(base.id, image.id);
+			const found = imageHostOf(ctx).read(table.base, image.id);
 			if (found === null) {
 				throw new ToolError(
 					'this photo has not reached the server yet; it syncs from the device that added it'

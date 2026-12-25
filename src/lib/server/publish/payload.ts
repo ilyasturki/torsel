@@ -277,7 +277,7 @@ export async function buildPublished(
 ): Promise<Built | null> {
 	const view = ws.view(viewId);
 	const table = view === undefined ? undefined : ws.table(view.table);
-	const base = table === undefined ? undefined : ws.base(table.base);
+	const base = table === undefined ? undefined : ws.base(table.space);
 	if (view === undefined || table === undefined || base === undefined) return null;
 	if (!isPublishable(view.type)) return null;
 

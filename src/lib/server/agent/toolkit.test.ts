@@ -114,7 +114,7 @@ describe('assistant tools', () => {
 		]);
 	});
 
-	it('takes the only base when none is named, and lists them when there are several', async () => {
+	it('finds a table by its name when no base is given, and asks which when two bases hold it', async () => {
 		const { call } = session();
 		await call('create_base', { name: 'Food' });
 		await call('create_table', {
@@ -127,8 +127,111 @@ describe('assistant tools', () => {
 		expect(await call('add_rows', row)).toHaveProperty('added');
 
 		await call('create_base', { name: 'Gym' });
+		expect(await call('add_rows', row)).toHaveProperty('added');
+
+		await call('create_table', {
+			base: 'Gym',
+			name: 'Meals',
+			fields: [{ name: 'Dish', type: 'text' }]
+		});
 		expect(await call('add_rows', row)).toEqual({
-			error: 'give base: the bases are "Food", "Gym"'
+			error: expect.stringMatching(/^"Meals" names 2 tables: /u)
+		});
+	});
+
+	it('moves a table to another base, where its link and the total reading it still work', async () => {
+		const { ctx, call } = session();
+		await call('create_base', { name: 'Home' });
+		await call('create_base', { name: 'Away' });
+		await call('create_table', {
+			base: 'Home',
+			name: 'Trips',
+			fields: [{ name: 'Trip', type: 'text' }]
+		});
+		await call('create_table', {
+			base: 'Home',
+			name: 'Costs',
+			fields: [
+				{ name: 'What', type: 'text' },
+				{ name: 'Amount', type: 'number' },
+				{ name: 'Trip', type: 'link', target: 'Trips' }
+			]
+		});
+		await call('add_field', {
+			base: 'Home',
+			table: 'Trips',
+			name: 'Spent',
+			type: 'formula',
+			formula: 'SUM("Costs"."Amount")'
+		});
+		await call('add_rows', { base: 'Home', table: 'Trips', rows: [{ Trip: 'Lisbon' }] });
+		await call('add_rows', {
+			base: 'Home',
+			table: 'Costs',
+			rows: [{ What: 'train', Amount: 40, Trip: 'Lisbon' }]
+		});
+		const listed = async () =>
+			(
+				(await call('list_bases', {})) as {
+					bases: { name: string; tables: { name: string; rows: number }[] }[];
+				}
+			).bases.map((base) => [base.name, base.tables.map((table) => [table.name, table.rows])]);
+		const records = ctx.ws.records.size;
+
+		expect(await call('move', { table: 'Costs', to: 'Away' })).toMatchObject({ position: 1 });
+		expect(ctx.ws.records.size).toBe(records);
+		expect(await listed()).toEqual([
+			['Home', [['Trips', 1]]],
+			['Away', [['Costs', 1]]]
+		]);
+		await call('add_rows', {
+			base: 'Away',
+			table: 'Costs',
+			rows: [{ What: 'hotel', Amount: 60, Trip: 'Lisbon' }]
+		});
+		const total = await call('query', { base: 'Home', sql: 'select "Spent" from "Trips"' });
+		expect(total).toMatchObject({ rows: [[100]] });
+		const linked = await call('query', {
+			base: 'Away',
+			sql: 'select "Trip" from "Costs" where "What" = \'hotel\''
+		});
+		expect(linked).toMatchObject({ rows: [['Lisbon']] });
+		// The base a caller learnt before the move still reaches it.
+		expect(await call('delete_rows', { base: 'Home', table: 'Costs', ids: ['r_none'] })).toEqual({
+			error: expect.not.stringContaining('table "Costs"')
+		});
+
+		await call('delete', { id: ctx.ws.bases()[0].id });
+		expect(await listed()).toEqual([['Away', [['Costs', 2]]]]);
+	});
+
+	it('numbers a moved table whose name is taken there, and reorders tables and bases', async () => {
+		const { call } = session();
+		for (const base of ['Home', 'Away']) {
+			await call('create_base', { name: base });
+			for (const name of ['Notes', `${base} list`]) {
+				await call('create_table', { base, name, fields: [{ name: 'Text', type: 'text' }] });
+			}
+		}
+		const names = async () =>
+			(
+				(await call('list_bases', {})) as {
+					bases: { name: string; tables: { name: string }[] }[];
+				}
+			).bases.map((base) => [base.name, base.tables.map((table) => table.name)]);
+
+		expect(await call('move', { base: 'Home', table: 'Notes', to: 'Away' })).toMatchObject({
+			name: 'Notes (2)',
+			position: 3
+		});
+		await call('move', { base: 'Away', table: 'Notes (2)', position: 1 });
+		await call('move', { base: 'Away', position: 1 });
+		expect(await names()).toEqual([
+			['Away', ['Notes (2)', 'Notes', 'Away list']],
+			['Home', ['Home list']]
+		]);
+		expect(await call('move', { table: 'Notes', to: 'nowhere' })).toEqual({
+			error: expect.stringContaining('nowhere')
 		});
 	});
 
@@ -224,7 +327,7 @@ describe('assistant tools', () => {
 			]
 		});
 		expect(actions.map((action) => action.summary)).toEqual([
-			'New base "Muscu"',
+			'New space "Muscu"',
 			'New table "Séries"'
 		]);
 
@@ -634,7 +737,7 @@ describe('assistant tools', () => {
 		await call('create_base', { name: 'Second' });
 		await call('delete', { base: made.base, id: made.base });
 		expect(ctx.ws.bases().map((base) => base.name)).toEqual(['Second']);
-		expect(actions.at(-1)?.summary).toMatch(/^Delete base/u);
+		expect(actions.at(-1)?.summary).toMatch(/^Delete space/u);
 	});
 
 	it('keeps what "last time" is read on when an entry view fills another field', async () => {
@@ -1402,6 +1505,7 @@ describe('image writes', () => {
 		const s = session();
 		const fetched: string[] = [];
 		const images: ImageHost = {
+			adopt: () => null,
 			async fromUrl(_, url) {
 				fetched.push(url);
 				if (url.includes('gone')) throw new IngestFailed('status');

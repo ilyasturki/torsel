@@ -96,10 +96,20 @@ export function baseDef(rec: Rec): BaseDef {
 	};
 }
 
-export function tableDef(rec: Rec): TableDef {
+/** The base a table is shown in: the one it was moved to, else the one holding its records. */
+export function spaceOf(rec: Rec, get: (id: string) => Rec | undefined): string {
+	const moved = rec.data.space;
+	// A shared table's copy may carry its owner's key, which can name a base of the guest's.
+	return typeof moved === 'string' && !isSharedBase(rec.base) && get(moved)?.kind === 'base'
+		? moved
+		: rec.base;
+}
+
+export function tableDef(rec: Rec, space = rec.base): TableDef {
 	return {
 		id: rec.id,
 		base: rec.base,
+		space,
 		name: text(rec.data.name, ''),
 		order: num(rec.data.order, 0)
 	};
@@ -331,11 +341,36 @@ export class Workspace {
 			.sort((a, b) => Number(a.role !== null) - Number(b.role !== null) || byOrder(a, b));
 	}
 
-	public tables(baseId: string): TableDef[] {
-		return this.liveChildren(baseId, 'table')
-			.filter((rec) => isSqlName(rec.id))
-			.map(tableDef)
+	public tables(spaceId: string): TableDef[] {
+		return this.everTables(spaceId)
+			.filter((rec) => !isDeleted(rec) && isSqlName(rec.id))
+			.map((rec) => tableDef(rec, spaceId))
 			.sort(byOrder);
+	}
+
+	/** Every table record shown in a space, deleted ones included. */
+	public everTables(spaceId: string): Rec[] {
+		const homes = new Set([spaceId, ...(this.children.get('/base') ?? [])]);
+		return [...homes].flatMap((home) =>
+			this.everChildren(home, 'table').filter((rec) => this.spaceOf(rec) === spaceId)
+		);
+	}
+
+	public spaceOf(table: Rec): string {
+		return spaceOf(table, (id) => this.records.get(id));
+	}
+
+	/** The tables a link or a formula in this space can name, its own first: a shared table only itself. */
+	public reach(spaceId: string): TableDef[] {
+		const others = isSharedBase(spaceId) ? [] : this.bases().map((base) => base.id);
+		return [...new Set([spaceId, ...others])].flatMap((id) => this.tables(id));
+	}
+
+	/** What a computation in this space may read, tombstones included. */
+	public reachRecords(spaceId: string): Rec[] {
+		return isSharedBase(spaceId)
+			? this.baseRecords(spaceId)
+			: [...this.records.values()].filter((rec) => !isSharedBase(rec.base));
 	}
 
 	public fields(tableId: string): FieldDef[] {
@@ -368,7 +403,9 @@ export class Workspace {
 
 	public table(id: string): TableDef | undefined {
 		const rec = isSqlName(id) ? this.live(id) : undefined;
-		return rec?.kind === 'table' && this.base(rec.base) !== undefined ? tableDef(rec) : undefined;
+		if (rec?.kind !== 'table') return undefined;
+		const space = this.spaceOf(rec);
+		return this.base(space) === undefined ? undefined : tableDef(rec, space);
 	}
 
 	public field(id: string): FieldDef | undefined {
@@ -414,7 +451,11 @@ export class Workspace {
 	public nextOrder(parent: string, kind: Rec['kind']): number {
 		let max = -1;
 
-		for (const rec of this.liveChildren(parent, kind)) {
+		const siblings =
+			kind === 'table'
+				? this.tables(parent).map((table) => this.records.get(table.id) as Rec)
+				: this.liveChildren(parent, kind);
+		for (const rec of siblings) {
 			const order = rec.data.order;
 			if (typeof order === 'number' && order > max) {
 				max = order;

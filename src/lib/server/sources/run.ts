@@ -228,7 +228,7 @@ async function failed(
 
 	const written = await serially(source.userId, async () => {
 		if (!sameLink(readSource(db, source.userId, source.tableId), source)) return false;
-		const ws = loadWorkspace(db, source.userId, source.baseId);
+		const ws = loadWorkspace(db, source.userId);
 		const changes = markChanges(ws, source.tableId, shown, null);
 		if (changes.length > 0) writeChanges(db, CONNECTOR(source.userId), ws, changes);
 		updateSource(db, source.userId, source.tableId, {
@@ -282,7 +282,7 @@ export async function runSource(
 	const outcome = await serially(userId, async (): Promise<RunOutcome | undefined> => {
 		const now = clock();
 		const current = readSource(db, userId, tableId);
-		const ws = loadWorkspace(db, userId, source.baseId);
+		const ws = loadWorkspace(db, userId);
 		if (current === undefined || ws.table(tableId) === undefined) {
 			return { ok: false, problem: 'gone' };
 		}

@@ -19,13 +19,13 @@ const en = {
 	hideAnswer: 'Dismiss',
 	// What the assistant is doing, by the tool it calls.
 	steps: {
-		list_bases: 'Reading your bases…',
+		list_bases: 'Reading your tables…',
 		describe_base: 'Reading the schema…',
 		query: 'Reading the data…',
 		add_rows: 'Adding rows…',
 		update_rows: 'Changing rows…',
 		delete_rows: 'Deleting rows…',
-		create_base: 'Creating a base…',
+		create_base: 'Creating a space…',
 		create_table: 'Creating a table…',
 		add_field: 'Adding a field…',
 		update_field: 'Changing a field…',
@@ -137,7 +137,7 @@ const en = {
 		count === 1 ? `Delete 1 row from ${table}` : `Delete ${count} rows from ${table}`,
 	importRows: (count: number, table: string) =>
 		count === 1 ? `Import 1 row into ${table}` : `Import ${count} rows into ${table}`,
-	newBase: (name: string) => `New base "${name}"`,
+	newBase: (name: string) => `New space "${name}"`,
 	newTable: (name: string) => `New table "${name}"`,
 	newConnection: (name: string) => `Connect "${name}"`,
 	dropConnection: (name: string) => `Remove the connection "${name}"`,
@@ -146,14 +146,17 @@ const en = {
 	changeField: (name: string, table: string) => `Change field "${name}" in ${table}`,
 	newView: (name: string, table: string) => `Add "${name}" to ${table}`,
 	changeView: (name: string, table: string) => `Change "${name}" in ${table}`,
-	deleteBase: (name: string) => `Delete base "${name}"`,
+	deleteBase: (name: string) => `Delete space "${name}"`,
 	deleteTable: (name: string) => `Delete table "${name}"`,
 	deleteField: (name: string) => `Delete field "${name}"`,
 	deleteView: (name: string) => `Delete "${name}"`,
-	renameBase: (before: string, after: string) => `Rename base "${before}" to "${after}"`,
+	renameBase: (before: string, after: string) => `Rename space "${before}" to "${after}"`,
 	renameTable: (before: string, after: string) => `Rename table "${before}" to "${after}"`,
 	renameView: (before: string, after: string) => `Rename "${before}" to "${after}"`,
 	restore: (name: string) => `Restore ${name}`,
+	moveTable: (name: string, space: string) => `Move table "${name}" to space "${space}"`,
+	moveTablePlace: (name: string) => `Move table "${name}"`,
+	moveBase: (name: string) => `Move space "${name}"`,
 	moveField: (name: string, table: string) => `Move field "${name}" in ${table}`,
 	moveView: (name: string, table: string) => `Move "${name}" in ${table}`
 };
@@ -176,13 +179,13 @@ const fr: typeof en = {
 	reopen: 'Rouvrir la conversation',
 	hideAnswer: 'Masquer',
 	steps: {
-		list_bases: 'Lecture de tes bases…',
+		list_bases: 'Lecture de tes tables…',
 		describe_base: 'Lecture du schéma…',
 		query: 'Lecture des données…',
 		add_rows: 'Ajout des lignes…',
 		update_rows: 'Modification des lignes…',
 		delete_rows: 'Suppression des lignes…',
-		create_base: 'Création de la base…',
+		create_base: 'Création de l’espace…',
 		create_table: 'Création de la table…',
 		add_field: 'Ajout du champ…',
 		update_field: 'Modification du champ…',
@@ -315,7 +318,7 @@ const fr: typeof en = {
 			one: `# ligne importée dans ${table}`,
 			other: `# lignes importées dans ${table}`
 		}),
-	newBase: (name) => `Nouvelle base ${q(name)}`,
+	newBase: (name) => `Nouvel espace ${q(name)}`,
 	newTable: (name) => `Nouvelle table ${q(name)}`,
 	newConnection: (name) => `Connexion à ${q(name)}`,
 	dropConnection: (name) => `Retirer la connexion ${q(name)}`,
@@ -324,33 +327,42 @@ const fr: typeof en = {
 	changeField: (name, table) => `Champ ${q(name)} modifié dans ${table}`,
 	newView: (name, table) => `${q(name)} ajouté à ${table}`,
 	changeView: (name, table) => `${q(name)} modifié dans ${table}`,
-	deleteBase: (name) => `Base ${q(name)} supprimée`,
+	deleteBase: (name) => `Espace ${q(name)} supprimé`,
 	deleteTable: (name) => `Table ${q(name)} supprimée`,
 	deleteField: (name) => `Champ ${q(name)} supprimé`,
 	deleteView: (name) => `${q(name)} supprimé`,
-	renameBase: (before, after) => `Base ${q(before)} renommée en ${q(after)}`,
+	renameBase: (before, after) => `Espace ${q(before)} renommé en ${q(after)}`,
 	renameTable: (before, after) => `Table ${q(before)} renommée en ${q(after)}`,
 	renameView: (before, after) => `${q(before)} renommé en ${q(after)}`,
 	restore: (name) => `Restauration de ${name}`,
+	moveTable: (name, space) => `Table ${q(name)} déplacée dans l’espace ${q(space)}`,
+	moveTablePlace: (name) => `Table ${q(name)} déplacée`,
+	moveBase: (name) => `Espace ${q(name)} déplacé`,
 	moveField: (name, table) => `Champ ${q(name)} déplacé dans ${table}`,
 	moveView: (name, table) => `${q(name)} déplacé dans ${table}`
 };
 
-/** How changes to a table's screens were worded in the summaries already stored. */
+/** How summaries already stored were worded. */
 export const formerSummaries = {
 	en: {
 		newView: (name: string, table: string) => `New view "${name}" on ${table}`,
 		changeView: (name: string, table: string) => `Change view "${name}" on ${table}`,
 		deleteView: (name: string) => `Delete view "${name}"`,
 		renameView: (before: string, after: string) => `Rename view "${before}" to "${after}"`,
-		moveView: (name: string, table: string) => `Move view "${name}" on ${table}`
+		moveView: (name: string, table: string) => `Move view "${name}" on ${table}`,
+		newBase: (name: string) => `New base "${name}"`,
+		deleteBase: (name: string) => `Delete base "${name}"`,
+		renameBase: (before: string, after: string) => `Rename base "${before}" to "${after}"`
 	},
 	fr: {
 		newView: (name: string, table: string) => `Nouvelle vue ${q(name)} sur ${table}`,
 		changeView: (name: string, table: string) => `Vue ${q(name)} modifiée sur ${table}`,
 		deleteView: (name: string) => `Vue ${q(name)} supprimée`,
 		renameView: (before: string, after: string) => `Vue ${q(before)} renommée en ${q(after)}`,
-		moveView: (name: string, table: string) => `Vue ${q(name)} déplacée sur ${table}`
+		moveView: (name: string, table: string) => `Vue ${q(name)} déplacée sur ${table}`,
+		newBase: (name: string) => `Nouvelle base ${q(name)}`,
+		deleteBase: (name: string) => `Base ${q(name)} supprimée`,
+		renameBase: (before: string, after: string) => `Base ${q(before)} renommée en ${q(after)}`
 	}
 };
 

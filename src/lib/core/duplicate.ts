@@ -68,7 +68,7 @@ export function duplicateTable(
 		made(table, id, {
 			...dataOf(table),
 			name: name.trim(),
-			order: ws.nextOrder(table.base, 'table'),
+			order: ws.nextOrder(ws.spaceOf(table), 'table'),
 			[CREATED]: wallTime()
 		})
 	];

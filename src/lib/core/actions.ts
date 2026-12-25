@@ -515,7 +515,7 @@ export function formulasSaying(
 		literals.some((literal) => stored.includes(literal));
 
 	return ws
-		.tables(field.base)
+		.reach(ws.table(field.table)?.space ?? field.base)
 		.flatMap((table) =>
 			[
 				...ws.fields(table.id).filter((other) => stale(other.expr)),
@@ -536,6 +536,28 @@ export function reorder(ws: Workspace, ids: string[]): Change[] {
 	return ids.flatMap((id, order) =>
 		ws.live(id)?.data.order === order ? [] : updateRecord(ws, id, { order })
 	);
+}
+
+/** Shows a table in another space, numbered when its name is taken there: only its record changes, so its rows, links, shares and addresses hold. */
+export function moveTable(
+	ws: Workspace,
+	tableId: string,
+	spaceId: string
+): { name: string; changes: Change[] } {
+	const table = ws.table(tableId);
+	if (table === undefined || ws.base(spaceId)?.role !== null)
+		throw new Error('no such table or space');
+	if (table.space === spaceId) return { name: table.name, changes: [] };
+	const name = numberedName(
+		ws.tables(spaceId).map((other) => other.name),
+		table.name
+	);
+	const changes = updateRecord(ws, tableId, {
+		space: spaceId === table.base ? null : spaceId,
+		order: ws.nextOrder(spaceId, 'table'),
+		...(name !== table.name && { name })
+	});
+	return { name, changes };
 }
 
 export function deleteRecords(ws: Workspace, ids: string[]): Change[] {

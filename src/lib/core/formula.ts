@@ -80,7 +80,7 @@ function normal(name: string): string {
 
 export function scopeOf(ws: Workspace, tableId: string, without: string | null = null): Scope {
 	const table = ws.table(tableId);
-	const tables = table === undefined ? [] : ws.tables(table.base);
+	const tables = table === undefined ? [] : ws.reach(table.space);
 	const linksHere = (id: string): Named[] =>
 		ws.fields(id).filter((field) => field.type === 'link' && field.target === tableId);
 
@@ -99,7 +99,7 @@ export function scopeOf(ws: Workspace, tableId: string, without: string | null =
 }
 
 export function namesIn(ws: Workspace, baseId: string): Named[] {
-	const tables = ws.tables(baseId);
+	const tables = ws.reach(baseId);
 	return [...tables, ...tables.flatMap((table) => ws.fields(table.id))];
 }
 

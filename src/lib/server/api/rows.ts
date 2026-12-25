@@ -62,14 +62,14 @@ export async function formulas(
 ): Promise<Map<string, Map<string, SqlValue>>> {
 	const computed = fields.filter((field) => field.type === 'formula');
 	const out = new Map<string, Map<string, SqlValue>>();
-	const base = ws.table(table)?.base;
-	if (computed.length === 0 || rows.length === 0 || base === undefined) {
+	const space = ws.table(table)?.space;
+	if (computed.length === 0 || rows.length === 0 || space === undefined) {
 		return out;
 	}
 	const ids = computed.map((field) => field.id);
 	try {
 		const cells = await serially(sqlTurn, () =>
-			sqlPool.run(ws.baseRecords(base), base, {
+			sqlPool.run(ws.reachRecords(space), space, {
 				kind: 'formula-cells',
 				table,
 				fields: ids,

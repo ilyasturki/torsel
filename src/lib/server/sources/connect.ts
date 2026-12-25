@@ -293,8 +293,7 @@ function patched(db: Database, userId: string, tableId: string, patch: SourcePat
 /** "Stop syncing": the source goes, the table and its values stay, every field editable again. */
 export async function stopSource(db: Database, userId: string, tableId: string): Promise<void> {
 	await serially(userId, async () => {
-		const source = readSource(db, userId, tableId);
-		const ws = loadWorkspace(db, userId, source?.baseId);
+		const ws = loadWorkspace(db, userId);
 		const changes: Change[] = [];
 		if (ws.table(tableId) !== undefined) {
 			changes.push(...updateRecord(ws, tableId, { [SOURCE]: null }));

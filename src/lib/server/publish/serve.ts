@@ -33,7 +33,7 @@ function seqOf(db: Database, userId: string): number {
 }
 
 function poolFor(ws: Workspace, baseId: string): Compute {
-	const records = ws.baseRecords(baseId);
+	const records = ws.reachRecords(baseId);
 	return {
 		computed: async (table) =>
 			new Map(await sqlPool.run(records, baseId, { kind: 'computed', table })),
@@ -47,9 +47,10 @@ function poolFor(ws: Workspace, baseId: string): Compute {
 async function build(db: Database, publication: Publication): Promise<Served | null> {
 	const view = publishableView(db, publication.userId, publication.viewId);
 	if (view === undefined) return null;
-	const ws = loadWorkspace(db, publication.userId, view.base);
+	const ws = loadWorkspace(db, publication.userId);
+	const space = ws.table(view.parent)?.space ?? view.base;
 	const built = await inZone(zoneOf(db, publication.userId), () =>
-		buildPublished(ws, view.id, poolFor(ws, view.base))
+		buildPublished(ws, view.id, poolFor(ws, space))
 	);
 	return built === null ? null : { ...built, userId: publication.userId, baseId: view.base };
 }

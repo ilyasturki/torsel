@@ -13,6 +13,8 @@ export type ImageHost = {
 	fromFile(baseId: string, ref: string): ImageRef | null;
 	fromId(baseId: string, id: string): ImageRef | null;
 	read(baseId: string, id: string): { type: string; data: Buffer } | null;
+	/** An image of `from` stored in `baseId` too: a moved table keeps its photos where its records are. */
+	adopt(baseId: string, from: string, id: string): ImageRef | null;
 };
 
 export function imageHost(
@@ -24,6 +26,10 @@ export function imageHost(
 		const home = storingIn(db, userId, base);
 		if (home === null) throw new IngestFailed('not-yours');
 		return home;
+	};
+	const read = (baseId: string, id: string) => {
+		const home = readingFrom(db, userId, baseId, id);
+		return home === null ? null : (readImage(db, home.userId, home.baseId, id) ?? null);
 	};
 	return {
 		async fromUrl(baseId, url) {
@@ -45,9 +51,12 @@ export function imageHost(
 			const home = readingFrom(db, userId, baseId, id);
 			return home === null ? null : (imageInfo(db, home.userId, home.baseId, id) ?? null);
 		},
-		read(baseId, id) {
-			const home = readingFrom(db, userId, baseId, id);
-			return home === null ? null : (readImage(db, home.userId, home.baseId, id) ?? null);
+		read,
+		adopt(baseId, from, id) {
+			const file = read(from, id);
+			if (file === null) return null;
+			const home = storing(baseId);
+			return keptFor(db, home, storeImage(db, home.userId, home.baseId, file.data, storageLimit()));
 		}
 	};
 }

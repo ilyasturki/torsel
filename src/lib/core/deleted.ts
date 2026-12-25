@@ -31,9 +31,13 @@ function wentWith(rec: Rec, parent: Rec): boolean {
 	return from.node === to.node && to.wall - from.wall < ONE_STEP_MS;
 }
 
+function kept(records: Rec[], parent: Rec): Rec[] {
+	return records.filter((rec) => !isDeleted(rec) || wentWith(rec, parent));
+}
+
 /** What comes back with `parent`: what is still there under it, and what went in the same step. */
 function held(ws: Workspace, parent: Rec, kind: Rec['kind']): Rec[] {
-	return ws.everChildren(parent.id, kind).filter((rec) => !isDeleted(rec) || wentWith(rec, parent));
+	return kept(ws.everChildren(parent.id, kind), parent);
 }
 
 function item(rec: Rec, kind: DeletedItem['kind'], holds: number): DeletedItem {
@@ -50,9 +54,9 @@ function item(rec: Rec, kind: DeletedItem['kind'], holds: number): DeletedItem {
 export function deletedItems(ws: Workspace): DeletedItem[] {
 	const items: DeletedItem[] = [];
 	for (const base of ws.everChildren('', 'base')) {
-		const tables = held(ws, base, 'table');
+		const tables = kept(ws.everTables(base.id), base);
 		if (isDeleted(base) && tables.length > 0) items.push(item(base, 'base', tables.length));
-		for (const table of ws.everChildren(base.id, 'table')) {
+		for (const table of ws.everTables(base.id)) {
 			// The server leaves a bare tombstone in place of a record it refused.
 			if (!isDeleted(table) || wentWith(table, base) || typeof table.data.name !== 'string') {
 				continue;
@@ -117,16 +121,20 @@ function reviveTable(ws: Workspace, table: Rec, set?: Record<string, Value>): Ch
 	];
 }
 
-/** Brings a deleted table or base back whole; a table brings its base, and is numbered when its name was taken since. */
+/** Brings a deleted table or base back whole; a table brings its space, and is numbered when its name was taken since. */
 export function restoreDeleted(ws: Workspace, id: string): Change[] {
 	const rec = ws.get(id);
 	if (rec === undefined || !isDeleted(rec)) return [];
 	if (rec.kind === 'base') {
-		return [...revive(rec), ...held(ws, rec, 'table').flatMap((table) => reviveTable(ws, table))];
+		return [
+			...revive(rec),
+			...kept(ws.everTables(rec.id), rec).flatMap((table) => reviveTable(ws, table))
+		];
 	}
-	const base = ws.get(rec.base);
+	const space = ws.spaceOf(rec);
+	const base = ws.get(space);
 	const name = numberedName(
-		ws.tables(rec.base).map((table) => table.name),
+		ws.tables(space).map((table) => table.name),
 		rec.data.name as string
 	);
 	return [

@@ -61,7 +61,7 @@ const SHOWN_SELECTION = 20;
 
 // The system prompt and tool list are part of what a thinking block is bound to: keep them free of
 // anything that varies per request. What varies goes in the user message, as contextNote does.
-const SYSTEM = `You are the assistant inside Torsel, a data app: bases of typed tables shown through views (grid, entry, list, chart). The person talks to you in a panel beside the screen they are on, often on a phone or by dictation. Each of their messages starts with a note from the app: today's date, the screen they see (the open table with its schema, view, sort, filter and selection, or the home or settings page), and the changes of yours they undid since your last reply.
+const SYSTEM = `You are the assistant inside Torsel, a data app: bases of typed tables shown through views (grid, entry, list, chart). The person knows a base as a space (espace in French). The person talks to you in a panel beside the screen they are on, often on a phone or by dictation. Each of their messages starts with a note from the app: today's date, the screen they see (the open table with its schema, view, sort, filter and selection, or the home or settings page), and the changes of yours they undid since your last reply.
 
 Your job is to get what they mean done, well, on the first try. Act at once with the tools: every change applies immediately and appears as a diff they can undo, so don't ask for confirmation, deletions included. Ask only when you cannot tell what they mean; otherwise take the sensible default and say which.
 
@@ -141,7 +141,7 @@ function fieldLine(ws: Workspace, field: FieldDef): string {
 					: field.type === 'link' && field.target !== null
 						? ` to "${ws.table(field.target)?.name ?? field.target}"`
 						: field.type === 'formula' && field.expr !== null
-							? `: ${toDisplay(field.expr, namesIn(ws, field.base))}`
+							? `: ${toDisplay(field.expr, namesIn(ws, ws.table(field.table)?.space ?? field.base))}`
 							: '';
 	const about = field.description === null ? '' : `, "${field.description}"`;
 	const filled =
@@ -168,7 +168,7 @@ function placeOf(base: { id: string; name: string; role: Role | null }): string 
 
 export function tableNote(ws: Workspace, context: ThreadContext): string[] | null {
 	const table = context.table === null ? undefined : ws.table(context.table);
-	const base = table === undefined ? undefined : ws.base(table.base);
+	const base = table === undefined ? undefined : ws.base(table.space);
 	if (table === undefined || base === undefined) return null;
 
 	const fields = ws.fields(table.id);
@@ -293,7 +293,7 @@ export function contextNote(
 
 	for (const id of context.mentions ?? []) {
 		const named = id === context.table ? undefined : ws.table(id);
-		const base = named === undefined ? undefined : ws.base(named.base);
+		const base = named === undefined ? undefined : ws.base(named.space);
 		if (named === undefined || base === undefined) continue;
 		lines.push(
 			`The message names table "${named.name}" (${named.id}) ${placeOf(base)}, ${ws.rows(named.id).length} rows. Its fields: ${ws

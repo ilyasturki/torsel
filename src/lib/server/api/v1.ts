@@ -16,7 +16,7 @@ import {
 	ROW_VALUES,
 	findBase,
 	findField,
-	findTable,
+	locate,
 	inputProblem,
 	toolNamed
 } from '../agent/toolkit.ts';
@@ -75,10 +75,10 @@ type Place = { ws: Workspace; base: string; table: string };
 
 function place(ctx: Context): Place {
 	const ws = openWorkspace(ctx.db, ctx.caller.userId);
-	const base = located(() => findBase(ws, ctx.params.base)).id;
-	const table =
-		ctx.params.table === undefined ? '' : located(() => findTable(ws, base, ctx.params.table)).id;
-	return { ws, base, table };
+	const { base: ref, table: named } = ctx.params;
+	if (named === undefined) return { ws, base: located(() => findBase(ws, ref)).id, table: '' };
+	const { base, table } = located(() => locate(ws, ref, named));
+	return { ws, base: base.id, table: table.id };
 }
 
 function liveRow(ws: Workspace, table: string, id: string): Rec {

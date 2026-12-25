@@ -503,6 +503,7 @@ const CONTRACTS: Record<string, Contract> = {
 				fromUrl: () => Promise.reject(new Error('not fetched')),
 				fromFile: () => null,
 				fromId: () => null,
+				adopt: () => null,
 				read: () => ({ type: 'image/jpeg', data: Buffer.from('jpeg') })
 			};
 			g.ctx.attach = () => undefined;

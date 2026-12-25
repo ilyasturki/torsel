@@ -1,4 +1,4 @@
-import { and, asc, eq, gt } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { Kind, Rec } from '../../core/model.ts';
@@ -52,8 +52,15 @@ export async function readChanges(
 	const limit = query.limit ?? 100;
 
 	const grant = isSharedBase(base) ? grantOf(db, userId, base) : null;
-	const scope =
-		grant === null ? and(eq(records.userId, userId), eq(records.baseId, base)) : within(grant);
+	let scope = grant === null ? undefined : within(grant);
+	if (scope === undefined) {
+		// A moved table stays in its first base's feed too, so no mirror takes it for deleted.
+		const shown = loadWorkspace(db, userId)
+			.everTables(base)
+			.map((table) => table.id);
+		const table = sql`case json_extract(${records.record}, '$.kind') when 'table' then ${records.id} else json_extract(${records.record}, '$.parent') end`;
+		scope = and(eq(records.userId, userId), or(eq(records.baseId, base), inArray(table, shown)));
+	}
 
 	const found = db
 		.select({ seq: records.seq, record: records.record })
@@ -64,7 +71,7 @@ export async function readChanges(
 		.all();
 	const page = found.slice(0, limit);
 	// Read after the changes, so no row they name is newer than what shapes it.
-	const ws = grant === null ? loadWorkspace(db, userId, base) : openShared(db, userId, base);
+	const ws = grant === null ? loadWorkspace(db, userId) : openShared(db, userId, base);
 
 	const changes: Change[] = page.map(({ record }) => ({
 		kind: record.kind,
