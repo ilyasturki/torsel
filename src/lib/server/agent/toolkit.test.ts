@@ -271,6 +271,29 @@ describe('assistant tools', () => {
 		});
 	});
 
+	it('says a table a query misses has moved only when it left that space', async () => {
+		const { call } = session();
+		for (const name of ['Home', 'Away', 'Other']) await call('create_base', { name });
+		await call('create_table', {
+			base: 'Home',
+			name: 'Readings',
+			fields: [{ name: 'Day', type: 'text' }]
+		});
+		const missed = (base: string) => call('query', { base, sql: 'select * from "readings"' });
+
+		expect(await missed('Other')).toEqual({
+			error: expect.stringContaining('A table named "Readings" is in the base "Home"')
+		});
+		expect(await missed('Other')).not.toEqual({ error: expect.stringContaining('now') });
+		await call('move', { table: 'Readings', to: 'Away' });
+		expect(await missed('Home')).toEqual({
+			error: expect.stringContaining('"Readings" is now in the base "Away"')
+		});
+		expect(await missed('Other')).toEqual({
+			error: expect.stringContaining('A table named "Readings" is in the base "Away"')
+		});
+	});
+
 	it('numbers a moved table whose name is taken there, and reorders tables and bases', async () => {
 		const { call } = session();
 		for (const base of ['Home', 'Away']) {

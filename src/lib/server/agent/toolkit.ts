@@ -523,11 +523,14 @@ function sqlRefusal(message: string): string {
 function elsewhere(ws: Workspace, baseId: string, message: string): string {
 	const missed = /no such table: (?:main\.)?(.+)$/u.exec(message)?.[1];
 	if (missed === undefined) return sqlRefusal(message);
-	const table = tablesOf(ws, ws.bases()).find(
+	const named = tablesOf(ws, ws.bases()).filter(
 		(item) => item.space !== baseId && sameName(item.name, missed)
 	);
+	const moved = named.find((item) => item.base === baseId);
+	const table = moved ?? named[0];
 	if (table === undefined) return message;
-	return `${message}. "${table.name}" is now in the base "${ws.base(table.space)?.name}": query it there`;
+	const found = moved === undefined ? `A table named "${table.name}" is` : `"${table.name}" is now`;
+	return `${message}. ${found} in the base "${ws.base(table.space)?.name}": query it there`;
 }
 
 function formulaRefusal(message: string): string {
