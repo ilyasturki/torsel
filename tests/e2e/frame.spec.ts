@@ -58,7 +58,7 @@ test('the panel starts at the same height on the home, settings and every view',
 	await expect(page.locator('main a[data-home-row]')).toHaveCount(1);
 	tops.push(await panelTop(page));
 	await page.goto('/app/settings');
-	await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Spaces' })).toBeVisible();
 	tops.push(await panelTop(page));
 	for (const view of views) {
 		await page.goto(tablePath(table, view));

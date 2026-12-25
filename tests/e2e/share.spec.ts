@@ -1379,19 +1379,18 @@ test('a shared table moved to another space stays with its guest', async ({
 	await accept(guest.page);
 
 	await tableMenu(page, 'Move to…');
-	await dialog(page).getByRole('button', { name: 'New space' }).click();
-	await dialog(page).getByRole('textbox').fill('Perso');
+	const asked = page.getByRole('dialog');
+	await asked.getByRole('button', { name: 'New space' }).click();
+	await asked.getByRole('textbox').fill('Perso');
 	const sent = synced(page);
-	await dialog(page).getByRole('textbox').press('Enter');
+	await asked.getByRole('textbox').press('Enter');
 	await sent;
 
-	await showRows(page);
 	const edited = synced(page);
 	await editCell(page, 'Squat', 'Front squat');
 	await edited;
 
 	await guest.page.goto(path);
-	await showRows(guest.page);
 	await expect(cell(guest.page, 'Front squat')).toBeVisible();
 	await guest.context.close();
 });

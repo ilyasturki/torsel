@@ -28,7 +28,7 @@ test('a deleted table comes back from Settings with its rows, and Undo takes it 
 	void account;
 	const path = await seedLifts(context.request);
 	await page.goto('/app/settings');
-	await expect(page.getByText('All data on this device')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeVisible();
 	await expect(deleted(page)).toHaveCount(0);
 
 	await page.goto(path);

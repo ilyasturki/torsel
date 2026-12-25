@@ -144,7 +144,6 @@ test.describe('no account', () => {
 		await makeTable(page);
 		await page.goto('/app/settings');
 
-		await expect(page.getByText('Leaving this browser for good?')).toBeVisible();
 		await page.getByRole('button', { name: 'Erase this device' }).click();
 		await untilReloaded(page, () => page.getByRole('button', { name: 'Erase for good' }).click());
 
@@ -442,6 +441,10 @@ test.describe('local data at sign-in', () => {
 		await page.goto('/app/login');
 		await passwordSignIn(page, account);
 
+		await page
+			.getByRole('main')
+			.getByRole('link', { name: /^(Table 1|Lifts)/u })
+			.click();
 		await expectListed(page, 'Table 1');
 		await expectListed(page, 'Lifts');
 		await expect.poll(() => serverRecords(page)).toContain('Table 1');

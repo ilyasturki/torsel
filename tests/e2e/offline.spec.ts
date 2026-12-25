@@ -8,6 +8,7 @@ import type { APIRequestContext, Page } from '@playwright/test';
 
 import { createBase, createTable, defaultViews, insertRows } from '../../src/lib/core/actions.ts';
 import {
+	openSettings,
 	cell,
 	expect,
 	freePort,
@@ -311,11 +312,7 @@ test.describe('in a build', () => {
 			await context.setOffline(false);
 
 			await allTables(oldTab).click();
-			await oldTab.getByRole('banner').getByRole('button', { name: 'More' }).click();
-			await oldTab
-				.getByRole('menuitem', { name: 'Settings', exact: true })
-				.or(oldTab.getByRole('dialog').getByRole('button', { name: 'Settings', exact: true }))
-				.click();
+			await openSettings(oldTab);
 			await expect(oldTab.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
 		});
 	});

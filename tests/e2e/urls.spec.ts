@@ -115,7 +115,8 @@ test('two tables with one name each get their own address', async ({ page, conte
 		hrefs.push((await link.getAttribute('href')) ?? '');
 	}
 	const form = test.info().project.name === 'phone' ? '/entry' : '';
-	expect(hrefs).toContain(`/app/t/sets${form}`);
+	const first = `/app/t/sets${form}`;
+	expect(hrefs).toContain(first);
 	expect(hrefs).toContainEqual(
 		expect.stringMatching(new RegExp(`^/app/t/sets-[0-9a-z]{4}${form}$`, 'u'))
 	);
@@ -136,8 +137,8 @@ test('two tables with one name each get their own address', async ({ page, conte
 	await tableMenu(page, 'Delete table');
 	await expect(page).toHaveURL(/\/app$/u);
 	await expect(link).toHaveCount(0);
-	await page.getByRole('tab', { name: spaces[hrefs.indexOf(twin)] }).click();
-	await expect(link).toHaveAttribute('href', twin);
+	await page.getByRole('tab', { name: spaces[addresses.indexOf(twin)] }).click();
+	await expect(link).toHaveAttribute('href', new RegExp(`^${twin}(/entry)?$`, 'u'));
 	await page.goto(twin);
 	await expect(page.getByRole('heading', { name: 'Sets' })).toBeVisible();
 	await expect(page).toHaveURL(at(twin));
