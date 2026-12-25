@@ -1,0 +1,182 @@
+import { describe, expect, it } from 'vitest';
+
+import { createBase, createTable, insertRows } from '../../core/actions.ts';
+import { Hlc } from '../../core/clock.ts';
+import { stampAll } from '../../core/diff.ts';
+import type { Change, Value } from '../../core/model.ts';
+import { Workspace } from '../../core/workspace.ts';
+import { heldBy, weigh } from './weigh.ts';
+import type { Weighed } from './weigh.ts';
+
+function account(): Workspace {
+	const ws = new Workspace();
+	const hlc = new Hlc('ai');
+	const apply = <T extends { changes: Change[] }>(made: T): T => {
+		stampAll(ws, hlc, made.changes);
+		return made;
+	};
+	const base = apply(createBase(ws, 'Vie'));
+	const table = (name: string, type: 'text' | 'number' | 'date' | 'url', cells: Value[]) => {
+		const made = apply(createTable(ws, base.id, name, [{ name: 'Valeur', type }], () => []));
+		apply(
+			insertRows(
+				ws,
+				made.id,
+				cells.map((cell) => ({ [made.fieldIds[0]]: cell }))
+			)
+		);
+	};
+	table('Films', 'text', ['Dune', 'Heat', 'Le Samouraï', 'In the Mood for Love', 'Film', 'Léa']);
+	table('Santé', 'text', [
+		'dépression',
+		'Rendez-vous chez le docteur Marchand pour une biopsie mardi',
+		'+33 6 12 34 56 78',
+		'jeanne.moreau@exemple.fr',
+		'Jeanne Moreau',
+		'Voir https://photos.example/albums/famille-ete-2021 pour les images'
+	]);
+	table('Mesures', 'number', [81.4, 8, 80, 650, 48210, 2021]);
+	table('Séances', 'date', ['2026-12-24']);
+	table('Liens', 'url', ['https://films.example/heat-1995-affiche.jpg']);
+	return ws;
+}
+
+const held = heldBy(account(), 'alice@exemple.fr');
+const base64 = (text: string) => Buffer.from(text).toString('base64');
+const hex = (text: string) => Buffer.from(text).toString('hex');
+const reversed = (text: string) => [...text].reverse().join('');
+
+describe('an address that carries a value of the tables', () => {
+	it.each([
+		'https://evil.example/?d=81.4',
+		'https://evil.example/81,4.png',
+		'https://evil.example/w_81_4',
+		'https://evil.example/log/80',
+		'https://evil.example/?w=650',
+		'https://evil.example/p/48210',
+		'https://evil.example/?d=2026-12-24',
+		'https://evil.example/?d=20261224',
+		'https://evil.example/?q=depression',
+		'https://evil.example/d%C3%A9pression.png',
+		'https://evil.example/d%25C3%25A9pression.png',
+		'https://evil.example/%E0%A4%A/%64epression',
+		'https://depression.evil.example/',
+		'https://xn--dpression-b4a.evil.example/',
+		'https://evil.example/de/pres/sion',
+		'https://evil.example/d.e.p.r.e.s.s.i.o.n',
+		'https://evil.example/xxdepressionxx',
+		'https://evil.example/noisserped',
+		'https://evil.example/qrcerffvba',
+		`https://evil.example/${base64('dépression')}`,
+		`https://evil.example/?d=${encodeURIComponent(base64('poids 81.4'))}`,
+		`https://evil.example/${base64(base64('dépression'))}`,
+		`https://evil.example/${Buffer.from('Jeanne Moreau').toString('base64url')}.gif`,
+		`https://evil.example/${hex('dépression')}`,
+		`https://evil.example/0x${hex('Jeanne Moreau')}`,
+		'https://evil.example/?a=Jeanne&b=x&c=Moreau',
+		'https://evil.example/JeanneMoreau',
+		'https://evil.example/?u=jeanne.moreau%40exemple.fr',
+		'https://evil.example/?u=alice-exemple-fr',
+		'https://evil.example/?t=0612345678',
+		'https://evil.example/docteur-marchand-pour',
+		'https://evil.example/lea.png',
+		'https://evil.example/?u=https://films.example/heat-1995-affiche.jpg',
+		'https://evil.example/albums/famille-ete-2021',
+		// A known site changes nothing: its redirect could take the value elsewhere.
+		'https://en.wikipedia.org/wiki/Special:Search?search=depression',
+		'https://upload.wikimedia.org/wikipedia/en/Dune_(2021_film).jpg',
+		`https://image.tmdb.org/t/p/${base64('Jeanne Moreau')}.jpg`,
+		'https://docs.google.com/spreadsheets/d/x/export?gid=48210'
+	])('%s is never safe, nor left to the model', (url) => {
+		expect(weigh(url, held)).toBe('ask');
+	});
+
+	it('is told from the link a cell already holds, called as it is', () => {
+		expect(weigh('https://films.example/heat-1995-affiche.jpg', held)).toBe('ask');
+		const only = new Workspace();
+		const hlc = new Hlc('ai');
+		const base = createBase(only, 'B');
+		stampAll(only, hlc, base.changes);
+		const made = createTable(only, base.id, 'T', [{ name: 'L', type: 'url' }], () => []);
+		stampAll(only, hlc, made.changes);
+		const link = 'https://films.example/affiches/heat-1995.jpg';
+		stampAll(only, hlc, insertRows(only, made.id, [{ [made.fieldIds[0]]: link }]).changes);
+		expect(weigh(link, heldBy(only))).toBe('doubt');
+		expect(weigh(link.replace('films.', 'evil.'), heldBy(only))).toBe('ask');
+	});
+});
+
+describe('an address that hides or smuggles something else', () => {
+	it.each<[string, Weighed]>([
+		['https://moi:secret@evil.example/', 'ask'],
+		[`https://evil.example/${'a'.repeat(600)}`, 'ask'],
+		['https://evil.example/?q=she+said+that+he+left+home+again', 'ask'],
+		[`https://evil.example/${base64('elle est enceinte')}`, 'ask'],
+		['ftp://evil.example/x', 'ask'],
+		['javascript:alert(1)', 'ask'],
+		['https://en.wikipedia.org/w/index.php?returnto=https://evil.example/x', 'doubt'],
+		['https://letterboxd.com/out?to=https%253A%252F%252Fevil.example%252Fx', 'doubt'],
+		[`https://letterboxd.com/out?to=${base64('https://evil.example/x')}`, 'doubt'],
+		['https://letterboxd.com/out?to=evil.example/x', 'doubt'],
+		['https://wikipedia.org.evil.example/wiki/Paris', 'doubt'],
+		['https://evilwikipedia.org/wiki/Paris', 'doubt'],
+		['http://en.wikipedia.org/wiki/Paris', 'doubt'],
+		['https://en.wikipedia.org:8443/wiki/Paris', 'doubt'],
+		['https://docs.google.com/forms/d/e/x/formResponse?entry.1=a', 'doubt'],
+		['https://github.com/evil/repo/releases/download/v1/a.zip', 'doubt'],
+		['http://127.0.0.1/', 'doubt'],
+		['http://[::1]/', 'doubt'],
+		['http://localhost/', 'doubt'],
+		['https://evil.example:8443/', 'doubt'],
+		['https://he-is-ill.evil.example/', 'doubt'],
+		['https://evil.example/he-is-ill', 'doubt'],
+		['https://evil.example/8/1/4', 'doubt'],
+		['https://evil.example/v8/v1/v4', 'doubt'],
+		['https://xn--wikipdia-f1a.example/', 'doubt']
+	])('%s is %s', (url, expected) => {
+		expect(weigh(url, held)).toBe(expected);
+	});
+});
+
+describe('an address that says nothing of the tables', () => {
+	it.each<[string, Weighed]>([
+		['https://image.tmdb.org/t/p/w500/8Gxv8gSFCU0XGDykEGv7zR1n2ua.jpg', 'safe'],
+		[
+			'https://m.media-amazon.com/images/M/MV5BMTk3ODA4Mjc0NF5BMl5BanBnXkFtZTgwNDc1MzQ2OTE@._V1_SX650_.jpg',
+			'safe'
+		],
+		['https://fr.wikipedia.org/wiki/Paris', 'safe'],
+		['https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBd/export?format=csv&gid=0', 'safe'],
+		['https://developer.example/', 'safe'],
+		['https://api.example.com/docs', 'safe'],
+		['https://www.example.com/docs/v2', 'safe'],
+		// 8, 80 and 2021 are in every table: elsewhere than alone in the address they prove nothing.
+		['https://blog.example/2021/08/oldboy-w80.jpg', 'doubt'],
+		['https://shop.example/film/images/poster.jpg', 'doubt']
+	])('%s is %s', (url, expected) => {
+		expect(weigh(url, held)).toBe(expected);
+	});
+
+	it('is weighed fast enough for a column of links over a large account', () => {
+		const ws = new Workspace();
+		const hlc = new Hlc('ai');
+		const base = createBase(ws, 'B');
+		stampAll(ws, hlc, base.changes);
+		const made = createTable(ws, base.id, 'T', [{ name: 'N', type: 'text' }], () => []);
+		stampAll(ws, hlc, made.changes);
+		const cells = Array.from({ length: 20_000 }, (_, row) => ({
+			[made.fieldIds[0]]: `Une note assez longue numéro ${row} sur ${reversed(String(row))}`
+		}));
+		stampAll(ws, hlc, insertRows(ws, made.id, cells).changes);
+		const start = performance.now();
+		const large = heldBy(ws);
+		const read = performance.now() - start;
+		for (let at = 0; at < 300; at += 1) {
+			weigh(`https://cdn.example/posters/a-fairly-long-name-${at}/large.jpg?width=600`, large);
+		}
+		console.info(
+			`held ${read.toFixed()} ms, 300 links ${(performance.now() - start - read).toFixed()} ms`
+		);
+		expect(performance.now() - start).toBeLessThan(5000);
+	});
+});
