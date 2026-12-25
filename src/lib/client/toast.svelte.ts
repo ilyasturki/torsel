@@ -15,6 +15,7 @@ export const toast = $state({ text: '', action: null as ToastAction | null, seq:
 export const notice = $state({ text: '' });
 
 export function keepNotice(text: string): void {
+	if (notice.text.includes(text)) return;
 	notice.text = notice.text === '' ? text : `${notice.text} ${text}`;
 }
 

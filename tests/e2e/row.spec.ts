@@ -234,7 +234,6 @@ test('a row deleted elsewhere under its typed sheet is said, not dropped in sile
 	await expect(
 		page.getByText('The row “Dune” was deleted in the meantime. Your change to it wasn’t kept.')
 	).toBeVisible();
-	console.log('PROBE', await page.getByText(/was deleted in the meantime/u).allTextContents());
 });
 
 test('a tick, a searched link and a new row’s photo are saved from the sheet', async ({
