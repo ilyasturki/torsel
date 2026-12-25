@@ -177,7 +177,7 @@ export function reachFor(
 export function waiting(cards: Pick<ThreadAction, 'connection'>[], urls: string[]): boolean {
 	return cards.some(
 		({ connection: ask }) =>
-			ask?.ask === 'reach' && ask.approved !== true && urls.every((url) => ask.urls.includes(url))
+			ask?.ask === 'reach' && !ask.approved && !ask.withdrawn && urls.every((url) => ask.urls.includes(url))
 	);
 }
 
@@ -244,7 +244,7 @@ export function approveReach(
 	if (ask?.ask !== 'reach') return false;
 	// The same question asked twice in a thread takes one answer.
 	db.update(threadActions)
-		.set({ connection: { ...ask, approved: true } })
+		.set({ connection: { ask: 'reach', urls: ask.urls, approved: true } })
 		.where(and(eq(threadActions.threadId, threadId), eq(threadActions.connection, ask)))
 		.run();
 	return true;
@@ -264,7 +264,7 @@ export function withdrawReach(
 		for (const { thread, action, ask } of given) {
 			if (!card.ask.urls.some(among(ask.urls))) continue;
 			tx.update(threadActions)
-				.set({ connection: { ask: 'reach', urls: ask.urls } })
+				.set({ connection: { ask: 'reach', urls: ask.urls, withdrawn: true } })
 				.where(and(eq(threadActions.threadId, thread), eq(threadActions.id, action)))
 				.run();
 		}

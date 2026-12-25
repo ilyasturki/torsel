@@ -252,6 +252,21 @@ describe('an address the model chose', () => {
 		expect(await approve(userId, DELETE)).toBe(404);
 	});
 
+	it('leaves a card of its own when asked again after the yes was taken back', async () => {
+		const input = { url: stolen() };
+		await callTool(db, caller, 'read_source', input);
+		await approve();
+		await approve(userId, DELETE);
+
+		await callTool(db, caller, 'read_source', input);
+		await callTool(db, caller, 'read_source', input);
+		expect(cards().map(({ ask }) => ask.approved)).toEqual([undefined, undefined]);
+
+		const anew = cards()[1];
+		approveReach(db, userId, anew.thread, anew.action);
+		expect((await callTool(db, caller, 'read_source', input)).isError).toBeFalsy();
+	});
+
 	it.each(['/log/', '/log#top'])(
 		'is refused once taken back, though %s was approved',
 		async (twin) => {
