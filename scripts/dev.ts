@@ -1,4 +1,5 @@
 import { mkdtempSync, rmSync } from 'node:fs';
+import { setDefaultAutoSelectFamilyAttemptTimeout } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -16,6 +17,9 @@ const { values } = parseArgs({
 		strictPort: { type: 'boolean' }
 	}
 });
+
+// Node's 250 ms per address is too short for this server's own first answers on a loaded machine.
+setDefaultAutoSelectFamilyAttemptTimeout(10_000);
 
 // Before anything loads `.env`: only a DATABASE_PATH given to this command counts.
 const own = (process.env.DATABASE_PATH ?? '') !== '';
