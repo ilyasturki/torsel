@@ -1,6 +1,6 @@
 import type { Locator } from '@playwright/test';
 
-import { expect, seedLifts, test } from './harness.ts';
+import { expect, seedLifts, test, openRowButtons } from './harness.ts';
 
 const SCHEMES = ['light', 'dark'] as const;
 
@@ -40,7 +40,7 @@ for (const scheme of SCHEMES) {
 		void account;
 		await page.emulateMedia({ colorScheme: scheme });
 		await page.goto(await seedLifts(context.request));
-		await page.getByRole('button', { name: 'Open row' }).first().click();
+		await openRowButtons(page).first().click();
 		const kg = page.getByRole('dialog').getByLabel('Kg', { exact: true });
 		await expect(kg).toHaveValue('100');
 		const drawn = await kg.evaluate((element) => {

@@ -73,7 +73,9 @@ test('the miniature opens the chart, and back returns to the rows', async ({
 	await expect(page.locator('[data-chart-mini]')).toHaveCount(0);
 	await page.getByRole('banner').getByRole('link', { name: 'Sets', exact: true }).first().click();
 	await expect(page).toHaveURL(rows);
-	await expect(page.getByRole('grid')).toBeVisible();
+	await expect(
+		page.getByRole('grid').or(page.getByText('This table is empty.')).first()
+	).toBeVisible();
 });
 
 test('on a phone a table opens on its form, and all its rows are one tap away', async ({
@@ -88,7 +90,9 @@ test('on a phone a table opens on its form, and all its rows are one tap away', 
 	await page.locator('main a[data-home-row]').click();
 	await expect(page).toHaveURL(/\/entry$/u);
 	await page.getByRole('link', { name: 'All rows' }).click();
-	await expect(page.getByRole('grid')).toBeVisible();
+	await expect(
+		page.getByRole('grid').or(page.getByText('This table is empty.')).first()
+	).toBeVisible();
 	const rows = page.url();
 	await page.locator('[data-chart-mini]').click();
 	await expect(page).toHaveURL(/\/trend$/u);

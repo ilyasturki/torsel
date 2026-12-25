@@ -29,10 +29,12 @@ import {
 	test,
 	viewSettings,
 	newRowButton,
-	nameTable
+	nameTable,
+	cell
 } from './harness.ts';
 
-function seedTwoTables(request: APIRequestContext) {
+/** With no form, a phone's new rows open in a sheet as a desk's do. */
+function seedTwoTables(request: APIRequestContext, { form = true } = {}) {
 	return seed(request, (ws, commit) => {
 		const base = createBase(ws, 'Tables');
 		commit(base.changes);
@@ -45,7 +47,7 @@ function seedTwoTables(request: APIRequestContext) {
 				{ name: 'Reps', type: 'number' },
 				{ name: 'Kg', type: 'number', step: 2.5 }
 			],
-			() => defaultViews(names.en)
+			() => defaultViews(names.en).filter((view) => form || view.type !== 'entry')
 		);
 		commit(lifts.changes);
 		commit(
@@ -159,7 +161,7 @@ test('the table list filters as it is typed in, and opens with Ctrl P', async ({
 		return { lifts: table.id };
 	});
 	await page.goto(tablePath(lifts));
-	await expect(page.locator('tbody tr').nth(39)).toBeAttached();
+	await expect(page.locator('tbody tr, [data-row]').nth(39)).toBeAttached();
 
 	const list = await tableList(page);
 	await expect(list.getByRole('option', { name: 'Lifts' })).toHaveAttribute(
@@ -245,7 +247,7 @@ test('a sheet focuses its first field and never drops a half-filled row', async 
 	account
 }) => {
 	void account;
-	const { lifts } = await seedTwoTables(context.request);
+	const { lifts } = await seedTwoTables(context.request, { form: false });
 	await page.goto(tablePath(lifts));
 
 	await newRowButton(page).click();
@@ -265,7 +267,9 @@ test('a sheet focuses its first field and never drops a half-filled row', async 
 	await page.getByRole('button', { name: 'Keep editing' }).click();
 	await expect(dialog.getByLabel('Reps', { exact: true })).toHaveValue('12');
 
-	await page.mouse.click(2, 2);
+	// A phone's sheet fills the screen: there is no outside to click.
+	if (test.info().project.name === 'phone') await page.keyboard.press('Escape');
+	else await page.mouse.click(2, 2);
 	await expect(dialog.getByText('Discard your changes?')).toBeVisible();
 	await expect(dialog.getByLabel('Reps', { exact: true })).toHaveValue('12');
 
@@ -298,7 +302,7 @@ test('a sheet and the assistant keep room under their buttons', async ({
 	account
 }) => {
 	void account;
-	const { lifts } = await seedTwoTables(context.request);
+	const { lifts } = await seedTwoTables(context.request, { form: false });
 	await page.goto(tablePath(lifts));
 
 	const gapBelow = async (outer: Locator, inner: Locator): Promise<number> => {
@@ -491,7 +495,7 @@ test('every shortcut shows on the control it stands for', async ({ page, context
 
 test('a number typed in a sheet stays and is saved', async ({ page, context, account }) => {
 	void account;
-	const { lifts } = await seedTwoTables(context.request);
+	const { lifts } = await seedTwoTables(context.request, { form: false });
 	await page.goto(tablePath(lifts));
 
 	await newRowButton(page).click();
@@ -500,7 +504,7 @@ test('a number typed in a sheet stays and is saved', async ({ page, context, acc
 	await expect(reps).toHaveValue('12');
 	await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
 
-	await expect(page.getByRole('gridcell', { name: '12', exact: true })).toBeVisible();
+	await expect(cell(page, '12')).toBeVisible();
 });
 
 test('focus comes back where the keyboard left it', async ({ page, context, account }) => {
@@ -637,8 +641,8 @@ test.describe('in another locale', () => {
 		void account;
 		const { lifts } = await seedTwoTables(context.request);
 		await page.goto(tablePath(lifts));
-		await expect(page.getByRole('gridcell', { name: '1234,5', exact: true })).toBeVisible();
-		await expect(page.getByRole('gridcell', { name: /30\. Okt/u })).toBeVisible();
+		await expect(cell(page, '1234,5')).toBeVisible();
+		await expect(cell(page, /30\. Okt/u)).toBeVisible();
 	});
 });
 

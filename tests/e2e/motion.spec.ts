@@ -39,7 +39,9 @@ test.describe('with motion', () => {
 
 	test('each layer closes with the motion it opened with', async ({ page }) => {
 		await page.goto('/dev/ui');
-		await expect(page.locator('#grid').getByRole('gridcell').first()).toBeVisible();
+		await expect(
+			page.locator('#grid').getByRole('gridcell').or(page.locator('#grid [data-row]')).first()
+		).toBeVisible();
 		const moved = await watch(page);
 		for (const { section, role } of LAYERS) {
 			const layer = page.getByRole(role);
@@ -90,7 +92,9 @@ test.describe('with motion', () => {
 
 test('under reduced motion nothing moves', async ({ page }) => {
 	await page.goto('/dev/ui');
-	await expect(page.locator('#grid').getByRole('gridcell').first()).toBeVisible();
+	await expect(
+		page.locator('#grid').getByRole('gridcell').or(page.locator('#grid [data-row]')).first()
+	).toBeVisible();
 	const moved = await watch(page);
 	for (const { section, role } of LAYERS) {
 		await openLayer(page, section);

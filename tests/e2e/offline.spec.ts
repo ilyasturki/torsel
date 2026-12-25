@@ -20,7 +20,9 @@ import {
 	watchErrors,
 	newRowButton,
 	nameTable,
-	allTables
+	allTables,
+	newRowFields,
+	showRows
 } from './harness.ts';
 
 const DEV = process.env.TORSEL_TEST_DEV === '1';
@@ -111,10 +113,11 @@ test.describe('in a build', () => {
 		).toBe(true);
 
 		await newRowButton(page).click();
-		const sheet = page.getByRole('dialog');
+		const sheet = newRowFields(page);
 		await sheet.getByLabel('Exercise').fill('Deadlift');
 		await sheet.getByLabel('Kg', { exact: true }).fill('140');
 		await sheet.getByLabel('Kg', { exact: true }).press('Enter');
+		await showRows(page);
 		await expect(cell(page, 'Deadlift')).toBeVisible();
 		await expect(page.getByText('Offline, 1 to send')).toBeVisible();
 

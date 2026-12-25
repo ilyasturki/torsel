@@ -21,6 +21,8 @@ import {
 	writtenElsewhere
 } from './harness.ts';
 
+const rowsShown = (page: Page): Locator => page.getByRole('grid').or(page.locator('[data-row]'));
+
 const SECRET = 'SENTINEL the hidden note';
 const POSTER = readFileSync(join(import.meta.dirname, 'images/poster.jpg'));
 const STILL = readFileSync(join(import.meta.dirname, 'images/still.jpg'));
@@ -168,16 +170,28 @@ test('a published grid shows what its view shows, read only, until it is unpubli
 	const grid = guest.page.getByRole('grid');
 	await expect(guest.page.getByText('Public', { exact: true })).toBeVisible();
 	await expect(guest.page.getByText('Made with Torsel')).toBeVisible();
-	await expect(grid.getByRole('columnheader')).toHaveText(['Name', 'Kg', 'Kind']);
-	await expect(grid.getByRole('row').nth(1)).toContainText('Mint');
-	await expect(grid.getByRole('row').nth(2)).toContainText('Basil');
+	if (test.info().project.name === 'phone') {
+		const rows = guest.page.locator('[data-row]');
+		await expect(rows.nth(0)).toContainText('Mint');
+		await expect(rows.nth(1)).toContainText('Basil');
+		await rows.nth(0).getByRole('button').click();
+		const row = guest.page.getByRole('dialog', { name: 'Mint' });
+		await expect(row).toBeVisible();
+		await expect(row.getByRole('textbox')).toHaveCount(0);
+		await guest.page.keyboard.press('Escape');
+		await expect(row).toHaveCount(0);
+	} else {
+		await expect(grid.getByRole('columnheader')).toHaveText(['Name', 'Kg', 'Kind']);
+		await expect(grid.getByRole('row').nth(1)).toContainText('Mint');
+		await expect(grid.getByRole('row').nth(2)).toContainText('Basil');
 
-	await grid.getByRole('gridcell', { name: 'Mint', exact: true }).dblclick();
-	await guest.page.keyboard.type('x');
-	await expect(grid.getByRole('textbox')).toHaveCount(0);
-	await expect(grid.getByRole('button')).toHaveCount(0);
-	await expect(guest.page.getByRole('menu')).toHaveCount(0);
-	await expect(grid.getByRole('gridcell', { name: 'Mint', exact: true })).toBeVisible();
+		await grid.getByRole('gridcell', { name: 'Mint', exact: true }).dblclick();
+		await guest.page.keyboard.type('x');
+		await expect(grid.getByRole('textbox')).toHaveCount(0);
+		await expect(grid.getByRole('button')).toHaveCount(0);
+		await expect(guest.page.getByRole('menu')).toHaveCount(0);
+		await expect(grid.getByRole('gridcell', { name: 'Mint', exact: true })).toBeVisible();
+	}
 
 	expect(await guest.bodies()).not.toContain('SENTINEL');
 
@@ -198,7 +212,7 @@ test('a view still waiting to be published stays private once closed, or says it
 	void account;
 	const paths = await seedGarden(page.request);
 	await page.goto(paths.grid);
-	await expect(page.getByRole('grid')).toBeVisible();
+	await expect(rowsShown(page).first()).toBeVisible();
 	const asked = Promise.withResolvers<void>();
 	const freed = Promise.withResolvers<void>();
 	await tableMenu(page, 'Publish to web');
@@ -244,7 +258,7 @@ test('a view still waiting to be published stays private once closed, or says it
 		link.click();
 		link.remove();
 	}, paths.chart);
-	await expect(page.getByRole('grid')).toHaveCount(0);
+	await expect(rowsShown(page)).toHaveCount(0);
 	answered.resolve();
 	await expect(page.getByRole('status')).toContainText(' published');
 	expect(await listed()).toEqual([paths.grid.split('/').at(-1)]);
@@ -258,7 +272,7 @@ test('a view changed by the sync that publishing waits for is published all the 
 	void account;
 	const paths = await seedGarden(page.request);
 	await page.goto(paths.grid);
-	await expect(page.getByRole('grid')).toBeVisible();
+	await expect(rowsShown(page).first()).toBeVisible();
 	await tableMenu(page, 'Publish to web');
 	const dialog = page.getByRole('dialog', { name: 'Publish to web' });
 	const button = dialog.getByRole('button', { name: 'Publish', exact: true });

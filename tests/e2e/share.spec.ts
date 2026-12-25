@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join as pathOf } from 'node:path';
 
-import type { Browser, BrowserContext, Page } from '@playwright/test';
+import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
 
 import {
 	addField,
@@ -15,6 +15,27 @@ import {
 import type { Value } from '../../src/lib/core/model.ts';
 import names from '../../src/lib/i18n/names.ts';
 import type { Account } from './harness.ts';
+
+const onPhone = (): boolean => test.info().project.name === 'phone';
+
+const firstRow = (page: Page): Locator =>
+	onPhone() ? page.locator('[data-row]').first() : page.getByRole('row').nth(1);
+
+const rowOf = (page: Page, title: string): Locator =>
+	onPhone()
+		? page.locator('[data-row]').filter({ hasText: title })
+		: page.getByRole('row').filter({ hasText: title });
+
+/** A photo is added from its cell's own sheet at a desk, and from the row's on a phone. */
+async function openPhoto(page: Page): Promise<Locator> {
+	if (onPhone()) {
+		await rowOf(page, 'Squat').getByRole('button').click();
+		return page.getByRole('dialog', { name: 'Squat' });
+	}
+	await rowOf(page, 'Squat').locator('td[aria-colindex="3"]').click();
+	await page.keyboard.press('Enter');
+	return page.getByRole('dialog', { name: 'Photo' });
+}
 import {
 	cell,
 	columnMenu,
@@ -38,7 +59,9 @@ import {
 	toastButton,
 	watchErrors,
 	showRows,
-	openRowButtons
+	openRowButtons,
+	gridOnly,
+	openColumnMenu
 } from './harness.ts';
 
 type Guest = { account: Account; context: BrowserContext; page: Page };
@@ -153,13 +176,17 @@ test('two accounts edit one table, and it leaves the guest once taken back', asy
 	await sync(guest.page);
 	await expect(cell(guest.page, '85')).toBeVisible();
 
-	await columnMenu(guest.page, 'Kg', 'Sort ascending');
-	await expect(guest.page.getByRole('row').nth(1)).toContainText('Bench press');
+	// A phone lists the newest first: sorting up would leave its top row where it was.
+	const [order, sorted, unsorted] = onPhone()
+		? ['Sort descending', 'Squat', 'Bench press']
+		: ['Sort ascending', 'Bench press', 'Squat'];
+	await columnMenu(guest.page, 'Kg', order);
+	await expect(firstRow(guest.page)).toContainText(sorted);
 	await sync(guest.page);
 	await sync(page);
-	await expect(page.getByRole('row').nth(1)).toContainText('Squat');
+	await expect(firstRow(page)).toContainText(unsorted);
 	await guest.page.reload();
-	await expect(guest.page.getByRole('row').nth(1)).toContainText('Bench press');
+	await expect(firstRow(guest.page)).toContainText(sorted);
 
 	await guest.context.setOffline(true);
 	await editCell(guest.page, 'Squat', 'Front squat');
@@ -198,8 +225,12 @@ test('a guest’s deleted row comes back from the owner’s Settings, with who d
 	await accept(guest.page);
 	await guest.page.getByRole('link', { name: 'Sets' }).click();
 	await showRows(guest.page);
-	await cell(guest.page, 'Squat').click();
-	await guest.page.getByRole('button', { name: 'Open row' }).first().click();
+	if (onPhone()) {
+		await openRowButtons(guest.page).filter({ hasText: 'Squat' }).click();
+	} else {
+		await cell(guest.page, 'Squat').click();
+		await guest.page.getByRole('button', { name: 'Open row' }).first().click();
+	}
 	const row = guest.page.getByRole('dialog', { name: 'Squat' });
 	await row.getByRole('button', { name: 'More' }).click();
 	const sent = synced(guest.page);
@@ -245,13 +276,9 @@ test('a guest’s photo shows in the owner’s table', async ({
 	await page.goto(path);
 	await invite(page, guest.account.email, 'Can edit rows');
 
-	const photo = (at: Page) =>
-		at.getByRole('row').filter({ hasText: 'Squat' }).locator('td[aria-colindex="3"]');
 	await accept(guest.page);
 	await guest.page.goto(path);
-	await photo(guest.page).click();
-	await guest.page.keyboard.press('Enter');
-	const sheet = guest.page.getByRole('dialog', { name: 'Photo' });
+	const sheet = await openPhoto(guest.page);
 	await sheet.locator('input[type="file"]:not([capture])').setInputFiles({
 		name: 'squat.jpg',
 		mimeType: 'image/jpeg',
@@ -264,7 +291,7 @@ test('a guest’s photo shows in the owner’s table', async ({
 	const loaded = (at: Page) =>
 		expect
 			.poll(() =>
-				photo(at)
+				rowOf(at, 'Squat')
 					.getByRole('img')
 					.evaluate((image: HTMLImageElement) => image.naturalWidth)
 			)
@@ -301,14 +328,19 @@ test('a viewer reads and sorts, with nothing that would be refused', async ({
 	await expect(cell(guest.page, 'Squat')).toBeVisible();
 	await expect(guest.page.getByRole('button', { name: 'Add', exact: true })).toHaveCount(0);
 	await expect(guest.page.getByRole('button', { name: 'Add field' })).toHaveCount(0);
-	await cell(guest.page, 'Squat').dblclick();
-	await expect(guest.page.getByRole('gridcell').getByRole('textbox')).toHaveCount(0);
+	if (onPhone()) {
+		await openRowButtons(guest.page).filter({ hasText: 'Squat' }).click();
+		const row = guest.page.getByRole('dialog', { name: 'Squat' });
+		await expect(row).toBeVisible();
+		await expect(row.getByRole('textbox')).toHaveCount(0);
+		await guest.page.keyboard.press('Escape');
+	} else {
+		await cell(guest.page, 'Squat').dblclick();
+		await expect(guest.page.getByRole('gridcell').getByRole('textbox')).toHaveCount(0);
+	}
 	await columnMenu(guest.page, 'Kg', 'Sort ascending');
-	await expect(guest.page.getByRole('row').nth(1)).toContainText('Bench press');
-	await guest.page
-		.getByRole('columnheader', { name: 'Kg', exact: true })
-		.getByRole('button')
-		.click();
+	await expect(firstRow(guest.page)).toContainText('Bench press');
+	await openColumnMenu(guest.page, 'Kg');
 	await expect(menuItem(guest.page, 'Hide')).toBeVisible();
 	for (const name of ['Rename', 'Edit field', 'Delete']) {
 		await expect(menuItem(guest.page, name)).toHaveCount(0);
@@ -734,13 +766,7 @@ test('a photo once refused keeps a guest in while it is still being tried', asyn
 		tried.push(status);
 		await route.fulfill({ status });
 	});
-	await guest.page
-		.getByRole('row')
-		.filter({ hasText: 'Squat' })
-		.locator('td[aria-colindex="3"]')
-		.click();
-	await guest.page.keyboard.press('Enter');
-	const sheet = guest.page.getByRole('dialog', { name: 'Photo' });
+	const sheet = await openPhoto(guest.page);
 	await sheet.locator('input[type="file"]:not([capture])').setInputFiles({
 		name: 'squat.jpg',
 		mimeType: 'image/jpeg',
@@ -1105,6 +1131,7 @@ test('a text an editor made slow stops its column, never its owner’s app', asy
 	account,
 	pageErrors
 }) => {
+	gridOnly();
 	test.slow();
 	const fragile = '^([a-z0-9]+\\.?)+@';
 	const planted = `${'a'.repeat(120)}!`;

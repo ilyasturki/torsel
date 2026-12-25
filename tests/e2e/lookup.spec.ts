@@ -10,7 +10,20 @@ import {
 } from '../../src/lib/core/actions.ts';
 import type { Value } from '../../src/lib/core/model.ts';
 import names from '../../src/lib/i18n/names.ts';
-import { columnMenu, expect, pick, seed, tablePath, test, toastButton, undo } from './harness.ts';
+import {
+	columnMenu,
+	expect,
+	pick,
+	seed,
+	tablePath,
+	test,
+	toastButton,
+	undo,
+	gridOnly,
+	cell as shownValue,
+	openRowButtons,
+	expectColumns
+} from './harness.ts';
 
 const onPhone = (): boolean => test.info().project.name === 'phone';
 const press = (target: Locator): Promise<void> => (onPhone() ? target.tap() : target.click());
@@ -106,8 +119,7 @@ const list = (page: Page): Locator => page.getByRole('listbox', { name: 'Name' }
 const outside = (page: Page): Locator => page.getByRole('option', { name: /^Chez Nouveau/u });
 const cell = (page: Page, row: number, column: number): Locator =>
 	page.locator(`td[id$="-${row}-${column}"]`);
-const gridText = (page: Page, name: string): Locator =>
-	page.getByRole('gridcell', { name, exact: true });
+const gridText = (page: Page, name: string): Locator => shownValue(page, name);
 
 async function editCell(page: Page, target: Locator): Promise<Locator> {
 	if (onPhone()) {
@@ -163,6 +175,7 @@ test('a grid cell and the new row take a pick as one change', async ({
 	context,
 	account
 }) => {
+	gridOnly();
 	void account;
 	const { path } = await seedPlaces(context.request, true, false, ['italian']);
 	await fakeProvider(page);
@@ -213,7 +226,7 @@ test('the row dialog fills from a pick, and its undo stays undone', async ({
 	await fakeProvider(page);
 	await page.goto(path);
 
-	await press(page.getByRole('button', { name: 'Open row' }).first());
+	await press(openRowButtons(page).first());
 	const dialog = page.getByRole('dialog');
 	const name = dialog.getByRole('combobox', { name: 'Name' });
 	const address = dialog.getByRole('combobox', { name: 'Address' });
@@ -336,7 +349,7 @@ test('a field’s settings turn suggestions on, guess the targets and keep a pla
 	await expect(near).toHaveValue('Montmartre');
 
 	await press(page.getByRole('dialog').getByRole('button', { name: 'Close' }));
-	await expect(page.getByRole('columnheader', { name: 'Website' })).toBeVisible();
+	await expectColumns(page, ['Website']);
 });
 
 const STREET = '33 Rue Neuve';
@@ -375,7 +388,7 @@ test('a field named as an address suggests streets in the form, the row and the 
 	).toHaveValue('Lille');
 
 	await page.goto(path);
-	await press(page.getByRole('button', { name: 'Open row' }).first());
+	await press(openRowButtons(page).first());
 	const dialog = page.getByRole('dialog');
 	const inRow = dialog.getByRole('combobox', { name: 'Address' });
 	await inRow.fill('33 ru');
@@ -419,7 +432,7 @@ test('a row with an address opens it on Google Maps', async ({ page, context, ac
 		'Chez Ancien 1 rue Vieille'
 	);
 
-	await press(page.getByRole('button', { name: 'Open row' }).first());
+	await press(openRowButtons(page).first());
 	await press(page.getByRole('dialog').getByRole('button', { name: 'More' }));
 	expect(await where(page.getByRole('menuitem', { name: 'Open in Maps' }))).toBe(
 		'Chez Ancien 1 rue Vieille'

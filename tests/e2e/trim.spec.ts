@@ -14,7 +14,11 @@ import {
 	tablePath,
 	test,
 	viewSettings,
-	tableMenu
+	tableMenu,
+	gridOnly,
+	expectColumns,
+	newRowFields,
+	openRowButtons
 } from './harness.ts';
 
 const onPhone = (): boolean => test.info().project.name === 'phone';
@@ -144,7 +148,7 @@ test('row height, rare column actions and narrow field types sit one level deepe
 	await expect(sheet).toHaveCount(0);
 
 	await columnMenu(page, 'Title', 'Duplicate');
-	await expect(page.getByRole('columnheader', { name: 'Title copy' })).toBeVisible();
+	await expectColumns(page, ['Title copy']);
 });
 
 test('a condition is kept once it has a value', async ({ page }) => {
@@ -174,6 +178,7 @@ test('a condition is kept once it has a value', async ({ page }) => {
 test('an https address is a short link, and a choice without a colour plain text', async ({
 	page
 }) => {
+	gridOnly();
 	const link = page.getByRole('gridcell').getByRole('link', { name: 'Open' });
 	await expect(link).toHaveAttribute('href', /example\.com\/shelves/u);
 	await expect(page.getByRole('grid')).not.toContainText('https://');
@@ -241,9 +246,8 @@ test('offline, Ask stays and says why it is off', async ({ page, context }) => {
 		await expect(page.locator('aside[aria-label="Ask"]')).toBeHidden();
 	}
 	await newRowButton(page).click();
-	const sheet = page.getByRole('dialog');
-	await sheet.getByLabel('Title').fill('Emma');
-	await sheet.getByRole('button', { name: 'Add', exact: true }).click();
+	await newRowFields(page).getByLabel('Title').fill('Emma');
+	await page.getByRole('button', { name: 'Add', exact: true }).last().click();
 	await expect(page.getByText(/^Offline,/u)).toBeVisible();
 	await expect(ask).toBeDisabled();
 	if (!onPhone()) {
@@ -261,7 +265,7 @@ test('on a phone every control is a finger high, and fields are 16px', async ({ 
 	test.skip(!onPhone(), 'a mouse needs neither');
 	expect(await smallTargets(page), 'the grid').toEqual([]);
 
-	await newRowButton(page).click();
+	await openRowButtons(page).first().click();
 	const sheet = page.getByRole('dialog');
 	await expect(sheet.getByLabel('Title')).toHaveCSS('font-size', '16px');
 	expect(await smallTargets(page), 'the row dialog').toEqual([]);

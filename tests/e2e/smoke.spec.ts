@@ -6,7 +6,10 @@ import {
 	RETRY_RESET,
 	test,
 	newRowButton,
-	nameTable
+	nameTable,
+	newRowFields,
+	showRows,
+	editCell
 } from './harness.ts';
 
 test('signs in through the form and lands where it was going', async ({ page }) => {
@@ -32,15 +35,10 @@ test('creates a table, adds a row and edits its cell', async ({ page, context, a
 	await nameTable(page);
 
 	await newRowButton(page).click();
-	await page.getByRole('dialog').getByLabel('Name').fill('Squat');
-	await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
-	const cell = page.getByRole('gridcell', { name: 'Squat' });
-	await expect(cell).toBeVisible();
-
-	await cell.dblclick();
-	await page.getByRole('gridcell').getByRole('textbox').fill('Bench');
-	await page.getByRole('gridcell').getByRole('textbox').press('Enter');
-	await expect(page.getByRole('gridcell', { name: 'Bench' })).toBeVisible();
+	await newRowFields(page).getByLabel('Name').fill('Squat');
+	await page.getByRole('button', { name: 'Add', exact: true }).last().click();
+	await showRows(page);
+	await editCell(page, 'Squat', 'Bench');
 
 	await expect
 		.poll(async () => {

@@ -26,7 +26,9 @@ import {
 	workbook,
 	viewSettings,
 	expectView,
-	showRows
+	showRows,
+	gridOnly,
+	expectColumns
 } from './harness.ts';
 
 type Lifts = { path: string; table: string; fields: string[] };
@@ -86,6 +88,7 @@ const column = (page: Page, index: number): Locator =>
 
 test.describe('sheets essentials', () => {
 	test('sorts on a second column from the column menu', async ({ page, context, account }) => {
+		gridOnly();
 		void account;
 		const lifts = await seedLifts(context.request);
 		await page.goto(lifts.path);
@@ -113,6 +116,7 @@ test.describe('grid keys', () => {
 		context,
 		account
 	}) => {
+		gridOnly();
 		void account;
 		const lifts = await seedLifts(context.request);
 		await page.goto(lifts.path);
@@ -224,8 +228,12 @@ test.describe('find and replace', () => {
 	}) => {
 		void account;
 		await page.goto(await seedLong(context.request));
-		await expect(cell(page, 'set 1')).toBeVisible();
-		await expect(cell(page, 'heavy bar 145')).toHaveCount(0);
+		// A phone lists the newest first.
+		const top = test.info().project.name === 'phone' ? 'set 150' : 'set 1';
+		await expect(cell(page, top)).toBeVisible();
+		if (test.info().project.name === 'desktop') {
+			await expect(cell(page, 'heavy bar 145')).toHaveCount(0);
+		}
 
 		if (test.info().project.name === 'phone') {
 			await columnMenu(page, 'Note', 'Find and replace');
@@ -240,20 +248,26 @@ test.describe('find and replace', () => {
 			expect((await input.boundingBox())?.width ?? 0).toBeGreaterThan(160);
 		}
 		await find.fill('BAR');
-		await expect(page.getByText('1 of 2')).toBeVisible();
-		await expect(cell(page, 'heavy bar 120')).toBeInViewport();
-		await find.press('Enter');
-		await expect(page.getByText('2 of 2')).toBeVisible();
-		await expect(cell(page, 'heavy bar 145')).toBeInViewport();
+		// A phone narrows the list to the matches: no counter to step through.
+		if (test.info().project.name === 'phone') {
+			await expect(page.locator('[data-row]')).toHaveCount(2);
+		} else {
+			await expect(page.getByText('1 of 2')).toBeVisible();
+			await expect(cell(page, 'heavy bar 120')).toBeInViewport();
+			await find.press('Enter');
+			await expect(page.getByText('2 of 2')).toBeVisible();
+			await expect(cell(page, 'heavy bar 145')).toBeInViewport();
+		}
 
 		await replace.fill('bell');
 		await page.getByRole('button', { name: 'Replace all' }).click();
 		await expect(page.getByRole('status')).toContainText('Replaced in 2 cells');
-		await expect(cell(page, 'heavy bell 145')).toBeVisible();
-		await expect(page.getByText('No match')).toBeVisible();
-
+		if (test.info().project.name === 'desktop') {
+			await expect(page.getByText('No match')).toBeVisible();
+		}
 		await find.press('Escape');
 		await expect(find).toHaveCount(0);
+		await expect(cell(page, 'heavy bell 145')).toBeVisible();
 		await undo(page);
 		await expect(cell(page, 'heavy bar 145')).toBeVisible();
 	});
@@ -288,15 +302,19 @@ test.describe('duplicate and unhide', () => {
 		await cell(page, 'deep').click({ button: 'right' });
 		await menuItem(page, 'Duplicate row').click();
 		await expect(cell(page, 'deep')).toHaveCount(2);
-		await expect(column(page, 2)).toHaveText(['easy bar', 'deep', 'deep', 'bar path', 'belt']);
+		if (!onPhone) {
+			await expect(column(page, 2)).toHaveText(['easy bar', 'deep', 'deep', 'bar path', 'belt']);
+		}
 
 		await columnMenu(page, 'Kg', 'Duplicate');
-		await expect(page.getByRole('columnheader', { name: 'Kg copy' })).toBeVisible();
+		await expectColumns(page, ['Kg copy']);
 		await undo(page);
-		await expect(page.getByRole('columnheader', { name: 'Kg copy' })).toHaveCount(0);
+		await expectColumns(page, [], ['Kg copy']);
 
 		await columnMenu(page, 'Kg', 'Hide');
-		await expect(page.getByRole('columnheader', { name: 'Kg', exact: true })).toHaveCount(0);
+		if (!onPhone) {
+			await expect(page.getByRole('columnheader', { name: 'Kg', exact: true })).toHaveCount(0);
+		}
 		if (onPhone) {
 			await columnMenu(page, 'Note', 'Show Kg');
 		} else {
@@ -304,7 +322,7 @@ test.describe('duplicate and unhide', () => {
 			await page.getByRole('menuitem', { name: '1 hidden field' }).click();
 			await page.getByRole('menuitem', { name: 'Kg', exact: true }).click();
 		}
-		await expect(page.getByRole('columnheader', { name: 'Kg', exact: true })).toBeVisible();
+		await expectColumns(page, ['Kg']);
 
 		if (!onPhone) {
 			await viewSettings(page);

@@ -14,8 +14,26 @@ import {
 	tablePath,
 	test,
 	toastButton,
-	workbook
+	workbook,
+	openRowButtons,
+	expectColumns
 } from './harness.ts';
+
+/** A grid says it on the cell; a phone, on the field of the row's sheet. */
+async function expectLocked(page: Page, title: string, locked: boolean): Promise<void> {
+	if (test.info().project.name !== 'phone') {
+		const at = expect(cell(page, title));
+		await (locked ? at : at.not).toHaveAttribute('aria-readonly', 'true');
+		return;
+	}
+	await openRowButtons(page).filter({ hasText: title }).click();
+	const sheet = page.getByRole('dialog', { name: title });
+	await expect(sheet.locator('[aria-readonly="true"]').filter({ hasText: title })).toHaveCount(
+		locked ? 1 : 0
+	);
+	await sheet.getByRole('button', { name: 'Close' }).click();
+	await expect(sheet).toHaveCount(0);
+}
 
 const LINKS = process.env.TORSEL_TEST_SOURCES ?? '';
 
@@ -66,7 +84,7 @@ async function link(
 
 async function openTable(page: Page, table: string): Promise<void> {
 	await page.goto(tablePath(table));
-	await expect(page.getByRole('grid')).toBeVisible();
+	await expect(page.getByRole('grid').or(page.locator('[data-row]').first())).toBeVisible();
 }
 
 const RSS = `<?xml version="1.0"?><rss version="2.0"><channel><title>Diary</title>
@@ -122,7 +140,7 @@ test.describe('tables from a link', () => {
 		});
 
 		await openTable(page, csv.table);
-		await expect(cell(page, 'Alien')).toHaveAttribute('aria-readonly', 'true');
+		await expectLocked(page, 'Alien', true);
 		await expect(cell(page, 'Heat')).toBeVisible();
 		await openTable(page, json.table);
 		await expect(page.getByRole('columnheader', { name: 'Year', exact: true })).toBeVisible();
@@ -234,13 +252,13 @@ test.describe('tables from a link', () => {
 		const links = await serve(context.request, { '/movies.csv': { body: MOVIES } });
 		const made = await link(context.request, links.url('/movies.csv'));
 		await openTable(page, made.table);
-		await expect(cell(page, 'Alien')).toHaveAttribute('aria-readonly', 'true');
+		await expectLocked(page, 'Alien', true);
 		await expect(page.getByRole('button', { name: 'Add', exact: true })).toHaveCount(0);
 
 		const stopped = await context.request.delete(`/api/sources/${made.table}`, { data: {} });
 		expect(stopped.status()).toBe(204);
 		await page.reload();
-		await expect(cell(page, 'Alien')).not.toHaveAttribute('aria-readonly', 'true');
+		await expectLocked(page, 'Alien', false);
 		await expect(cell(page, 'Heat')).toBeVisible();
 	});
 
@@ -291,7 +309,7 @@ test.describe('tables from a link', () => {
 
 		await card.getByRole('link', { name: 'Show' }).click();
 		await expect(cell(page, 'Alien')).toBeVisible();
-		await expect(cell(page, 'Alien')).toHaveAttribute('aria-readonly', 'true');
+		await expectLocked(page, 'Alien', true);
 	});
 
 	test('the card undoes a linked table, which stops its runs, and redoes it', async ({
@@ -344,8 +362,8 @@ test.describe('tables from a link', () => {
 		await expect.poll(deleted).toBe(false);
 		expect(await refresh()).toMatchObject({ ok: true });
 		await card.getByRole('link', { name: 'Show' }).click();
-		await expect(cell(page, 'Alien')).toHaveAttribute('aria-readonly', 'true');
-		await expect(page.getByRole('columnheader', { name: 'Title', exact: true })).toBeVisible();
+		await expectLocked(page, 'Alien', true);
+		await expectColumns(page, ['Title']);
 	});
 });
 
@@ -375,7 +393,7 @@ test.describe('importing from a link', () => {
 		await sheet.getByRole('button', { name: 'Create' }).click();
 
 		await expect(page.getByRole('heading', { name: 'Watched' })).toBeVisible();
-		await expect(cell(page, 'Alien')).toHaveAttribute('aria-readonly', 'true');
+		await expectLocked(page, 'Alien', true);
 		await expect(page.getByRole('columnheader', { name: 'Rating', exact: true })).toHaveCount(0);
 		await expect(page.getByRole('status')).toContainText('2 rows imported into "Watched"');
 		await toastButton(page, 'Undo').click();
@@ -421,7 +439,7 @@ test.describe('importing from a link', () => {
 		await sheet.getByRole('button', { name: 'Create' }).click();
 
 		await expect(cell(page, 'Alien')).toBeVisible();
-		await expect(cell(page, 'Alien')).not.toHaveAttribute('aria-readonly', 'true');
+		await expectLocked(page, 'Alien', false);
 	});
 });
 
@@ -469,7 +487,7 @@ test.describe('a synced table’s glyph', () => {
 		await panel.getByRole('button', { name: 'Stop syncing' }).click();
 		await panel.getByRole('button', { name: 'Stop syncing for good' }).click();
 		await expect(glyph).toHaveCount(0);
-		await expect(cell(page, 'Ran')).not.toHaveAttribute('aria-readonly', 'true');
+		await expectLocked(page, 'Ran', false);
 	});
 
 	test('turns amber on a lasting problem, and takes a key that ends it', async ({

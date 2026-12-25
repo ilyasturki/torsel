@@ -17,7 +17,8 @@ import {
 	test,
 	nameTable,
 	tableMenu,
-	expectView
+	expectView,
+	expectColumns
 } from './harness.ts';
 
 function pasteText(text: string): void {
@@ -73,7 +74,7 @@ test.describe('in fr-FR', () => {
 		await expect(
 			page.getByRole('banner').getByText(shell.fr.rowCount(2), { exact: true })
 		).toBeVisible();
-		await expect(page.getByRole('columnheader', { name: names.fr.column(2) })).toBeVisible();
+		await expectColumns(page, [names.fr.column(2)]);
 		await expect(page).toHaveTitle(`${name} · Torsel`);
 
 		const controls = page.locator('header a, header button, [data-testid="dock"] button');
