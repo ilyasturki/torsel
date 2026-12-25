@@ -17,6 +17,7 @@
 	import { shell } from '#lib/client/shell.svelte.ts';
 	import { fetchPicked, fillRow } from '#lib/client/lookup.svelte.ts';
 	import { choiceChanges, pickedValues, unwritten } from '#lib/client/picked.ts';
+	import { tick as buzz } from '#lib/client/haptics.ts';
 	import { applyWithUndo, showToast } from '#lib/client/toast.svelte.ts';
 	import { deleteRecords, insertRows, updateRow } from '#lib/core/actions.ts';
 	import { mostUsed, stepOf } from '#lib/core/form.ts';
@@ -513,6 +514,7 @@
 			const group = app.apply([...choiceChanges(app.ws, values), ...changes], words.rowAdded);
 			showToast(words.rowAdded, group?.id ?? null);
 			addedRow('sheet', ids[0], group?.id);
+			buzz();
 			onadded?.(ids[0]);
 			if (picking !== null && values[picking.field.id] === picking.found.title) {
 				void fillRow(group, words.rowAdded, ids[0], picking.field, picking.found);

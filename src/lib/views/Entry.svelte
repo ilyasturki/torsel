@@ -17,6 +17,7 @@
 	import { rowsView } from '#lib/client/directory.svelte.ts';
 	import { rowsUrl } from '#lib/client/nav.ts';
 	import { shell } from '#lib/client/shell.svelte.ts';
+	import { tick as buzz } from '#lib/client/haptics.ts';
 	import { applyWithUndo, redoChange, showToast, undoChange } from '#lib/client/toast.svelte.ts';
 	import { currentDay } from '#lib/client/today.svelte.ts';
 	import {
@@ -1194,6 +1195,7 @@
 			tableWords.rowAdded
 		);
 		addedRow('form', ids[0], group?.id);
+		buzz();
 		if (picking !== null && row[picking.field.id] === picking.found.title) {
 			void fillRow(group, tableWords.rowAdded, ids[0], picking.field, picking.found);
 		}

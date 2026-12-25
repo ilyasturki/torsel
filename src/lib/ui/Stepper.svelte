@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { HTMLInputAttributes } from 'svelte/elements';
 
+	import { tick } from '#lib/client/haptics.ts';
 	import { ui as words } from '#lib/i18n/ui.ts';
 
 	import Icon from './Icon.svelte';
@@ -35,6 +36,11 @@
 		onblur?: () => void;
 	} = $props();
 
+	function press(direction: 1 | -1): void {
+		tick();
+		onstep(direction);
+	}
+
 	const side = `motion flex w-control shrink-0 items-center justify-center rounded-box text-ink transition-colors hover:bg-tint-2 ${focus}`;
 </script>
 
@@ -44,7 +50,7 @@
 		data-repeats
 		class={side}
 		aria-label={words.minus(label)}
-		onclick={() => onstep(-1)}
+		onclick={() => press(-1)}
 	>
 		<Icon name="minus" />
 	</button>
@@ -73,7 +79,7 @@
 		data-repeats
 		class={side}
 		aria-label={words.plus(label)}
-		onclick={() => onstep(1)}
+		onclick={() => press(1)}
 	>
 		<Icon name="plus" />
 	</button>
