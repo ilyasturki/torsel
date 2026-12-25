@@ -440,7 +440,15 @@
 
 	function planOf(value: Value): Plan | null {
 		if (grouping === undefined || blank(value)) return null;
-		return entryPlan(logged, { group: grouping, value, items, dayOf, today: formDay, done });
+		return entryPlan(logged, {
+			group: grouping,
+			value,
+			items,
+			number: counter,
+			dayOf,
+			today: formDay,
+			done
+		});
 	}
 
 	const plan = $derived(planOf(groupValue));
