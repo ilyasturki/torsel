@@ -366,6 +366,51 @@ test('a logging session is counted by kind, sent late when offline, and names no
 	console.log(read.stdout);
 });
 
+test('the entry clock waits for a field, and a deletion taken back is counted', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const { request } = context;
+	const { form: path } = await seedPlaces(request);
+	const id = await accountId(request);
+	const touch = test.info().project.name === 'phone';
+	const press = (target: Locator): Promise<void> => (touch ? target.tap() : target.click());
+	const address = page.getByRole('combobox', { name: 'Adresse' });
+	const note = page.getByRole('textbox', { name: 'Note' });
+	await page.clock.install();
+	await page.goto(path);
+	await expect(address).toBeVisible();
+
+	await press(page.getByRole('banner').getByRole('button', { name: 'More' }));
+	await page.keyboard.press('Escape');
+	await page.clock.fastForward('01:30');
+	await press(address);
+	await address.fill('Chez Gaston');
+	// Filled without a tap, which the open suggestions can intercept.
+	await note.fill('4');
+	await press(page.getByRole('button', { name: 'Add', exact: true }));
+
+	await press(page.getByRole('main').getByRole('button', { name: /Chez Gaston/u }));
+	await press(page.getByRole('button', { name: 'Delete', exact: true }));
+	await press(toastButton(page, 'Undo'));
+	await page.clock.fastForward(10_000);
+
+	await expect
+		.poll(() => toldOf(request, id))
+		.toEqual(
+			expect.arrayContaining([
+				'row_added form',
+				'row_corrected form deleted',
+				'row_corrected form restored'
+			])
+		);
+	const added = (await counted(request, id)).find(({ name }) => name === 'row_added');
+	expect(added?.data.pause).toBeGreaterThanOrEqual(90);
+	expect(added?.data.session).toMatch(/^[a-z0-9]{8}$/u);
+});
+
 test('a picker counts as closed only when nothing was picked in it', async ({
 	page,
 	context,
@@ -564,6 +609,8 @@ test('the events address refuses strangers and keeps only what is on the list', 
 			{ ...event, name: 'row_renamed' },
 			{ ...event, screen: 'restos-secrets' },
 			{ ...event, data: { picker: 'Chez Gaston' } },
+			{ ...event, session: 'gaston' },
+			{ ...event, session: 'chezgaston' },
 			failed('chez-gaston.js:1:2'),
 			failed('Chez_Gaston.svelte:1:2'),
 			event,
