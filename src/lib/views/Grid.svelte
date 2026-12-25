@@ -3039,7 +3039,8 @@
 	}}
 	fixed={!adds}
 	maps={menuMaps}
-	oninsert={insertRow}
+	// The phone's list runs newest first: its above is the table's below.
+	oninsert={(below) => insertRow(!wide.current && sortKeys.length === 0 ? !below : below)}
 	onduplicate={duplicateRange}
 	ondelete={deleteRows}
 	oncopy={() => void copyRange()}

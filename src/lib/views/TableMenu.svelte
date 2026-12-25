@@ -197,7 +197,7 @@
 				act: () => (publishing = true)
 			});
 		}
-		if (view?.type === 'grid') {
+		if (view?.type === 'grid' && wide.current) {
 			items.push({ label: words.fitAll, icon: 'fit', act: () => (gridJump.fitAll += 1) });
 		}
 		if (owned) {
