@@ -17,7 +17,7 @@
 		<h1 class="max-w-hero-copy text-h1 leading-none font-semibold tighter text-balance">
 			{t.headline}
 		</h1>
-		<p class="max-w-md text-lg font-medium text-balance text-ink-2 lg:text-xl">{t.lead}</p>
+		<p class="max-w-md text-lg font-medium text-balance text-ink-3 lg:text-xl">{t.lead}</p>
 		<a class={CTA} href={HOME}>{t.start}</a>
 	</div>
 </CellField>

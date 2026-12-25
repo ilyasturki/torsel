@@ -155,7 +155,7 @@
 			{onkeydown}
 		>
 			<div class="relative flex shrink-0 items-center gap-3 p-4 pb-2">
-				<Dialog.Title class="min-w-0 flex-1 truncate text-lg font-semibold tight">
+				<Dialog.Title class="min-w-0 flex-1 truncate text-title font-semibold tight">
 					{title}
 				</Dialog.Title>
 				{@render actions?.()}
@@ -182,7 +182,7 @@
 					: ''}"
 			>
 				{#if description}
-					<Dialog.Description class="mb-3 text-ink-2">{description}</Dialog.Description>
+					<Dialog.Description class="mb-3 text-ink-3">{description}</Dialog.Description>
 				{/if}
 				{@render children()}
 			</div>

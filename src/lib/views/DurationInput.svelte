@@ -12,16 +12,12 @@
 		label,
 		value = $bindable(),
 		id,
-		size = 'xs',
-		caption = true,
 		onenter
 	}: {
 		field: FieldFormat;
 		label: string;
 		value?: Value;
 		id?: string;
-		size?: 'xs' | 'sm';
-		caption?: boolean;
 		onenter?: () => void;
 	} = $props();
 
@@ -54,9 +50,6 @@
 <Stepper
 	{id}
 	{label}
-	{size}
-	{caption}
-	full
 	{text}
 	inputmode="text"
 	placeholder={field.seconds ? 'h:mm:ss' : 'h:mm'}

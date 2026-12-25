@@ -10,13 +10,11 @@
 
 	let {
 		value,
-		onpick,
-		large = false
+		onpick
 	}: {
 		/** The day picked, as an ISO date; a time after it is ignored here. */
 		value: string | null;
 		onpick: (day: string) => void;
-		large?: boolean;
 	} = $props();
 
 	const WEEKS = 6;
@@ -109,12 +107,12 @@
 	]);
 </script>
 
-<div data-calendar class="flex flex-col gap-2 {large ? 'text-lg' : ''}">
+<div data-calendar class="flex flex-col gap-2">
 	<div class="grid grid-cols-3 gap-1">
 		{#each shortcuts as shortcut (shortcut.day)}
 			<button
 				type="button"
-				class="{chip} {chipOff} justify-center px-2 {large ? 'h-11' : ''} {picked === shortcut.day
+				class="{chip} {chipOff} justify-center px-2 {picked === shortcut.day
 					? 'text-ink ring-1 ring-edge ring-inset'
 					: ''}"
 				onclick={() => onpick(shortcut.day)}
@@ -129,9 +127,7 @@
 		</span>
 		<button
 			type="button"
-			class="flex motion {large
-				? 'size-11'
-				: 'size-control'} items-center justify-center rounded-box text-ink-2 transition-colors hover:bg-tint-2 hover:text-ink {focus}"
+			class="flex size-control items-center justify-center rounded-box text-ink-3 transition-colors motion hover:bg-tint-2 hover:text-ink {focus}"
 			aria-label={words.previousMonth}
 			onclick={() => turn(-1)}
 		>
@@ -139,9 +135,7 @@
 		</button>
 		<button
 			type="button"
-			class="flex motion {large
-				? 'size-11'
-				: 'size-control'} items-center justify-center rounded-box text-ink-2 transition-colors hover:bg-tint-2 hover:text-ink {focus}"
+			class="flex size-control items-center justify-center rounded-box text-ink-3 transition-colors motion hover:bg-tint-2 hover:text-ink {focus}"
 			aria-label={words.nextMonth}
 			onclick={() => turn(1)}
 		>
@@ -155,7 +149,7 @@
 		aria-label={monthName.format(month)}
 	>
 		{#each heads as head, at (at)}
-			<span class="flex h-6 items-center justify-center text-xs text-ink-3" aria-hidden="true">
+			<span class="flex h-6 items-center justify-center text-sm text-ink-3" aria-hidden="true">
 				{head}
 			</span>
 		{/each}
@@ -169,9 +163,7 @@
 				aria-label={fullDay.format(date)}
 				aria-pressed={day === picked}
 				aria-current={day === today ? 'date' : undefined}
-				class="flex motion {large
-					? 'h-11'
-					: 'h-control'} items-center justify-center rounded-box tabular-nums transition-colors {focus} {day ===
+				class="flex h-control items-center justify-center rounded-box tabular-nums transition-colors motion {focus} {day ===
 				picked
 					? 'bg-accent font-semibold text-on-accent'
 					: `hover:bg-tint-2 ${outside ? 'text-ink-3' : 'text-ink'}`} {day === today &&

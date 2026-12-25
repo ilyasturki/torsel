@@ -5,7 +5,7 @@
 	const link = 'text-ink underline underline-offset-2';
 </script>
 
-<p class="max-w-prose text-lg text-ink-2">
+<p class="max-w-prose text-lg text-ink-3">
 	This page covers {SITE_HOST}, run by {LEGAL_NAME}. A server you host yourself is yours to run, and
 	this page does not apply to it.
 </p>

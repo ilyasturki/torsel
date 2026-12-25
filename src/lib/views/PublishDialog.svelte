@@ -117,7 +117,7 @@
 
 <Dialog bind:open title={words.publish} readFirst>
 	<div class="flex flex-col gap-3">
-		<p class="text-ink-2">{words.who}</p>
+		<p class="text-ink-3">{words.who}</p>
 		{#if token !== null}
 			<Input
 				class="w-full"

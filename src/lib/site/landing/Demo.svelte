@@ -128,7 +128,7 @@
 		`relative flex h-10 shrink-0 items-center rounded-box px-3 font-medium whitespace-nowrap transition-colors motion ${focus} ${
 			active
 				? 'text-ink after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:bg-ink'
-				: 'text-ink-2 hover:text-ink'
+				: 'text-ink-3 hover:text-ink'
 		}`;
 </script>
 
@@ -238,7 +238,7 @@
 				{:else}
 					<button
 						type="button"
-						class="self-start px-1 py-1 text-sm text-ink-2 underline hover:text-ink disabled:text-ink-3"
+						class="self-start px-1 py-1 text-sm text-ink-3 underline hover:text-ink disabled:text-ink-3"
 						disabled={busy}
 						onclick={startOver}
 					>

@@ -16,5 +16,5 @@
 
 <figure class="m-0 flex flex-col items-start gap-2 {wide ? 'w-full' : 'min-w-0'}">
 	{@render children()}
-	<figcaption class="font-mono text-xs text-ink-3">{label}</figcaption>
+	<figcaption class="font-mono text-sm text-ink-3">{label}</figcaption>
 </figure>

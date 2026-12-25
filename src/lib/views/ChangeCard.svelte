@@ -210,12 +210,12 @@
 >
 	<div class="flex min-h-row items-center gap-2 px-2">
 		<span
-			class="flex size-4 shrink-0 items-center justify-center rounded-box text-xs font-semibold {sign ===
+			class="flex size-4 shrink-0 items-center justify-center rounded-box text-sm font-semibold {sign ===
 			'added'
 				? 'bg-added text-added-ink'
 				: sign === 'removed'
 					? 'bg-removed text-removed-ink'
-					: 'bg-tint-2 text-ink-2'}"
+					: 'bg-tint-2 text-ink-3'}"
 			aria-hidden="true"
 		>
 			{sign === 'added' ? '+' : sign === 'removed' ? '−' : '~'}
@@ -230,7 +230,7 @@
 		{#if link !== null && onshow !== undefined}
 			<button
 				type="button"
-				class="inline-flex h-control items-center px-1 text-sm text-ink-2 underline hover:text-ink"
+				class="inline-flex h-control items-center px-1 text-sm text-ink-3 underline hover:text-ink"
 				onclick={() => {
 					markFresh(action);
 					onshow();
@@ -240,7 +240,7 @@
 			</button>
 		{:else if link !== null}
 			<a
-				class="inline-flex h-control items-center px-1 text-sm text-ink-2 underline hover:text-ink"
+				class="inline-flex h-control items-center px-1 text-sm text-ink-3 underline hover:text-ink"
 				href={link}
 				onclick={() => {
 					markFresh(action);
@@ -253,7 +253,7 @@
 		{#if action.status === 'applied'}
 			<button
 				type="button"
-				class="inline-flex h-control items-center px-1 text-sm text-ink-2 underline hover:text-ink"
+				class="inline-flex h-control items-center px-1 text-sm text-ink-3 underline hover:text-ink"
 				aria-label={words.undoChange(summary)}
 				onclick={() => undoChange(action)}
 			>
@@ -262,7 +262,7 @@
 		{:else if undone}
 			<button
 				type="button"
-				class="inline-flex h-control items-center px-1 text-sm text-ink-2 underline hover:text-ink"
+				class="inline-flex h-control items-center px-1 text-sm text-ink-3 underline hover:text-ink"
 				aria-label={words.redoChange(summary)}
 				onclick={() => redoChange(action)}
 			>
@@ -366,7 +366,7 @@
 			{#if longest > ROWS}
 				<button
 					type="button"
-					class="self-start text-sm text-ink-2 underline hover:text-ink"
+					class="self-start text-sm text-ink-3 underline hover:text-ink"
 					onclick={() => (open = !open)}
 				>
 					{open ? words.showLess : words.showAll(longest)}

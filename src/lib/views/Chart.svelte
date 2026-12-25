@@ -648,14 +648,14 @@
 	{:else}
 		{#if latest !== null}
 			<div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-				<p class="text-hero-lg leading-none font-semibold tighter">{amount(latest.y)}</p>
+				<p class="text-figure leading-none font-semibold tight">{amount(latest.y)}</p>
 				{#if gap !== null}
-					<span class="text-lg text-ink-2" data-testid="chart-gap">
+					<span class="text-ink-3" data-testid="chart-gap">
 						{gap >= 0 ? words.left(amount(gap)) : words.over(amount(-gap))}
 					</span>
 				{/if}
 				{#if app.readOnly && config.goal !== undefined}
-					<span class="text-lg text-ink-3">{goalText}</span>
+					<span class="text-ink-3">{goalText}</span>
 				{/if}
 				{#if !fixed}
 					{@render goalControl()}
@@ -664,7 +664,7 @@
 		{:else if !fixed && byDate}
 			<div class="mt-1">{@render goalControl()}</div>
 		{/if}
-		<p class="text-ink-2 {delta === null ? 'mb-3' : ''}">
+		<p class="text-ink-3 {delta === null ? 'mb-3' : ''}">
 			{[
 				latest === null || latest.x === ''
 					? ''
@@ -678,7 +678,7 @@
 				.join(', ')}
 		</p>
 		{#if delta !== null}
-			<p class="mb-3 text-ink-2" data-testid="chart-change">{delta}</p>
+			<p class="mb-3 text-ink-3" data-testid="chart-change">{delta}</p>
 		{/if}
 
 		{#if long}
@@ -808,7 +808,7 @@
 							x2={W - PAD.right}
 							y1={yPos(config.goal)}
 							y2={yPos(config.goal)}
-							stroke="var(--ink-2)"
+							stroke="var(--ink-3)"
 							stroke-dasharray="4 4"
 							data-testid="chart-goal"
 						/>
@@ -845,14 +845,14 @@
 								{/if}
 								<span class="font-semibold">{amount(row.y ?? 0)}</span>
 								{#if series.length > 1}
-									<span class="truncate text-ink-2">{row.name || words.noValue}</span>
+									<span class="truncate text-ink-3">{row.name || words.noValue}</span>
 								{/if}
 							</span>
 						{/each}
 						{#if readout.sum !== undefined}
 							<span class="flex items-center gap-2 border-t border-rule pt-1 tabular-nums">
 								<span class="font-semibold">{amount(readout.sum)}</span>
-								<span class="text-ink-2">{words.total}</span>
+								<span class="text-ink-3">{words.total}</span>
 							</span>
 						{/if}
 						{#if pinned}
@@ -863,7 +863,7 @@
 			</div>
 
 			{#if series.length > 1}
-				<div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-2">
+				<div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-3">
 					{#each series as item (item.name)}
 						<span class="inline-flex items-center gap-2">
 							<span class="size-mark rounded-box" style="background: {item.color}"></span>
@@ -886,7 +886,7 @@
 			<li>
 				<button type="button" class="{menuItem} w-full hover:bg-tint-2" onclick={() => openRow(id)}>
 					<span class="min-w-0 flex-1 truncate text-left">{rowName(id)}</span>
-					<span class="shrink-0 text-ink-2 tabular-nums">{rowAmount(id)}</span>
+					<span class="shrink-0 text-ink-3 tabular-nums">{rowAmount(id)}</span>
 				</button>
 			</li>
 		{/each}

@@ -13,7 +13,7 @@
 	const schemas = $derived(Object.entries(data.doc.components.schemas));
 
 	const code = 'rounded-box bg-tint p-3 font-mono text-sm whitespace-pre overflow-x-auto';
-	const label = 'text-sm font-semibold text-ink-2';
+	const label = 'text-sm font-semibold text-ink-3';
 </script>
 
 <Seo title={t.api} description={t.apiDescription} path="/docs/api" {locale} />
@@ -24,10 +24,10 @@
 			{#each operations as { method, operation } (operation.operationId)}
 				<li>
 					<a
-						class="flex min-h-row items-center gap-2 text-ink-2 transition-colors motion hover:text-ink"
+						class="flex min-h-row items-center gap-2 text-ink-3 transition-colors motion hover:text-ink"
 						href="#{operation.operationId}"
 					>
-						<span class="w-12 shrink-0 font-mono text-xs text-ink-3">{method}</span>
+						<span class="w-12 shrink-0 font-mono text-sm text-ink-3">{method}</span>
 						<span class="truncate">{operation.summary}</span>
 					</a>
 				</li>
@@ -41,7 +41,7 @@
 			<code class="font-mono text-sm break-all">{server}</code>
 			<p>{t.apiAuth}</p>
 			<code class="-mt-2 font-mono text-sm">Authorization: Bearer &lt;token&gt;</code>
-			<p class="text-ink-2">{t.apiNames}</p>
+			<p class="text-ink-3">{t.apiNames}</p>
 			<a class="self-start font-medium underline" href="/api/v1/openapi.json">{t.apiSpec}</a>
 		</header>
 
@@ -54,11 +54,11 @@
 				<h2 class="text-lg font-semibold">{operation.summary}</h2>
 				<p class="font-mono text-sm break-all">
 					<span class="font-semibold">{method}</span>
-					<span class="text-ink-2">{path}</span>
+					<span class="text-ink-3">{path}</span>
 				</p>
 				{#if writes}<p class="text-sm text-ink-3">{t.apiWrite}</p>{/if}
 				{#if operation.description}
-					<p class="max-w-prose text-ink-2">{operation.description}</p>
+					<p class="max-w-prose text-ink-3">{operation.description}</p>
 				{/if}
 				{#if operation.parameters?.length}
 					<h3 class={label}>{t.apiParameters}</h3>
@@ -69,7 +69,7 @@
 									{parameter.name}
 									<span class="text-ink-3">{shape(parameter.schema)}</span>
 								</dt>
-								<dd class="text-sm text-ink-2">
+								<dd class="text-sm text-ink-3">
 									{#if parameter.required}<span class="text-ink">{t.apiRequired}</span>{/if}
 									{parameter.description ?? ''}
 								</dd>
@@ -98,7 +98,7 @@
 							? property.additionalProperties
 							: property}
 					{#if inner.description}
-						<p class="max-w-prose text-sm text-ink-2">
+						<p class="max-w-prose text-sm text-ink-3">
 							<code class="font-mono">{key}</code>
 							{inner.description}
 						</p>

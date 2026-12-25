@@ -32,7 +32,7 @@ test('the design system shows every section, stays out of search, and fits the s
 		'chart',
 		'changecard',
 		'spark',
-		'tally'
+		'row'
 	]) {
 		await expect(page.locator(`section#${id}`)).toBeAttached();
 	}
@@ -134,10 +134,10 @@ test('a menu opens from its button with a submenu, and from a right-click', asyn
 	await page.getByRole('menuitem', { name: 'Move to' }).focus();
 	const scrolled = await page.evaluate(() => window.scrollY);
 	await page.keyboard.press('ArrowRight');
-	await expect(page.getByRole('menuitem', { name: 'Gym' })).toBeFocused();
+	await expect(page.getByRole('menuitem', { name: 'Home' })).toBeFocused();
 	expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
-	await page.getByRole('menuitem', { name: 'Gym' }).click();
-	await expect(choice).toHaveText('Moved to Gym');
+	await page.getByRole('menuitem', { name: 'Home' }).click();
+	await expect(choice).toHaveText('Moved to Home');
 	await expect(page.getByRole('menu')).toHaveCount(0);
 
 	await page.getByText('Right-click here').click({ button: 'right' });

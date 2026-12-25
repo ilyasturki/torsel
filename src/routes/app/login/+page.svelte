@@ -176,7 +176,7 @@
 {#snippet back()}
 	<button
 		type="button"
-		class="-mt-1 inline-flex w-fit max-w-full items-center gap-1 text-ink-2 transition-colors motion hover:text-ink"
+		class="-mt-1 inline-flex w-fit max-w-full items-center gap-1 text-ink-3 transition-colors motion hover:text-ink"
 		aria-label={words.otherEmail}
 		onclick={backToEmail}
 	>
@@ -212,20 +212,20 @@
 		<div class="mb-1"><Logo wordmark class="h-6" /></div>
 
 		{#if step === 'server'}
-			<h1 class="text-lg font-semibold">{words.connectServer}</h1>
-			<p class="text-ink-2">{words.serverIntro}</p>
+			<h1 class="text-title font-semibold tight">{words.connectServer}</h1>
+			<p class="text-ink-3">{words.serverIntro}</p>
 			<ServerForm
 				onconnected={(address) => {
 					base = address;
 					step = 'email';
 				}}
 			/>
-			<a class="text-ink-2 underline" href={target}>{words.keepOnPhone}</a>
+			<a class="text-ink-3 underline" href={target}>{words.keepOnPhone}</a>
 		{:else if step === 'email'}
-			<h1 class="text-lg font-semibold">{words.signInOrUp}</h1>
-			{#if invited}<p class="text-ink-2">{shareWords.signInFor}</p>{/if}
+			<h1 class="text-title font-semibold tight">{words.signInOrUp}</h1>
+			{#if invited}<p class="text-ink-3">{shareWords.signInFor}</p>{/if}
 			{#if inApp}
-				<p class="flex items-center gap-1 text-ink-2">
+				<p class="flex items-center gap-1 text-ink-3">
 					<span class="min-w-0 truncate">{words.server(base ?? '')}</span>
 					<button type="button" class="underline" onclick={() => (step = 'server')}>
 						{words.change}
@@ -254,7 +254,7 @@
 				{@render alert()}
 			</form>
 			{#if google}{@render googleButton()}{/if}
-			<a class="text-ink-2 underline" href={target}>{words.keepWithout}</a>
+			<a class="text-ink-3 underline" href={target}>{words.keepWithout}</a>
 			<p class="text-sm text-ink-3">
 				<Rich text={words.consent}>
 					{#snippet terms(label: string)}
@@ -266,14 +266,14 @@
 				</Rich>
 			</p>
 		{:else if step === 'sent'}
-			<h1 class="text-lg font-semibold">{words.checkEmail}</h1>
+			<h1 class="text-title font-semibold tight">{words.checkEmail}</h1>
 			{@render back()}
 			{#if config?.emailDelivers === false}
-				<p role="status" class="text-ink-2">{words.noEmailService}</p>
+				<p role="status" class="text-ink-3">{words.noEmailService}</p>
 			{:else if inApp}
-				<p role="status" class="text-ink-2">{words.codeSent(email)}</p>
+				<p role="status" class="text-ink-3">{words.codeSent(email)}</p>
 			{:else}
-				<p role="status" class="text-ink-2">{words.mailSent(email)}</p>
+				<p role="status" class="text-ink-3">{words.mailSent(email)}</p>
 			{/if}
 			<CodeInput bind:value={code} disabled={busy} oncomplete={() => void submitCode()} />
 			{@render alert()}
@@ -296,15 +296,15 @@
 				{/if}
 			</p>
 		{:else if found?.exists && !found.verified}
-			<h1 class="text-lg font-semibold">{words.confirmEmail}</h1>
+			<h1 class="text-title font-semibold tight">{words.confirmEmail}</h1>
 			{@render back()}
-			<p class="text-ink-2">{words.notConfirmed}</p>
+			<p class="text-ink-3">{words.notConfirmed}</p>
 			<Button variant="primary" disabled={busy} onclick={() => void sendMail()}>
 				{emailLabel}
 			</Button>
 			{@render alert()}
 		{:else if found?.exists && found.hasPassword}
-			<h1 class="text-lg font-semibold">{words.signIn}</h1>
+			<h1 class="text-title font-semibold tight">{words.signIn}</h1>
 			{@render back()}
 			<form
 				class="flex flex-col gap-3"
@@ -324,7 +324,7 @@
 			<Button disabled={busy} onclick={() => void sendMail()}>{emailLabel}</Button>
 			{#if google && found.hasGoogle}{@render googleButton()}{/if}
 		{:else if found?.exists}
-			<h1 class="text-lg font-semibold">{words.signIn}</h1>
+			<h1 class="text-title font-semibold tight">{words.signIn}</h1>
 			{@render back()}
 			{#if google && found.hasGoogle}{@render googleButton()}{/if}
 			<Button variant="primary" disabled={busy} onclick={() => void sendMail()}>
@@ -332,7 +332,7 @@
 			</Button>
 			{@render alert()}
 		{:else if config?.signUp}
-			<h1 class="text-lg font-semibold">{words.createYours}</h1>
+			<h1 class="text-title font-semibold tight">{words.createYours}</h1>
 			{@render back()}
 			<form
 				class="flex flex-col gap-3"
@@ -350,10 +350,10 @@
 			</form>
 			{#if google}{@render googleButton()}{/if}
 		{:else}
-			<h1 class="text-lg font-semibold">{words.noAccount}</h1>
+			<h1 class="text-title font-semibold tight">{words.noAccount}</h1>
 			{@render back()}
-			<p class="text-ink-2">{words.noNewAccounts}</p>
-			<a class="text-ink-2 underline" href={target}>{words.keepWithout}</a>
+			<p class="text-ink-3">{words.noNewAccounts}</p>
+			<a class="text-ink-3 underline" href={target}>{words.keepWithout}</a>
 		{/if}
 	</div>
 </main>

@@ -22,7 +22,7 @@
 	});
 
 	const quiet =
-		'inline-flex h-control items-center rounded-box px-3 font-medium text-ink-2 transition-colors motion hover:bg-tint hover:text-ink';
+		'inline-flex h-control items-center rounded-box px-3 font-medium text-ink-3 transition-colors motion hover:bg-tint hover:text-ink';
 </script>
 
 <!-- The app header's geometry, so the mark and the buttons hold still when the app opens. -->

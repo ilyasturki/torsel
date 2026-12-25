@@ -72,7 +72,7 @@
 		title={words.deleteBaseTitle(doomed.name)}
 		readFirst
 	>
-		<p class="text-ink-2">{words.deleteBaseBody(doomed.tables, formatNumber(doomed.tables))}</p>
+		<p class="text-ink-3">{words.deleteBaseBody(doomed.tables, formatNumber(doomed.tables))}</p>
 
 		{#snippet footer()}
 			<div class="flex-1"></div>

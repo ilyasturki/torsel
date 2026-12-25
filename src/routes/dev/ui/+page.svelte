@@ -38,6 +38,7 @@
 	import Popover from '#lib/ui/Popover.svelte';
 	import Disclosure from '#lib/ui/Disclosure.svelte';
 	import Rating from '#lib/ui/Rating.svelte';
+	import Row from '#lib/ui/Row.svelte';
 	import Rows from '#lib/ui/Rows.svelte';
 	import Segmented from '#lib/ui/Segmented.svelte';
 	import Select, { type Option } from '#lib/ui/Select.svelte';
@@ -51,7 +52,6 @@
 		secondary,
 		textarea
 	} from '#lib/ui/styles.ts';
-	import Tally from '#lib/ui/Tally.svelte';
 	import Textarea from '#lib/ui/Textarea.svelte';
 	import Tooltip from '#lib/ui/Tooltip.svelte';
 	import CellValue from '#lib/views/CellValue.svelte';
@@ -88,6 +88,7 @@
 				'Fields',
 				'Popover',
 				'Disclosure',
+				'Row',
 				'Rows',
 				'Textarea',
 				'AffixInput',
@@ -104,7 +105,6 @@
 				'CodeInput',
 				'Chip',
 				'Spark',
-				'Tally',
 				'Empty',
 				'Markdown',
 				'Logo'
@@ -138,14 +138,10 @@
 		'tint-2',
 		'hair',
 		'edge',
-		'field',
-		'field-hover',
 		'button',
 		'button-hover',
-		'field-edge',
 		'selected',
 		'ink',
-		'ink-2',
 		'ink-3',
 		'fill',
 		'on-fill',
@@ -154,21 +150,22 @@
 	];
 
 	const TYPE = [
-		{ name: 'text-xs', class: 'text-xs' },
-		{ name: 'text-sm', class: 'text-sm' },
-		{ name: 'text-base', class: 'text-base' },
-		{ name: 'text-base font-medium', class: 'text-base font-medium' },
-		{ name: 'text-base font-semibold', class: 'text-base font-semibold' },
-		{ name: 'text-lg font-semibold', class: 'text-lg font-semibold tight' },
-		{ name: 'text-xl font-semibold', class: 'text-xl font-semibold tight' },
-		{ name: 'text-2xl font-semibold', class: 'text-2xl font-semibold tighter' }
+		{
+			name: 'text-title: a screen, a sheet, a number to change',
+			class: 'text-title font-semibold tight'
+		},
+		{ name: 'text-base: everything read or typed', class: 'text-base' },
+		{ name: 'text-base font-medium: a control', class: 'text-base font-medium' },
+		{ name: 'text-sm text-ink-3: a label, a date', class: 'text-sm text-ink-3' },
+		{ name: 'text-cell: a cell of a grid', class: 'text-cell' },
+		{ name: 'text-figure: the figure of a chart', class: 'text-figure font-semibold tight' }
 	];
 
 	const SIZES = [
 		{ name: 'size-mark', class: 'size-mark' },
 		{ name: 'h-control', class: 'h-control w-24' },
 		{ name: 'h-row', class: 'h-row w-24' },
-		{ name: 'h-cta', class: 'h-cta w-24' },
+		{ name: 'h-line', class: 'h-line w-24' },
 		{ name: 'w-gutter', class: 'h-4 w-gutter' }
 	];
 
@@ -405,9 +402,9 @@
 	>
 		{#each NAV as group (group.group)}
 			<div class="flex flex-col gap-1">
-				<span class="text-xs font-medium text-ink-3">{group.group}</span>
+				<span class="text-sm font-medium text-ink-3">{group.group}</span>
 				{#each group.names as name (name)}
-					<a href={anchor(name)} class="text-sm text-ink-2 transition-colors motion hover:text-ink">
+					<a href={anchor(name)} class="text-sm text-ink-3 transition-colors motion hover:text-ink">
 						{name}
 					</a>
 				{/each}
@@ -418,7 +415,7 @@
 	<main class="min-w-0 flex-1 py-8">
 		<header class="flex flex-wrap items-center gap-4 pb-4">
 			<Logo wordmark class="h-4" />
-			<h1 class="flex-1 text-xl font-semibold tight">Design system</h1>
+			<h1 class="flex-1 text-title font-semibold tight">Design system</h1>
 			<Segmented
 				label="Theme"
 				items={[
@@ -439,7 +436,7 @@
 				<Specimen label="--{name}">
 					<span class="block h-12 w-28 rounded-box shadow-raised" style="background: var(--{name})"
 					></span>
-					<span class="font-mono text-xs text-ink-2">{values[name]}</span>
+					<span class="font-mono text-sm text-ink-3">{values[name]}</span>
 				</Specimen>
 			{/each}
 		</Section>
@@ -468,7 +465,7 @@
 							{/each}
 						</span>
 					</span>
-					<span class="font-mono text-xs text-ink-2">{values[`d-${color}`]}</span>
+					<span class="font-mono text-sm text-ink-3">{values[`d-${color}`]}</span>
 				</Specimen>
 			{/each}
 		</Section>
@@ -477,14 +474,9 @@
 			<div class="flex w-full flex-col gap-3">
 				{#each TYPE as size (size.name)}
 					<Specimen label={size.name} wide>
-						<span class={size.class}>Squat 105 kg × 4, Oct 31</span>
+						<span class={size.class}>Lisbon in 4 days, Oct 31</span>
 					</Specimen>
 				{/each}
-				<Specimen label="text-ink-2, text-ink-3" wide>
-					<span class="flex gap-4">
-						<span class="text-ink-2">Secondary</span><span class="text-ink-3">Tertiary</span>
-					</span>
-				</Specimen>
 			</div>
 		</Section>
 
@@ -544,9 +536,6 @@
 			</Specimen>
 			<Specimen label="with an icon">
 				<Button variant="primary"><Icon name="plus" />New row</Button>
-			</Specimen>
-			<Specimen label="size=cta">
-				<Button variant="primary" size="cta">Add set</Button>
 			</Specimen>
 		</Section>
 
@@ -618,7 +607,7 @@
 				{#each ICONS as name (name)}
 					<span class="flex flex-col items-center gap-2 rounded-box bg-tint p-3">
 						<Icon {name} />
-						<span class="font-mono text-xs text-ink-3">{name}</span>
+						<span class="font-mono text-sm text-ink-3">{name}</span>
 					</span>
 				{/each}
 			</div>
@@ -628,8 +617,8 @@
 			<div class="grid w-full grid-cols-2 gap-2 sm:grid-cols-6">
 				{#each FIELD_ICON_TYPES as type (type)}
 					<span class="flex items-center gap-2 rounded-box bg-tint px-3 py-2">
-						<Icon name={fieldIcon(type)} class="size-4 text-ink-2" />
-						<span class="font-mono text-xs">{type}</span>
+						<Icon name={fieldIcon(type)} class="size-4 text-ink-3" />
+						<span class="font-mono text-sm">{type}</span>
 					</span>
 				{/each}
 			</div>
@@ -691,6 +680,21 @@
 				<Disclosure>
 					<Checkbox>Compact rows</Checkbox>
 				</Disclosure>
+			</Specimen>
+		</Section>
+
+		<Section name="Row" from="ui/Row.svelte">
+			<Specimen label="href, value, icon, chosen, end, a long name, disabled" wide>
+				<div class="flex w-full max-w-prose flex-col bg-raised">
+					<Row href="#row" value="Oct 31">Trips</Row>
+					<Row href="#row" value="4 days, Oct 31" chosen>Books</Row>
+					<Row icon="arrow-down" onclick={() => showToast('Exported')}>Export</Row>
+					<Row onclick={() => showToast('Opened')}>
+						Everything that has to be repaired in the house before the winter
+						{#snippet end()}<Icon name="people" class="size-4 text-ink-3" />{/snippet}
+					</Row>
+					<Row disabled>Not now</Row>
+				</div>
 			</Specimen>
 		</Section>
 
@@ -868,7 +872,7 @@
 						New view
 					</MenuItem>
 					<MenuSub label="Move to" icon="arrow-right">
-						<MenuItem checked onSelect={() => (menuChoice = 'Moved to Gym')}>Gym</MenuItem>
+						<MenuItem checked onSelect={() => (menuChoice = 'Moved to Home')}>Home</MenuItem>
 						<MenuItem onSelect={() => (menuChoice = 'Moved to Money')}>Money</MenuItem>
 					</MenuSub>
 					<MenuItem icon="arrow-down" disabled>Export (disabled)</MenuItem>
@@ -877,7 +881,7 @@
 				</Menu>
 			</Specimen>
 			<Specimen label="last picked">
-				<span class="flex h-control items-center text-ink-2" data-testid="menu-choice">
+				<span class="flex h-control items-center text-ink-3" data-testid="menu-choice">
 					{menuChoice}
 				</span>
 			</Specimen>
@@ -889,7 +893,7 @@
 					{#snippet target(props)}
 						<div
 							{...props}
-							class="flex h-24 w-full items-center justify-center rounded-panel bg-tint text-ink-2 select-none"
+							class="flex h-24 w-full items-center justify-center rounded-panel bg-tint text-ink-3 select-none"
 						>
 							Right-click here
 						</div>
@@ -915,7 +919,7 @@
 					dirty={dirtyName !== ''}
 					onsubmit={() => (dialogOpen = false)}
 				>
-					<Input bind:value={dirtyName} placeholder="Gym" aria-label="Base name" />
+					<Input bind:value={dirtyName} placeholder="Money" aria-label="Base name" />
 					{#snippet footer()}
 						<div class="flex-1"></div>
 						<Button variant="primary" onclick={() => (dialogOpen = false)}>Rename</Button>
@@ -957,7 +961,6 @@
 				<Button onclick={() => (drawerOpen = true)}>Open a drawer</Button>
 				<Drawer bind:open={drawerOpen} title="Paid on">
 					<Calendar
-						large
 						value={day}
 						onpick={(picked) => {
 							day = picked;
@@ -977,7 +980,7 @@
 		</Section>
 
 		<Section name="Segmented" from="ui/Segmented.svelte">
-			<Specimen label="tone=inset">
+			<Specimen label="equal widths, the pressed one filled" wide>
 				<Segmented
 					label="Views example"
 					items={['grid', 'entry', 'list', 'chart'].map((id) => ({
@@ -988,45 +991,32 @@
 					}))}
 				/>
 			</Specimen>
-			<Specimen label="tone=float">
-				<Segmented
-					label="Tables example"
-					tone="float"
-					items={['All', 'Sets', 'Exercises'].map((label) => ({
-						id: label,
-						label,
-						active: label === 'Sets',
-						onclick: () => {}
-					}))}
-				/>
-			</Specimen>
 		</Section>
 
 		<Section name="Stepper" from="ui/Stepper.svelte">
-			{#each ['xs', 'sm', 'md', 'lg'] as const as size (size)}
-				<Specimen label="size={size}">
-					<div class="w-48">
-						<Stepper
-							label="Kg"
-							{size}
-							text={kg}
-							oninput={(next) => (kg = next)}
-							onstep={(direction) => (kg = String((Number(kg) || 0) + direction * 2.5))}
-						/>
-					</div>
-				</Specimen>
-			{/each}
-			<Specimen label="size=field, unit and hint">
+			<Specimen label="filled">
 				<div class="w-64">
 					<Stepper
+						label="Weight"
+						text={kg}
+						unit="kg"
+						oninput={(next) => (kg = next)}
+						onstep={(direction) => (kg = String((Number(kg) || 0) + direction * 2.5))}
+					/>
+				</div>
+			</Specimen>
+			<Specimen label="empty, with its last value; long; unreadable">
+				<div class="flex w-64 flex-col gap-2">
+					<Stepper
 						label="Price"
-						size="field"
 						unit="€"
 						placeholder="12"
-						text={kg}
-						oninput={(next) => (kg = next)}
-						onstep={(direction) => (kg = String((Number(kg) || 12) + direction))}
+						text=""
+						oninput={() => {}}
+						onstep={() => {}}
 					/>
+					<Stepper label="Total" unit="€" text="1234567.89" oninput={() => {}} onstep={() => {}} />
+					<Stepper label="Length" invalid text="3 apples" oninput={() => {}} onstep={() => {}} />
 				</div>
 			</Specimen>
 		</Section>
@@ -1076,18 +1066,6 @@
 			</Specimen>
 		</Section>
 
-		<Section name="Tally" from="ui/Tally.svelte">
-			<Specimen label="3 of 10: a tick per row">
-				<Tally done={3} total={10} />
-			</Specimen>
-			<Specimen label="41 of 120: two parts">
-				<Tally done={41} total={120} />
-			</Specimen>
-			<Specimen label="none ticked">
-				<Tally done={0} total={6} />
-			</Specimen>
-		</Section>
-
 		<Section name="Empty" from="ui/Empty.svelte">
 			<Specimen label="one line, one action" wide>
 				<div class="w-full rounded-panel bg-raised shadow-raised">
@@ -1110,7 +1088,7 @@
 		</Section>
 
 		{#if fixture === null}
-			<p class="py-8 text-ink-2" role="status">Loading the sample table…</p>
+			<p class="py-8 text-ink-3" role="status">Loading the sample table…</p>
 		{:else}
 			{@const table = fixture.table}
 			<Section name="CellValue" from="views/CellValue.svelte">
@@ -1138,7 +1116,7 @@
 					{#each typed.fields as item (item.id)}
 						<Specimen label={item.type} wide>
 							<div class="flex w-full flex-col gap-1">
-								<label for="type-{item.id}" class="text-sm font-medium text-ink-2">
+								<label for="type-{item.id}" class="text-sm font-medium text-ink-3">
 									{item.name}
 								</label>
 								<FieldInput

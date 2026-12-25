@@ -53,14 +53,14 @@
 					type="button"
 					role="option"
 					aria-selected={option.value === value}
-					class="{menuItem} h-cta hover:bg-tint-2"
+					class="{menuItem} hover:bg-tint-2"
 					onclick={() => {
 						onpick(option.value);
 						open = false;
 					}}
 				>
 					<span class="min-w-0 flex-1 truncate text-left">{option.label}</span>
-					{#if option.value === value}<Icon name="check" class="size-4 text-ink-2" />{/if}
+					{#if option.value === value}<Icon name="check" class="size-4 text-ink-3" />{/if}
 				</button>
 			{/each}
 		</div>

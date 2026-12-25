@@ -52,7 +52,7 @@ function ratio(a: Rgba, b: Rgba): number {
 	return (hi + 0.05) / (lo + 0.05);
 }
 
-/** `field@float` is the field's fill laid over the float surface. */
+/** `button@float` is the button's fill laid over the float surface. */
 function surface(spec: string, tokens: Tokens): Rgba {
 	const layers = spec.split('@');
 	return layers
@@ -69,14 +69,12 @@ const SURFACES = [
 	'float',
 	'band',
 	'selected',
-	'field@raised',
-	'field-hover@raised',
-	'field@float',
-	'field-hover@float',
+	'button@raised',
+	'button@float',
 	'tint-2@raised',
 	'tint-2@float'
 ];
-const INKS = ['ink', 'ink-2', 'ink-3', 'accent'];
+const INKS = ['ink', 'ink-3', 'accent'];
 const BUTTONS = ['button@raised', 'button-hover@raised', 'button@float', 'button-hover@float'];
 
 describe.each([

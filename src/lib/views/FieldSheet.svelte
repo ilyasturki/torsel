@@ -470,7 +470,7 @@
 
 		{#if hasChoices(type)}
 			<div class="flex flex-col gap-2">
-				<span class="text-sm font-medium text-ink-2">{words.choiceList}</span>
+				<span class="text-sm font-medium text-ink-3">{words.choiceList}</span>
 				<div class="flex flex-wrap gap-1">
 					{#each choices as choice, index (choice.name)}
 						<span class="inline-flex h-control items-center rounded-box bg-tint">
@@ -484,7 +484,7 @@
 							</button>
 							<button
 								type="button"
-								class="flex h-full w-control items-center justify-center text-ink-2 hover:text-ink"
+								class="flex h-full w-control items-center justify-center text-ink-3 hover:text-ink"
 								aria-label={words.removeChoice(choice.name)}
 								onclick={() => choices.splice(index, 1)}
 							>

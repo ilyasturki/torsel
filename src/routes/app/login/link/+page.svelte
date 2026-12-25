@@ -58,12 +58,12 @@
 	<div class="flex w-full max-w-sm flex-col gap-3 rounded-panel bg-raised p-6 shadow-raised">
 		<div class="mb-1"><Logo wordmark class="h-6" /></div>
 		{#if outcome === 'checking'}
-			<p role="status" class="text-ink-2">{words.signingIn}</p>
+			<p role="status" class="text-ink-3">{words.signingIn}</p>
 		{:else if outcome === 'offline'}
 			<p role="status">{common.offline}</p>
 		{:else if outcome === 'dropped'}
 			<p role="status">{words.signedIn}</p>
-			<p class="text-ink-2">{words.passwordDropped}</p>
+			<p class="text-ink-3">{words.passwordDropped}</p>
 			<a class="font-medium underline" href={SETTINGS}>{words.openSettings}</a>
 		{:else}
 			<p role="alert">{words.linkExpired}</p>

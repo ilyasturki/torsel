@@ -34,7 +34,7 @@
 				<h2 id="landing-try" class="text-h2 leading-tight font-semibold tighter text-balance">
 					{t.tryTitle}
 				</h2>
-				<p class="max-w-xl text-lg text-ink-2">{t.tryLead}</p>
+				<p class="max-w-xl text-lg text-ink-3">{t.tryLead}</p>
 			</div>
 			<Demo {samples} />
 		</section>

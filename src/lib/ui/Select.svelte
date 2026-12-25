@@ -97,12 +97,12 @@
 	<Combobox.Item value={key(option.value)} label={option.label} class={menuItem}>
 		{#snippet children({ selected: picked })}
 			{#if option.icon}
-				<Icon name={option.icon} class="size-4 text-ink-2" />
+				<Icon name={option.icon} class="size-4 text-ink-3" />
 			{:else if option.color !== undefined}
 				<span class="size-mark shrink-0 rounded-box" style={swatch(option.color)}></span>
 			{/if}
 			<span class="min-w-0 flex-1 truncate">{option.label || ' '}</span>
-			{#if picked}<Icon name="check" class="size-4 text-ink-2" />{/if}
+			{#if picked}<Icon name="check" class="size-4 text-ink-3" />{/if}
 		{/snippet}
 	</Combobox.Item>
 {/snippet}
@@ -121,7 +121,7 @@
 		{#if selected?.icon}
 			<Icon
 				name={selected.icon}
-				class="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-ink-2"
+				class="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-ink-3"
 			/>
 		{:else if selected?.color !== undefined}
 			<span
@@ -183,7 +183,7 @@
 					<button
 						type="button"
 						tabindex={-1}
-						class="{menuItem} w-full text-ink-2 hover:bg-tint-2"
+						class="{menuItem} w-full text-ink-3 hover:bg-tint-2"
 						onpointerdown={(event) => event.preventDefault()}
 						onclick={() => (everything = true)}
 					>

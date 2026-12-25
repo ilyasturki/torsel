@@ -237,7 +237,7 @@
 								class="relative flex h-control shrink-0 items-center rounded-box px-3 font-medium whitespace-nowrap select-none hover:text-ink {focus} {view.id ===
 								current?.id
 									? 'text-ink'
-									: 'text-ink-2'} {drag?.id === view.id
+									: 'text-ink-3'} {drag?.id === view.id
 									? 'z-10 bg-raised shadow-float'
 									: drag
 										? 'transition-transform motion'

@@ -120,6 +120,6 @@
 		{/each}
 	</div>
 	{#if credit !== ''}
-		<p class="shrink-0 px-2 pt-1 text-xs text-ink-3">{credit}</p>
+		<p class="shrink-0 px-2 pt-1 text-sm text-ink-3">{credit}</p>
 	{/if}
 </Popover>

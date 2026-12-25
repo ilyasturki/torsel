@@ -223,7 +223,7 @@
 		<!-- A phone's sheet grows upwards: under the list, the form stays where the thumb is. -->
 		{#if !roomy.current}{@render shared()}{/if}
 		{#if crossed !== null}
-			<p class="text-ink-2">{words.crosses(crossed.name)}</p>
+			<p class="text-ink-3">{words.crosses(crossed.name)}</p>
 		{:else}
 			<div class="flex flex-wrap items-center gap-2">
 				<Input

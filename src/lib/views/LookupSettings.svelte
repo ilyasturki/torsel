@@ -116,7 +116,7 @@
 		</div>
 		{#if spec.provider === 'places'}
 			<div class="flex flex-col gap-1">
-				<span class="text-sm font-medium text-ink-2">{words.near}</span>
+				<span class="text-sm font-medium text-ink-3">{words.near}</span>
 				<Suggest
 					{field}
 					area

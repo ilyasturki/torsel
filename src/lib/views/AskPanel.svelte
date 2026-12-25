@@ -625,7 +625,7 @@
 					{/if}
 				</li>
 			{:else}
-				<li class="px-2 text-ink-2">{unlisted ? common.offline : words.noThreads}</li>
+				<li class="px-2 text-ink-3">{unlisted ? common.offline : words.noThreads}</li>
 			{/each}
 		</ul>
 	{:else}
@@ -676,7 +676,7 @@
 								{#if item.files.length > 0}
 									<div class="flex flex-wrap gap-1">
 										{#each item.files as file (file.id)}
-											<span class="flex items-center gap-1 text-sm text-ink-2">
+											<span class="flex items-center gap-1 text-sm text-ink-3">
 												<Icon name="attach" class="size-3" />{file.name}
 											</span>
 										{/each}
@@ -734,7 +734,7 @@
 						<div class="flex items-center justify-end">
 							<button
 								type="button"
-								class="inline-flex h-control items-center px-1 text-sm text-ink-2 underline hover:text-ink"
+								class="inline-flex h-control items-center px-1 text-sm text-ink-3 underline hover:text-ink"
 								onclick={() => (undone ? redoTurn(turn) : undoTurn(turn))}
 							>
 								{undone ? words.redoAll : words.undoAll}
@@ -745,14 +745,14 @@
 					<div class="flex items-center gap-3">
 						<p
 							role={item.event === 'error' ? 'alert' : undefined}
-							class={item.event === 'error' ? 'font-medium' : 'text-ink-2'}
+							class={item.event === 'error' ? 'font-medium' : 'text-ink-3'}
 						>
 							{item.message}
 						</p>
 						{#if item === lastItem && !assistant.busy && item.event !== 'declined'}
 							<button
 								type="button"
-								class="inline-flex h-control items-center px-1 text-sm text-ink-2 underline hover:text-ink"
+								class="inline-flex h-control items-center px-1 text-sm text-ink-3 underline hover:text-ink"
 								onclick={() => void retry()}
 							>
 								{common.retry}
@@ -929,7 +929,7 @@
 					/>
 					{#if roomy.current && next !== '' && !offline}
 						<kbd
-							class="mb-2 shrink-0 rounded-box px-1 font-sans text-xs text-ink-3 ring-1 ring-edge ring-inset"
+							class="mb-2 shrink-0 rounded-box px-1 font-sans text-sm text-ink-3 ring-1 ring-edge ring-inset"
 						>
 							{keys('tab')}
 						</kbd>

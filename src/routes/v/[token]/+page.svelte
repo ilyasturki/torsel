@@ -63,16 +63,16 @@
 			class="flex flex-1 flex-col items-center justify-center gap-3 px-gutter pb-16 text-center"
 		>
 			<Logo class="size-5 text-ink-3" />
-			<h1 class="pt-2 text-lg font-semibold text-balance">
+			<h1 class="pt-2 text-title font-semibold tight text-balance">
 				{failed === 'gone' ? words.gone : failed === 'offline' ? common.offline : words.loadFailed}
 			</h1>
 			{#if failed === 'gone'}
-				<p class="text-ink-2">{words.goneWhy}</p>
+				<p class="text-ink-3">{words.goneWhy}</p>
 			{/if}
 			<a
 				href={localePath(locale(), '/')}
 				data-sveltekit-reload
-				class="pt-1 text-ink-2 underline decoration-edge underline-offset-2 transition-colors motion hover:text-ink hover:decoration-ink {focus}"
+				class="pt-1 text-ink-3 underline decoration-edge underline-offset-2 transition-colors motion hover:text-ink hover:decoration-ink {focus}"
 			>
 				{words.toTorsel}
 			</a>

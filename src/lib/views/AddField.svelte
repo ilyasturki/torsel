@@ -124,7 +124,7 @@
 		}}
 	/>
 	{#if taken}
-		<p class="px-1 text-sm text-ink-2" role="alert">{words.nameTaken(taken.name)}</p>
+		<p class="px-1 text-sm text-ink-3" role="alert">{words.nameTaken(taken.name)}</p>
 	{/if}
 	<div class="flex gap-2">
 		<Select

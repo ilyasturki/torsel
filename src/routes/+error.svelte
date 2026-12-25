@@ -18,7 +18,7 @@
 <div class="flex min-h-dvh flex-col px-gutter py-5 pt-safe">
 	<a
 		href={localePath(locale(), '/')}
-		class="self-start py-3 text-ink hover:text-ink-2"
+		class="self-start py-3 text-ink hover:text-ink"
 		aria-label={words.torselHome}
 	>
 		<Logo wordmark class="h-4" />
@@ -26,7 +26,7 @@
 	<main class="flex flex-1 flex-col justify-center gap-4 pb-16">
 		<p class="text-display leading-none font-semibold tighter text-ink-3">{page.status}</p>
 		<h1 class="text-2xl font-semibold tight">{heading}</h1>
-		<p class="max-w-prose text-lg text-ink-2">
+		<p class="max-w-prose text-lg text-ink-3">
 			{missing ? words.pageMissingBody : words.pageBrokeBody}
 		</p>
 		<div class="flex flex-wrap items-center gap-2 pt-2">
@@ -38,7 +38,7 @@
 			</a>
 			<a
 				href={localePath(locale(), '/')}
-				class="inline-flex h-cta items-center rounded-box px-4 text-lg font-medium text-ink-2 transition-colors motion hover:bg-tint hover:text-ink"
+				class="inline-flex h-cta items-center rounded-box px-4 text-lg font-medium text-ink-3 transition-colors motion hover:bg-tint hover:text-ink"
 			>
 				{words.backHome}
 			</a>

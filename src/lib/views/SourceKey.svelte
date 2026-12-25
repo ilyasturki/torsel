@@ -84,7 +84,7 @@
 			</Button>
 		</div>
 		{#if problem}
-			<p class="text-sm text-ink-2" role="alert">{problem}</p>
+			<p class="text-sm text-ink-3" role="alert">{problem}</p>
 		{/if}
 	</form>
 {/if}

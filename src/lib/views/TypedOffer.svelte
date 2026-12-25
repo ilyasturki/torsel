@@ -13,7 +13,7 @@
 
 <div class="flex min-w-0 flex-wrap items-center gap-x-2" data-testid="typed-offer">
 	<p
-		class="max-h-24 min-w-0 flex-1 basis-32 overflow-y-auto text-sm wrap-anywhere text-ink-2"
+		class="max-h-24 min-w-0 flex-1 basis-32 overflow-y-auto text-sm wrap-anywhere text-ink-3"
 		role="status"
 	>
 		{#if label !== ''}<span class="text-ink-3">{label}</span>{/if}

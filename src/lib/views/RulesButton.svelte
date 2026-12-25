@@ -41,7 +41,7 @@
 					type="button"
 					aria-label={count > 0 ? `${label} (${count})` : label}
 					data-rules="filter"
-					class="inline-flex h-control min-w-control shrink-0 items-center justify-center gap-1 rounded-box px-2 text-ink-2 transition-colors motion hover:bg-tint hover:text-ink aria-expanded:bg-tint-2 aria-expanded:text-ink {count >
+					class="inline-flex h-control min-w-control shrink-0 items-center justify-center gap-1 rounded-box px-2 text-ink-3 transition-colors motion hover:bg-tint hover:text-ink aria-expanded:bg-tint-2 aria-expanded:text-ink {count >
 					0
 						? 'bg-tint-2 text-ink'
 						: ''} {focus}"
@@ -52,6 +52,6 @@
 			{/snippet}
 		</Tooltip>
 	{/snippet}
-	<span class="text-sm font-medium text-ink-2">{label}</span>
+	<span class="text-sm font-medium text-ink-3">{label}</span>
 	<RulesEditor viewId={view.id} kind="filter" />
 </Popover>

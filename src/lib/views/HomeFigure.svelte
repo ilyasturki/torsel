@@ -89,18 +89,18 @@
 			: null
 	);
 
-	const SHADES = ['bg-ink', 'bg-ink-2', 'bg-ink-3'];
+	const SHADES = ['bg-ink', 'bg-ink-3', 'bg-rule-strong'];
 </script>
 
 <span class="flex min-w-0 flex-col items-end @4xl:items-start">
 	{#if big.number !== ''}
 		<span class="max-w-full truncate whitespace-nowrap">
-			{#if goal === null && big.prefix}<span class="text-sm text-ink-2">{big.prefix}</span>{/if}
-			<span class="text-figure font-semibold tight">{big.number}</span>
+			{#if goal === null && big.prefix}<span class="text-sm text-ink-3">{big.prefix}</span>{/if}
+			<span class="font-semibold">{big.number}</span>
 			{#if goal !== null}
-				<span class="text-sm text-ink-2">/ {goal.shown}</span>
+				<span class="text-sm text-ink-3">/ {goal.shown}</span>
 			{:else if big.suffix}
-				<span class="text-sm text-ink-2">{big.suffix}</span>
+				<span class="text-sm text-ink-3">{big.suffix}</span>
 			{/if}
 		</span>
 	{/if}

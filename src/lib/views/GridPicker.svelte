@@ -215,7 +215,7 @@
 						<Chip name={item.label} color={item.color ?? null} />
 					{/if}
 					{#if multiple && item.value !== null && picked.includes(item.value)}
-						<Icon name="check" class="ml-auto size-4 text-ink-2" />
+						<Icon name="check" class="ml-auto size-4 text-ink-3" />
 					{/if}
 				</button>
 			{:else}

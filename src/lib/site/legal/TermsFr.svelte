@@ -5,7 +5,7 @@
 	const link = 'text-ink underline underline-offset-2';
 </script>
 
-<p class="max-w-prose text-lg text-ink-2">
+<p class="max-w-prose text-lg text-ink-3">
 	Ces conditions couvrent le service de {SITE_HOST}. Le code est une autre affaire : il est
 	<a class={link} href={REPOSITORY}>open source sous licence MIT</a>, et tu peux faire tourner ton
 	propre serveur sous cette seule licence.

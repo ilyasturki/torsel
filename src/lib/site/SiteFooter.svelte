@@ -12,7 +12,7 @@
 </script>
 
 <footer
-	class="flex flex-wrap justify-between gap-x-5 gap-y-1.5 rounded-panel bg-glass px-4 py-3.5 text-sm text-ink-2 shadow-raised backdrop-blur-glass"
+	class="flex flex-wrap justify-between gap-x-5 gap-y-1.5 rounded-panel bg-glass px-4 py-3.5 text-sm text-ink-3 shadow-raised backdrop-blur-glass"
 >
 	<span>{LEGAL_NAME}, {LEGAL_REGISTRATION}. {t.licensed}</span>
 	<nav class="flex flex-wrap gap-x-4 gap-y-1.5" aria-label={t.footerNav}>

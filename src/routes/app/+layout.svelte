@@ -394,7 +394,7 @@
 						<a
 							{...props}
 							href={HOME}
-							class="shrink-0 rounded-box text-ink transition-colors motion hover:text-ink-2 pointer-coarse:relative pointer-coarse:z-10 pointer-coarse:-my-3.5 pointer-coarse:-mr-2.5 pointer-coarse:-ml-3.5 pointer-coarse:inline-grid pointer-coarse:size-control pointer-coarse:place-items-center pointer-fine:max-sm:mr-1 {focus}"
+							class="shrink-0 rounded-box text-ink transition-colors motion hover:text-ink pointer-coarse:relative pointer-coarse:z-10 pointer-coarse:-my-3.5 pointer-coarse:-mr-2.5 pointer-coarse:-ml-3.5 pointer-coarse:inline-grid pointer-coarse:size-control pointer-coarse:place-items-center pointer-fine:max-sm:mr-1 {focus}"
 							aria-label={words.allTables}
 						>
 							<Logo class="size-4" />
@@ -426,7 +426,7 @@
 									type="button"
 									data-view-menu
 									aria-label={view === undefined ? undefined : viewName(view)}
-									class="flex h-control min-w-0 items-center gap-1 rounded-box px-2 font-medium text-ink-2 transition-colors motion hover:text-ink {focus}"
+									class="flex h-control min-w-0 items-center gap-1 rounded-box px-2 font-medium text-ink-3 transition-colors motion hover:text-ink {focus}"
 								>
 									{#if view !== undefined}
 										<Icon name="view-{view.type}" class="size-4 shrink-0 @view-name:hidden" />
@@ -614,7 +614,7 @@
 				}}
 				class="z-40 flex w-xl max-w-full flex-col gap-2 p-3"
 			>
-				<span class="text-sm font-medium text-ink-2">{ruleWords.colors}</span>
+				<span class="text-sm font-medium text-ink-3">{ruleWords.colors}</span>
 				{#if rulesSheet !== null}<RulesEditor viewId={view.id} kind={rulesSheet} />{/if}
 			</Popover>
 		{:else if view !== undefined}

@@ -224,7 +224,7 @@
 					</div>
 					<p class="text-sm text-ink-3">{syncedLine(sync.at)}</p>
 					{#if needsServer || !me.account}
-						<p class="text-ink-2">{unreached}</p>
+						<p class="text-ink-3">{unreached}</p>
 					{:else}
 						<form
 							class="flex flex-col gap-2"
@@ -264,7 +264,7 @@
 				{:else if me.account === null}
 					<a class="self-start font-medium underline" href={signInPath(SETTINGS)}>{words.signIn}</a>
 				{:else if me.asked}
-					<p class="text-ink-2">{unreached}</p>
+					<p class="text-ink-3">{unreached}</p>
 					<p class="text-sm text-ink-3">{syncedLine(sync.at)}</p>
 				{/if}
 			</div>
@@ -275,9 +275,9 @@
 		<section class={row}>
 			<h2 class={rowName}>{words.agents}</h2>
 			<div class={rowBody}>
-				<code class="font-mono text-sm break-all text-ink-2">{mcpUrl}</code>
+				<code class="font-mono text-sm break-all text-ink-3">{mcpUrl}</code>
 				<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-					<code class="font-mono text-sm break-all text-ink-2">{apiUrl}</code>
+					<code class="font-mono text-sm break-all text-ink-3">{apiUrl}</code>
 					<a
 						class="text-sm font-medium underline"
 						href="{base ?? DEFAULT_SERVER}/docs/api"
@@ -288,7 +288,7 @@
 					</a>
 				</div>
 				{#if needsServer}
-					<p class="text-ink-2">{unreached}</p>
+					<p class="text-ink-3">{unreached}</p>
 				{:else}
 					{#if signInConnects}
 						<div class="flex flex-col items-start gap-2">

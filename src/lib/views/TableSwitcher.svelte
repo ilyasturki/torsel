@@ -198,7 +198,7 @@
 				class="flex h-control w-full min-w-0 shrink-0 items-center gap-2 rounded-box px-2 text-left {index ===
 				active
 					? 'bg-tint-2'
-					: 'hover:bg-tint'} {item.count === undefined ? 'text-ink-2' : ''} {item.key === 'all'
+					: 'hover:bg-tint'} {item.count === undefined ? 'text-ink-3' : ''} {item.key === 'all'
 					? 'mt-1 border-t border-hair'
 					: ''}"
 				onclick={() => pick(item)}

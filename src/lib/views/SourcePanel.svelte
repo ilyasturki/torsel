@@ -100,7 +100,7 @@
 				{#if name !== undefined}
 					<span class="truncate font-semibold" title={source.url}>{sourceName(source.url)}</span>
 				{/if}
-				<span class="truncate text-sm text-ink-2">{when}</span>
+				<span class="truncate text-sm text-ink-3">{when}</span>
 			</div>
 			<Button onclick={() => void act(() => refreshLinked(table))} disabled={running}>
 				<Icon name="sync" />{words.refresh}
@@ -140,7 +140,7 @@
 		{/if}
 
 		<div class="flex flex-col gap-1">
-			<span class="text-sm font-medium text-ink-2">{words.every}</span>
+			<span class="text-sm font-medium text-ink-3">{words.every}</span>
 			<Segmented
 				label={words.every}
 				items={EVERY.map((every: Every) => ({
@@ -153,7 +153,7 @@
 		</div>
 
 		<div class="flex flex-col gap-1">
-			<span class="text-sm font-medium text-ink-2">{words.missing}</span>
+			<span class="text-sm font-medium text-ink-3">{words.missing}</span>
 			<Segmented
 				label={words.missing}
 				items={MISSING.map((missing: Missing) => ({
@@ -201,6 +201,6 @@
 	{/if}
 
 	{#if problem}
-		<p class="text-sm text-ink-2" role="alert">{problem}</p>
+		<p class="text-sm text-ink-3" role="alert">{problem}</p>
 	{/if}
 </div>

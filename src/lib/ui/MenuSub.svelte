@@ -15,7 +15,7 @@
 
 <DropdownMenu.Sub>
 	<DropdownMenu.SubTrigger class="{menuItem} data-[state=open]:bg-tint" {disabled}>
-		{#if icon}<Icon name={icon} class="size-4 text-ink-2" />{/if}
+		{#if icon}<Icon name={icon} class="size-4 text-ink-3" />{/if}
 		<span class="min-w-0 flex-1 truncate">{label}</span>
 		<Icon name="chevron" class="size-3 text-ink-3" />
 	</DropdownMenu.SubTrigger>

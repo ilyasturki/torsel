@@ -5,7 +5,7 @@
 </script>
 
 <div class="flex flex-col items-start gap-3 p-4">
-	<p class="text-ink-2">{text}</p>
+	<p class="text-ink-3">{text}</p>
 	{#if children}
 		<div class="flex flex-wrap gap-2">
 			{@render children()}

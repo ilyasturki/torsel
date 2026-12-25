@@ -59,7 +59,7 @@
 		<path
 			d={path}
 			fill="none"
-			stroke="var(--ink-2)"
+			stroke="var(--ink-3)"
 			stroke-width="1.5"
 			stroke-linejoin="round"
 			stroke-linecap="round"

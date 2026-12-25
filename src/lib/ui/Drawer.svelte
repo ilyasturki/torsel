@@ -106,7 +106,7 @@
 				onpointercancel={onup}
 			>
 				<span class="h-1 w-10 rounded-box bg-edge" aria-hidden="true"></span>
-				<Dialog.Title class="w-full truncate text-lg font-semibold tight">{title}</Dialog.Title>
+				<Dialog.Title class="w-full truncate text-title font-semibold tight">{title}</Dialog.Title>
 			</div>
 			<div class="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
 				{@render children()}

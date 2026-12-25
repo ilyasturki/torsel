@@ -45,7 +45,6 @@
 
 <div class="flex flex-col gap-3">
 	<Input
-		class="h-11 text-lg"
 		aria-label={label}
 		placeholder={label}
 		autocomplete="off"
@@ -54,5 +53,5 @@
 		bind:value={text}
 		{onkeydown}
 	/>
-	<Calendar large value={day} onpick={(picked) => onchoose(dayPicked(field, value, picked))} />
+	<Calendar value={day} onpick={(picked) => onchoose(dayPicked(field, value, picked))} />
 </div>

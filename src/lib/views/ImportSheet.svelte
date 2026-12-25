@@ -289,14 +289,14 @@
 				</button>
 			</div>
 			{#if link.needsKey}
-				<p class="text-sm text-ink-2">{words.keyNeeded}</p>
+				<p class="text-sm text-ink-3">{words.keyNeeded}</p>
 				<LinkKey {link} onretry={() => void link.read().then((read) => (linked = read))} />
 			{/if}
 		{/if}
 
 		{#if records !== null}
 			<p>{summary}</p>
-			<p class="text-ink-2">{words.replaces}</p>
+			<p class="text-ink-3">{words.replaces}</p>
 		{/if}
 
 		{#if hasColumns}
@@ -326,7 +326,7 @@
 			{/if}
 
 			<div class="flex flex-col gap-2">
-				<span class="text-sm font-medium text-ink-2">
+				<span class="text-sm font-medium text-ink-3">
 					{words.size(columns.length, rows.length - 1)}
 				</span>
 				<div class="flex flex-col gap-1">

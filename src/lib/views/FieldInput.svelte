@@ -141,7 +141,7 @@
 {:else if field.type === 'image'}
 	<ImageInput {id} {field} bind:value onadd={onimages} />
 {:else if field.type === 'formula'}
-	<p class="flex h-control items-center px-2 text-ink-2">
+	<p class="flex h-control items-center px-2 text-ink-3">
 		{#if isAddress(computed)}
 			<AddressLink href={computed} class={touchArea} />
 		{:else}

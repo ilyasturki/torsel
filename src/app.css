@@ -11,7 +11,6 @@
 	--tint: rgb(17 18 22 / 0.04);
 	--tint-2: rgb(17 18 22 / 0.07);
 	--ink: #16171b;
-	--ink-2: #4f5259;
 	--ink-3: #62656c;
 	--hair: rgb(17 18 22 / 0.045);
 	--edge: rgb(17 18 22 / 0.16);
@@ -32,27 +31,26 @@
 	--on-shade: #ffffff;
 	--shade-2: rgb(255 255 255 / 0.14);
 	--focus: var(--accent);
-	--field: rgb(17 18 22 / 0.06);
-	--field-hover: rgb(17 18 22 / 0.09);
 	--button: rgb(17 18 22 / 0.08);
 	--button-hover: rgb(17 18 22 / 0.115);
-	--field-edge: transparent;
 	--elevation-1: 0 0 0 1px rgb(17 18 22 / 0.05), 0 1px 2px rgb(17 18 22 / 0.04);
 	--elevation-2:
 		0 0 0 1px rgb(17 18 22 / 0.06), 0 2px 4px rgb(17 18 22 / 0.05), 0 12px 32px rgb(17 18 22 / 0.12);
 
 	--corner: 2px;
-	--row: 34px;
+	/* A line of a list, and a line of the grid. */
+	--row: 40px;
+	--line: 34px;
 	/* An image in a cell, a row's height less its breathing room; in a sheet, large enough to tell posters apart. */
-	--thumb: calc(var(--row) - 8px);
+	--thumb: calc(var(--line) - 8px);
 	/* A grid row; a tall view redefines it below. */
-	--cell: var(--row);
+	--cell: var(--line);
 	--picture: 120px;
 	--control: 32px;
 	--cta: 44px;
-	--size-xs: 12px;
-	--size-sm: 12.5px;
-	--size-base: 13.5px;
+	--size-title: 20px;
+	--size-base: 14px;
+	--size-cell: 13.5px;
 	--gutter: 28px;
 	--site-cell: 34px;
 	--chart-cell: 13px;
@@ -155,11 +153,10 @@
 	:root {
 		--canvas: #09090b;
 		--raised: #1b1c20;
-		--float: #24252a;
+		--float: #1b1c20;
 		--tint: rgb(255 255 255 / 0.05);
 		--tint-2: rgb(255 255 255 / 0.07);
 		--ink: #ededf0;
-		--ink-2: #b8bac1;
 		--ink-3: #9b9da5;
 		--hair: rgb(255 255 255 / 0.05);
 		--edge: rgb(255 255 255 / 0.22);
@@ -173,12 +170,9 @@
 		--band: #222327;
 		--selected: #2a3348;
 		--frame: #272729;
-		--scrim: rgb(0 0 0 / 0.5);
-		--field: rgb(0 0 0 / 0.22);
-		--field-hover: rgb(0 0 0 / 0.3);
-		--button: rgb(255 255 255 / 0.08);
-		--button-hover: rgb(255 255 255 / 0.12);
-		--field-edge: rgb(255 255 255 / 0.06);
+		--scrim: rgb(0 0 0 / 0.55);
+		--button: rgb(255 255 255 / 0.09);
+		--button-hover: rgb(255 255 255 / 0.13);
 		--glass: rgb(22 23 27 / 0.42);
 		--glass-strong: rgb(22 23 27 / 0.76);
 		--site-rest: 0.62;
@@ -186,7 +180,7 @@
 		--grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .07 -.025'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23g)'/%3E%3C/svg%3E");
 		--elevation-1: 0 0 0 1px rgb(255 255 255 / 0.05);
 		--elevation-2:
-			0 0 0 1px rgb(255 255 255 / 0.08), 0 2px 4px rgb(0 0 0 / 0.4), 0 12px 32px rgb(0 0 0 / 0.55);
+			0 0 0 1px rgb(255 255 255 / 0.14), 0 2px 4px rgb(0 0 0 / 0.4), 0 12px 32px rgb(0 0 0 / 0.55);
 
 		--d-gray-fg: #d4d4d8;
 		--d-gray-bg: #3f3f46;
@@ -274,15 +268,14 @@
 
 @media (pointer: coarse), (max-width: 40rem) {
 	:root {
-		--row: 44px;
-		--thumb: calc(var(--row) - 8px);
-		--cell: var(--row);
+		--row: 56px;
+		--line: 44px;
 		--picture: 96px;
-		--control: 44px;
+		--control: 48px;
 		--cta: 56px;
-		--size-xs: 12.5px;
-		--size-sm: 13px;
-		--size-base: 15px;
+		--size-title: 22px;
+		--size-base: 16px;
+		--size-cell: 15px;
 		--gutter: 16px;
 		--site-cell: 26px;
 		--chart-cell: 9px;
@@ -319,8 +312,10 @@
 	--text-*: initial;
 	--font-*: initial;
 
+	/* The app's texts: `title` and `base` below, `sm`, plus `cell` in a grid and `figure` on a chart. The others are the site's. */
+	--text-sm: 13px;
+	--text-figure: 34px;
 	--text-lg: 16px;
-	--text-figure: 20px;
 	--text-xl: 24px;
 	--text-2xl: 34px;
 	--text-hero: 44px;
@@ -358,9 +353,9 @@
 	--font-sans: 'Funnel Sans Variable', system-ui, sans-serif;
 	--font-mono: ui-monospace, monospace;
 
-	--text-xs: var(--size-xs);
-	--text-sm: var(--size-sm);
+	--text-title: var(--size-title);
 	--text-base: var(--size-base);
+	--text-cell: var(--size-cell);
 
 	--radius-box: var(--corner);
 	--radius-panel: calc(var(--corner) * 1.5);
@@ -368,14 +363,15 @@
 	--shadow-float: var(--elevation-2);
 
 	--spacing-row: var(--row);
-	--spacing-plan: calc(var(--row) * 5);
+	--spacing-line: var(--line);
+	--spacing-plan: calc(var(--line) * 5);
 	--spacing-thumb: var(--thumb);
 	--spacing-cell: var(--cell);
 	--spacing-picture: var(--picture);
 	--spacing-control: var(--control);
 	--spacing-cta: var(--cta);
 	--spacing-gutter: var(--gutter);
-	--spacing-toast: calc(env(safe-area-inset-bottom) + var(--cta) + 1.25rem);
+	--spacing-toast: calc(env(safe-area-inset-bottom) + var(--control) + 2.25rem);
 	--spacing-toast-high: calc(env(safe-area-inset-top) + 0.5rem);
 
 	--color-canvas: var(--canvas);
@@ -383,13 +379,9 @@
 	--color-float: var(--float);
 	--color-tint: var(--tint);
 	--color-tint-2: var(--tint-2);
-	--color-field: var(--field);
-	--color-field-hover: var(--field-hover);
 	--color-button: var(--button);
 	--color-button-hover: var(--button-hover);
-	--color-field-edge: var(--field-edge);
 	--color-ink: var(--ink);
-	--color-ink-2: var(--ink-2);
 	--color-ink-3: var(--ink-3);
 	--color-hair: var(--hair);
 	--color-edge: var(--edge);
@@ -542,6 +534,6 @@ button {
 
 /* Grid.svelte's TALL_ROWS: rows three base rows tall. */
 [data-tall] {
-	--cell: calc(var(--row) * 3);
-	--thumb: calc(var(--row) * 3 - 8px);
+	--cell: calc(var(--line) * 3);
+	--thumb: calc(var(--line) * 3 - 8px);
 }

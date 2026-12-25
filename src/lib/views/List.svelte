@@ -254,7 +254,7 @@
 			</span>
 		{/each}
 	{:else if meta.length > 0}
-		<span class="flex flex-wrap items-center gap-x-4 gap-y-1 text-ink-2">
+		<span class="flex flex-wrap items-center gap-x-4 gap-y-1 text-ink-3">
 			{#each meta as field (field.id)}
 				{@render value(row, field)}
 			{/each}
@@ -294,7 +294,7 @@
 			</button>
 		{/if}
 		{#if meta.length > 0 || checks.length > 0}
-			<span class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-2">
+			<span class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-3">
 				{@render checkboxes(row)}
 				{#each meta as field (field.id)}
 					{@render value(row, field)}
@@ -309,7 +309,7 @@
 		{#each groups.entries as [key, rows] (key)}
 			{#if group !== undefined}
 				<h2
-					class="sticky top-0 z-10 flex h-row items-center gap-2 border-b border-rule bg-band px-4 text-sm font-medium text-ink-2"
+					class="sticky top-0 z-10 flex h-row items-center gap-2 border-b border-rule bg-band px-4 text-sm font-medium text-ink-3"
 				>
 					{#if group.type === 'choice' && key !== ''}
 						<Chip name={key} color={colorOf(group, key)} />
@@ -348,7 +348,7 @@
 			{#if group !== undefined || (at === 0 && wide.current && meta.length > 0)}
 				<svelte:element
 					this={group === undefined ? 'div' : 'h2'}
-					class="sticky top-0 z-10 flex h-row items-center gap-2 border-b border-rule bg-band px-4 text-sm font-medium text-ink-2 {wide.current
+					class="sticky top-0 z-10 flex h-row items-center gap-2 border-b border-rule bg-band px-4 text-sm font-medium text-ink-3 {wide.current
 						? 'col-span-full grid grid-cols-subgrid'
 						: ''}"
 				>

@@ -51,7 +51,7 @@
 		<h2 id="landing-keep" class="text-h2 leading-tight font-semibold tighter text-balance">
 			{t.keepTitle}
 		</h2>
-		<p class="text-lg font-medium text-balance text-ink-2">{t.keepLead}</p>
+		<p class="text-lg font-medium text-balance text-ink-3">{t.keepLead}</p>
 	</div>
 	<div class="grid grid-cols-1 gap-2 max-lg:gap-1.5 lg:grid-cols-3">
 		{#each samples.posterList as poster (poster.id)}
@@ -68,7 +68,7 @@
 				</div>
 				<figcaption class="flex justify-between gap-4 px-4 py-3">
 					<span class="font-semibold">{poster.table}</span>
-					<span class="text-ink-2">{counts[poster.id](count ?? poster.rows.length)}</span>
+					<span class="text-ink-3">{counts[poster.id](count ?? poster.rows.length)}</span>
 				</figcaption>
 			</figure>
 		{/each}

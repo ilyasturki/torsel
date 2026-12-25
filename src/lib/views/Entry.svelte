@@ -890,7 +890,7 @@
 
 {#snippet problem(field: FieldDef)}
 	{#if unreadable(field) && (left[field.id] || STEPPED.has(field.type))}
-		<p class="flex items-center gap-2 text-sm text-ink-2" role="alert">
+		<p class="flex items-center gap-2 text-sm text-ink-3" role="alert">
 			<Icon name="warn" class="size-4 shrink-0 text-warn" />
 			{field.type === 'email' || field.type === 'phone' || field.type === 'url'
 				? gridWords.invalid[field.type](texts[field.id])
@@ -944,7 +944,6 @@
 			<Stepper
 				id="entry-{field.id}"
 				label={field.name}
-				size="field"
 				text={textOf(field)}
 				placeholder={hint === null ? undefined : boxed(field, hint)}
 				unit={field.type === 'currency' || field.type === 'percent' || field.unit
@@ -978,7 +977,7 @@
 				onpick={(option) => suggested(field, option)}
 			/>
 			{#if field.id === title?.id && unseen.length > 0}
-				<div class="flex flex-col text-sm text-ink-2" data-testid="entry-filled">
+				<div class="flex flex-col text-sm text-ink-3" data-testid="entry-filled">
 					{#each unseen as other (other.id)}
 						<span class="truncate"><CellValue field={other} value={filled[other.id]} /></span>
 					{/each}
@@ -1068,16 +1067,16 @@
 			<div class="flex shrink-0 flex-col lg:min-h-0 lg:overflow-y-auto lg:border-r lg:border-rule">
 				{#if total !== null}
 					<div class="border-b border-rule px-4 py-2.5" data-testid="entry-total">
-						<p class="flex items-baseline justify-between gap-2 text-ink-2">
+						<p class="flex items-baseline justify-between gap-2 text-ink-3">
 							<span>{words.today}</span>
 							<span class="truncate">
-								<b class="text-xl font-semibold text-ink">{amount(total.y, total.sum)}</b>
+								<b class="text-title font-semibold tight text-ink">{amount(total.y, total.sum)}</b>
 								{#if total.goal !== undefined}/ {amount(total.y, total.goal)}{/if}
 								{#if total.y.type === 'number' && !total.y.unit}{total.y.name}{/if}
 							</span>
 						</p>
 						{#if total.goal !== undefined && total.goal > 0}
-							<div class="mt-1.5 h-1 bg-field" aria-hidden="true">
+							<div class="mt-1.5 h-1 bg-tint-2" aria-hidden="true">
 								<div
 									class="h-full bg-accent"
 									style="width: {Math.min(100, (total.sum / total.goal) * 100)}%"
@@ -1102,7 +1101,7 @@
 
 						{#if line?.planned != null}
 							<div class="flex items-baseline justify-between gap-2">
-								<h3 class="flex min-w-0 gap-2 truncate text-lg font-semibold">
+								<h3 class="flex min-w-0 gap-2 truncate font-semibold">
 									{#each items as field (field.id)}
 										{@render named(field, line.planned.data[field.id])}
 									{/each}
@@ -1122,7 +1121,7 @@
 					{/if}
 
 					{#if (sets || (measured.length > 1 && keys.length > 0 && picked.length === keys.length)) && reference !== undefined && summary(reference) !== ''}
-						<p class="flex items-center justify-between gap-2 text-sm text-ink-2">
+						<p class="flex items-center justify-between gap-2 text-sm text-ink-3">
 							<button
 								type="button"
 								class="min-w-0 rounded-box text-left transition-colors motion hover:underline {touchArea} {focus}"
@@ -1260,7 +1259,6 @@
 							<Button
 								{...props}
 								variant="primary"
-								size="cta"
 								class="min-w-0 shrink-0 sm:h-control sm:self-end sm:px-3 sm:text-base sm:font-medium"
 								aria-disabled={!ready}
 								onclick={commit}
@@ -1281,7 +1279,7 @@
 			aria-label={words.lastTime}
 		>
 			{#if plan !== null}
-				<div class="grid shrink-0 text-ink-2" style:grid-template-columns={planned}>
+				<div class="grid shrink-0 text-ink-3" style:grid-template-columns={planned}>
 					<div class="sticky top-0 z-10 col-span-full grid grid-cols-subgrid bg-raised">
 						{#if roomy.current}
 							<span></span>
@@ -1349,13 +1347,13 @@
 								onclick={() => choose(item)}
 							>
 								{#if roomy.current}
-									<span class="flex justify-center text-ink-2">
+									<span class="flex justify-center text-ink-3">
 										{#if item.logged !== null}<Icon name="check" label={words.logged} />{/if}
 									</span>
 									{@render numbers(item.planned)}
 									<span class="contents">{@render numbers(item.logged)}</span>
 								{:else}
-									<span class="px-4 text-ink-2 tabular-nums">
+									<span class="px-4 text-ink-3 tabular-nums">
 										{#if item.logged !== null}<span class="sr-only">{words.logged}</span>{/if}
 										{counter === undefined
 											? at + 1
@@ -1400,7 +1398,7 @@
 						{/each}
 						<button
 							type="button"
-							class="ml-auto shrink-0 rounded-box text-sm text-ink-2 underline decoration-edge underline-offset-2 transition-colors motion hover:text-ink pointer-coarse:self-stretch {focus}"
+							class="ml-auto shrink-0 rounded-box text-sm text-ink-3 underline decoration-edge underline-offset-2 transition-colors motion hover:text-ink pointer-coarse:self-stretch {focus}"
 							onclick={() => (showAll = true)}
 						>
 							{gridWords.showAll}
@@ -1427,7 +1425,7 @@
 					{#snippet cell(row, at, line)}
 						{@const field = dated[at]}
 						{#if field === null}
-							<span class="text-ink-2">
+							<span class="text-ink-3">
 								{line > 0 && dayOf(history[line - 1]) === dayOf(row) ? '' : listedDay(dayOf(row))}
 							</span>
 						{:else}
@@ -1444,7 +1442,7 @@
 				{#if history.length > limit}
 					<button
 						type="button"
-						class="flex min-h-row shrink-0 items-center justify-center text-ink-2 transition-colors motion hover:bg-tint {focus}"
+						class="flex min-h-row shrink-0 items-center justify-center text-ink-3 transition-colors motion hover:bg-tint {focus}"
 						onclick={() => (limit += PAGE)}
 					>
 						{words.showMore} ({formatNumber(history.length - limit)})

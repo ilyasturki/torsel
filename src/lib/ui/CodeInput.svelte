@@ -99,7 +99,7 @@
 	{#each digits as digit, index (index)}
 		<input
 			bind:this={boxes[index]}
-			class="h-cta w-full min-w-0 rounded-box text-center font-mono text-lg font-semibold text-ink transition-colors motion {fieldFill} {fieldFocus}"
+			class="h-control w-full min-w-0 rounded-box text-center font-mono text-title font-semibold text-ink transition-colors motion {fieldFill} {fieldFocus}"
 			type="text"
 			inputmode="numeric"
 			autocomplete={index === 0 ? 'one-time-code' : 'off'}

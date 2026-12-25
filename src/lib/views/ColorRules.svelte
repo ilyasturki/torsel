@@ -153,7 +153,7 @@
 					value={rule.scale}
 					onchange={(field) => editing.set(editing.rows.with(at, { ...rule, scale: field }))}
 				/>
-				<span class="flex-1 truncate px-2 text-ink-2 max-sm:hidden">{words.scale}</span>
+				<span class="flex-1 truncate px-2 text-ink-3 max-sm:hidden">{words.scale}</span>
 				<IconButton
 					icon="x"
 					label={words.removeRule}

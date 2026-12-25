@@ -1,0 +1,48 @@
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+
+	import Icon, { type IconName } from './Icon.svelte';
+	import { focus } from './styles.ts';
+
+	let {
+		href,
+		value,
+		icon,
+		chosen = false,
+		disabled = false,
+		onclick,
+		children,
+		end
+	}: {
+		/** Where it leads; without one it is a button. */
+		href?: string;
+		/** What it holds now, in grey on its right. */
+		value?: string;
+		icon?: IconName;
+		chosen?: boolean;
+		disabled?: boolean;
+		onclick?: (event: MouseEvent) => void;
+		children: Snippet;
+		end?: Snippet;
+	} = $props();
+
+	const line = $derived(
+		`flex min-h-row w-full min-w-0 items-center gap-3 border-b border-rule px-4 py-2 text-left transition-colors motion last:border-b-0 hover:bg-tint disabled:text-ink-3 disabled:hover:bg-transparent ${focus} ${chosen ? 'bg-selected mark-selected' : ''}`
+	);
+</script>
+
+{#snippet inside()}
+	{#if icon}<Icon name={icon} class="size-4 text-ink-3" />{/if}
+	<span class="min-w-0 flex-1 truncate">{@render children()}</span>
+	{#if value}<span class="max-w-1/2 shrink-0 truncate text-ink-3">{value}</span>{/if}
+	{@render end?.()}
+	{#if href !== undefined}<Icon name="chevron" class="size-4 text-ink-3" />{/if}
+{/snippet}
+
+{#if href !== undefined}
+	<a {href} class={line} aria-current={chosen ? 'page' : undefined} {onclick}>
+		{@render inside()}
+	</a>
+{:else}
+	<button type="button" class={line} {disabled} {onclick}>{@render inside()}</button>
+{/if}

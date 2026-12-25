@@ -64,7 +64,7 @@
 			<ImageThumb base={field.base} {image} />
 		{/each}
 		{#if images.length > SHOWN}
-			<span class="shrink-0 text-xs text-ink-3 tabular-nums">
+			<span class="shrink-0 text-sm text-ink-3 tabular-nums">
 				{imageWords.more(images.length - SHOWN)}
 			</span>
 		{/if}

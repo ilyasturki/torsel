@@ -93,23 +93,23 @@
 		<div class="mb-1"><Logo wordmark class="h-6" /></div>
 		{#if shown.kind === 'ask'}
 			{@const request = shown.request}
-			<h1 class="text-lg font-semibold text-balance break-words">
+			<h1 class="text-title font-semibold tight text-balance break-words">
 				{request.access === 'read'
 					? words.wantsRead(request.clientName)
 					: words.wantsWrite(request.clientName)}
 			</h1>
 			<dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
 				{#if request.clientHost !== null}
-					<dt class="text-ink-2">{words.publisher}</dt>
+					<dt class="text-ink-3">{words.publisher}</dt>
 					<dd class="truncate">{request.clientHost}</dd>
 				{/if}
-				<dt class="text-ink-2">{words.returnsTo}</dt>
+				<dt class="text-ink-3">{words.returnsTo}</dt>
 				<dd class="truncate">{request.redirectHost}</dd>
-				<dt class="text-ink-2">{words.account}</dt>
+				<dt class="text-ink-3">{words.account}</dt>
 				<dd class="truncate">{request.email}</dd>
 			</dl>
 			{#if request.loopbackOnly}
-				<p class="text-sm text-ink-2">{words.loopback}</p>
+				<p class="text-sm text-ink-3">{words.loopback}</p>
 			{/if}
 			{#if request.access === 'write'}
 				<label class="flex min-h-control items-center gap-2">
@@ -127,8 +127,8 @@
 			</div>
 			{#if problem}<p role="alert">{problem}</p>{/if}
 		{:else if shown.kind === 'gone'}
-			<h1 class="text-lg font-semibold text-balance">{shown.title}</h1>
-			{#if shown.hint}<p class="text-ink-2">{shown.hint}</p>{/if}
+			<h1 class="text-title font-semibold tight text-balance">{shown.title}</h1>
+			{#if shown.hint}<p class="text-ink-3">{shown.hint}</p>{/if}
 			<a class="{linkButton} self-start" href={HOME}>{words.openTorsel}</a>
 		{/if}
 	</div>

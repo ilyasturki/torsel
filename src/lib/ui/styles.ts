@@ -2,21 +2,21 @@
 export const focus =
 	'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
 
-export const fieldFill = 'bg-field ring-1 ring-field-edge ring-inset hover:bg-field-hover';
-
-/** Where the typing goes, mouse or keyboard; `focus-within` on a wrapper that holds a bare field. */
-export const fieldFocus =
-	'outline-none focus:bg-field-hover focus:ring-1 focus:ring-focus focus:ring-inset';
-export const fieldFocusWithin =
-	'focus-within:bg-field-hover focus-within:ring-1 focus-within:ring-focus focus-within:ring-inset';
-
-export const input = `motion h-control w-full min-w-0 rounded-box px-2 text-ink transition-colors placeholder:text-ink-3 ${fieldFill} ${fieldFocus}`;
-
 export const secondary = 'bg-button text-ink hover:bg-button-hover';
 
-export const linkButton = `motion inline-flex h-control items-center justify-center rounded-box px-3 font-medium transition-colors ${secondary} ${focus}`;
+/** No hover of its own: a placeholder would lose its contrast on the darker fill. */
+export const fieldFill = 'bg-button';
 
-export const textarea = `motion w-full min-w-0 rounded-box p-2 font-mono text-ink transition-colors placeholder:text-ink-3 ${fieldFill} ${fieldFocus}`;
+/** Where the typing goes, mouse or keyboard; `focus-within` on a wrapper that holds a bare field. */
+export const fieldFocus = 'outline-none focus:ring-2 focus:ring-focus focus:ring-inset';
+export const fieldFocusWithin =
+	'focus-within:ring-2 focus-within:ring-focus focus-within:ring-inset';
+
+export const input = `motion h-control w-full min-w-0 rounded-box px-3 text-ink transition-colors placeholder:text-ink-3 disabled:text-ink-3 ${fieldFill} ${fieldFocus}`;
+
+export const linkButton = `motion inline-flex h-control items-center justify-center rounded-box px-4 font-medium transition-colors ${secondary} ${focus}`;
+
+export const textarea = `motion w-full min-w-0 rounded-box p-3 font-mono text-ink transition-colors placeholder:text-ink-3 disabled:text-ink-3 ${fieldFill} ${fieldFocus}`;
 
 export const checkbox = `size-4 shrink-0 accent-current ${focus}`;
 
@@ -26,15 +26,15 @@ export const touchArea = 'pointer-coarse:-my-3.5 pointer-coarse:py-3.5';
 /** A button filling a ruled cell takes its rules too: the cell is a finger wide, its padding box is not. */
 export const coverRules = 'pointer-coarse:-right-px pointer-coarse:-bottom-px';
 
-export const legend = 'mb-1 text-sm font-medium text-ink-2';
+export const legend = 'mb-1 text-sm text-ink-3';
 
 export const chip = `motion inline-flex h-control shrink-0 items-center gap-2 rounded-box px-3 font-medium transition-colors ${focus}`;
-export const chipOff = 'bg-button text-ink-2 hover:bg-button-hover hover:text-ink';
+export const chipOff = secondary;
 export const chipOn = 'bg-fill text-on-fill';
 
 /** A row of a menu or a list of options; bits-ui marks the one under the pointer or the keys. */
 export const menuItem =
-	'motion flex h-control w-full cursor-default items-center gap-2 rounded-box px-2 text-ink outline-none transition-colors select-none data-disabled:text-ink-3 data-highlighted:bg-tint-2';
+	'motion flex h-control w-full cursor-default items-center gap-3 rounded-box px-3 text-ink outline-none transition-colors select-none data-disabled:text-ink-3 data-highlighted:bg-tint-2';
 
 export const popup = 'z-50 rounded-panel bg-float p-1 shadow-float outline-none';
 

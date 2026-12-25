@@ -96,7 +96,7 @@
 				<path
 					d={line.path}
 					fill="none"
-					stroke="var(--ink-2)"
+					stroke="var(--ink-3)"
 					stroke-width="1.3"
 					stroke-linejoin="round"
 					stroke-linecap="round"
@@ -104,7 +104,7 @@
 				<circle cx={line.x} cy={line.y} r="2.5" fill="var(--ink)" />
 			{/if}
 		</svg>
-		<span class="flex justify-between text-xs text-ink-3">
+		<span class="flex justify-between text-sm text-ink-3">
 			<span>{bars !== null ? bars.from : line?.from}</span>
 			<span>{bars !== null ? words.today : line?.to}</span>
 		</span>

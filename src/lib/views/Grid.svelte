@@ -544,7 +544,7 @@
 	$effect(() => {
 		void viewWidth;
 		const styles = getComputedStyle(document.documentElement);
-		headHeight = parseFloat(styles.getPropertyValue('--row')) || headHeight;
+		headHeight = parseFloat(styles.getPropertyValue('--line')) || headHeight;
 	});
 
 	$effect(() => {
@@ -2133,13 +2133,13 @@
 			style={paint?.color ? rowTint(paint.color) : undefined}
 		>
 			{#if readOnly}
-				<span class="absolute inset-0 flex items-center justify-end pr-2 text-xs text-ink-3">
+				<span class="absolute inset-0 flex items-center justify-end pr-2 text-sm text-ink-3">
 					{r + 1}
 				</span>
 			{:else}
 				<button
 					type="button"
-					class="absolute inset-0 flex items-center justify-end pr-2 text-xs text-ink-3 transition-colors motion group-hover:bg-tint hover:text-ink {coverRules}"
+					class="absolute inset-0 flex items-center justify-end pr-2 text-sm text-ink-3 transition-colors motion group-hover:bg-tint hover:text-ink {coverRules}"
 					aria-label={words.openRow}
 					onclick={() => {
 						rowId = row.id;
@@ -2165,19 +2165,19 @@
 	{@const span = firstSum === -1 ? fields.length : Math.max(1, firstSum)}
 	<tr aria-rowindex={line + 2} data-group={group.key}>
 		<td
-			class="sticky left-0 z-10 h-row border-r border-b border-r-rule-col border-b-rule bg-band p-0"
+			class="sticky left-0 z-10 h-line border-r border-b border-r-rule-col border-b-rule bg-band p-0"
 			aria-hidden="true"
 		></td>
 		<td
 			colspan={span}
-			class="h-row border-b border-b-rule bg-band p-0 {span === 1
+			class="h-line border-b border-b-rule bg-band p-0 {span === 1
 				? 'sticky left-11 z-10 border-r border-r-rule-strong'
 				: ''}"
 		>
 			<button
 				type="button"
 				aria-expanded={open}
-				class="sticky left-11 flex h-full max-w-full min-w-0 items-center gap-1.5 pr-3 pl-2 text-sm text-ink-2 transition-colors motion hover:text-ink {span ===
+				class="sticky left-11 flex h-full max-w-full min-w-0 items-center gap-1.5 pr-3 pl-2 text-sm text-ink-3 transition-colors motion hover:text-ink {span ===
 				1
 					? 'w-full'
 					: ''} {focus}"
@@ -2191,7 +2191,7 @@
 						<CellValue field={groupLook(groupField as FieldDef)} value={group.value} />
 					</span>
 				{/if}
-				<span class="text-xs text-ink-3 tabular-nums">{formatNumber(group.rows.length)}</span>
+				<span class="text-sm text-ink-3 tabular-nums">{formatNumber(group.rows.length)}</span>
 				{#if span === 1 && firstSum === 0}
 					{@render subtotal(fields[0], sums?.get(fields[0].id) ?? '', 'ml-auto')}
 				{/if}
@@ -2201,7 +2201,7 @@
 			{@const numeric =
 				(isNumeric(field.type) && field.type !== 'rating') || field.type === 'formula'}
 			<td
-				class="h-row border-r border-b border-r-rule-col border-b-rule bg-band px-3 text-sm {numeric
+				class="h-line border-r border-b border-r-rule-col border-b-rule bg-band px-3 text-sm {numeric
 					? 'text-right'
 					: field.type === 'check'
 						? 'text-center'
@@ -2443,7 +2443,7 @@
 					}}
 					onkeydown={onfindkeydown}
 				/>
-				<span class="shrink-0 px-1 text-sm text-ink-2 tabular-nums" aria-live="polite">
+				<span class="shrink-0 px-1 text-sm text-ink-3 tabular-nums" aria-live="polite">
 					{needle.trim() === ''
 						? ''
 						: matches.length === 0
@@ -2493,7 +2493,7 @@
 		</div>
 	{/if}
 	{#if filters.length > 0}
-		<div class="flex shrink-0 items-center gap-2 px-3 py-1 text-sm text-ink-2">
+		<div class="flex shrink-0 items-center gap-2 px-3 py-1 text-sm text-ink-3">
 			<span class="min-w-0 truncate">
 				{words.filterBar(
 					filters.map((item) => conditionText(app.ws, tableId, item)).join(', '),
@@ -2511,7 +2511,7 @@
 		bind:this={scroller}
 		bind:clientHeight={viewHeight}
 		bind:clientWidth={viewWidth}
-		class="relative min-h-0 flex-1 overflow-auto"
+		class="relative min-h-0 flex-1 overflow-auto text-cell"
 		style="scroll-padding-left: {stickyEnd}px"
 		{onscroll}
 	>
@@ -2567,7 +2567,7 @@
 									: sorted === 'desc'
 										? 'descending'
 										: undefined}
-								class="sticky top-0 h-row border-r border-b border-b-rule-strong bg-band p-0 text-sm font-medium text-ink-2 {index ===
+								class="sticky top-0 h-line border-r border-b border-b-rule-strong bg-band p-0 text-sm font-medium text-ink-3 {index ===
 								0
 									? 'left-11 z-30 border-r-rule-strong'
 									: 'z-20 border-r-rule-col'} {columnDrag?.field === field.id ? 'text-ink' : ''}"
@@ -2635,7 +2635,7 @@
 														class="size-3 shrink-0"
 													/>
 													{#if sortKeys.length > 1}
-														<span aria-hidden="true" class="text-xs text-ink-3 tabular-nums">
+														<span aria-hidden="true" class="text-sm text-ink-3 tabular-nums">
 															{sortKey.level + 1}
 														</span>
 													{/if}
@@ -2705,7 +2705,7 @@
 						<tr class="group" aria-rowindex={total + 1}>
 							<td
 								role="rowheader"
-								class="sticky left-0 z-10 h-row border-r border-b border-r-rule-col border-b-rule bg-band p-0"
+								class="sticky left-0 z-10 h-line border-r border-b border-r-rule-col border-b-rule bg-band p-0"
 							>
 								<button
 									type="button"
@@ -2719,10 +2719,10 @@
 									<Icon name="plus" class="size-3" />
 								</button>
 							</td>
-							<td colspan={fields.length + 2} class="h-row border-b border-rule p-0">
+							<td colspan={fields.length + 2} class="h-line border-b border-rule p-0">
 								<button
 									type="button"
-									class="sticky left-11 flex h-row items-center px-3 text-ink-3 transition-colors motion group-hover:text-ink-2 hover:text-ink {focus}"
+									class="sticky left-11 flex h-line items-center px-3 text-ink-3 transition-colors motion group-hover:text-ink hover:text-ink {focus}"
 									onclick={openBlank}
 								>
 									{words.newRow}
@@ -2758,7 +2758,7 @@
 					<tfoot>
 						<tr>
 							<td
-								class="sticky bottom-0 left-0 z-30 h-row border-t border-r border-t-rule-strong border-r-rule-col bg-band p-0"
+								class="sticky bottom-0 left-0 z-30 h-line border-t border-r border-t-rule-strong border-r-rule-col bg-band p-0"
 								aria-hidden="true"
 							></td>
 							{#each fields as field, index (field.id)}
@@ -2767,7 +2767,7 @@
 								{@const total = view.config.totals?.[field.id]}
 								{@const figure = totals.get(field.id)}
 								<td
-									class="sticky bottom-0 h-row border-t border-r border-t-rule-strong bg-band p-0 {index ===
+									class="sticky bottom-0 h-line border-t border-r border-t-rule-strong bg-band p-0 {index ===
 									0
 										? 'left-11 z-30 border-r-rule-strong'
 										: 'z-20 border-r-rule-col'}"
@@ -2988,8 +2988,6 @@
 				<DurationInput
 					{field}
 					label={field.name}
-					size="sm"
-					caption={false}
 					bind:value={drawerValue}
 					onenter={() => {
 						if (editing === target) keepDuration(target);

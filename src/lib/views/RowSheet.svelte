@@ -484,7 +484,7 @@
 			>
 				<label
 					for="row-{field.id}"
-					class="flex min-w-0 items-center gap-2 px-2 text-ink-2 max-sm:text-sm"
+					class="flex min-w-0 items-center gap-2 px-2 text-ink-3 max-sm:text-sm"
 				>
 					<Icon name={fieldIcon(field.type)} class="size-4 shrink-0 text-ink-3" />
 					<span class="truncate">{field.name}</span>

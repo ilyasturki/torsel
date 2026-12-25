@@ -49,7 +49,7 @@
 				<span class="min-w-0 flex-1 overflow-clip wrap-anywhere">
 					{invitationText(invitation)}
 					{#if problem?.id === invitation.id}
-						<span class="mt-1 block text-ink-2" role="alert">{problem.text}</span>
+						<span class="mt-1 block text-ink-3" role="alert">{problem.text}</span>
 					{/if}
 				</span>
 				<span class="flex shrink-0 gap-2">
