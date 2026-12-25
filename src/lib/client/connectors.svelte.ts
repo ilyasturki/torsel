@@ -1,21 +1,18 @@
 import type { Connector, ConnectorSpec, Sample } from '#lib/core/connector.ts';
 
 import { request } from './api.ts';
+import { refetcher } from './refetch.ts';
 
 /** The account's connected services, as the server last told them; null before it did. */
 class Connectors {
 	public list = $state.raw<Connector[] | null>(null);
-	private asking: Promise<void> | null = null;
 
-	public load(): Promise<void> {
-		this.asking ??= request<{ connectors: Connector[] }>('/api/connectors')
-			.then(
-				(answer) => void (this.list = answer.connectors),
-				() => {}
-			)
-			.finally(() => (this.asking = null));
-		return this.asking;
-	}
+	public readonly load = refetcher(() =>
+		request<{ connectors: Connector[] }>('/api/connectors').then(
+			(answer) => void (this.list = answer.connectors),
+			() => {}
+		)
+	);
 
 	public find(id: string): Connector | undefined {
 		return this.list?.find((one) => one.id === id);
