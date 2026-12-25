@@ -20,6 +20,9 @@
 	// The form is mounted per connector: it starts from what that one holds and is its own after.
 	/* svelte-ignore state_referenced_locally */
 	const from = connector;
+	// A short key has no hint to end in.
+	const kept =
+		from?.hint == null ? '' : from.hint === '' ? words.keyKeptShort : words.keyKept(from.hint);
 	let name = $state(from?.name ?? '');
 	let url = $state(from?.url ?? '');
 	let items = $state(from?.items ?? '');
@@ -169,7 +172,7 @@
 					type="password"
 					autocomplete="off"
 					data-1p-ignore
-					placeholder={from?.hint == null ? '' : words.keyKept(from.hint)}
+					placeholder={kept}
 				/>
 			</Field>
 		{/if}

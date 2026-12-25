@@ -111,6 +111,34 @@ test('a connection is tried, saved, renamed and removed by hand', async ({
 	expect((await listed(context)).map(({ name }) => name)).toEqual(['My Shelves']);
 });
 
+test('a key too short to show an ending just says it is kept', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const saved = await context.request.post('/api/connectors', {
+		data: {
+			spec: {
+				name: 'Open Shelves',
+				url: URL_TEMPLATE,
+				title: 'name',
+				auth: { kind: 'bearer' }
+			},
+			secret: 'abcd1234'
+		}
+	});
+	expect(saved.status()).toBe(201);
+	await page.goto('/app/settings');
+	const here = section(page);
+	await press(here.getByTestId('connection').getByRole('button', { name: 'Edit' }));
+
+	await expect(here.getByLabel('Key', { exact: true }).last()).toHaveAttribute(
+		'placeholder',
+		'Kept'
+	);
+});
+
 test('a proposal shows what it would send and works only once approved', async ({
 	page,
 	context,
