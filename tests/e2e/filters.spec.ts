@@ -10,7 +10,16 @@ import {
 	updateRecord
 } from '../../src/lib/core/actions.ts';
 import type { Value, ViewConfig } from '../../src/lib/core/model.ts';
-import { expect, openAsk as tapAsk, script, seed, tablePath, test, undo } from './harness.ts';
+import {
+	expect,
+	openAsk as tapAsk,
+	script,
+	seed,
+	tableMenu,
+	tablePath,
+	test,
+	undo
+} from './harness.ts';
 
 function seedSets(
 	request: APIRequestContext,
@@ -314,19 +323,8 @@ test('the last row stays above the totals row when the keyboard reaches it', asy
 	expect(cell !== null && foot !== null && cell.y + cell.height <= foot.y + 1).toBe(true);
 });
 
-/** The filter or colour editor: a popover from the header's icon, a drawer from the table "…" on a phone. */
-/** Filter is a header button on a desk; colours sit under the table's "…" everywhere. */
-async function openRules(page: Page, name: string, more = 'More'): Promise<Locator> {
-	const filter = name.startsWith('Filt');
-	if (isPhone() || !filter) {
-		await page.getByRole('banner').getByRole('button', { name: more, exact: true }).click();
-		await page
-			.getByRole('menuitem', { name: new RegExp(`^${name}`, 'u') })
-			.or(page.getByRole('dialog').getByRole('button', { name: new RegExp(`^${name}`, 'u') }))
-			.click();
-	} else {
-		await page.getByRole('button', { name: new RegExp(`^${name}`, 'u') }).click();
-	}
+async function openRules(page: Page, name: string): Promise<Locator> {
+	await tableMenu(page, name);
 	return page.getByRole('dialog', { name });
 }
 
@@ -492,7 +490,7 @@ test.describe('in French', () => {
 		await expect(total).toHaveText(/82,5/u);
 		await expect(total).toHaveAttribute('title', 'Moyenne de Kg');
 
-		const editor = await openRules(page, 'Couleurs', 'Plus');
+		const editor = await openRules(page, 'Couleurs');
 		await editor.getByRole('button', { name: 'Ajouter une règle' }).click();
 		const rule = editor.locator('[data-condition]').first();
 		await pick(rule, 'Champ', 'RPE');
