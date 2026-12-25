@@ -2,12 +2,16 @@
 	import { page } from '$app/state';
 
 	import { LOGIN } from '#lib/client/paths.ts';
+	import type { Locale } from '#lib/i18n/locale.ts';
 	import { site as t } from '#lib/i18n/site.ts';
 
 	import { LEGAL_NAME, LEGAL_REGISTRATION, REPOSITORY, basePath, localePath } from './site.ts';
 
-	const locale = $derived(page.params.lang ?? 'en');
-	const twin = $derived(localePath(locale === 'fr' ? 'en' : 'fr', basePath(page.url.pathname)));
+	// An unknown address matches no route, so it has no `lang` parameter: the error page says.
+	let { locale = page.params.lang ?? 'en' }: { locale?: Locale } = $props();
+	const twin = $derived(
+		localePath(locale === 'fr' ? 'en' : 'fr', page.error ? '/' : basePath(page.url.pathname))
+	);
 
 	const item =
 		'inline-flex min-h-control min-w-control items-center justify-center transition-colors motion hover:text-door-ink';

@@ -62,6 +62,11 @@ test.describe('in french', () => {
 			'href',
 			'/fr'
 		);
+		const foot = page.getByRole('contentinfo');
+		await expect(foot.getByRole('link', { name: 'Confidentialité' })).toHaveAttribute(
+			'href',
+			'/fr/privacy'
+		);
 	});
 
 	test('the footer switches language on the same page', async ({ page }) => {

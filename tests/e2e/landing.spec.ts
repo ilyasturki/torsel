@@ -156,6 +156,12 @@ test('a run is logged in one tap, at the distance chosen', async ({ page, isMobi
 	await press('Distance plus');
 	await press('Add');
 	await expect(today.first()).toContainText('5.5 km');
+
+	await log.getByRole('button', { name: 'Distance minus' }).focus();
+	await page.keyboard.press('Tab');
+	const field = log.getByRole('textbox', { name: 'Distance' });
+	await expect(field).toBeFocused();
+	await expect(field).toHaveCSS('outline-style', 'none');
 });
 
 test('the goal chart covers the period asked for', async ({ page }) => {
@@ -171,6 +177,8 @@ test('the goal chart covers the period asked for', async ({ page }) => {
 		});
 	}).toPass();
 	await expect(goal.getByText('Sep 20', { exact: true })).toBeHidden();
+	await expect(goal.getByText('Dec 21, 2025', { exact: true })).toBeVisible();
+	await expect(goal.getByText('Dec 20, 2026', { exact: true })).toBeVisible();
 });
 
 test('what the phone adds in airplane mode reaches the computer afterwards', async ({ page }) => {
@@ -192,9 +200,19 @@ test('what the phone adds in airplane mode reaches the computer afterwards', asy
 	}).toPass();
 	for (let i = 0; i < 6; i += 1) await add.click();
 	await expect(add).toBeEnabled();
+	await expect(coffees(phone, 'listitem').last()).toBeInViewport({ ratio: 1 });
+	const top = await airplane.boundingBox();
+	const bottom = await computer.boundingBox();
+	const header = 68;
+	expect(bottom!.y + bottom!.height - top!.y).toBeLessThanOrEqual(
+		page.viewportSize()!.height - header
+	);
 	await expect(coffees(computer, 'row')).toHaveCount(0);
+	const device = async () => (await coffees(phone, 'listitem').first().boundingBox())!.width;
+	const width = await device();
 	await airplane.click();
 	await expect(phone.getByRole('status')).toHaveCount(0);
+	expect(await device()).toBe(width);
 	await expect(coffees(computer, 'row')).toHaveCount(6);
 	await expect(offline.getByRole('link', { name: 'Get the Android app' })).toHaveAttribute(
 		'href',
@@ -209,8 +227,11 @@ test('an invitation to a list is accepted, or declined and taken back', async ({
 		await share.getByRole('button', { name: 'Decline' }).click();
 		await expect(share.getByRole('button', { name: 'Undo' })).toBeVisible({ timeout: 500 });
 	}).toPass();
+	await expect(share.getByRole('button', { name: 'Undo' })).toBeFocused();
 	await share.getByRole('button', { name: 'Undo' }).click();
+	await expect(share.getByRole('button', { name: 'Accept' })).toBeFocused();
 	await share.getByRole('button', { name: 'Accept' }).click();
+	await expect(share.getByRole('button', { name: 'Show the invitation again' })).toBeFocused();
 	await expect(share.getByRole('table')).toContainText('Shared by Lea');
 	await expect(share.getByRole('row').filter({ hasText: 'Dune' })).toContainText('Read');
 	await expect(share.getByRole('row').filter({ hasText: 'Emma' })).not.toContainText('Read');

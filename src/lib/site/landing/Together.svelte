@@ -1,4 +1,6 @@
 <script lang="ts">
+	import type { Attachment } from 'svelte/attachments';
+
 	import { common } from '#lib/i18n/common.ts';
 	import { share } from '#lib/i18n/share.ts';
 	import { site as t } from '#lib/i18n/site.ts';
@@ -8,6 +10,16 @@
 	import Window from './Window.svelte';
 
 	let answer = $state<'pending' | 'accepted' | 'refused'>('pending');
+
+	// Each answer removes the button pressed, so focus goes to the one that takes its place.
+	let pressed = false;
+	const follow: Attachment<HTMLElement> = (node) => {
+		if (pressed) node.focus();
+	};
+	function show(next: typeof answer): void {
+		pressed = true;
+		answer = next;
+	}
 
 	const books = $derived(t.bookTitles.slice(0, 3).map((title, i) => ({ title, read: i === 0 })));
 </script>
@@ -33,14 +45,15 @@
 						<button
 							type="button"
 							class="h-12 flex-1 rounded-box bg-accent text-base font-semibold text-on-accent transition-opacity motion hover:opacity-90"
-							onclick={() => (answer = 'accepted')}
+							{@attach follow}
+							onclick={() => show('accepted')}
 						>
 							{share.accept}
 						</button>
 						<button
 							type="button"
 							class="h-12 rounded-box bg-button px-5 text-base font-medium transition-colors motion hover:bg-button-hover"
-							onclick={() => (answer = 'refused')}
+							onclick={() => show('refused')}
 						>
 							{share.refuse}
 						</button>
@@ -52,7 +65,8 @@
 					<button
 						type="button"
 						class="min-h-control rounded-box bg-button px-3 font-medium hover:bg-button-hover"
-						onclick={() => (answer = 'pending')}
+						{@attach follow}
+						onclick={() => show('pending')}
 					>
 						{common.undo}
 					</button>
@@ -86,7 +100,8 @@
 				<button
 					type="button"
 					class="m-2 min-h-control rounded-box px-2 text-base text-ink-3 hover:bg-tint hover:text-ink"
-					onclick={() => (answer = 'pending')}
+					{@attach follow}
+					onclick={() => show('pending')}
 				>
 					{t.again}
 				</button>

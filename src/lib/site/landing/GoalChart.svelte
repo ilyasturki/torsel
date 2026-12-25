@@ -44,9 +44,12 @@
 	const last = $derived(points.at(-1) ?? [0, 0]);
 	const weight = (value: number): string => `${decimal(value, locale, 1)} ${t.kg}`;
 	const date = (back: number): string =>
-		new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(
-			END - back * 86_400_000
-		);
+		new Intl.DateTimeFormat(locale, {
+			day: 'numeric',
+			month: 'short',
+			year: span === 'year' ? 'numeric' : undefined,
+			timeZone: 'UTC'
+		}).format(END - back * 86_400_000);
 	const from = $derived(date(days[span]));
 </script>
 

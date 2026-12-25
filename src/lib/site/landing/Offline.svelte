@@ -74,9 +74,11 @@
 	</span>
 </button>
 
-<div class="flex w-full flex-col items-center gap-8 md:flex-row md:items-end md:justify-center">
-	<figure aria-label={t.yourPhone} class="m-0 flex w-full justify-center md:w-auto">
-		<Phone class="h-125 w-full max-w-65">
+<div
+	class="flex w-full flex-col items-center gap-4 md:flex-row md:items-end md:justify-center md:gap-8"
+>
+	<figure aria-label={t.yourPhone} class="m-0 flex w-full justify-center md:w-65 md:shrink-0">
+		<Phone class="h-88 w-full max-w-65 md:h-125">
 			{#snippet status()}
 				{#if airplane}
 					{@render plane('size-3.5')}
@@ -88,9 +90,11 @@
 					<p class="text-sm font-medium whitespace-nowrap" role="status">{shell.offline(unsent)}</p>
 				{/if}
 			</div>
-			<ul class="min-h-0 flex-1 overflow-hidden bg-raised">
+			<ul class="flex min-h-0 flex-1 flex-col justify-end overflow-hidden bg-raised after:grow">
 				{#each rows(added) as row (row.key)}
-					<li class="flex h-11 items-center justify-between gap-2 border-b border-rule px-4">
+					<li
+						class="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-rule px-4"
+					>
 						<span>{row.name}</span>
 						<span>{money(row.value)}</span>
 					</li>
@@ -111,12 +115,14 @@
 		<div class="site-lid p-2.5 cast">
 			<Window bare>
 				<p class="bg-canvas px-3 py-2.5 font-semibold">{t.spending}</p>
-				<div class="min-h-64">
+				<div class="min-h-49 md:min-h-64">
 					<table class="w-full border-collapse">
 						<thead>
 							<tr class="border-b border-rule text-left text-ink-3">
-								<th scope="col" class="h-9 border-r border-rule px-3 font-medium">{t.item}</th>
-								<th scope="col" class="h-9 px-3 text-right font-medium">{t.amount}</th>
+								<th scope="col" class="h-7 border-r border-rule px-3 font-medium md:h-9">
+									{t.item}
+								</th>
+								<th scope="col" class="h-7 px-3 text-right font-medium md:h-9">{t.amount}</th>
 							</tr>
 						</thead>
 						<tbody>
@@ -124,8 +130,8 @@
 								<tr
 									class="border-b border-rule {row.key.startsWith('c') ? 'enter bg-selected' : ''}"
 								>
-									<td class="h-9 border-r border-rule px-3">{row.name}</td>
-									<td class="h-9 px-3 text-right">{money(row.value)}</td>
+									<td class="h-7 border-r border-rule px-3 md:h-9">{row.name}</td>
+									<td class="h-7 px-3 text-right md:h-9">{money(row.value)}</td>
 								</tr>
 							{/each}
 						</tbody>

@@ -918,12 +918,14 @@ body:has(.site) {
 .site input {
 	font-size: 17px;
 
-	&:hover {
+	&:hover,
+	&:focus-visible {
 		background: var(--tint-2);
 	}
 
+	/* The stepper around it already draws the ring. */
 	&:focus-visible {
-		outline: 2px solid var(--focus);
+		outline: none;
 	}
 }
 

@@ -133,6 +133,8 @@ test('answers an unknown address with a real error page', async ({ page }) => {
 	expect(response?.status()).toBe(404);
 	await expect(page.getByText('404', { exact: true })).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'This page does not exist' })).toBeVisible();
+	const foot = page.getByRole('contentinfo');
+	await expect(foot.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/app/login');
 	await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', 'noindex');
 
 	await page.getByRole('link', { name: 'Back to the home page' }).click();
