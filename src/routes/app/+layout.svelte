@@ -220,6 +220,7 @@
 
 	// One sheet at a time: the next comes back once the one on screen has closed.
 	$effect(() => {
+		void shell.reopen;
 		if (shownTable === undefined || waiting.length === 0) return;
 		if (shell.rowSheets.length > 0 || shell.newRow || resuming) return;
 		const [key, ...rest] = waiting;
