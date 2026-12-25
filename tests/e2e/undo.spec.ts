@@ -24,6 +24,7 @@ import {
 	openAsk,
 	openSettings,
 	redo,
+	redoInToast,
 	RETRY_RESET,
 	script,
 	seed,
@@ -84,7 +85,7 @@ async function undoAndRedoInToast(page: Page, before: Locator, after: Locator): 
 	await toastButton(page, 'Undo').click();
 	await expect(before).toBeVisible();
 	await expect(after).toHaveCount(0);
-	await toastButton(page, 'Redo').click();
+	await redoInToast(page);
 	await expect(after).toBeVisible();
 	await expect(before).toHaveCount(0);
 }
@@ -137,7 +138,7 @@ test('a row edited in its sheet, and a new row', async ({ page }) => {
 	await expect(added).toBeVisible();
 	await toastButton(page, 'Undo').click();
 	await expect(added).toHaveCount(0);
-	await toastButton(page, 'Redo').click();
+	await redoInToast(page);
 	await expect(added).toBeVisible();
 });
 
@@ -165,7 +166,7 @@ test('a deleted row, with no question asked', async ({ page }) => {
 	await expect(page.getByRole('gridcell', { name: 'Squat' })).toHaveCount(0);
 	await toastButton(page, 'Undo').click();
 	await expect(page.getByRole('gridcell', { name: 'Squat' })).toBeVisible();
-	await toastButton(page, 'Redo').click();
+	await redoInToast(page);
 	await expect(page.getByRole('gridcell', { name: 'Squat' })).toHaveCount(0);
 });
 
@@ -196,7 +197,7 @@ test('a field added from the header', async ({ page }) => {
 	await expect(added).toBeVisible();
 	await toastButton(page, 'Undo').click();
 	await expect(added).toHaveCount(0);
-	await toastButton(page, 'Redo').click();
+	await redoInToast(page);
 	await expect(added).toBeVisible();
 });
 
@@ -207,7 +208,7 @@ test('a sort, from its toast', async ({ page }) => {
 	await expect(page.getByRole('status')).toContainText('Sort changed');
 	await toastButton(page, 'Undo').click();
 	await expect(kg).not.toHaveAttribute('aria-sort');
-	await toastButton(page, 'Redo').click();
+	await redoInToast(page);
 	await expect(kg).toHaveAttribute('aria-sort', 'descending');
 });
 
@@ -216,7 +217,7 @@ test('a view added, then deleted', async ({ page }) => {
 	await expectView(page, 'Chart');
 	await toastButton(page, 'Undo').click();
 	await expectViewListed(page, 'Chart', 0);
-	await toastButton(page, 'Redo').click();
+	await redoInToast(page);
 	await expectViewListed(page, 'Chart');
 
 	await switchView(page, 'Chart');
@@ -260,7 +261,7 @@ test('a table deleted, and a base deleted', async ({ page }) => {
 	await toastButton(page, 'Undo').click();
 	await money.click();
 	await expect(home.getByRole('link', { name: /^Expenses/u })).toBeVisible();
-	await toastButton(page, 'Redo').click();
+	await redoInToast(page);
 	await expect(money).toHaveCount(0);
 	await undo(page);
 	await expect(money).toBeVisible();

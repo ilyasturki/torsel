@@ -316,6 +316,16 @@ export async function pick(select: Locator, option: string | RegExp): Promise<vo
 export const toastButton = (page: Page, name: 'Undo' | 'Redo'): Locator =>
 	page.getByRole('status').getByRole('button', { name, exact: true });
 
+/** Redo from the toast: pressed as soon as it shows, it counts as the Undo's double tap. */
+export async function redoInToast(page: Page): Promise<void> {
+	const redo = toastButton(page, 'Redo');
+	await expect(redo).toBeVisible();
+	await expect(async () => {
+		if (await redo.isVisible()) await redo.click();
+		await expect(redo).toBeHidden({ timeout: 1000 });
+	}).toPass();
+}
+
 /** The header's list of tables, opened from the name it shows. */
 export async function tableList(page: Page): Promise<Locator> {
 	const list = page.getByRole('listbox', { name: 'Tables' });
