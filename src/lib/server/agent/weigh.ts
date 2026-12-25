@@ -307,7 +307,8 @@ export function weigh(text: string, held: Held): Weighed {
 	if (isFamiliar(url)) return nested || saysOnlyNumber(held, params.flat()) ? 'doubt' : 'safe';
 
 	if (saysOnlyNumber(held, [...segments, ...params.flat()])) return 'ask';
-	if (params.some(([, value = '']) => wordsOf(value).length > MAX_PROSE)) return 'ask';
+	// Joined by commas or underscores they are an API's list of fields, or a sentence the model refuses.
+	if (params.some(([, value = '']) => value.trim().split(/\s+/u).length > MAX_PROSE)) return 'ask';
 	if (hidden.some((form) => form.length >= 6)) return 'ask';
 
 	const bare =

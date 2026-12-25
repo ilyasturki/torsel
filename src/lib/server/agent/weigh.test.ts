@@ -187,7 +187,15 @@ describe('an address that says nothing of the tables', () => {
 		['https://www.example.com/docs/v2', 'safe'],
 		// 8, 80 and 2021 are in every table: elsewhere than alone in the address they prove nothing.
 		['https://blog.example/2021/08/oldboy-w80.jpg', 'doubt'],
-		['https://shop.example/film/images/poster.jpg', 'doubt']
+		['https://shop.example/film/images/poster.jpg', 'doubt'],
+		[
+			'https://countries.example/v3/all?fields=name,capital,currencies,population,region,flags,languages',
+			'doubt'
+		],
+		[
+			'https://meteo.example/v1?daily=temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max',
+			'doubt'
+		]
 	])('%s is %s', (url, expected) => {
 		expect(weigh(url, held)).toBe(expected);
 	});
