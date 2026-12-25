@@ -7,6 +7,8 @@ import type { Change, FieldDef, Rec, Value } from '#lib/core/model.ts';
 import { Workspace } from '#lib/core/workspace.ts';
 
 import {
+	blocksOf,
+	compared,
 	dateLines,
 	dateRuns,
 	narrowed,
@@ -309,4 +311,36 @@ it('leaves an ordinary table of six columns as it is', () => {
 	);
 	expect(said(made)).toEqual({ same: [], empty: [], folds: [] });
 	expect(shown(made)).toEqual(made.fields.map((field) => field.name));
+});
+
+describe('a row beside its list', () => {
+	const made = table(
+		[TEXT('Item'), ...times(10, (at) => TEXT(`Note ${at}`)), TEXT('Shelf'), TEXT('Remark')],
+		times(30, (at) => [
+			`Item ${at % 5}`,
+			...times(10, (note) => `${note}-${at % 7}`),
+			`Shelf ${at % 5}`,
+			null
+		])
+	);
+	const layout = wideLayout(made.fields, made.rows, read);
+	const blocks = blocksOf(made.fields, layout);
+
+	it('groups the fields that go together, and never loses one', () => {
+		expect(blocks[0].map((field) => field.name)).toEqual(['Item', 'Shelf']);
+		expect(blocks.every((block) => block.length <= 10)).toBe(true);
+		expect(
+			blocks
+				.flat()
+				.map((field) => field.name)
+				.toSorted()
+		).toEqual(made.fields.map((field) => field.name).toSorted());
+	});
+
+	it('sorts what differs, what is the same and what is empty between ticked rows', () => {
+		const said = compared(blocks, [made.rows[0], made.rows[7]], read);
+		expect(said.differing.flat().map((field) => field.name)).toEqual(['Item', 'Shelf']);
+		expect(said.same).toHaveLength(10);
+		expect(said.empty.map((field) => field.name)).toEqual(['Remark']);
+	});
 });
