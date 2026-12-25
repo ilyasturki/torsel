@@ -1,4 +1,4 @@
-import type { PageHost } from '../agent/page-tools.ts';
+import type { Page, PageHost } from '../agent/page-tools.ts';
 import { SourceFailure } from '../agent/source-tools.ts';
 import { FetchRefused, guardedFetch } from '../net/guard.ts';
 import { PullFailed, page } from '../sources/fetch.ts';
@@ -7,7 +7,7 @@ import { detectFormat } from '../sources/read.ts';
 import { pageText } from './text.ts';
 
 const WAIT_MS = 20_000;
-const MAX_BYTES = 10 * 1024 * 1024;
+const MAX_BYTES = 2 * 1024 * 1024;
 const NONE = { kind: 'none', name: null } as const;
 
 const asPage: typeof guardedFetch = (url, request) =>
@@ -30,10 +30,16 @@ function decode(body: Buffer, type: string): string {
 	}
 }
 
+function failure(problem: string): SourceFailure {
+	return new SourceFailure(problem === 'size' ? 'long' : problem);
+}
+
 /** How the assistant opens web pages: from this server, so each address passes the person's rules. */
 export function pageHost(userId: string, found: (url: string) => boolean): PageHost {
+	let last: { url: string; page: Page } | undefined;
 	return {
 		found,
+		kept: (url) => (last?.url === url ? last.page : undefined),
 		async read(url) {
 			const start = URL.parse(url);
 			if (start === null) throw new SourceFailure('url');
@@ -44,8 +50,8 @@ export function pageHost(userId: string, found: (url: string) => boolean): PageH
 				const deadline = Date.now() + WAIT_MS;
 				answer = await page(asPage, start, start.origin, request, deadline, MAX_BYTES);
 			} catch (error) {
-				if (error instanceof PullFailed) throw new SourceFailure(error.problem);
-				if (error instanceof FetchRefused) throw new SourceFailure(error.reason);
+				if (error instanceof PullFailed) throw failure(error.problem);
+				if (error instanceof FetchRefused) throw failure(error.reason);
 				throw error;
 			}
 			const { body } = answer;
@@ -58,7 +64,9 @@ export function pageHost(userId: string, found: (url: string) => boolean): PageH
 					? pageText(text, answer.url)
 					: { title: '', text: text.trim() };
 			if (read.text === '') throw new SourceFailure('blank');
-			return { url: answer.url, ...read };
+			const opened = { url: answer.url, ...read };
+			last = { url, page: opened };
+			return opened;
 		}
 	};
 }

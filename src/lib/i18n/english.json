@@ -191,6 +191,7 @@
 	"src/lib/server/agent/source-tools.ts\tthe link refused the request: it needs a key",
 	"src/lib/server/agent/source-tools.ts\tthe link took too long to answer",
 	"src/lib/server/agent/source-tools.ts\tthe page holds no text until its scripts run, which they do not here",
+	"src/lib/server/agent/source-tools.ts\tthe page is over 2 MB",
 	"src/lib/server/agent/source-tools.ts\tthey can do it themselves in the table’s source, the panel its title glyph opens",
 	"src/lib/server/agent/source-tools.ts\ttoo many links read in the last minute: wait a minute and call again",
 	"src/lib/server/agent/source-tools.ts\t{input.preset} can’t read \"{input.value ?? ''}\"",

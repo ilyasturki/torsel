@@ -9,6 +9,8 @@ export type Page = { url: string; title: string; text: string };
 export type PageHost = {
 	/** Whether a web search of this conversation turned this very address up. */
 	found(url: string): boolean;
+	/** The page opened last, when it is this one: its next part comes without a new call. */
+	kept(url: string): Page | undefined;
 	read(url: string): Promise<Page>;
 };
 
@@ -40,10 +42,11 @@ export function pageTools(fail: (message: string) => never): Tool[] {
 				const pages = ctx.pages ?? fail('web pages cannot be read here');
 				const url = input.url.trim();
 				if (!/^https?:$/u.test(URL.parse(url)?.protocol ?? '')) fail(problemText('url'));
-				if (!pages.found(url)) askToReach(ctx, [{ url }], fail);
+				const from = input.from ?? 0;
+				const kept = from > 0 ? pages.kept(url) : undefined;
+				if (kept === undefined && !pages.found(url)) askToReach(ctx, [{ url }], fail);
 				try {
-					const page = await pages.read(url);
-					const from = input.from ?? 0;
+					const page = kept ?? (await pages.read(url));
 					const end = from + MAX_TEXT;
 					return {
 						url: page.url,

@@ -74,6 +74,7 @@ const PROBLEMS: Record<string, string> = {
 	timeout: 'the link took too long to answer',
 	network: 'the link could not be reached',
 	size: 'the answer is over 10 MB',
+	long: 'the page is over 2 MB',
 	auth: 'the link refused the request: it needs a key',
 	missing: 'the link answered 404 or 410',
 	status: 'the link answered with an error',
