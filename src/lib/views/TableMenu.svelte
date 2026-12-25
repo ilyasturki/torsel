@@ -22,6 +22,7 @@
 	import Dialog from '#lib/ui/Dialog.svelte';
 	import Disclosure from '#lib/ui/Disclosure.svelte';
 	import type { IconName } from '#lib/ui/Icon.svelte';
+	import { keys } from '#lib/ui/keys.ts';
 	import { wide } from '#lib/ui/media.svelte.ts';
 	import Menu from '#lib/ui/Menu.svelte';
 	import MenuItem from '#lib/ui/MenuItem.svelte';
@@ -43,6 +44,7 @@
 		/** How many are set, in grey after the name. */
 		count?: number;
 		current?: boolean;
+		shortcut?: string;
 		/** What it opens takes the focus the closing menu would hand back. */
 		hands?: boolean;
 	};
@@ -95,10 +97,11 @@
 	const shown = $derived.by((): Item[] => {
 		void app.version;
 		if (views.length < 2) return [];
-		return views.map((other) => ({
+		return views.map((other, at) => ({
 			label: screenName(other),
 			icon: viewIcon(other.type),
 			current: other.id === view?.id,
+			shortcut: at < 9 ? keys('alt', String(at + 1)) : undefined,
 			act: () => void goto(tableUrl(table.id, other.id))
 		}));
 	});
@@ -229,7 +232,12 @@
 
 {#snippet lines(items: Item[])}
 	{#each items as item (item.label + item.icon)}
-		<MenuItem icon={item.icon} checked={item.current} onSelect={() => run(item)}>
+		<MenuItem
+			icon={item.icon}
+			shortcut={item.shortcut}
+			checked={item.current}
+			onSelect={() => run(item)}
+		>
 			<span class="flex gap-2">
 				<span class="max-w-80 flex-1 truncate">{item.label}</span>
 				{#if item.count}<span class="text-ink-3 tabular-nums">{item.count}</span>{/if}

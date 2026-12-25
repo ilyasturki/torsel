@@ -482,6 +482,7 @@
 							<Icon name="chevron" class="size-3" />
 						</nav>
 						<TableTitle {table} rows={rowCount} {title} />
+						<p class="sr-only">{words.rowCount(rowCount)}</p>
 					{:else}
 						<h1 class="flex min-w-0" aria-label={heading}>
 							<TableSwitcher name={heading} current={null} />

@@ -19,8 +19,13 @@
 
 	const offline = $derived(sync.status === 'offline');
 	const unsent = $derived(app.pending + outbox.waiting);
+	// A device never signed in has nothing to send; a signed-out one still does.
+	const signedOut = $derived(
+		sync.status === 'signed-out' || (me.account === null && sync.owned && unsent > 0)
+	);
 	const problem = $derived(
 		app.saveFailed ||
+			signedOut ||
 			(sync.status !== 'idle' ? !offline : outbox.problem !== null || asideText() !== null)
 	);
 	function retryPhotos(): void {
@@ -41,8 +46,10 @@
 					<button type="button" class={action} onclick={() => app.retrySave()}>{label}</button>
 				{/snippet}
 			</Rich>
-		{:else if sync.status === 'signed-out'}
-			<Rich text={words.signedOut(app.pending + outbox.waiting)}>
+		{:else if signedOut}
+			<Rich
+				text={sync.status === 'signed-out' ? words.signedOut(unsent) : words.unsentHere(unsent)}
+			>
 				{#snippet signin(label: string)}
 					<a class={action} href={signInPath(page.url.pathname + page.url.search)}>{label}</a>
 				{/snippet}

@@ -22,7 +22,12 @@
 	} = $props();
 </script>
 
-<DropdownMenu.Item class={menuItem} {disabled} {onSelect}>
+<DropdownMenu.Item
+	class={menuItem}
+	aria-current={checked ? 'true' : undefined}
+	{disabled}
+	{onSelect}
+>
 	{#if icon}<Icon name={icon} class="size-4 text-ink-3" />{/if}
 	<span class="min-w-0 flex-1 truncate">{@render children()}</span>
 	{#if shortcut}<kbd class="font-sans text-sm text-ink-3">{shortcut}</kbd>{/if}

@@ -56,6 +56,10 @@ const en = {
 			: count === 1
 				? 'Session expired, 1 waiting edit stays here until you <signin>sign in again</signin>'
 				: `Session expired, ${count} waiting edits stay here until you <signin>sign in again</signin>`,
+	unsentHere: (count: number) =>
+		count === 1
+			? '1 edit stays on this device until you <signin>sign in again</signin>'
+			: `${count} edits stay on this device until you <signin>sign in again</signin>`,
 	syncFailed: 'Sync failed, <retry>retry</retry>',
 	syncedRefused: 'Couldn’t change synced data',
 	untitled: 'Untitled',
@@ -114,6 +118,11 @@ const fr: typeof en = {
 					other:
 						'Session expirée, # modifications attendent ici jusqu’à ce que tu te <signin>reconnectes</signin>'
 				}),
+	unsentHere: (count) =>
+		plural('fr', count, {
+			one: '# modification reste sur cet appareil jusqu’à ta <signin>reconnexion</signin>',
+			other: '# modifications restent sur cet appareil jusqu’à ta <signin>reconnexion</signin>'
+		}),
 	syncFailed: 'Échec de la synchro, <retry>réessayer</retry>',
 	syncedRefused: 'Données synchronisées non modifiables',
 	untitled: 'Sans titre',
