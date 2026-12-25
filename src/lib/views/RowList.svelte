@@ -334,11 +334,11 @@
 					</Button>
 				</h2>
 			{/if}
-			<div style:height="{section.before * rowHeight}px"></div>
+			<div style:height.px={section.before * rowHeight}></div>
 			{#each section.rows as row (row.id)}
 				{@render line(row)}
 			{/each}
-			<div style:height="{section.after * rowHeight}px"></div>
+			<div style:height.px={section.after * rowHeight}></div>
 		{/each}
 		{#if empty && all.length > 0}
 			<Empty text={words.noMatch} />
