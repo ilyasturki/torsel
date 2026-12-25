@@ -1002,6 +1002,11 @@ test.describe('importing', () => {
 		await expect(page.getByRole('heading', { name: 'kilorep-sets-2026-10-31' })).toBeVisible();
 		await expect(page.getByText(`${rows.count} rows`, { exact: true })).toBeVisible();
 
+		if (!onPhone()) {
+			await expect(page.getByRole('button', { name: /^load_mode/u })).toBeVisible();
+			await expectColumns(page, [], ['load_mode']);
+			await page.getByRole('button', { name: 'All columns' }).click();
+		}
 		await expectColumns(page, ['load_mode']);
 
 		await switchView(page, 'Entry');
