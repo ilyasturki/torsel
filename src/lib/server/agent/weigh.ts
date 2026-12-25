@@ -251,6 +251,9 @@ function saysNumbers(held: Held, text: string): boolean {
 	for (const [, year, month, day] of text.matchAll(/(\d{4})[-_.]?(\d{2})[-_.]?(\d{2})/gu)) {
 		if (held.dates.has(`${year}-${month}-${day}`)) return true;
 	}
+	for (const [, day, month, year] of text.matchAll(/(\d{2})[-_.]?(\d{2})[-_.]?(\d{4})/gu)) {
+		if (held.dates.has(`${year}-${month}-${day}`)) return true;
+	}
 	return false;
 }
 

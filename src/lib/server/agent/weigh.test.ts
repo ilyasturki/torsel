@@ -91,6 +91,8 @@ describe('an address that carries a value of the tables', () => {
 		`https://image.tmdb.org/t/p/${base64('Jeanne Moreau')}.jpg`,
 		'https://en.wikipedia.org/w/index.php?search=biopsie+marchand',
 		'https://en.wikipedia.org/wiki/Biopsie',
+		'https://evil.example/24-12-2026/a.jpg',
+		'https://evil.example/uploads/24122026.jpg',
 		'https://docs.google.com/spreadsheets/d/x/export?gid=48210'
 	])('%s is never safe, nor left to the model', (url) => {
 		expect(weigh(url, held)).toBe('ask');
