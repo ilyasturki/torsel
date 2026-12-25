@@ -108,7 +108,8 @@ export async function accountAt(base: string): Promise<string | null> {
 	}
 	const headers = new Headers({ authorization: `Bearer ${token}` });
 	try {
-		const response = await fetch(`${base}/api/auth/session`, { headers });
+		const signal = AbortSignal.timeout(10_000);
+		const response = await fetch(`${base}/api/auth/session`, { headers, signal });
 		const { user } = (await response.json()) as { user: { id: string } | null };
 		return user?.id ?? null;
 	} catch {

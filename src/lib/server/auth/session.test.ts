@@ -33,6 +33,13 @@ describe('secureCookies', () => {
 		).toBe(false);
 	});
 
+	it('takes an older address differing by its scheme alone for ORIGIN', () => {
+		vi.stubEnv('ORIGIN', 'https://torsel.test');
+		vi.stubEnv('OLDER_ORIGINS', 'http://torsel.test');
+		const url = new URL('https://torsel.test/api');
+		expect(secureCookies(new Request(url, { headers: { host: url.host } }), url)).toBe(true);
+	});
+
 	it('keeps the cookie secure when ORIGIN is https', () => {
 		vi.stubEnv('ORIGIN', 'https://torsel.test');
 		expect(

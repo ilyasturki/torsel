@@ -73,6 +73,25 @@ export function issueEmailToken(
 	return { token, code };
 }
 
+/** A link with no code, leaving what was already mailed to work. */
+export function issueLinkToken(db: Database, userId: string): string {
+	db.delete(emailTokens).where(lte(emailTokens.expiresAt, new Date())).run();
+
+	const token = randomBytes(32).toString('base64url');
+
+	db.insert(emailTokens)
+		.values({
+			id: crypto.randomUUID(),
+			userId,
+			purpose: 'login',
+			tokenHash: hashToken(token),
+			expiresAt: new Date(Date.now() + TTL_MS.login)
+		})
+		.run();
+
+	return token;
+}
+
 export type Consumed = { userId: string; purpose: EmailTokenPurpose };
 
 /** The `used_at is null` guard makes a replay update nothing. */

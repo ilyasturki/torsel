@@ -85,6 +85,7 @@
 	// A change takes the offer back until it is up: asked after each exchange, never before this page's first.
 	$effect(() => {
 		void app.version;
+		void me.account;
 		move.offered = false;
 	});
 	$effect(() => {

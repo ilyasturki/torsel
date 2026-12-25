@@ -18,6 +18,7 @@ async function nothingLeftHere(): Promise<boolean> {
 		db !== undefined &&
 		!!me.account &&
 		sync.status === 'idle' &&
+		!app.saveFailed &&
 		outbox.waiting === 0 &&
 		!(await holdsUnsent(db)) &&
 		// An offer is a suggestion nobody typed.

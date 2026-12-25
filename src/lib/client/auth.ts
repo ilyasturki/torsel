@@ -62,10 +62,7 @@ export async function session(): Promise<{ user: Account | null; movedTo: string
 	return { user, movedTo: null };
 }
 
-/**
- * The app moves only to the address it ships with, and once that one knows this token as the same
- * account: the same server, so rows still waiting go up there.
- */
+/** Only to the address the app ships with, once it knows this token as the same account. */
 async function followServer(to: string, userId: string): Promise<void> {
 	if (to !== DEFAULT_SERVER) {
 		return;

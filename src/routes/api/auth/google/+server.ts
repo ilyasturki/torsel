@@ -4,7 +4,7 @@ import { redirect } from '@sveltejs/kit';
 import type { Cookies, RequestEvent } from '@sveltejs/kit';
 
 import { normalizeEmail } from '#lib/server/auth/accounts.ts';
-import { issueEmailToken } from '#lib/server/auth/email-tokens.ts';
+import { issueLinkToken } from '#lib/server/auth/email-tokens.ts';
 import { GOOGLE_PATH, authorizeUrl, fetchProfile } from '#lib/server/auth/google.ts';
 import { googleAccount } from '#lib/server/auth/ownership.ts';
 import { secureCookies } from '#lib/server/auth/session.ts';
@@ -54,7 +54,6 @@ function listed(origin: string | null | undefined): string | null {
 	return olderOrigins().find((older) => older === origin) ?? null;
 }
 
-/** Reads and drops the round trip's cookies. */
 function takeRoundTrip(cookies: Cookies): {
 	state: string | undefined;
 	path: string | null;
@@ -115,8 +114,7 @@ async function callback(event: RequestEvent, code: string): Promise<never> {
 		redirect(303, returnTarget(path));
 	}
 	// Signed in there too, by a one-time link: rows waiting on the older address can only go up from it.
-	const { token } = issueEmailToken(db, result.user.id, 'login');
-	redirect(303, signInLink(from, token, path), { external: true });
+	redirect(303, signInLink(from, issueLinkToken(db, result.user.id), path), { external: true });
 }
 
 export const GET: RequestHandler = (event) => {

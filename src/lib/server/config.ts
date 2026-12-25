@@ -134,7 +134,9 @@ export function olderOrigins(): string[] {
 	if (cachedOlder === undefined || cachedOlder.raw !== raw) {
 		const listed =
 			pinned === undefined ? [] : originList('OLDER_ORIGINS', envText('OLDER_ORIGINS', ''));
-		cachedOlder = { raw, origins: listed.filter((origin) => origin !== pinned) };
+		// `Host` carries no scheme: one differing from `ORIGIN` by that alone would claim its requests.
+		const host = pinned === undefined ? undefined : new URL(pinned).host;
+		cachedOlder = { raw, origins: listed.filter((origin) => new URL(origin).host !== host) };
 	}
 
 	return cachedOlder.origins;

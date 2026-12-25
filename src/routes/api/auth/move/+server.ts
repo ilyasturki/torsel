@@ -1,6 +1,6 @@
 import { error, json } from '@sveltejs/kit';
 
-import { issueEmailToken } from '#lib/server/auth/email-tokens.ts';
+import { issueLinkToken } from '#lib/server/auth/email-tokens.ts';
 import { olderOrigin, siteOrigin } from '#lib/server/config.ts';
 import { getDatabase } from '#lib/server/db/client.ts';
 import { readJsonBody } from '#lib/server/http/body.ts';
@@ -23,6 +23,5 @@ export const POST: RequestHandler = async ({ locals, request, url }) => {
 		error(404);
 	}
 	const { to } = await readJsonBody(request);
-	const link = issueEmailToken(getDatabase(), user.id, 'login');
-	return json({ url: signInLink(origin, link.token, to) });
+	return json({ url: signInLink(origin, issueLinkToken(getDatabase(), user.id), to) });
 };

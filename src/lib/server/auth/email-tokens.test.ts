@@ -5,7 +5,12 @@ import type { Database } from '../db/client.ts';
 import { createDatabase } from '../db/client.ts';
 import { runMigrations } from '../db/migrate.ts';
 import { emailTokens, users } from '../db/schema.ts';
-import { consumeEmailCode, consumeEmailToken, issueEmailToken } from './email-tokens.ts';
+import {
+	consumeEmailCode,
+	consumeEmailToken,
+	issueEmailToken,
+	issueLinkToken
+} from './email-tokens.ts';
 import { hashToken } from './tokens.ts';
 
 let db: Database;
@@ -92,6 +97,16 @@ describe('consumeEmailToken', () => {
 		const after = issueEmailToken(db, USER, purpose);
 		vi.advanceTimersByTime(ttl + 1);
 		expect(consumeEmailToken(db, after.token)).toBeNull();
+	});
+});
+
+describe('issueLinkToken', () => {
+	it('leaves the mailed code and link working', () => {
+		const mailed = issueEmailToken(db, USER, 'login');
+		const link = issueLinkToken(db, USER);
+
+		expect(consumeEmailToken(db, link)).toEqual({ userId: USER, purpose: 'login' });
+		expect(consumeEmailCode(db, USER, mailed.code)).toBe('login');
 	});
 });
 

@@ -68,6 +68,8 @@ const moving = test.extend<{ site: Site }>({
 	}
 });
 
+moving.skip(process.env.TORSEL_TEST_DEV === '1', 'the two addresses are served from a build');
+
 type Answer = { status: number; headers: IncomingHttpHeaders; body: string };
 
 /** Names any Host, which a browser never lets a caller do. */
@@ -235,7 +237,7 @@ moving(
 
 moving(
 	'the former address offers to continue on the new one once its rows are up, and only once',
-	async ({ page, context, site }, info) => {
+	async ({ page, context, site }) => {
 		const account = newAccount(site.database);
 		const offer = page.getByText(`Torsel is now at ${new URL(site.current).host}`);
 		await page.goto(`${site.former}/app/login`);
@@ -245,6 +247,8 @@ moving(
 		const table = new URL(page.url()).pathname;
 		await expect(offer).toHaveCount(0);
 
+		// An open page would log each sync that finds the server down.
+		await page.goto('about:blank');
 		await site.move();
 
 		await page.route('**/api/sync', (route) => route.abort('internetdisconnected'));
@@ -255,11 +259,6 @@ moving(
 		await page.unroute('**/api/sync');
 		await page.reload();
 		await expect(offer).toBeVisible();
-		if (info.project.name === 'phone') {
-			await page.screenshot({
-				path: '/home/yasso/.local/state/dispatch/torsel/torsel/captures/nouvelle-adresse/after-table.png'
-			});
-		}
 		expect(await held(context.request, site.former)).toContain('Still waiting');
 		await expect(page).toHaveURL(`${site.former}${table}`);
 
