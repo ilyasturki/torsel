@@ -2097,6 +2097,8 @@
 		finding = false;
 		replacing = false;
 		found = -1;
+		// The phone's search box shows this text and would go on hiding rows.
+		if (!wide.current) needle = '';
 		table?.focus({ preventScroll: true });
 	}
 
