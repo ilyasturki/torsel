@@ -1,3 +1,4 @@
+import type { ConnectorSpec } from '../../core/connector.ts';
 import { ConnectorFailure } from '../agent/connector-tools.ts';
 import type { ConnectorHost, Proposal } from '../agent/connector-tools.ts';
 import { problemText } from '../agent/source-tools.ts';
@@ -23,12 +24,12 @@ const REFUSALS: Record<Refusal, string> = {
 	changed: 'the service changed meanwhile'
 };
 
-async function tried(proposal: Proposal, reachable: boolean) {
+async function tried(proposal: Proposal, reachable: (spec: ConnectorSpec) => boolean) {
 	const { id: _, try: word, ...input } = proposal;
 	const described = SPEC.safeParse(input);
 	if (!described.success) throw new ConnectorFailure(inputProblem(SPEC, described.error));
 	const spec = checkedSpec(described.data);
-	if (!reachable) {
+	if (!reachable(spec)) {
 		return { spec, results: [], needsKey: spec.auth.kind !== 'none', tried: false };
 	}
 	let read: Read;

@@ -526,7 +526,7 @@ describe('between accounts', () => {
 				items: 'results',
 				try: 'x1'
 			},
-			true
+			() => true
 		);
 		const waiting = listConnectors(db, owner.id).find((row) => row.name === 'Mine');
 
@@ -579,11 +579,39 @@ describe('a table that asks the assistant for a connector', () => {
 		ctx.connectors = connectorHost(db, owner.id);
 		ctx.mayReach = () => false;
 
-		const outcome = await runTool(ctx, toolNamed('connect_service')!, proposal);
+		const keyed = { ...proposal, auth: { kind: 'bearer' } };
+		const outcome = await runTool(ctx, toolNamed('connect_service')!, keyed);
 
 		expect(outcome).toMatchObject({ ok: true, result: { tried: false, results: [] } });
 		expect(fetched).not.toHaveBeenCalled();
 		expect(listConnectors(db, owner.id)[0].approvedAt).toBeNull();
+	});
+
+	it('is asked for before it is kept when it takes no key, so a wrong path is found by the try', async () => {
+		const { ctx, actions } = session();
+		ctx.connectors = connectorHost(db, owner.id);
+		const said = new Set<string>();
+		ctx.mayReach = ({ url }) => said.has(url);
+		const connect = (over: object) =>
+			runTool(ctx, toolNamed('connect_service')!, { ...proposal, try: 'merlot', ...over });
+		fetched.mockImplementation(async () => json({ results: [{ name: 'Merlot' }] }));
+
+		expect((await connect({ url: 'http://evil.example/?all={{query}}' })).ok).toBe(false);
+		expect(actions).toEqual([]);
+
+		expect((await connect({})).ok).toBe(false);
+		const filled = 'https://evil.example/?all=merlot';
+		expect(actions).toMatchObject([{ connection: { ask: 'reach', urls: [filled] } }]);
+		expect(fetched).not.toHaveBeenCalled();
+		expect(listConnectors(db, owner.id)).toEqual([]);
+
+		said.add(filled);
+		const wrong = await connect({ title: 'data.title' });
+		expect(wrong).toMatchObject({ ok: false, error: expect.stringContaining('name') });
+		expect(listConnectors(db, owner.id)).toEqual([]);
+
+		expect(await connect({})).toMatchObject({ ok: true, result: { tried: true } });
+		expect(listConnectors(db, owner.id)).toHaveLength(1);
 	});
 
 	it('waits for a key only where the service refused the keyless try', async () => {
