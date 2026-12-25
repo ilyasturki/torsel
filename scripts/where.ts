@@ -1,5 +1,5 @@
 // The source line behind a `script_error`'s `place`, from a build of that version with source maps:
-// `bunx vite build --sourcemap` (the web), `BUILD_TARGET=app bunx vite build --sourcemap` (the app).
+// `bunx vite build --sourcemap hidden`, `BUILD_TARGET=app` in front for the app: a bare `--sourcemap` renames the chunks.
 import { globSync, readFileSync } from 'node:fs';
 import { SourceMap } from 'node:module';
 import { dirname, join, relative } from 'node:path';
@@ -8,7 +8,7 @@ const [place = ''] = process.argv.slice(2);
 const [file, line, column] = place.split(':');
 const maps = globSync(`{build/app,build/server/client}/_app/**/${file}.map`);
 if (maps.length === 0) {
-	console.error(`no source map for ${file}: build this version with --sourcemap first`);
+	console.error(`no source map for ${file}: build this version with --sourcemap hidden first`);
 	process.exit(1);
 }
 for (const map of maps) {

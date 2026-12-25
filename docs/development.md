@@ -34,7 +34,7 @@ The fake Umami of the tests answers the same script: `node scripts/timeline.ts "
 A `script_error` names a line of a built file. From that version's checkout:
 
 ```sh
-bunx vite build --sourcemap   # `BUILD_TARGET=app` in front for the Android app
+bunx vite build --sourcemap hidden   # `BUILD_TARGET=app` in front for the Android app
 node scripts/where.ts <place>
 ```
 
