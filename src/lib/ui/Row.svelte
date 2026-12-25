@@ -42,7 +42,7 @@
 
 {#snippet inside()}
 	{#if icon}<Icon name={icon} class="size-4 text-ink-3" />{/if}
-	<span class="min-w-0 flex-1 truncate">{@render children()}</span>
+	<span class="min-w-0 flex-auto truncate">{@render children()}</span>
 	{#if value}<span class="max-w-1/2 shrink-0 truncate text-ink-3">{value}</span>{/if}
 	{@render end?.()}
 	{#if href !== undefined && chevron}<Icon name="chevron" class="size-4 text-ink-3" />{/if}

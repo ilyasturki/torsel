@@ -42,7 +42,14 @@
 	});
 </script>
 
-<span class="flex max-w-1/2 shrink-0 gap-1 text-ink-3 tabular-nums">
-	{#if name}<span class="truncate">{name}</span>{/if}
-	<span class={name ? 'shrink-0' : 'truncate'}>{text}</span>
-</span>
+{#if name}
+	<!-- Basis 0 and no `min-w-0`: it takes what the table's name leaves, and never less than the number. -->
+	<span
+		class="grid flex-[999_1_0%] grid-cols-[minmax(0,max-content)_auto] justify-end gap-1 text-ink-3 tabular-nums"
+	>
+		<span class="truncate">{name}</span>
+		<span>{text}</span>
+	</span>
+{:else}
+	<span class="max-w-1/2 shrink-0 truncate text-ink-3 tabular-nums">{text}</span>
+{/if}

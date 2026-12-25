@@ -321,3 +321,36 @@ test('the home shows the last weigh-in and its unit, and a date where there is n
 	await expect(row(page, 'Places')).toContainText('today');
 	await expect(row(page, 'Places')).not.toContainText('12');
 });
+
+test('a long field name gives way to the name of its table', async ({ page, context, account }) => {
+	void account;
+	const field = 'Average price per person with drinks and tip';
+	await seed(context.request, (ws, commit) => {
+		const base = createBase(ws, 'Mine');
+		commit(base.changes);
+		const table = createTable(
+			ws,
+			base.id,
+			'Restaurants tried this year',
+			[
+				{ name: 'Date', type: 'date' },
+				{ name: field, type: 'number' }
+			],
+			() => defaultViews(names.en)
+		);
+		commit(table.changes);
+		const [date, price] = table.fieldIds;
+		commit(insertRows(ws, table.id, [{ [date]: daysAgo(1), [price]: 4875 }]).changes);
+	});
+	await page.goto('/app');
+
+	const line = row(page, 'Restaurants');
+	await expect(line).toContainText('4875');
+	const cut = (text: string): Promise<boolean> =>
+		line
+			.getByText(text, { exact: true })
+			.evaluate((element) => element.scrollWidth > element.clientWidth);
+	expect(await cut('Restaurants tried this year')).toBe(false);
+	expect(await cut('4875')).toBe(false);
+	expect(await cut(field)).toBe(onPhone());
+});
