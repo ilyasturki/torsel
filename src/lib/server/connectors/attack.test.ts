@@ -611,6 +611,13 @@ describe('a table that asks the assistant for a connector', () => {
 		said.add(filled);
 		const wrong = await connect({ title: 'data.title' });
 		expect(wrong).toMatchObject({ ok: false, error: expect.stringContaining('name') });
+		expect(wrong).toMatchObject({ error: expect.stringContaining('with the same word') });
+		expect(wrong).toMatchObject({ error: expect.not.stringContaining('another word') });
+		fetched.mockImplementationOnce(async () => json({ results: [] }));
+		expect(await connect({})).toMatchObject({
+			ok: false,
+			error: expect.stringContaining('Another word makes another address')
+		});
 		expect(listConnectors(db, owner.id)).toEqual([]);
 
 		expect(await connect({})).toMatchObject({ ok: true, result: { tried: true } });

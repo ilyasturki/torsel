@@ -50,7 +50,9 @@ async function tried(proposal: Proposal, reachable: (spec: ConnectorSpec) => boo
 	}));
 	if (results.length === 0) {
 		throw new ConnectorFailure(
-			`no result read for "${word}": try another word, or fix items and title; the answer holds ${read.paths.slice(0, 40).join(', ') || 'no list'}`
+			read.paths.length === 0
+				? `no result for "${word}": the answer holds no list there; fix url or items first, with the same word. Another word makes another address, which the person may have to approve again: change it only once, for one sure to have results`
+				: `no title read for "${word}": fix items and title, with the same word; the answer holds ${read.paths.slice(0, 40).join(', ')}`
 		);
 	}
 	const unread = spec.values.filter((value) => results.every((one) => !one.values[value.name]));
