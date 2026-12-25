@@ -63,11 +63,12 @@ if (!own) {
 		record: join(work, 'discover.json')
 	});
 	if (waiting !== null) {
-		await fetch(`${origin}/api/connectors/${waiting}`, {
+		const approval = await fetch(`${origin}/api/connectors/${waiting}`, {
 			method: 'PATCH',
 			headers: { 'content-type': 'application/json', authorization: `Bearer ${device}` },
 			body: JSON.stringify({ approve: 1 })
 		});
+		if (!approval.ok) problems.push(`connection not approved: ${approval.status}`);
 	}
 	for (const problem of problems) console.warn(problem);
 
