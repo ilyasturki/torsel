@@ -438,7 +438,9 @@
 			return typed;
 		}
 		const value = values[field.id];
-		if (typeof value !== 'number' || field.type === 'duration') return editText(field, value);
+		if (typeof value !== 'number' || field.type === 'duration' || field.type === 'currency') {
+			return editText(field, value);
+		}
 		return formatNumber(value, {
 			edit: true,
 			decimals: field.decimals ?? null,
