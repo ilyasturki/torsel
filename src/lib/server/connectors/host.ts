@@ -1,6 +1,7 @@
 import { ConnectorFailure } from '../agent/connector-tools.ts';
 import type { ConnectorHost, Proposal } from '../agent/connector-tools.ts';
 import { problemText } from '../agent/source-tools.ts';
+import { inputProblem } from '../agent/toolkit.ts';
 import type { Database } from '../db/client.ts';
 import { overLookupLimit } from '../lookup/index.ts';
 import { search } from '../lookup/connector.ts';
@@ -12,7 +13,8 @@ import { approvedConnector, listConnectors, publicConnector, saveConnector } fro
 
 const REFUSALS: Record<Refusal, string> = {
 	url: 'url must be an https link with {{query}} in its path or query string, after the host',
-	inline: 'the link carries a key: leave it out, the person types it on the card',
+	inline:
+		'the link carries a key: take it out and give its header or query parameter in auth; the person types the key on the card',
 	auth: 'give the header or query parameter that carries the key, a plain name',
 	names: 'two values share a name',
 	key: 'the service needs its key, which only the person types',
@@ -23,7 +25,9 @@ const REFUSALS: Record<Refusal, string> = {
 
 async function tried(proposal: Proposal) {
 	const { id: _, try: word, ...input } = proposal;
-	const spec = checkedSpec(SPEC.parse(input));
+	const described = SPEC.safeParse(input);
+	if (!described.success) throw new ConnectorFailure(inputProblem(SPEC, described.error));
+	const spec = checkedSpec(described.data);
 	let read: Read;
 	try {
 		// Never with a stored key: a conversation must not choose where one is used.

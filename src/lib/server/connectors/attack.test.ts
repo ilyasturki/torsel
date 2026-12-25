@@ -2,6 +2,7 @@
 import { createServer } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { createServer as createHttp } from 'node:http';
+import { randomBytes } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import names from '#lib/i18n/names.ts';
@@ -16,6 +17,7 @@ import { toolNamed, runTool } from '../agent/toolkit.ts';
 import { session } from '../agent/tools.fixture.test.ts';
 import { resetLookups } from '../lookup/index.ts';
 import { search } from '../lookup/connector.ts';
+import { seal } from '../sources/secrets.ts';
 import { guardedFetch } from '../net/guard.ts';
 import type { Fetched, GuardedRequest } from '../net/guard.ts';
 import { guestBase } from '../shares/grants.ts';
@@ -185,6 +187,60 @@ describe('private and local addresses', () => {
 			expect(url.host).toBe('api.example.com');
 			expect(url.pathname).toMatch(/^\/wines\/[^/]+\/list$/u);
 		}
+	});
+});
+
+describe('a key outside its place', () => {
+	const save = (url: string) =>
+		call(owner.token, 'POST', '/api/connectors', {
+			spec: spec({ url, auth: { kind: 'none', name: null } }),
+			secret: null
+		});
+
+	it.each(['api_key', 'token', 'appid', 'apiKey', 'access_token'])(
+		'is not kept in clear as %s in the address',
+		async (name) => {
+			const answer = await save(`https://api.example.com/?${name}=${KEY}&q={{query}}`);
+
+			expect(answer.status).toBe(400);
+			expect(listConnectors(db, owner.id)).toEqual([]);
+		}
+	);
+
+	it('leaves alone a parameter that carries the typed words', async () => {
+		expect((await save('https://api.example.com/?key={{query}}')).status).toBe(201);
+	});
+
+	it('says so once the server can no longer open it, and sends nothing without it', async () => {
+		const { id } = await connect(owner);
+		db.$client.prepare('update connectors set secret = ?').run(seal(KEY, 'x', randomBytes(32)));
+
+		const [listed] = (await call(owner.token, 'GET', '/api/connectors')).body.connectors;
+		expect(listed).toMatchObject({ approved: true, hasKey: false, hint: null });
+		expect((await lookup(owner, id)).body.items).toEqual([]);
+		const tried = await call(owner.token, 'POST', '/api/connectors/try', {
+			spec: spec(),
+			id,
+			q: 'morgon'
+		});
+		expect(tried).toMatchObject({ status: 422, body: { problem: 'auth' } });
+		expect(fetched).not.toHaveBeenCalled();
+	});
+});
+
+describe('a service badly described', () => {
+	it('tells the assistant what to correct', async () => {
+		const { ctx } = session();
+		ctx.connectors = connectorHost(db, owner.id);
+
+		const outcome = await runTool(ctx, toolNamed('connect_service')!, {
+			name: ' ',
+			url: 'https://api.example.com/?q={{query}}',
+			title: 'name',
+			try: 'morgon'
+		});
+
+		expect(outcome).toMatchObject({ ok: false, error: expect.stringContaining('name:') });
 	});
 });
 

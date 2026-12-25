@@ -8,6 +8,7 @@ import { WRITER } from '../db/client.ts';
 import { connectors } from '../db/schema.ts';
 import type { ConnectorRow } from '../db/schema.ts';
 import { search, sealedFor, specOf } from '../lookup/connector.ts';
+import { PullFailed } from '../sources/fetch.ts';
 import { hintOf, open, seal } from '../sources/secrets.ts';
 import { ConnectorRefused } from './spec.ts';
 
@@ -44,12 +45,14 @@ export function listConnectors(db: Database, userId: string): ConnectorRow[] {
 
 /** As the person, the assistant and a token may see it: never the key. */
 export function publicConnector(row: ConnectorRow): Connector {
+	// Sealed under a server key since replaced, a key is as good as none.
+	const kept = row.secret !== null && open(row.secret, sealedFor(row.userId, row.id)) !== null;
 	return {
 		id: row.id,
 		...specOf(row),
 		host: new URL(row.url).host,
-		hint: row.hint,
-		hasKey: row.secret !== null,
+		hint: kept ? row.hint : null,
+		hasKey: kept,
 		approved: row.approvedAt !== null,
 		example: row.example,
 		sample: row.sample,
@@ -198,6 +201,7 @@ export async function tryConnector(
 		sameDoor(row, spec)
 	) {
 		secret = open(row.secret, sealedFor(userId, row.id));
+		if (secret === null) throw new PullFailed('auth');
 	}
 	return search(spec, secret, q);
 }

@@ -40,7 +40,11 @@ const RESERVED = new Set(['host', 'content-length', 'connection', 'transfer-enco
 
 const SLOT = 'torselslot';
 
-function checkedUrl(raw: string, keyParam: string | null): string {
+// With no key declared, one of these in the address is a key kept in clear.
+const KEY_PARAMS =
+	/^(?:api[-_]?key|key|(?:access[-_]?)?token|app[-_]?(?:id|key)|client[-_]?secret|secret)$/iu;
+
+function checkedUrl(raw: string, kind: ConnectorSpec['auth']['kind'], keyParam: string | null) {
 	let url: URL;
 	try {
 		url = new URL(raw.replaceAll(QUERY_SLOT, SLOT));
@@ -53,7 +57,14 @@ function checkedUrl(raw: string, keyParam: string | null): string {
 	if (url.host.includes(SLOT) || !`${url.pathname}${url.search}`.includes(SLOT)) {
 		throw new ConnectorRefused('url');
 	}
-	if (keyParam !== null && url.searchParams.has(keyParam)) throw new ConnectorRefused('inline');
+	const pasted = ([name, value]: [string, string]): boolean =>
+		KEY_PARAMS.test(name) && value !== '' && value !== SLOT;
+	if (
+		(keyParam !== null && url.searchParams.has(keyParam)) ||
+		(kind === 'none' && [...url.searchParams].some(pasted))
+	) {
+		throw new ConnectorRefused('inline');
+	}
 	url.hash = '';
 	return url.href.replaceAll(SLOT, QUERY_SLOT);
 }
@@ -75,7 +86,7 @@ export function checkedSpec(input: z.infer<typeof SPEC>): ConnectorSpec {
 	}
 	return {
 		name: input.name,
-		url: checkedUrl(input.url, kind === 'query' ? authName : null),
+		url: checkedUrl(input.url, kind, kind === 'query' ? authName : null),
 		items: input.items || null,
 		title: input.title,
 		subtitle: input.subtitle || null,

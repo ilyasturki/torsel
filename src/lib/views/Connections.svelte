@@ -43,7 +43,13 @@
 				<span class="flex min-w-0 flex-col">
 					<span class="truncate">{connector.name}</span>
 					<span class="truncate text-sm text-ink-3">
-						{connector.approved ? connector.host : words.waiting}
+						{#if !connector.approved}
+							{words.waiting}
+						{:else if connector.auth.kind !== 'none' && !connector.hasKey}
+							{words.refused.key}
+						{:else}
+							{connector.host}
+						{/if}
 					</span>
 				</span>
 				<span class="flex shrink-0 gap-1">
