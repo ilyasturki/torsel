@@ -80,7 +80,7 @@
 		return sections.map((section) => {
 			const rows = section.folded ? [] : section.rows.slice(0, Math.max(0, left));
 			left -= rows.length;
-			return { ...section, rows };
+			return { ...section, rows, count: section.rows.length };
 		});
 	});
 	const empty = $derived(sections.every((section) => section.rows.length === 0));
@@ -219,7 +219,7 @@
 
 	<div bind:this={list} class="min-h-0 flex-1 overflow-y-auto" {onscroll}>
 		{#each shown as section, at (section.group?.key ?? '')}
-			{#if section.group !== null && groupField !== undefined}
+			{#if section.group !== null && groupField !== undefined && section.count > 0}
 				{@const group = section.group}
 				<h2 class="sticky top-0 z-10 border-b border-rule bg-band">
 					<Button
@@ -244,7 +244,7 @@
 								<CellValue field={groupLook(groupField)} value={group.value} />
 							</span>
 						{/if}
-						<span class="text-ink-3 tabular-nums">{group.rows.length}</span>
+						<span class="text-ink-3 tabular-nums">{section.count}</span>
 						<span class="ml-auto flex min-w-0 gap-3 overflow-hidden text-sm font-normal text-ink-3">
 							{#each subtotals?.[at] ?? [] as [id, figure] (id)}
 								<span class="truncate">

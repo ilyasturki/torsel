@@ -157,6 +157,11 @@ test('a phone folds groups, adds a row and replaces text on a table with no form
 	await north.click();
 	await expect(rows).toHaveCount(2);
 
+	await page.getByRole('searchbox', { name: 'Find' }).fill('flor');
+	await expect(rows).toContainText(['Florist']);
+	await expect(north).toHaveCount(0);
+	await page.getByRole('searchbox', { name: 'Find' }).fill('');
+
 	await page.getByRole('button', { name: 'Add', exact: true }).click();
 	const sheet = page.getByRole('dialog', { name: 'New row' });
 	await sheet.getByRole('textbox', { name: 'Name' }).fill('Old tailor');
@@ -171,6 +176,7 @@ test('a phone folds groups, adds a row and replaces text on a table with no form
 	await page.getByRole('textbox', { name: 'Find', exact: true }).fill('Old');
 	await page.getByRole('textbox', { name: 'Replace with' }).fill('New');
 	await page.getByRole('button', { name: 'Replace all' }).click();
+	await page.getByRole('button', { name: 'Close', exact: true }).click();
 	await expect(rows.filter({ hasText: 'New baker' })).toBeVisible();
 	await expect(rows.filter({ hasText: 'New tailor' })).toBeVisible();
 });
