@@ -2997,6 +2997,7 @@ const ALL: Tool[] = [
 		idempotent: false,
 		run: (ctx, input: { base?: string; type: ImageType; size: number }) => {
 			const base = findBase(ctx.ws, input.base);
+			if (base.role === 'viewer') throw readOnly();
 			if (ctx.upload === undefined) {
 				throw new ToolError('photos cannot be uploaded from here');
 			}
@@ -3142,6 +3143,9 @@ function changedKeys(ws: Workspace, change: Change): string[] {
 	);
 }
 
+const readOnly = (): ToolError =>
+	new ToolError('this table is shared with the person to read only: nothing was written');
+
 /** Refuses, before anything is written, changes the actor may not make, saying where to go instead. */
 function refuseLocked(ws: Workspace, actor: Actor, changes: Change[]): void {
 	const get = (id: string): Rec | undefined => ws.get(id);
@@ -3151,7 +3155,7 @@ function refuseLocked(ws: Workspace, actor: Actor, changes: Change[]): void {
 		const stored = ws.get(change.id);
 		const shared = ws.base(stored?.base ?? change.base)?.role ?? null;
 		if (shared === 'viewer') {
-			throw new ToolError('this table is shared with the person to read only: nothing was written');
+			throw readOnly();
 		}
 		if (shared !== null && change.kind !== 'row') {
 			throw new ToolError(

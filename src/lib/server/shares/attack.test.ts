@@ -978,6 +978,22 @@ describe('what holds', () => {
 		expect(all(owner)).toBe(before);
 	});
 
+	it.each([
+		['viewer', true, /^this table is shared with the person to read only/u],
+		['editor', undefined, /upload_url/u]
+	] as const)('answers a %s who asks where to send a photo', async (role, isError, text) => {
+		await invite(role);
+
+		const answer = await guest.tool('add_photo', {
+			base: sharedBase,
+			type: 'image/png',
+			size: PNG.length
+		});
+
+		expect(answer.isError).toBe(isError);
+		expect(answer.text).toMatch(text);
+	});
+
 	it('reads no third account’s image and fetches no private address for an editor', async () => {
 		expect((await upload(stranger, createBase(stranger.ws, 'x').id)).status).toBe(200);
 		await invite('editor');
