@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 
-import { computeRecords, reachedTables } from '../../core/sql.ts';
+import { computeRecords, reachedTables, tablesRead } from '../../core/sql.ts';
 import type { Workspace } from '../../core/workspace.ts';
 import type { Database } from '../db/client.ts';
 import type { Publication } from '../db/schema.ts';
@@ -9,7 +9,7 @@ import { syncCounters } from '../db/schema.ts';
 import { sqlPool } from '../sql/pool.ts';
 import { inZone, zoneOf } from '../zone.ts';
 import type { Built, Compute } from './payload.ts';
-import { buildPublished } from './payload.ts';
+import { buildPublished, filterFormulas } from './payload.ts';
 import { findPublication, publishableView } from './store.ts';
 
 export type Served = Built & { userId: string; baseId: string };
@@ -33,11 +33,19 @@ function seqOf(db: Database, userId: string): number {
 	);
 }
 
-function poolFor(ws: Workspace, baseId: string, viewTable: string): Compute {
-	const records = computeRecords(ws, baseId, [viewTable]);
+/** The view's table, and those its filters' formulas read, which another space may hold. */
+function tablesOf(ws: Workspace, viewId: string, table: string): string[] {
+	const formulas = filterFormulas(ws.view(viewId)?.config ?? {});
+	return [table, ...formulas.flatMap((stored) => [...tablesRead(ws, table, stored)])];
+}
+
+function poolFor(ws: Workspace, baseId: string, tables: string[]): Compute {
+	const records = computeRecords(ws, baseId, tables);
 	return {
 		computed: async (table) =>
 			new Map(await sqlPool.run(records, baseId, { kind: 'computed', table })),
+		formula: async (table, stored) =>
+			new Map(await sqlPool.run(records, baseId, { kind: 'formula-values', table, stored })),
 		chart: (table, config, only) =>
 			sqlPool.run(records, baseId, { kind: 'chart', table, config, only }),
 		spans: (table, config, ranges, only) =>
@@ -50,10 +58,10 @@ async function build(db: Database, publication: Publication): Promise<Served | n
 	if (view === undefined) return null;
 	const spaceOf = (ws: Workspace): string => ws.table(view.parent)?.space ?? view.base;
 	const ws = loadReached(db, publication.userId, (shape) =>
-		reachedTables(shape, spaceOf(shape), [view.parent])
+		reachedTables(shape, spaceOf(shape), tablesOf(shape, view.id, view.parent))
 	);
 	const built = await inZone(zoneOf(db, publication.userId), () =>
-		buildPublished(ws, view.id, poolFor(ws, spaceOf(ws), view.parent))
+		buildPublished(ws, view.id, poolFor(ws, spaceOf(ws), tablesOf(ws, view.id, view.parent)))
 	);
 	return built === null ? null : { ...built, userId: publication.userId, baseId: view.base };
 }

@@ -387,6 +387,49 @@ describe('a published list and chart', () => {
 		expect(chart.chart?.points ?? []).toEqual([]);
 	});
 
+	it('sends the rows a formula filter keeps, in every kind of view, one over another space too', async () => {
+		plant();
+		const plants = ws.tables(ws.bases()[0].id).find((table) => table.name === 'Plants')!.id;
+		const [, , , kg, kind] = ws.fields(plants).map((field) => field.id);
+		const shed = createBase(ws, 'Shed');
+		commit(shed.changes);
+		const bins = createTable(
+			ws,
+			shed.id,
+			'Bins',
+			[
+				{ name: 'Holds', type: 'number' },
+				{ name: 'Plant', type: 'link', target: plants }
+			],
+			() => []
+		);
+		commit(bins.changes);
+		const [holds, holder] = bins.fieldIds;
+		const basil = ws.rows(plants)[0].id;
+		commit(insertRows(ws, bins.id, [{ [holds]: 2, [holder]: basil }]).changes);
+
+		const kept = async (type: 'grid' | 'list' | 'chart', stored: string): Promise<number> => {
+			const filters = [{ field: null, op: 'formula' as const, value: stored }];
+			const view = createView(ws, plants, {
+				name: type,
+				type,
+				config: { filters, ...(type === 'chart' ? { kind: 'bar', x: kind, agg: 'count' } : {}) }
+			});
+			commit(view.changes);
+			const { text } = await fetchPublished(await publishView(view.id));
+			const { chart, rows } = JSON.parse(text) as Published;
+			return type === 'chart'
+				? (chart?.points ?? []).reduce((sum, point) => sum + Number(point.y), 0)
+				: rows.length;
+		};
+
+		// Basil weighs 2, Banana 5 and Mint 9; only Basil has a kind for the chart to count.
+		expect(await kept('grid', `{{${kg}}} < 9`)).toBe(2);
+		expect(await kept('list', `{{${kg}}} < 9`)).toBe(2);
+		expect(await kept('chart', `{{${kg}}} < 9`)).toBe(1);
+		expect(await kept('grid', `SUM({{${bins.id}}}.{{${holds}}}) = 2`)).toBe(1);
+	});
+
 	it('sends a chart as figures, never its rows', async () => {
 		const garden = plant();
 		const { text } = await fetchPublished(await publishView(garden.chart));

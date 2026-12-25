@@ -1,6 +1,7 @@
 import { chartSetup, listLayout } from '../../core/actions.ts';
 import type { ChartData } from '../../core/chart.ts';
 import { changeRanges } from '../../core/chart.ts';
+import type { FormulaHits } from '../../core/conditions.ts';
 import type { IdPrefix } from '../../core/ids.ts';
 import { newId } from '../../core/ids.ts';
 import { imagesOf, imagesValue } from '../../core/images.ts';
@@ -30,6 +31,8 @@ const FIELD_KEYS = [
 /** What the payload's figures come from: the owner's SQLite copy of the base, read in a worker. */
 export type Compute = {
 	computed(tableId: string): Promise<Map<string, SqlRow>>;
+	/** What a filter's formula gives each row. */
+	formula(tableId: string, stored: string): Promise<Map<string, unknown>>;
 	chart(tableId: string, config: ChartConfig, only: string[] | null): Promise<ChartData | null>;
 	spans(
 		tableId: string,
@@ -60,7 +63,19 @@ class Minted {
 
 type Shown = { fields: FieldDef[]; rows: Rec[]; chart: ChartConfig | null; only: string[] | null };
 
-function shown(ws: Workspace, view: ViewDef, computed: Map<string, SqlRow>): Shown {
+/** The formulas a view filters its rows by, as stored. */
+export function filterFormulas(config: ViewConfig): string[] {
+	return (config.filters ?? []).flatMap(({ op, value }) =>
+		op === 'formula' && typeof value === 'string' ? [value] : []
+	);
+}
+
+function shown(
+	ws: Workspace,
+	view: ViewDef,
+	computed: Map<string, SqlRow>,
+	hits: FormulaHits
+): Shown {
 	const fields = ws.fields(view.table);
 	const { config } = view;
 
@@ -68,7 +83,7 @@ function shown(ws: Workspace, view: ViewDef, computed: Map<string, SqlRow>): Sho
 		const hidden = new Set(config.hidden ?? []);
 		return {
 			fields: fields.filter((field) => !hidden.has(field.id)),
-			rows: gridRows(ws, view.table, config, computed),
+			rows: gridRows(ws, view.table, config, computed, hits),
 			chart: null,
 			only: null
 		};
@@ -81,7 +96,7 @@ function shown(ws: Workspace, view: ViewDef, computed: Map<string, SqlRow>): Sho
 		);
 		return {
 			fields: fields.filter((field) => keep.has(field.id)),
-			rows: filteredRows(ws, view.table, config, computed),
+			rows: filteredRows(ws, view.table, config, computed, hits),
 			chart: null,
 			only: null
 		};
@@ -96,7 +111,7 @@ function shown(ws: Workspace, view: ViewDef, computed: Map<string, SqlRow>): Sho
 		only:
 			(config.filters ?? []).length === 0
 				? null
-				: filteredRows(ws, view.table, config, computed).map((row) => row.id)
+				: filteredRows(ws, view.table, config, computed, hits).map((row) => row.id)
 	};
 }
 
@@ -285,7 +300,11 @@ export async function buildPublished(
 		(view.type !== 'chart' || (view.config.filters ?? []).length > 0) &&
 		ws.fields(table.id).some((field) => field.type === 'formula');
 	const computed = formulas ? await compute.computed(table.id) : new Map<string, SqlRow>();
-	const picked = shown(ws, view, computed);
+	const read = new Map<string, Map<string, unknown>>();
+	for (const stored of filterFormulas(view.config)) {
+		read.set(stored, await compute.formula(table.id, stored));
+	}
+	const picked = shown(ws, view, computed, (stored) => read.get(stored) ?? new Map());
 
 	const ids = new Minted();
 	const targets = new Targets(ws);
