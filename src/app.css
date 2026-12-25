@@ -616,6 +616,15 @@ button {
 		outline: 2px solid var(--focus);
 		outline-offset: -2px;
 	}
+
+	/* A finger held on a control must not select its words. */
+	@media (pointer: coarse) {
+		:is(button, a, label, summary, [role='button'], [role='tab'], [role='option'], [data-row]) {
+			-webkit-user-select: none;
+			user-select: none;
+			-webkit-touch-callout: none;
+		}
+	}
 }
 
 /* Grid.svelte's TALL_ROWS: rows three base rows tall. */
