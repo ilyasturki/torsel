@@ -242,7 +242,8 @@
 		if (table !== undefined && view !== undefined) {
 			visitTable(table.id);
 			if (view.type !== 'chart') beforeChart = view.id;
-		}
+			if (!aside) opened = table.id;
+		} else if (page.params.table === undefined) opened = undefined;
 	});
 
 	const noTables = $derived.by(() => {
@@ -262,6 +263,7 @@
 		view?.type === 'chart' ? [] : views.filter((other) => other.type === 'chart')
 	);
 	let beforeChart = $state<string>();
+	let opened = $state<string>();
 	const base = $derived.by(() => {
 		void app.version;
 		return table === undefined
@@ -276,7 +278,9 @@
 		}
 		const opener =
 			view?.type === 'chart' ? views.find((other) => other.id === beforeChart)?.id : undefined;
-		return aside
+		// Rows reached straight from the home, a new table's or an import's, lead back there on a phone.
+		const under = view?.type === 'chart' || wide.current || opened === table.id;
+		return aside && under
 			? { href: tableUrl(table.id, opener), label: table.name }
 			: { href: HOME, label: words.allTables };
 	});

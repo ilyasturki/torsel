@@ -196,7 +196,6 @@ test('a new table comes from "…" on a phone, from its button on a desk', async
 		await button.dblclick();
 	}
 	await nameTable(page, 'Drinks');
-	if (onPhone()) await banner(page).getByRole('link', { name: 'Drinks' }).click();
 	await allTables(page).click();
 	await expect(rows(page)).toHaveCount(5);
 });

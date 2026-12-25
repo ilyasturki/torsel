@@ -119,7 +119,7 @@
 					{#if view.type === 'grid'}
 						<Grid {tableId} {view} />
 					{:else if view.type === 'entry'}
-						<Entry {tableId} {view} />
+						<Entry {tableId} {view} docked />
 					{:else if view.type === 'list'}
 						<List {tableId} {view} />
 					{:else}

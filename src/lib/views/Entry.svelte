@@ -74,7 +74,16 @@
 	import type { Source, Suggestion } from './Suggest.svelte';
 	import TypedOffer from './TypedOffer.svelte';
 
-	let { tableId, view }: { tableId: string; view: ViewDef } = $props();
+	let {
+		tableId,
+		view,
+		docked = false
+	}: {
+		tableId: string;
+		view: ViewDef;
+		/** Its Add sits in the app's bottom bar on a phone. */
+		docked?: boolean;
+	} = $props();
 
 	const PAGE = 20;
 	const FREE = 'free';
@@ -1274,7 +1283,7 @@
 							<Button
 								{...props}
 								variant="primary"
-								class="min-w-0 shrink-0 self-end max-sm:hidden"
+								class="min-w-0 shrink-0 self-end {docked ? 'max-sm:hidden' : ''}"
 								aria-disabled={!ready}
 								onclick={commit}
 							>
