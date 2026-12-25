@@ -1,6 +1,6 @@
 import { error, json } from '@sveltejs/kit';
 
-import { CLIENTS, MAX_BATCH, readEvent } from '#lib/core/events.ts';
+import { CLIENTS, MAX_BATCH, readEvent, VERSION } from '#lib/core/events.ts';
 import { errors } from '#lib/i18n/errors.ts';
 import { slidingWindow } from '#lib/server/auth/rate-limit.ts';
 import { readJsonBody } from '#lib/server/http/body.ts';
@@ -24,7 +24,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	if (
 		!(CLIENTS as readonly unknown[]).includes(client) ||
 		typeof version !== 'string' ||
-		!/^[\w.-]{1,20}$/u.test(version) ||
+		!VERSION.test(version) ||
 		!Array.isArray(events) ||
 		events.length > MAX_BATCH
 	) {

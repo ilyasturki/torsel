@@ -70,8 +70,12 @@ export const CLIENTS = ['web', 'app'] as const;
 
 const MAX_COUNT = 1_000_000;
 
-// A built chunk or a source file of ours, never a path or an address.
-const PLACE = /^[\w.+-]{1,80}\.(?:js|ts|svelte):\d{1,7}:\d{1,7}$/u;
+// A file our build emits, under its hashed name: no text of anyone's fits, nor a path or an address.
+const PLACE =
+	/^(?:(?:app|start|payload|\d{1,3}|sqlite3-opfs-async-proxy)\.|sqlite3-worker1-)?[\w-]{8}\.js:\d{1,7}:\d{1,7}$/u;
+
+/** `YYYY.M.D[.N]` as `scripts/release-version.sh` names a release, or package.json's `0.0.0`. */
+export const VERSION = /^\d{1,4}\.\d{1,2}\.\d{1,2}(?:\.\d{1,3})?$/u;
 
 type Check = readonly string[] | 'count' | 'place';
 
