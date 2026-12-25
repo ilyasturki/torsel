@@ -120,7 +120,7 @@ const fr: typeof en = {
 	stop: 'Arrêter la synchro',
 	stopSure: 'Arrêter pour de bon',
 	stopped: 'Synchro arrêtée',
-	losesKey: 'Autre site : la clé est effacée, retape-la dans la source de la table',
+	losesKey: 'Autre site : la clé est effacée, retape-la dans la source de la table',
 	authKind: 'Connexion par',
 	authKinds: {
 		bearer: 'Jeton Bearer',
