@@ -56,16 +56,13 @@
 
 <LegalSection title="Delete, export, write">
 	<p>
-		Settings export your tables as JSON. It stays as long as you have an account; an image you
+		Settings export your tables as JSON. They stay as long as you have an account; an image you
 		remove or a conversation you delete is erased after 30 days.
 	</p>
 	<p>
-		To delete your account, see or correct your data, limit its use or object to it, write to <a
-			class={link}
-			href="mailto:{CONTACT}"
-		>
-			{CONTACT}
-		</a>. It is used to provide the service. You can also complain to the
-		<a class={link} href="https://www.cnil.fr">CNIL</a>, the French authority.
+		To delete your account, see or correct your data, limit its use or object to it, write to
+		<a class={link} href="mailto:{CONTACT}">{CONTACT}</a>. Your data is used to provide the service.
+		You can also complain to the <a class={link} href="https://www.cnil.fr">CNIL</a>, the French
+		authority.
 	</p>
 </LegalSection>
