@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 
 	import { app } from '#lib/client/app.svelte.ts';
-	import { gridJump } from '#lib/client/grid.svelte.ts';
+	import { folding, gridJump } from '#lib/client/grid.svelte.ts';
 	import { tableUrl } from '#lib/client/nav.ts';
 	import { me } from '#lib/client/session.svelte.ts';
 	import { downloadCsv, shell } from '#lib/client/shell.svelte.ts';
@@ -12,6 +12,7 @@
 	import { sortsOf, type TableDef, type ViewDef } from '#lib/core/model.ts';
 	import { isPublishable } from '#lib/core/published.ts';
 	import { common } from '#lib/i18n/common.ts';
+	import { grid as gridWords } from '#lib/i18n/grid.ts';
 	import { home as homeWords } from '#lib/i18n/home.ts';
 	import { names } from '#lib/i18n/names.ts';
 	import { publish as publishWords } from '#lib/i18n/publish.ts';
@@ -23,7 +24,7 @@
 	import Disclosure from '#lib/ui/Disclosure.svelte';
 	import type { IconName } from '#lib/ui/Icon.svelte';
 	import { keys } from '#lib/ui/keys.ts';
-	import { wide } from '#lib/ui/media.svelte.ts';
+	import { roomy, wide } from '#lib/ui/media.svelte.ts';
 	import Menu from '#lib/ui/Menu.svelte';
 	import MenuItem from '#lib/ui/MenuItem.svelte';
 	import MenuSeparator from '#lib/ui/MenuSeparator.svelte';
@@ -36,6 +37,7 @@
 	import PublishDialog from './PublishDialog.svelte';
 	import ShareDialog from './ShareDialog.svelte';
 	import { addView, screenName, viewIcon } from './views.ts';
+	import { choiceOf, choose } from './wide-choice.svelte.ts';
 
 	export type Rules = 'filter' | 'sort' | 'colors';
 
@@ -199,6 +201,18 @@
 		}
 		if (view?.type === 'grid' && wide.current) {
 			items.push({ label: words.fitAll, icon: 'fit', act: () => (gridJump.fitAll += 1) });
+			// Wider, the header holds both.
+			if (!roomy.current && folding.table === table.id) {
+				const { plain } = choiceOf(table.id);
+				items.push(
+					{
+						label: plain ? gridWords.fewerColumns : gridWords.allColumns,
+						icon: 'view-grid',
+						act: () => choose(table.id, { plain: !plain })
+					},
+					{ label: gridWords.findColumn, icon: 'search', act: () => (gridJump.finder = anchor) }
+				);
+			}
 		}
 		if (owned) {
 			items.push(

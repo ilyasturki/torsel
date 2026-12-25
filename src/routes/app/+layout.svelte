@@ -13,7 +13,7 @@
 	import { anothersHere, draftKeys, dropDraft, readDraft } from '#lib/client/drafts.ts';
 	import { openedScreen, record, took, watchEvents } from '#lib/client/events.ts';
 	import { openingView, tableBySlug, viewBySlug } from '#lib/client/directory.svelte.ts';
-	import { gridJump } from '#lib/client/grid.svelte.ts';
+	import { folding, gridJump } from '#lib/client/grid.svelte.ts';
 	import { watchLeaving } from '#lib/client/leaving.ts';
 	import { followMoves } from '#lib/client/moves.ts';
 	import { AUTHORIZE, HOME, INVITATION, LOGIN, SETTINGS, tableUrl } from '#lib/client/nav.ts';
@@ -36,14 +36,16 @@
 	import { home as homeWords } from '#lib/i18n/home.ts';
 	import { table as tableWords } from '#lib/i18n/table.ts';
 	import { isUnnamed } from '#lib/i18n/names.ts';
+	import { grid as gridWords } from '#lib/i18n/grid.ts';
 	import { views as viewWords } from '#lib/i18n/views.ts';
+	import { choiceOf, choose } from '#lib/views/wide-choice.svelte.ts';
 	import type { Screen } from '#lib/core/events.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import IconButton from '#lib/ui/IconButton.svelte';
 	import Tabs from '#lib/ui/Tabs.svelte';
 	import { keys } from '#lib/ui/keys.ts';
-	import { spacious, wide } from '#lib/ui/media.svelte.ts';
+	import { roomy, spacious, wide } from '#lib/ui/media.svelte.ts';
 	import Popover from '#lib/ui/Popover.svelte';
 	import { focus } from '#lib/ui/styles.ts';
 	import Tooltip from '#lib/ui/Tooltip.svelte';
@@ -608,6 +610,19 @@
 							<RulesButton {view} onclick={() => openRules('filter')} />
 						{/if}
 						<ChartMini {charts} />
+						{#if roomy.current && folding.table === table.id}
+							<Button
+								class="aria-pressed:bg-fill aria-pressed:text-on-fill"
+								aria-pressed={choiceOf(table.id).plain}
+								onclick={() =>
+									choose(folding.table ?? '', { plain: !choiceOf(folding.table ?? '').plain })}
+							>
+								{gridWords.allColumns}
+							</Button>
+							<Button onclick={(event) => (gridJump.finder = event.currentTarget)}>
+								{gridWords.findColumn}
+							</Button>
+						{/if}
 						<span bind:this={menuPlace} class="contents">
 							<IconButton
 								icon="more"

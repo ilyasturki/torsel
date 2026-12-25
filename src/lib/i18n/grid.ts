@@ -88,7 +88,22 @@ const en = {
 	insertBelow: 'Insert row below',
 	duplicate: 'Duplicate',
 	duplicateRows: (count: number) => (count === 1 ? 'Duplicate row' : `Duplicate ${count} rows`),
-	rowsDuplicated: (count: number) => (count === 1 ? 'Row duplicated' : `${count} rows duplicated`)
+	rowsDuplicated: (count: number) => (count === 1 ? 'Row duplicated' : `${count} rows duplicated`),
+	everyRow: 'All rows',
+	emptyColumns: 'Empty columns',
+	noDate: 'No date',
+	asColumns: 'As columns',
+	showFolded: (names: string[]) => `Show ${names.join(', ')}`,
+	putAway: 'Fold back',
+	putAwayOf: (name: string) => `Fold ${name} back`,
+	allColumns: 'All columns',
+	fewerColumns: 'Fold columns',
+	findColumn: 'Find a column',
+	whichColumn: 'Name or value',
+	sameEverywhere: (value: string) => `everywhere: ${value}`,
+	nothingInIt: 'empty',
+	onDateLines: 'on each date',
+	under: (name: string) => `under ${name}`
 };
 
 const fr: typeof en = {
@@ -200,7 +215,22 @@ const fr: typeof en = {
 	duplicateRows: (count) =>
 		plural('fr', count, { one: 'Dupliquer la ligne', other: 'Dupliquer # lignes' }),
 	rowsDuplicated: (count) =>
-		plural('fr', count, { one: 'Ligne dupliquée', other: '# lignes dupliquées' })
+		plural('fr', count, { one: 'Ligne dupliquée', other: '# lignes dupliquées' }),
+	everyRow: 'Toutes les lignes',
+	emptyColumns: 'Colonnes vides',
+	noDate: 'Sans date',
+	asColumns: 'En colonnes',
+	showFolded: (names) => `Afficher ${names.join(', ')}`,
+	putAway: 'Replier',
+	putAwayOf: (name) => `Replier ${name}`,
+	allColumns: 'Toutes les colonnes',
+	fewerColumns: 'Replier les colonnes',
+	findColumn: 'Trouver une colonne',
+	whichColumn: 'Nom ou valeur',
+	sameEverywhere: (value) => `partout : ${value}`,
+	nothingInIt: 'vide',
+	onDateLines: 'en tête de chaque date',
+	under: (name) => `sous ${name}`
 };
 
 export default { en, fr };

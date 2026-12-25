@@ -103,7 +103,11 @@ describe('said once above the table', () => {
 
 	it('keeps the first column, a long text and a formula that say the same everywhere', () => {
 		const made = table(
-			[TEXT('Item'), { name: 'Notes', type: 'longtext' }, { name: 'Sum', type: 'formula', expr: '1' }],
+			[
+				TEXT('Item'),
+				{ name: 'Notes', type: 'longtext' },
+				{ name: 'Sum', type: 'formula', expr: '1' }
+			],
 			times(5, () => ['Same', 'Fragile', 1])
 		);
 		expect(said(made)).toEqual({ same: [], empty: [], folds: [] });
@@ -277,16 +281,18 @@ describe('a line per date', () => {
 	});
 });
 
-describe('dates that go together', () => {
-	it('fold when each comes after the first', () => {
-		const made = (late: number) =>
-			table(
-				[TEXT('Order'), DATE('Sent'), DATE('Received')],
-				times(30, (at) => [`C-${at}`, day(at % 20), at === 4 ? day(late) : day((at % 20) + 2)])
-			);
-		expect(said(made(9)).folds).toEqual([['span', 'Sent', 'Sent', 'Received']]);
-		expect(said(made(1)).folds).toEqual([]);
-	});
+it('leaves dates that follow each other, and a link beside a name, as they are', () => {
+	const made = table(
+		[TEXT('Order'), DATE('Sent'), DATE('Received'), TEXT('Carrier'), { name: 'Page', type: 'url' }],
+		times(30, (at) => [
+			`C-${at}`,
+			day(at % 20),
+			day((at % 20) + 1 + (at % 3)),
+			`Carrier ${(at * 7) % 11}`,
+			`https://example.com/${at}`
+		])
+	);
+	expect(said(made).folds).toEqual([]);
 });
 
 it('leaves an ordinary table of six columns as it is', () => {
@@ -298,7 +304,7 @@ it('leaves an ordinary table of six columns as it is', () => {
 			['Drama', 'Comedy', 'Crime'][at % 3],
 			(at * 7) % 5,
 			80 + ((at * 13) % 50),
-			['Ana', 'Lou', null][(at * 5) % 7 % 3]
+			['Ana', 'Lou', null][((at * 5) % 7) % 3]
 		])
 	);
 	expect(said(made)).toEqual({ same: [], empty: [], folds: [] });

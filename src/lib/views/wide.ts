@@ -6,7 +6,7 @@ export type Read = (row: Rec, field: FieldDef) => Value | undefined;
 
 /** Columns said through one of them, `lead`; `pair` are the two factors whose product the lead is. */
 export type Fold = {
-	kind: 'date' | 'key' | 'sum' | 'span' | 'link';
+	kind: 'date' | 'key' | 'sum';
 	lead: string;
 	members: string[];
 	pair?: [string, string];
@@ -244,42 +244,8 @@ export function wideLayout(
 				layout.ordered = inDateOrder(cells(key));
 			}
 		}
-
-		for (let at = 1; at < fields.length; at += 1) {
-			const start = fields[at];
-			if (!isDated(start.type) || used.has(start.id)) continue;
-			const run = [start];
-			for (const next of fields.slice(at + 1)) {
-				if (next.type !== start.type || used.has(next.id)) break;
-				if (!follows(cells(start), cells(next))) break;
-				run.push(next);
-			}
-			if (run.length < 2) continue;
-			for (const field of run) used.add(field.id);
-			layout.folds.push({ kind: 'span', lead: start.id, members: run.map((field) => field.id) });
-		}
-	}
-
-	for (let at = 1; at < fields.length; at += 1) {
-		const [before, field] = [fields[at - 1], fields[at]];
-		if (field.type !== 'url' || used.has(field.id) || before.type !== 'text') continue;
-		let fold = layout.folds.find((known) => known.lead === before.id);
-		if (fold === undefined) {
-			if (used.has(before.id) && before !== first) continue;
-			fold = { kind: 'link', lead: before.id, members: [before.id] };
-			layout.folds.push(fold);
-			used.add(before.id);
-		}
-		fold.members.push(field.id);
-		used.add(field.id);
 	}
 	return layout;
-}
-
-function follows(start: Value[], next: Value[]): boolean {
-	return start.every(
-		(value, at) => next[at] === null || (value !== null && String(next[at]) >= String(value))
-	);
 }
 
 /** The same layout less what the rows no longer bear out: an edit brings columns back, never takes one away. */
@@ -304,8 +270,7 @@ export function narrowed(
 			const field = byId.get(id);
 			if (field === undefined) return false;
 			if (field === lead) return true;
-			if (fold.kind === 'date' || fold.kind === 'key') return decides(cells(lead), cells(field));
-			return fold.kind !== 'span' || follows(cells(lead), cells(field));
+			return fold.kind === 'sum' || decides(cells(lead), cells(field));
 		});
 		const factors = PRODUCT.exec(lead.expr ?? '')?.slice(1);
 		if (fold.pair !== undefined && !fold.pair.every((id) => factors?.includes(id))) return [];
@@ -348,7 +313,9 @@ export function wideColumns(
 			const spread = members.filter((member) => member.id === field.id || !held.has(member.id));
 			return spread
 				.toSorted((a, b) => fields.indexOf(a) - fields.indexOf(b))
-				.map((member, place) => (place === 0 ? { field: member, spread: fold } : { field: member }));
+				.map((member, place) =>
+					place === 0 ? { field: member, spread: fold } : { field: member }
+				);
 		}
 		const lead = byId.get(fold.lead);
 		// The table's first column names its rows: it is never taken over by another.
@@ -370,7 +337,7 @@ export function dateLines(
 	if (choice.plain || !layout.dated) return undefined;
 	const fold = layout.folds.find((known) => known.kind === 'date');
 	if (fold === undefined || choice.open.includes(fold.lead)) return undefined;
-	if (fold.members.some((id) => held.has(id))) return undefined;
+	if (held.has(fold.lead)) return undefined;
 	return (sorts.length === 0 ? layout.ordered : sorts[0].field === fold.lead) ? fold : undefined;
 }
 

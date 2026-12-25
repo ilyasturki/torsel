@@ -215,9 +215,9 @@ export function groupRows(
 	return [...groups.values()].sort((a, b) => compareCells(rank(a.value), rank(b.value), direction));
 }
 
-export type GridLine = { group: number } | { row: number };
+export type GridLine = { group: number } | { day: number } | { row: number };
 
-/** Where each line of a grid sits: a group header is `head` tall, a row `row` tall, the blank row last when `blank`. */
+/** Where each line of a grid sits: a group's or a date's is `head` tall, a row `row` tall, the blank row last when `blank`. */
 export function gridLayout(
 	lines: readonly GridLine[],
 	blank: boolean,
@@ -227,7 +227,7 @@ export function gridLayout(
 	const before = [0];
 	let rows = 0;
 	for (const line of lines) {
-		tops.push((tops.at(-1) as number) + ('group' in line ? heights.head : heights.row));
+		tops.push((tops.at(-1) as number) + ('row' in line ? heights.row : heights.head));
 		rows += 'row' in line ? 1 : 0;
 		before.push(rows);
 	}
@@ -258,7 +258,7 @@ export function gridLayout(
 		/** Where row `r` is scrolled up to: the header right above it, if any, shows too. */
 		revealTop(r: number): number {
 			const line = lineOfRow[r] ?? lines.length;
-			return tops[line > 0 && 'group' in lines[line - 1] ? line - 1 : line];
+			return tops[line > 0 && !('row' in lines[line - 1]) ? line - 1 : line];
 		},
 		lineOf: (r: number): number => lineOfRow[r] ?? lines.length,
 		lineAt,

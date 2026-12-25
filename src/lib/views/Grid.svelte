@@ -21,7 +21,7 @@
 		formatValue,
 		otherCurrency
 	} from '#lib/client/format.ts';
-	import { gridJump } from '#lib/client/grid.svelte.ts';
+	import { folding, gridJump } from '#lib/client/grid.svelte.ts';
 	import { addImages, fetchLinks, fetchesLinks, linkedImages } from '#lib/client/images.svelte.ts';
 	import { Outside, fillRow, pastNames } from '#lib/client/lookup.svelte.ts';
 	import { clearSelection, selection } from '#lib/client/selection.svelte.ts';
@@ -129,6 +129,20 @@
 	import type { Suggestion } from './Suggest.svelte';
 	import SuggestList from './SuggestList.svelte';
 	import CellOffer from './CellOffer.svelte';
+	import ColumnFinder from './ColumnFinder.svelte';
+	import { choiceOf, choose } from './wide-choice.svelte.ts';
+	import {
+		blank,
+		dateLines,
+		dateRuns,
+		narrowed,
+		noLayout,
+		wideColumns,
+		wideLayout,
+		type Column,
+		type Fold,
+		type WideLayout
+	} from './wide.ts';
 
 	let { tableId, view }: { tableId: string; view: ViewDef } = $props();
 
@@ -147,6 +161,8 @@
 	// On a phone the first column gives way to the columns scrolling beside it.
 	const STICKY_SHARE = 0.4;
 	const PHONE = 640;
+	const FOLD_MARK = 36;
+	const LIT = 1_400;
 	const BLANK = '';
 
 	type Pos = { row: string; field: string; r: number };
@@ -265,7 +281,7 @@
 	let catcher = $state<HTMLTextAreaElement>();
 	let catcherRelease: ReturnType<typeof setTimeout> | undefined;
 
-	const fields = $derived.by(() => {
+	const seen = $derived.by(() => {
 		void app.version;
 		const hidden = new Set(view.config.hidden ?? []);
 		return app.ws.fields(tableId).filter((field) => !hidden.has(field.id));
@@ -281,6 +297,117 @@
 		void app.version;
 		return app.computed(tableId);
 	});
+
+	const readCell = (row: Rec, field: FieldDef): Value | undefined =>
+		cellValue(row, field, computed);
+
+	// Worked out when the grid opens; from then on an edit only brings columns back.
+	let known = { place: '', rows: 0, worked: false, layout: noLayout };
+	const wideness = $derived.by((): WideLayout => {
+		void app.version;
+		const all = app.ws.rows(tableId);
+		const place = `${tableId}:${view.id}`;
+		const worked = computed.size > 0 || !seen.some((field) => field.type === 'formula');
+		const opening = known.place !== place || known.rows === 0 || (worked && !known.worked);
+		const layout = opening
+			? wideLayout(seen, all, readCell, worked)
+			: narrowed(known.layout, seen, all, readCell, worked);
+		known = { place, rows: all.length, worked, layout };
+		return layout;
+	});
+	const choice = $derived(choiceOf(tableId));
+
+	// A total or a scale is read in its own column.
+	const held = $derived(
+		new Set([
+			...Object.keys(view.config.totals ?? {}),
+			...(view.config.colors ?? []).flatMap((rule) => ('scale' in rule ? [rule.scale] : []))
+		])
+	);
+	const lined = $derived(
+		view.config.group ? undefined : dateLines(wideness, choice, sortsOf(view.config), held)
+	);
+	const lineFields = $derived(
+		(lined?.members ?? []).flatMap((id) => seen.find((field) => field.id === id) ?? [])
+	);
+	const lineDate = $derived(lineFields.find((field) => field.id === lined?.lead));
+	const lineSaid = $derived(
+		lineFields.filter((field) => field !== lineDate && !held.has(field.id))
+	);
+
+	const columns = $derived(
+		wide.current
+			? wideColumns(seen, wideness, choice, held, lined)
+			: seen.map((field): Column => ({ field }))
+	);
+	const fields = $derived(columns.map((column) => column.field));
+
+	const folds = $derived(wideness.folds.length + wideness.same.length + wideness.empty.length > 0);
+	$effect(() => {
+		const table = folds && wide.current ? tableId : null;
+		untrack(() => (folding.table = table));
+		return () => (folding.table = null);
+	});
+
+	const onceSaid = $derived.by(() => {
+		if (choice.plain) return { same: [], empty: [] };
+		const left = (ids: string[]): FieldDef[] =>
+			seen.filter(
+				(field) => ids.includes(field.id) && !choice.kept.includes(field.id) && !held.has(field.id)
+			);
+		return { same: left(wideness.same), empty: left(wideness.empty) };
+	});
+
+	const pairOf = (fold: Fold | undefined): FieldDef[] =>
+		(fold?.pair ?? []).flatMap((id) => seen.find((field) => field.id === id) ?? []);
+
+	const columnName = ({ field, fold }: Column): string =>
+		fold?.pair === undefined
+			? field.name
+			: pairOf(fold)
+					.map((factor) => factor.name)
+					.join(' × ');
+
+	function pairText(row: Rec, column: Column): { factors: string; total: string } | null {
+		const factors = pairOf(column.fold);
+		if (factors.length < 2 || factors.some((field) => blank(row.data[field.id]))) return null;
+		return {
+			factors: factors.map((field) => cellText(app.ws, field, row.data[field.id])).join(' × '),
+			total: cellText(app.ws, column.field, readCell(row, column.field))
+		};
+	}
+
+	const without = (ids: string[], id: string): string[] => ids.filter((other) => other !== id);
+
+	function spread(fold: Fold): void {
+		choose(tableId, { open: [...without(choice.open, fold.lead), fold.lead] });
+	}
+
+	function putAway({ field, spread: fold }: Column): void {
+		if (fold === undefined) choose(tableId, { kept: without(choice.kept, field.id) });
+		else choose(tableId, { open: without(choice.open, fold.lead) });
+	}
+
+	let lit = $state<string | null>(null);
+	let litFor: ReturnType<typeof setTimeout> | undefined;
+
+	/** A column wherever it is said, brought back in the grid and into sight. */
+	function showColumn(id: string): void {
+		commitDraft({ leaving: true });
+		if (!fields.some((field) => field.id === id)) {
+			const fold = wideness.folds.find((item) => item.members.includes(id));
+			if (fold !== undefined) spread(fold);
+			else choose(tableId, { kept: [...choice.kept, id] });
+			flushSync();
+		}
+		const at = fields.findIndex((field) => field.id === id);
+		if (at === -1 || scroller === undefined) return;
+		const room = scroller.clientWidth - stickyEnd;
+		if (at > 0) scroller.scrollLeft = lefts[at] - stickyEnd - Math.max(0, (room - widths[at]) / 2);
+		lit = id;
+		clearTimeout(litFor);
+		litFor = setTimeout(() => (lit = null), LIT);
+	}
 
 	const adds = $derived.by(() => {
 		void app.version;
@@ -365,7 +492,12 @@
 	);
 
 	const lines = $derived.by((): GridLine[] => {
-		if (groups === null) return rows.map((_, row) => ({ row }));
+		if (groups === null) {
+			const starts = lineDate === undefined ? null : new Set(dateRuns(rows, lineDate, readCell));
+			return rows.flatMap((_, row): GridLine[] =>
+				starts?.has(row) ? [{ day: row }, { row }] : [{ row }]
+			);
+		}
 		const out: GridLine[] = [];
 		let row = 0;
 		groups.forEach((group, at) => {
@@ -381,7 +513,7 @@
 	const subtotals = $derived(
 		groups === null || view.config.totals === undefined
 			? null
-			: groups.map((group) => columnTotals(group.rows, fields, view.config.totals ?? {}, computed))
+			: groups.map((group) => columnTotals(group.rows, seen, view.config.totals ?? {}, computed))
 	);
 
 	const allRows = $derived.by(() => {
@@ -401,15 +533,13 @@
 				text === ''
 					? list
 					: list.filter((row) =>
-							fields.some((field) =>
+							seen.some((field) =>
 								cellText(app.ws, field, cellValue(row, field, computed))
 									.toLocaleLowerCase()
 									.includes(text)
 							)
 						);
-			return readOnly || sortsOf(view.config).length > 0
-				? kept
-				: newestFirst(kept, fields, computed);
+			return readOnly || sortsOf(view.config).length > 0 ? kept : newestFirst(kept, seen, computed);
 		};
 		if (groups === null) return [{ group: null, folded: false, rows: found(rows) }];
 		return groups.map((group) => ({
@@ -429,7 +559,7 @@
 		const rules = view.config.colors ?? [];
 		if (rules.length === 0) return null;
 		return colorTest(
-			new Map(fields.map((field) => [field.id, field])),
+			new Map(seen.map((field) => [field.id, field])),
 			rules,
 			(row, field) => cellValue(row, field, computed),
 			screenReading(app.ws),
@@ -438,7 +568,7 @@
 		);
 	});
 
-	const totals = $derived(columnTotals(shown, fields, view.config.totals ?? {}, computed));
+	const totals = $derived(columnTotals(shown, seen, view.config.totals ?? {}, computed));
 	const totalled = $derived(totals.size > 0);
 
 	let totalOpen = $state(false);
@@ -485,11 +615,22 @@
 
 	function widthOf(field: FieldDef, index: number): number {
 		if (resizing?.field === field.id) return resizing.width;
-		const width = view.config.widths?.[field.id] ?? fitted[field.id] ?? 160;
+		const column = columns[index];
+		const marked = column.fold !== undefined || column.spread !== undefined;
+		const fit = fitted[marked ? foldedFit(column) : field.id] ?? 160;
+		const saved = view.config.widths?.[field.id];
+		// A width set when the column held one figure would cut the three it now says.
+		const width = column.fold?.pair === undefined ? (saved ?? fit) : Math.max(saved ?? 0, fit);
 		return index === 0 && viewWidth > 0 && viewWidth < PHONE
 			? Math.min(width, Math.round(viewWidth * STICKY_SHARE))
 			: width;
 	}
+
+	const foldRoom = (column: Column): string =>
+		(column.fold ?? column.spread ?? choice.kept.includes(column.field.id)) ? 'pr-11!' : '';
+
+	const foldedFit = ({ field, fold }: Column): string =>
+		`${field.id}:${fold?.pair ? 'pair' : 'fold'}`;
 
 	const widths = $derived(fields.map((field, index) => widthOf(field, index)));
 
@@ -514,6 +655,14 @@
 		return Math.min(total, Math.ceil(last / WINDOW_STEP) * WINDOW_STEP);
 	});
 	const visible = $derived(lines.slice(start, Math.min(end, lines.length)));
+	// The date of the first rows drawn, its own line left above them.
+	const dayAbove = $derived.by(() => {
+		if (start === 0 || lined === undefined) return undefined;
+		const first = lines[start];
+		if (first !== undefined && 'day' in first) return undefined;
+		const above = lines.findLast((line, at) => at < start && 'day' in line);
+		return above !== undefined && 'day' in above ? above.day : undefined;
+	});
 	const showBlank = $derived(adds && end === total);
 
 	function rowOf(pos: Pos): number {
@@ -561,7 +710,8 @@
 	$effect.pre(() => {
 		void fontsReady;
 		const current = allRows;
-		const list = fields;
+		const list = seen;
+		const marked = columns.filter((column) => column.fold ?? column.spread);
 		untrack(() => {
 			const measure = fitMeasure();
 			if (measure === null) return;
@@ -572,6 +722,12 @@
 					const width = fitOf(field, sample, measure);
 					if (next[field.id] !== width) next = { ...next, [field.id]: width };
 				}
+			}
+			for (const column of marked) {
+				const key = foldedFit(column);
+				if (head !== null && next[key] !== undefined) continue;
+				const width = fitFolded(column, sample, measure);
+				if (next[key] !== width) next = { ...next, [key]: width };
 			}
 			fitted = next;
 		});
@@ -714,6 +870,20 @@
 		);
 	}
 
+	function fitFolded(
+		column: Column,
+		sample: Rec[],
+		measure: { body: (text: string) => number; header: (text: string) => number }
+	): number {
+		const chipped = { ...measure, header: (text: string) => measure.header(text) + FOLD_MARK };
+		if (column.fold?.pair === undefined) return fitOf(column.field, sample, chipped);
+		const texts = sample.map((row) => {
+			const said = pairText(row, column);
+			return said === null ? '' : `${said.factors} = ${said.total}`;
+		});
+		return fitWidth({ ...column.field, name: columnName(column) }, texts, chipped);
+	}
+
 	function setConfig(
 		patch: Partial<GridConfig & FilterConfig>,
 		label: string,
@@ -735,8 +905,9 @@
 		if (scroller === undefined) return;
 		const y = headHeight + layout.yOf(r);
 		const height = scroller.clientHeight - (totalled ? headHeight : 0);
-		if (y < scroller.scrollTop + headHeight) {
-			scroller.scrollTop = layout.revealTop(r);
+		const under = headHeight + (lined === undefined ? 0 : headHeight);
+		if (y < scroller.scrollTop + under) {
+			scroller.scrollTop = lined === undefined ? layout.revealTop(r) : y - under;
 		} else if (y + rowHeight > scroller.scrollTop + height) {
 			scroller.scrollTop = y + rowHeight - height;
 		}
@@ -779,6 +950,22 @@
 		);
 	}
 
+	/** What the row's date line says, that a row added under it takes. */
+	const lineOf = (row: Rec): Record<string, Value> =>
+		Object.fromEntries(
+			lineFields
+				.filter((field) => !locked.has(field.id) && field.type !== 'formula')
+				.map((field) => [field.id, row.data[field.id] ?? null])
+		);
+
+	function todayLine(): Record<string, Value> {
+		if (lineDate === undefined) return {};
+		const { id } = lineDate;
+		const today = freshValue(lineDate);
+		const row = allRows.find((candidate) => candidate.data[id] === today);
+		return row === undefined ? {} : lineOf(row);
+	}
+
 	function newChoiceChanges(field: FieldDef, value: Value): Change[] {
 		const names = Array.isArray(value) ? value : [value];
 		const fresh = names.filter(
@@ -806,7 +993,9 @@
 		const extra = newChoiceChanges(field, value);
 		if (rowKey === BLANK) {
 			if (value === null) return null;
-			const made = insertRows(app.ws, tableId, [{ ...todayDates(), [field.id]: value }]);
+			const made = insertRows(app.ws, tableId, [
+				{ ...todayDates(), ...todayLine(), [field.id]: value }
+			]);
 			const group = applyCell([...extra, ...made.changes], words.rowAdded);
 			addedRow('grid', made.ids[0], group?.id);
 			unfoldFor(made.ids[0]);
@@ -1117,6 +1306,14 @@
 			if (row !== undefined && (edit || imagesOf(row.data[field.id]).length > 0)) {
 				imageCell = { row: row.id, field, edit };
 			}
+			return;
+		}
+		const [factor] = pairOf(columns[headCol].fold);
+		if (factor !== undefined && writable(row, factor)) {
+			spread(columns[headCol].fold as Fold);
+			flushSync();
+			selectPos(key, factor.id);
+			beginEdit(typed, touch);
 			return;
 		}
 		if (field.type === 'formula') {
@@ -1720,7 +1917,11 @@
 	function refit(field: FieldDef): void {
 		const measure = fitMeasure();
 		if (measure !== null) {
-			fitted = { ...fitted, [field.id]: fitOf(field, sampleRows(allRows), measure) };
+			const column = columns.find((item) => item.field === field);
+			const sample = sampleRows(allRows);
+			fitted = { ...fitted, [field.id]: fitOf(field, sample, measure) };
+			if (column?.fold ?? column?.spread)
+				fitted[foldedFit(column as Column)] = fitFolded(column as Column, sample, measure);
 		}
 		if (view.config.widths?.[field.id] !== undefined) {
 			const rest = { ...view.config.widths };
@@ -1733,9 +1934,12 @@
 		const measure = fitMeasure();
 		if (measure !== null) {
 			const sample = sampleRows(allRows);
-			fitted = Object.fromEntries(
-				app.ws.fields(tableId).map((field) => [field.id, fitOf(field, sample, measure)])
-			);
+			fitted = Object.fromEntries([
+				...app.ws.fields(tableId).map((field) => [field.id, fitOf(field, sample, measure)]),
+				...columns
+					.filter((column) => column.fold ?? column.spread)
+					.map((column) => [foldedFit(column), fitFolded(column, sample, measure)])
+			]);
 		}
 		if (Object.keys(view.config.widths ?? {}).length > 0) {
 			setConfig({ widths: {} }, words.columnsFitted);
@@ -1916,10 +2120,12 @@
 		const here = created(near) ?? wallTime();
 		const next = created(ordered[index + (below ? 1 : -1)]);
 		const at = next === undefined ? here + (below ? 1 : -1) : (here + next) / 2;
-		const values = todayDates();
+		const values: Record<string, Value> = todayDates();
 		// A row inserted inside a group stays in it.
 		if (groupField !== undefined && groupField.type !== 'formula' && !locked.has(groupField.id))
 			values[groupField.id] = near.data[groupField.id] ?? null;
+		// Under a date's line, it takes what the line says.
+		Object.assign(values, lineOf(near));
 		const made = insertRows(app.ws, tableId, [values], at);
 		const group = applyWithUndo(made.changes, words.rowAdded);
 		addedRow('grid', made.ids[0], group?.id);
@@ -1997,13 +2203,18 @@
 	}
 
 	function moveField(field: FieldDef, at: number): void {
+		// A fold stands where its first column is, and goes whole.
+		const whole = (column: Column | undefined): string[] =>
+			column === undefined ? [] : (column.fold?.members ?? [column.field.id]);
 		const before = fields[at];
-		const others = app.ws.fields(tableId).filter((other) => other.id !== field.id);
-		const place =
-			before === undefined ? others.length : others.findIndex((other) => other.id === before.id);
-		if (place === -1 || before?.id === field.id) return;
-		const ids = others.map((other) => other.id);
-		ids.splice(place, 0, field.id);
+		if (before?.id === field.id) return;
+		const moved = whole(columns.find((column) => column.field.id === field.id));
+		const next = whole(columns[at]);
+		const all = app.ws.fields(tableId).map((other) => other.id);
+		const ids = all.filter((id) => !moved.includes(id));
+		const place = before === undefined ? ids.length : ids.findIndex((id) => next.includes(id));
+		if (place === -1) return;
+		ids.splice(place, 0, ...all.filter((id) => moved.includes(id)));
 		const changes = reorder(app.ws, ids);
 		applyWithUndo(changes, fieldWords.shifted(field.name));
 	}
@@ -2015,7 +2226,7 @@
 		menuOpen = true;
 	}
 
-	const menuFieldDef = $derived(fields.find((field) => field.id === menuField));
+	const menuFieldDef = $derived(seen.find((field) => field.id === menuField));
 
 	function backToTop(): void {
 		if (scroller !== undefined) scroller.scrollTop = 0;
@@ -2077,15 +2288,24 @@
 	const matches = $derived.by(() => {
 		const text = needle.trim().toLocaleLowerCase();
 		if (!finding || text === '') return [];
-		const out: { r: number; c: number }[] = [];
+		const out: { r: number; c: number; field: FieldDef }[] = [];
+		// What a fold or a date's line says is found too, at the column that stands for it.
+		const places = seen.flatMap((field) => {
+			const own = fieldIndex.get(field.id);
+			if (own !== undefined) return [{ field, c: own }];
+			const fold = wideness.folds.find((item) => item.members.includes(field.id));
+			return fold === undefined ? [] : [{ field, c: fieldIndex.get(fold.lead) ?? 0 }];
+		});
 		rows.forEach((row, r) => {
-			fields.forEach((field, c) => {
+			for (const { field, c } of places) {
 				const shown = cellText(app.ws, field, cellValue(row, field, computed));
-				if (shown.toLocaleLowerCase().includes(text)) out.push({ r, c });
-			});
+				if (shown.toLocaleLowerCase().includes(text)) out.push({ r, c, field });
+			}
 		});
 		return out;
 	});
+
+	const hit = $derived(found === -1 ? undefined : matches[found]);
 
 	function openFind(replace: boolean): void {
 		finding = true;
@@ -2133,9 +2353,8 @@
 		const read = cellReader(app.ws);
 		const updates = new Map<string, Record<string, Value>>();
 		let refused = 0;
-		for (const { r, c } of matches) {
+		for (const { r, field } of matches) {
 			const row = rows[r];
-			const field = fields[c];
 			const before = row.data[field.id];
 			if (!TEXT_LIKE.has(field.type) || locked.has(field.id) || typeof before !== 'string')
 				continue;
@@ -2298,6 +2517,72 @@
 	</tr>
 {/snippet}
 
+{#snippet foldButton(column: Column)}
+	{@const fold = column.fold}
+	{@const opened = column.spread !== undefined || choice.kept.includes(column.field.id)}
+	{#if fold !== undefined || (opened && !choice.plain)}
+		{@const others = seen.filter(
+			(field) => fold?.members.includes(field.id) && field.id !== column.field.id
+		)}
+		<Tooltip
+			text={fold === undefined ? words.putAway : others.map((field) => field.name).join(', ')}
+		>
+			{#snippet children(tip)}
+				<button
+					{...mergeProps(tip, {
+						onclick: () => (fold === undefined ? putAway(column) : spread(fold))
+					})}
+					type="button"
+					aria-expanded={fold === undefined}
+					aria-label={fold === undefined
+						? words.putAwayOf(column.field.name)
+						: words.showFolded(others.map((field) => field.name))}
+					class="absolute top-1/2 right-2 flex h-6 min-w-6 -translate-y-1/2 items-center justify-center rounded-box bg-tint-2 px-1.5 text-sm font-medium text-ink tabular-nums transition-colors motion hover:bg-button-hover pointer-coarse:h-9 pointer-coarse:min-w-9 {focus}"
+				>
+					{fold === undefined ? '−' : `+${others.length}`}
+				</button>
+			{/snippet}
+		</Tooltip>
+	{/if}
+{/snippet}
+
+{#snippet dayLine(first: number, line: number)}
+	{@const row = rows[first]}
+	{@const date = readCell(row, lineDate as FieldDef)}
+	<tr aria-rowindex={line + 2} data-day={date ?? ''} class="group/day">
+		<td
+			colspan={fields.length + 3}
+			class="sticky top-line z-15 h-line border-b border-b-rule bg-band p-0 text-sm"
+		>
+			<div
+				class="sticky left-0 flex h-line items-center gap-5 pr-3 pl-3"
+				style="width: {viewWidth}px"
+			>
+				<span class="shrink-0 font-semibold text-ink">
+					{date === null || date === undefined
+						? words.noDate
+						: formatValue({ ...(lineDate as FieldDef), dateStyle: 'weekday' }, date)}
+				</span>
+				<span class="flex min-w-0 items-center gap-5 overflow-hidden">
+					{#each lineSaid.filter((field) => !blank(readCell(row, field))) as field (field.id)}
+						<span class="flex min-w-0 shrink-0 items-center gap-1.5">
+							<span class="text-ink-3">{field.name}</span>
+							<CellValue {field} value={readCell(row, field)} stars />
+						</span>
+					{/each}
+				</span>
+				<Button
+					variant="ghost"
+					class="ml-auto h-7! px-2! text-sm opacity-0 group-hover/day:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
+					onclick={() => showColumn((lineDate as FieldDef).id)}
+				>
+					{words.asColumns}
+				</Button>
+			</div>
+		</td>
+	</tr>
+{/snippet}
+
 {#snippet subtotal(field: FieldDef, figure: string, extra: string)}
 	{@const total = view.config.totals?.[field.id]}
 	<span
@@ -2331,11 +2616,12 @@
 			: 'relative border-r-rule-col'}"
 	>
 		<div
-			class="absolute inset-0 flex items-center overflow-hidden px-3 transition-colors motion-slow {numeric
-				? 'justify-end'
-				: ''} {field.type === 'check' ? 'justify-center' : ''} {field.type === 'formula'
-				? 'text-ink-3'
-				: ''} {inRange && isRange
+			class="absolute inset-0 flex items-center overflow-hidden px-3 transition-colors motion-slow {lit ===
+			field.id
+				? 'bg-selected'
+				: ''} {numeric ? 'justify-end' : ''} {field.type === 'check'
+				? 'justify-center'
+				: ''} {field.type === 'formula' ? 'text-ink-3' : ''} {inRange && isRange
 				? 'bg-selected'
 				: row !== null && fresh.has(row.id)
 					? 'bg-tint-2'
@@ -2355,8 +2641,20 @@
 				</span>
 			{:else if row === null && field.type !== 'formula'}
 				<span class="truncate text-ink-3">{field.name}</span>
+			{:else if row !== null && columns[c].fold?.pair !== undefined}
+				{@const said = pairText(row, columns[c])}
+				{#if said !== null}
+					<span class="truncate text-ink">
+						{said.factors} <span class="text-ink-3">= {said.total}</span>
+					</span>
+				{/if}
 			{:else}
 				<CellValue {field} {value} wrap={tall} stars />
+			{/if}
+			{#if row !== null && hit?.r === r && hit.c === c && hit.field.id !== field.id}
+				<span class="ml-2 shrink-0 rounded-box bg-selected px-1.5">
+					<CellValue field={hit.field} value={readCell(row, hit.field)} />
+				</span>
 			{/if}
 		</div>
 		{#if row !== null && !covered && offerAt?.scope === key && offerAt.field === field.id}
@@ -2582,6 +2880,41 @@
 			<IconButton icon="x" label={common.close} class="sm:ml-auto" onclick={closeFind} />
 		</div>
 	{/if}
+	{#if wide.current && onceSaid.same.length + onceSaid.empty.length > 0}
+		<div
+			class="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-rule bg-band px-3 py-1.5 text-sm"
+		>
+			{#if onceSaid.same.length > 0}
+				<span class="text-ink-3">{words.everyRow}</span>
+				{#each onceSaid.same as field (field.id)}
+					<Button
+						variant="ghost"
+						class="h-7! max-w-80 min-w-0 gap-1.5! px-2! font-normal! ring-1 ring-edge ring-inset"
+						onclick={() => showColumn(field.id)}
+					>
+						<span class="shrink-0">{field.name}</span>
+						<span class="flex min-w-0 text-ink">
+							<CellValue {field} value={allRows[0] && readCell(allRows[0], field)} stars />
+						</span>
+					</Button>
+				{/each}
+			{/if}
+			{#if onceSaid.empty.length > 0}
+				<span class="text-ink-3 {onceSaid.same.length > 0 ? 'ml-2' : ''}">
+					{words.emptyColumns}
+				</span>
+				{#each onceSaid.empty as field (field.id)}
+					<Button
+						variant="ghost"
+						class="h-7! max-w-60 min-w-0 px-2! font-normal! ring-1 ring-edge ring-inset"
+						onclick={() => showColumn(field.id)}
+					>
+						<span class="truncate">{field.name}</span>
+					</Button>
+				{/each}
+			{/if}
+		</div>
+	{/if}
 	{#if wide.current}
 		<div
 			bind:this={scroller}
@@ -2675,13 +3008,11 @@
 										/>
 									{:else if readOnly}
 										<span
-											class="absolute inset-0 flex items-center px-3 whitespace-nowrap {numeric
-												? 'justify-end'
-												: field.type === 'check'
-													? 'justify-center'
-													: ''}"
+											class="absolute inset-0 flex items-center px-3 whitespace-nowrap {foldRoom(
+												columns[index]
+											)} {numeric ? 'justify-end' : field.type === 'check' ? 'justify-center' : ''}"
 										>
-											<span class="min-w-0 truncate">{field.name}</span>
+											<span class="min-w-0 truncate">{columnName(columns[index])}</span>
 										</span>
 									{:else}
 										<Tooltip shortcut={keys('alt', '↓')}>
@@ -2696,19 +3027,23 @@
 														}
 													})}
 													type="button"
-													class="absolute inset-0 flex items-center gap-1 px-3 whitespace-nowrap transition-colors motion hover:text-ink {coverRules} {numeric
+													class="absolute inset-0 flex items-center gap-1 px-3 whitespace-nowrap transition-colors motion hover:text-ink {coverRules} {foldRoom(
+														columns[index]
+													)} {numeric
 														? 'justify-end'
 														: field.type === 'check'
 															? 'justify-center'
 															: ''}"
 												>
-													{#if field.type === 'formula'}<span>ƒ</span>{/if}
+													{#if field.type === 'formula' && !columns[index].fold?.pair}<span>
+															ƒ
+														</span>{/if}
 													{#if edits && locked.has(field.id)}<Icon
 															name="lock"
 															class="size-3"
 														/>{/if}
 													<span class="flex min-w-0 items-center">
-														<span class="min-w-0 truncate">{field.name}</span>
+														<span class="min-w-0 truncate">{columnName(columns[index])}</span>
 														{#if sortKey !== null}
 															<span class="-mr-3 flex shrink-0 items-center">
 																<Icon
@@ -2727,6 +3062,7 @@
 											{/snippet}
 										</Tooltip>
 									{/if}
+									{@render foldButton(columns[index])}
 									{#if !readOnly}
 										<Tooltip shortcut="{keys('alt', 'shift', '←')} {keys('alt', 'shift', '→')}">
 											{#snippet children(tip)}
@@ -2769,13 +3105,21 @@
 					</thead>
 					<tbody data-tall={tall || undefined}>
 						{#if start > 0}
-							<tr aria-hidden="true" style="height: {layout.tops[start]}px">
+							<tr
+								aria-hidden="true"
+								style="height: {layout.tops[start] - (dayAbove === undefined ? 0 : headHeight)}px"
+							>
 								<td colspan={fields.length + 3} class="p-0"></td>
 							</tr>
+							{#if dayAbove !== undefined}
+								{@render dayLine(dayAbove, start - 1)}
+							{/if}
 						{/if}
-						{#each visible as line, offset ('group' in line ? `group:${groups?.[line.group].key}` : rows[line.row].id)}
+						{#each visible as line, offset ('group' in line ? `group:${groups?.[line.group].key}` : 'day' in line ? `day:${rows[line.day].id}` : rows[line.row].id)}
 							{#if 'group' in line}
 								{@render groupHeader(line.group, start + offset)}
+							{:else if 'day' in line}
+								{@render dayLine(line.day, start + offset)}
 							{:else}
 								{@render dataRow(rows[line.row], line.row, start + offset)}
 							{/if}
@@ -2944,7 +3288,7 @@
 		</div>
 	{:else}
 		<RowList
-			{fields}
+			fields={seen}
 			all={allRows}
 			{sections}
 			{groupField}
@@ -2987,6 +3331,19 @@
 </div>
 
 <svelte:window onkeydown={onwindowkeydown} />
+
+{#if gridJump.finder !== null}
+	<ColumnFinder
+		anchor={gridJump.finder}
+		fields={seen}
+		rows={allRows}
+		{computed}
+		layout={wideness}
+		date={lineDate}
+		onpick={showColumn}
+		onclose={() => (gridJump.finder = null)}
+	/>
+{/if}
 
 <GridColumnMenu
 	bind:open={menuOpen}
