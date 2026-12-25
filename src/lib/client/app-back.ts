@@ -1,5 +1,7 @@
 import type { BackButtonListenerEvent, EdgeGestureListenerEvent } from '@capacitor/app';
 
+import { navigating } from '$app/state';
+
 import { atSpentGuard, topLayer } from './back.ts';
 import { skipMove } from './moves.ts';
 
@@ -113,9 +115,11 @@ function leave(was: Held, back: () => void): void {
 		skipMove.next = true;
 		landing = done;
 		back();
-		setTimeout(() => {
-			if (landing === done) done();
-		}, 1000);
+		setTimeout(function check() {
+			if (landing !== done) return;
+			if (navigating.to === null) done();
+			else setTimeout(check, 100);
+		}, 100);
 	}, 200);
 }
 
