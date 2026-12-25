@@ -22,7 +22,8 @@ import {
 	gridOnly,
 	cell as shownValue,
 	openRowButtons,
-	expectColumns
+	expectColumns,
+	newRowButton
 } from './harness.ts';
 
 const onPhone = (): boolean => test.info().project.name === 'phone';
@@ -485,7 +486,7 @@ test('turned on for an arrival, address suggestions fill its town and leave the 
 });
 
 /** Two places of Paris: one whose address says so, one whose town was typed beside it. */
-function seedTowns(request: APIRequestContext) {
+function seedTowns(request: APIRequestContext, { form = true } = {}) {
 	return seed(request, (ws, commit) => {
 		const base = createBase(ws, 'Outings');
 		commit(base.changes);
@@ -498,7 +499,7 @@ function seedTowns(request: APIRequestContext) {
 				{ name: 'Address', type: 'text' },
 				{ name: 'City', type: 'text' }
 			],
-			() => defaultViews(names.en)
+			() => defaultViews(names.en).filter((view) => form || view.type !== 'entry')
 		);
 		commit(table.changes);
 		const [name, address, city] = table.fieldIds;
@@ -514,7 +515,7 @@ function seedTowns(request: APIRequestContext) {
 			).changes
 		);
 		const view = createView(ws, table.id, { name: 'Add', type: 'entry', config: {} });
-		commit(view.changes);
+		if (form) commit(view.changes);
 		return {
 			path: tablePath(table.id),
 			entry: tablePath(table.id, view.id),
@@ -546,7 +547,12 @@ for (const surface of ['grid', 'row sheet', 'form'] as const) {
 				if (onPhone()) await held.tap();
 				else await held.dblclick();
 			} else if (surface === 'row sheet') {
-				await press(page.getByRole('button', { name: 'Open row' }).nth(at));
+				// A phone's list opens a row by its line, newest first.
+				await press(
+					onPhone()
+						? page.locator('[data-row]').filter({ hasText: place! }).getByRole('button')
+						: page.getByRole('button', { name: 'Open row' }).nth(at)
+				);
 			} else {
 				await press(page.getByRole('button', { name: new RegExp(place!, 'u') }));
 			}
@@ -562,7 +568,8 @@ for (const surface of ['grid', 'row sheet', 'form'] as const) {
 						.first()
 				).toHaveValue(place === 'Copied' ? 'Lille' : 'Paris');
 			}
-			if (surface === 'row sheet') {
+			// A phone's list has no cell to type in: its text opens the row's sheet.
+			if (surface === 'row sheet' || (surface === 'grid' && onPhone())) {
 				await press(page.getByRole('dialog').getByRole('button', { name: 'Close' }));
 			}
 			if (surface === 'form') await press(page.getByRole('button', { name: 'Done' }).first());
@@ -610,11 +617,13 @@ for (const surface of ['new row sheet', 'form', 'correction'] as const) {
 		account
 	}) => {
 		void account;
-		const seeded = await seedTowns(context.request);
+		// A phone adds through the form when there is one: its new row sheet is a formless table's.
+		const form = !(surface === 'new row sheet' && onPhone());
+		const seeded = await seedTowns(context.request, { form });
 		await fakeTwoStreets(page);
 		await page.goto(surface === 'new row sheet' ? seeded.path : seeded.entry);
 		if (surface === 'new row sheet') {
-			await press(page.getByRole('rowheader').getByRole('button', { name: 'New row' }));
+			await press(newRowButton(page));
 		}
 		if (surface === 'correction') await press(page.getByRole('button', { name: /Copied/u }));
 
