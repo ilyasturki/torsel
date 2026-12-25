@@ -468,6 +468,14 @@ describe('what the acceptance found', () => {
 		expect(urls()[0].searchParams.get('bbox')).toBe('1.65609,48.42655,3.02591,49.32745');
 	});
 
+	it('keeps the box on the map beside the date line', async () => {
+		fetched.mockImplementation(answers(places([[1, 'Noma', -16.8, 179.98]])));
+
+		await suggest('places', 'noma', { near: '-16.8,179.98' });
+
+		expect(urls()[0].searchParams.get('bbox')?.split(',')[2]).toBe('180.00000');
+	});
+
 	it('looks everywhere when nothing around the point answers', async () => {
 		fetched.mockImplementation((url, options) =>
 			answers(

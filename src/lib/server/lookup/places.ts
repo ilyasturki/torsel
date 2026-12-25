@@ -28,7 +28,14 @@ const AREAS = ['place', 'boundary:administrative'];
 function boxAround(lat: number, lon: number): string {
 	const up = REACH_KM / 111;
 	const across = up / Math.cos((lat * Math.PI) / 180);
-	return [lon - across, lat - up, lon + across, lat + up].map((n) => n.toFixed(5)).join(',');
+	return [
+		Math.max(-180, lon - across),
+		Math.max(-90, lat - up),
+		Math.min(180, lon + across),
+		Math.min(90, lat + up)
+	]
+		.map((n) => n.toFixed(5))
+		.join(',');
 }
 
 // A public instance shared by everyone: one request a second is polite.
