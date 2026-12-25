@@ -39,7 +39,10 @@ import {
 	newRowButton,
 	nameTable,
 	showRows,
-	deleteTable
+	deleteTable,
+	expectColumns,
+	newRowFields,
+	gridOnly
 } from './harness.ts';
 
 const header = (page: Page, name: string): Locator =>
@@ -178,15 +181,19 @@ test.describe('the first table', () => {
 		await field.press('Enter');
 		await field.press('Escape');
 
-		await expect(header(page, 'Day')).toBeVisible();
-		await expect(header(page, 'Kg')).toBeVisible();
+		await expectColumns(page, ['Day', 'Kg']);
 		await expect(page.getByText('This table is empty.')).toBeVisible();
 
 		await newRowButton(page).click();
-		const sheet = page.getByRole('dialog');
+		const sheet = newRowFields(page);
 		await sheet.getByLabel('Day').fill('30/10/2026');
 		await sheet.getByLabel('Kg', { exact: true }).fill('81,5');
-		await sheet.getByLabel('Kg', { exact: true }).press('Enter');
+		if (test.info().project.name === 'phone') {
+			await newRowButton(page).click();
+			await showRows(page);
+		} else {
+			await sheet.getByLabel('Kg', { exact: true }).press('Enter');
+		}
 
 		await expect(cell(page, '81.5')).toBeVisible();
 		await expect(cell(page, 'Oct 30, 2026').or(cell(page, 'Oct 30'))).toBeVisible();
@@ -232,7 +239,8 @@ test.describe('the first table', () => {
 		await field.fill('Code');
 		await pick(page.getByRole('combobox', { name: 'Field type' }), 'Text');
 		await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
-		await expect(header(page, 'Code')).toBeVisible();
+		await expect(page.getByRole('dialog', { name: 'New field' })).toHaveCount(0);
+		if (test.info().project.name !== 'phone') await expect(header(page, 'Code')).toBeVisible();
 
 		await field.fill('Genre');
 		await pick(page.getByRole('combobox', { name: 'Field type' }), 'Choice…');
@@ -242,13 +250,18 @@ test.describe('the first table', () => {
 		await sheet.getByRole('textbox', { name: 'Add a choice' }).fill('Novel');
 		await sheet.getByRole('textbox', { name: 'Add a choice' }).press('Enter');
 		await sheet.getByRole('textbox', { name: 'Add a choice' }).press('Enter');
-		await expect(header(page, 'Genre')).toBeVisible();
+		await expectColumns(page, ['Code', 'Genre']);
 
 		await newRowButton(page).click();
-		const row = page.getByRole('dialog', { name: 'New row' });
+		const row = newRowFields(page);
 		await row.getByLabel('Code').fill('0612');
-		await pick(row.getByLabel('Genre'), 'Novel');
-		await row.getByRole('button', { name: 'Add', exact: true }).click();
+		await row.getByRole('button', { name: 'Novel', exact: true }).click();
+		if (test.info().project.name === 'phone') {
+			await newRowButton(page).click();
+			await showRows(page);
+		} else {
+			await row.getByRole('button', { name: 'Add', exact: true }).click();
+		}
 		await expect(cell(page, '0612')).toBeVisible();
 		await expect(cell(page, 'Novel')).toBeVisible();
 	});
@@ -258,6 +271,7 @@ test.describe('the first table', () => {
 		context,
 		account
 	}) => {
+		gridOnly();
 		void account;
 		const { path } = await seedGym(context.request);
 		await page.goto(path);
@@ -313,7 +327,7 @@ test.describe('the first table', () => {
 		await sheet.getByRole('button', { name: 'Import' }).click();
 
 		await expect(cell(page, 'Squat')).toBeVisible();
-		await expect(header(page, 'Column 2')).toBeVisible();
+		await expectColumns(page, ['Column 2']);
 		await expect(cell(page, '100')).toBeVisible();
 	});
 
@@ -346,9 +360,8 @@ test.describe('the first table', () => {
 		await expect(sheet.getByRole('combobox', { name: 'Into' })).not.toHaveValue('A new table');
 		await sheet.getByRole('button', { name: 'Import' }).click();
 
-		await expect(header(page, 'exercise')).toBeVisible();
+		await expectColumns(page, ['exercise'], ['Name']);
 		await expect(cell(page, 'Squat')).toBeVisible();
-		await expect(header(page, 'Name')).toHaveCount(0);
 	});
 
 	test('a blank table keeps the fields someone added when a file fills it', async ({

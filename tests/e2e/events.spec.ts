@@ -22,6 +22,7 @@ import { Workspace } from '../../src/lib/core/workspace.ts';
 import type { UmamiHit } from './fake-umami.ts';
 import {
 	cell,
+	openRowButtons,
 	counted,
 	expect,
 	freePort,
@@ -30,7 +31,6 @@ import {
 	mint,
 	newAccount,
 	newRowButton,
-	pick,
 	replayed,
 	RETRY_RESET,
 	SERVER_EVENTS,
@@ -421,6 +421,11 @@ test('a picker counts as closed only when nothing was picked in it', async ({
 	const path = await seed(request, (ws, commit) => {
 		const base = createBase(ws, 'Gym');
 		commit(base.changes);
+		const spots = createTable(ws, base.id, 'Spots', [{ name: 'Name', type: 'text' }], () =>
+			defaultViews(names.en)
+		);
+		commit(spots.changes);
+		commit(insertRows(ws, spots.id, [{ [spots.fieldIds[0]]: 'Home' }]).changes);
 		const sets = createTable(
 			ws,
 			base.id,
@@ -443,7 +448,8 @@ test('a picker counts as closed only when nothing was picked in it', async ({
 						{ name: 'Straps', color: 'orange' }
 					]
 				},
-				{ name: 'Day', type: 'date' }
+				{ name: 'Day', type: 'date' },
+				{ name: 'Spot', type: 'link', target: spots.id }
 			],
 			() => defaultViews(names.en)
 		);
@@ -456,20 +462,19 @@ test('a picker counts as closed only when nothing was picked in it', async ({
 	});
 	const id = await accountId(request);
 	const touch = test.info().project.name === 'phone';
-	const edit = (target: Locator): Promise<void> => (touch ? target.tap() : target.dblclick());
 	const option = (name: string): Locator => page.getByRole('option', { name, exact: true });
 	await page.goto(path);
 
-	await page.getByRole('button', { name: 'Open row' }).first().click();
+	await openRowButtons(page).first().click();
 	const sheet = page.getByRole('dialog', { name: 'First' });
-	await pick(sheet.getByLabel('Exercise'), 'Bench');
+	await sheet.getByRole('button', { name: 'Bench', exact: true }).click();
 	await sheet.getByLabel('Day', { exact: true }).click();
 	await page.getByRole('button', { name: 'Yesterday', exact: true }).click();
 	await expect(page.getByRole('button', { name: 'Yesterday', exact: true })).toHaveCount(0);
-	await sheet.getByLabel('Exercise').click();
-	await expect(option('Squat')).toBeVisible();
+	await sheet.getByLabel('Spot', { exact: true }).click();
+	await expect(option('Home')).toBeVisible();
 	await page.keyboard.press('Escape');
-	await expect(option('Squat')).toHaveCount(0);
+	await expect(option('Home')).toHaveCount(0);
 	await sheet.getByLabel('Day', { exact: true }).click();
 	await expect(page.getByRole('button', { name: 'Yesterday', exact: true })).toBeVisible();
 	await page.keyboard.press('Escape');
@@ -477,20 +482,27 @@ test('a picker counts as closed only when nothing was picked in it', async ({
 	await page.keyboard.press('Escape');
 	await expect(sheet).toHaveCount(0);
 
-	await edit(cell(page, 'Bench'));
-	await option('Squat').click();
-	await expect(cell(page, 'Squat')).toBeVisible();
-	await edit(cell(page, 'Belt'));
-	await option('Straps').click();
-	await page.keyboard.press('Escape');
-	await expect(option('Straps')).toHaveCount(0);
-	await edit(cell(page, 'Squat'));
-	await expect(option('Bench')).toBeVisible();
-	await page.keyboard.press('Escape');
+	// Only a grid has cell editors.
+	if (!touch) {
+		await cell(page, 'Bench').dblclick();
+		await option('Squat').click();
+		await expect(cell(page, 'Squat')).toBeVisible();
+		await cell(page, 'Belt').dblclick();
+		await option('Straps').click();
+		await page.keyboard.press('Escape');
+		await expect(option('Straps')).toHaveCount(0);
+		await cell(page, 'Squat').dblclick();
+		await expect(option('Bench')).toBeVisible();
+		await page.keyboard.press('Escape');
+	}
 
 	await expect
 		.poll(async () => (await replayed(request, id)).filter((told) => told.startsWith('picker')))
-		.toEqual(['picker_closed select', 'picker_closed date', 'picker_closed cell']);
+		.toEqual([
+			'picker_closed select',
+			'picker_closed date',
+			...(touch ? [] : ['picker_closed cell'])
+		]);
 });
 
 test('a form counts as left only when something typed in it was never added', async ({
@@ -527,22 +539,25 @@ test('a form counts as left only when something typed in it was never added', as
 	await page.reload();
 	await expect(note).toBeVisible();
 
-	await page.goto(paths.rows);
-	const sheet = page.getByRole('dialog', { name: 'New row' });
-	await newRowButton(page).click();
-	await expect(sheet).toBeVisible();
-	await page.keyboard.press('Escape');
-	await expect(sheet).toHaveCount(0);
-	await newRowButton(page).click();
-	await sheet.getByRole('textbox', { name: 'Note' }).fill('6');
-	await page.keyboard.press('Escape');
-	await page.getByRole('button', { name: 'Discard', exact: true }).click();
-	await expect(sheet).toHaveCount(0);
+	// A phone's new rows go to the form: only a desk has the sheet to leave.
+	if (!touch) {
+		await page.goto(paths.rows);
+		const sheet = page.getByRole('dialog', { name: 'New row' });
+		await newRowButton(page).click();
+		await expect(sheet).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(sheet).toHaveCount(0);
+		await newRowButton(page).click();
+		await sheet.getByRole('textbox', { name: 'Note' }).fill('6');
+		await page.keyboard.press('Escape');
+		await page.getByRole('button', { name: 'Discard', exact: true }).click();
+		await expect(sheet).toHaveCount(0);
+		await expect.poll(() => replayed(request, id)).toContain('form_left sheet');
+	}
 
-	await expect.poll(() => replayed(request, id)).toContain('form_left sheet');
 	expect(
 		(await replayed(request, id)).filter((told) => /^(form_left|row_added)/u.test(told))
-	).toEqual(['row_added form', 'form_left form', 'form_left sheet']);
+	).toEqual(['row_added form', 'form_left form', ...(touch ? [] : ['form_left sheet'])]);
 });
 
 test('every script our build ships can be named as the place of an error', () => {

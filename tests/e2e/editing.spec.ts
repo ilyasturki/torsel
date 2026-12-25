@@ -23,7 +23,8 @@ import {
 	writtenElsewhere,
 	newRowButton,
 	gridOnly,
-	openRowButtons
+	openRowButtons,
+	expectColumns
 } from './harness.ts';
 
 type Expenses = {
@@ -112,6 +113,7 @@ test.describe('the discard question', () => {
 		context,
 		account
 	}) => {
+		gridOnly();
 		void account;
 		const { path } = await seedExpenses(context.request);
 		await page.goto(path);
@@ -161,10 +163,10 @@ test.describe('field settings', () => {
 		await sheet.getByLabel('Name').fill('Shop');
 		await sheet.getByRole('button', { name: 'Close' }).click();
 		await expect(sheet).toHaveCount(0);
-		await expect(page.getByRole('columnheader', { name: 'Shop', exact: true })).toBeVisible();
+		await expectColumns(page, ['Shop']);
 
 		await toastButton(page, 'Undo').click();
-		await expect(page.getByRole('columnheader', { name: 'Note', exact: true })).toBeVisible();
+		await expectColumns(page, ['Note']);
 	});
 });
 
@@ -213,7 +215,8 @@ test.describe('a price', () => {
 		const { path } = await seedExpenses(context.request);
 		await page.goto(path);
 
-		await newRowButton(page).click();
+		if (test.info().project.name === 'phone') await openRowButtons(page).first().click();
+		else await newRowButton(page).click();
 		const sheet = page.getByRole('dialog');
 		await sheet.getByLabel('Price', { exact: true }).fill('$12');
 		await expect(page.getByRole('status')).toContainText(grid.en.otherCurrency('euros'));
@@ -234,7 +237,7 @@ test.describe('a price', () => {
 		await page.getByRole('option', { name: 'Currency', exact: true }).click();
 		await expect(sheet.getByRole('combobox', { name: 'Currency' })).toHaveValue(/EUR/u);
 		await sheet.getByRole('button', { name: 'Close' }).click();
-		await expect(page.getByRole('columnheader', { name: 'Note', exact: true })).toBeVisible();
+		await expectColumns(page, ['Note']);
 	});
 });
 

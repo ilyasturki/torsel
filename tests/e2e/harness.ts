@@ -133,7 +133,7 @@ export async function passwordSignIn(page: Page, account: Account): Promise<void
 const onPhone = (): boolean => base.info().project.name === 'phone';
 
 /** A value a table shows: a grid cell from `sm` up, a word of the list's line on a phone. */
-export const cell = (page: Page, name: string): Locator =>
+export const cell = (page: Page, name: string | RegExp): Locator =>
 	onPhone()
 		? page.locator('[data-row]').getByText(name, { exact: true })
 		: page.getByRole('gridcell', { name, exact: true });
@@ -305,15 +305,47 @@ export const newRowButton = (page: Page, name = 'New row'): Locator =>
 		? page.getByRole('button', { name: /^(Add|Ajouter)$/u })
 		: page.getByRole('rowheader').getByRole('button', { name, exact: true });
 
+/** The columns a table has: grid headers, or on a phone the lines of the view's settings. */
+export async function expectColumns(page: Page, has: string[], not: string[] = []): Promise<void> {
+	if (onPhone()) await viewSettings(page);
+	const column = (name: string): Locator =>
+		onPhone()
+			? page.getByRole('button', { name: `Options for ${name}`, exact: true })
+			: page.getByRole('columnheader', { name, exact: true });
+	for (const name of has) await expect(column(name)).toBeVisible();
+	for (const name of not) await expect(column(name)).toHaveCount(0);
+	if (onPhone()) {
+		await page.keyboard.press('Escape');
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+	}
+}
+
+/** Where a new row is typed: its sheet, or on a phone the table's form when it has one. */
+export const newRowFields = (page: Page): Locator =>
+	page
+		.getByRole('dialog', { name: 'New row' })
+		.or(page.getByRole('group', { name: 'New row', exact: true }));
+
 /** An item of an anchored menu from `sm` up, a sheet's button on a phone. */
 export const menuItem = (page: Page, item: string): Locator =>
 	page
 		.getByRole('menuitem', { name: item, exact: true })
 		.or(page.getByRole('dialog').getByRole('button', { name: item, exact: true }));
 
-/** Picks from a column header's menu. */
+/** A column's menu: from its header, or on a phone from the view's settings. */
+export async function openColumnMenu(page: Page, column: string): Promise<void> {
+	if (onPhone()) {
+		await viewSettings(page);
+		const options = new RegExp(`^Options (for|du champ) ${column}$`, 'u');
+		await page.getByRole('button', { name: options }).click();
+	} else {
+		await page.getByRole('columnheader', { name: column, exact: true }).getByRole('button').click();
+	}
+}
+
+/** Picks from a column's menu. */
 export async function columnMenu(page: Page, column: string, item: string): Promise<void> {
-	await page.getByRole('columnheader', { name: column, exact: true }).getByRole('button').click();
+	await openColumnMenu(page, column);
 	if (UNDER_MORE.test(item)) await openMore(page);
 	await menuItem(page, item).click();
 }

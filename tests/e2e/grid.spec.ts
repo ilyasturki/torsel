@@ -284,6 +284,7 @@ test.describe('cells', () => {
 	});
 
 	test('the editor sits exactly in the box of the cell', async ({ page, context, account }) => {
+		gridOnly();
 		void account;
 		await open(page, (await seedEveryType(context.request)).path);
 

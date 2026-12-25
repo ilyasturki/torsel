@@ -29,7 +29,10 @@ import {
 	tableMenu,
 	tablePath,
 	test,
-	openAccount
+	openAccount,
+	cell,
+	newRowFields,
+	showRows
 } from './harness.ts';
 import type { Account } from './harness.ts';
 
@@ -121,9 +124,14 @@ function asHost(
 
 async function addRow(page: Page, name: string): Promise<void> {
 	await newRowButton(page).click();
-	await page.getByRole('dialog').getByLabel('Name').fill(name);
-	await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
-	await expect(page.getByRole('gridcell', { name })).toBeVisible();
+	await newRowFields(page).getByLabel('Name').fill(name);
+	if (test.info().project.name === 'phone') {
+		await newRowButton(page).click();
+		await showRows(page);
+	} else {
+		await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
+	}
+	await expect(cell(page, name)).toBeVisible();
 }
 
 async function googleProfile(context: BrowserContext, email: string): Promise<void> {
@@ -316,13 +324,13 @@ moving(
 
 		await page.getByRole('button', { name: 'Continue', exact: true }).click();
 		await expect(page).toHaveURL(`${site.current}${table}`);
-		await expect(page.getByRole('gridcell', { name: 'Still waiting' })).toBeVisible();
+		await expect(cell(page, 'Still waiting')).toBeVisible();
 		await expect(offer).toHaveCount(0);
 
 		const answered = page.waitForResponse(`${site.former}/api/sync`);
 		await page.goto(`${site.former}${table}`);
 		await answered;
-		await expect(page.getByRole('gridcell', { name: 'Still waiting' })).toBeVisible();
+		await expect(cell(page, 'Still waiting')).toBeVisible();
 		await expect(offer).toHaveCount(0);
 
 		// The one-time link is only for a browser still signed in at the former address.

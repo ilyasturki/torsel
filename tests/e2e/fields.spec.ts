@@ -21,7 +21,8 @@ import {
 	seed,
 	showRows,
 	tablePath,
-	test
+	test,
+	gridOnly
 } from './harness.ts';
 
 const FIELDS: FieldSpec[] = [
@@ -178,6 +179,7 @@ async function typeInto(page: Page, name: string, text: string): Promise<void> {
 
 test.describe('every type in the grid', () => {
 	test('shows each value its own way', async ({ page, context, account }) => {
+		gridOnly();
 		void account;
 		const movies = await seedMovies(context.request);
 		await page.goto(movies.grid);
@@ -220,6 +222,7 @@ test.describe('every type in the grid', () => {
 	});
 
 	test('reads what is typed into each type', async ({ page, context, account }) => {
+		gridOnly();
 		void account;
 		const movies = await seedMovies(context.request);
 		await page.goto(movies.grid);
@@ -265,6 +268,7 @@ test.describe('every type in the grid', () => {
 		context,
 		account
 	}) => {
+		gridOnly();
 		void account;
 		const movies = await seedMovies(context.request);
 		await page.goto(movies.grid);
@@ -297,6 +301,7 @@ test.describe('every type in the grid', () => {
 		context,
 		account
 	}) => {
+		gridOnly();
 		void account;
 		const movies = await seedMovies(context.request);
 		await page.goto(movies.grid);
@@ -468,6 +473,7 @@ test.describe('every type in fr-FR', () => {
 		context,
 		account
 	}) => {
+		gridOnly();
 		void account;
 		const movies = await seedMovies(context.request);
 		await page.goto(movies.grid);

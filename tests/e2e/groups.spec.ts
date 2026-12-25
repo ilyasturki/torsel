@@ -9,7 +9,7 @@ import {
 	updateRecord
 } from '../../src/lib/core/actions.ts';
 import type { Value, ViewConfig } from '../../src/lib/core/model.ts';
-import { expect, seed, tablePath, test, viewSettings } from './harness.ts';
+import { expect, seed, tablePath, test, viewSettings, gridOnly } from './harness.ts';
 
 const isPhone = (): boolean => test.info().project.name === 'phone';
 
@@ -65,6 +65,7 @@ test('a column groups the rows, each header carrying its count and subtotals, fo
 	context,
 	account
 }) => {
+	gridOnly();
 	void account;
 	const { table } = await seedSets(context.request, ([, kg]) => ({ totals: { [kg]: 'sum' } }));
 	await page.goto(tablePath(table));

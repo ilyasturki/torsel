@@ -23,7 +23,8 @@ import {
 	nameTable,
 	cell,
 	editCell,
-	openAccount
+	openAccount,
+	newRowFields,
 } from './harness.ts';
 
 const GOOGLE = process.env.TORSEL_TEST_GOOGLE ?? '';
@@ -497,7 +498,7 @@ test.describe('local data at sign-in', () => {
 		void account;
 		const table = await seedLifts(page);
 		await page.goto(tablePath(table));
-		await expect(page.getByRole('gridcell', { name: 'Squat' })).toBeVisible();
+		await expect(cell(page, 'Squat')).toBeVisible();
 
 		await page.goto('/app/settings');
 		await openAccount(page);
@@ -511,7 +512,7 @@ test.describe('local data at sign-in', () => {
 		await expect(page.getByRole('status')).toHaveCount(0);
 
 		await page.goto(tablePath(table));
-		await expect(page.getByRole('gridcell', { name: 'Squat' })).toBeVisible();
+		await expect(cell(page, 'Squat')).toBeVisible();
 		await expect(page.getByRole('status')).toHaveCount(0);
 	});
 
@@ -698,7 +699,7 @@ test.describe('headers', () => {
 
 		await makeTable(page);
 		await newRowButton(page).click();
-		await expect(page.getByRole('dialog')).toBeVisible();
+		await expect(newRowFields(page)).toBeVisible();
 	});
 
 	test('the api answers with them too, and is never cached', async ({ page }) => {

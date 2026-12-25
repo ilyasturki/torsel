@@ -273,7 +273,7 @@ test('a view is not published while the device cannot sync', async ({ page, acco
 	void account;
 	const paths = await seedGarden(page.request);
 	await page.goto(paths.grid);
-	await expect(page.getByRole('grid')).toBeVisible();
+	await expect(page.getByRole('grid').or(page.locator('[data-row]').first())).toBeVisible();
 	await tableMenu(page, 'Publish to web');
 	const dialog = page.getByRole('dialog', { name: 'Publish to web' });
 	const button = dialog.getByRole('button', { name: 'Publish', exact: true });

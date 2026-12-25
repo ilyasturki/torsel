@@ -22,7 +22,9 @@ import {
 	undo,
 	watchErrors,
 	newRowButton,
-	openAccount
+	openAccount,
+	openRowButtons,
+	newRowFields,
 } from './harness.ts';
 
 /** The page stops dead right after the task that made the change: none of its callbacks ever run again. */
@@ -41,6 +43,8 @@ function freezeAfterChange(page: Page): Promise<void> {
 	});
 }
 
+const onPhone = (): boolean => test.info().project.name === 'phone';
+
 type Kind = {
 	name: string;
 	serverHolds: string;
@@ -55,10 +59,19 @@ const KINDS: Kind[] = [
 		name: 'a cell edit',
 		serverHolds: 'Bench',
 		async prepare(page) {
-			await cell(page, 'Squat').dblclick();
-			await page.getByRole('gridcell').getByRole('textbox').fill('Bench');
+			if (onPhone()) {
+				await openRowButtons(page).click();
+				await expect(page.getByRole('dialog').getByLabel('Exercise')).toHaveValue('Squat');
+			} else {
+				await cell(page, 'Squat').dblclick();
+				await page.getByRole('gridcell').getByRole('textbox').fill('Bench');
+			}
 		},
-		change: (page) => page.getByRole('gridcell').getByRole('textbox').press('Enter'),
+		// A row sheet writes as it is typed.
+		change: (page) =>
+			onPhone()
+				? page.getByRole('dialog').getByLabel('Exercise').fill('Bench')
+				: page.getByRole('gridcell').getByRole('textbox').press('Enter'),
 		reopened: (page) => expect(cell(page, 'Bench')).toBeVisible(),
 		undone: (page) => expect(cell(page, 'Squat')).toBeVisible()
 	},
@@ -67,10 +80,12 @@ const KINDS: Kind[] = [
 		serverHolds: 'Deadlift',
 		async prepare(page) {
 			await newRowButton(page).click();
-			await page.getByRole('dialog').getByLabel('Exercise').fill('Deadlift');
+			await newRowFields(page).getByLabel('Exercise').fill('Deadlift');
 		},
 		change: (page) =>
-			page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click(),
+			onPhone()
+				? newRowButton(page).click()
+				: page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click(),
 		reopened: (page) => expect(cell(page, 'Deadlift')).toBeVisible(),
 		undone: (page) => expect(cell(page, 'Deadlift')).toHaveCount(0)
 	},
