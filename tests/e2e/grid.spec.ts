@@ -911,13 +911,20 @@ test.describe('columns', () => {
 
 test.describe('scale', () => {
 	// The list draws a hundred lines at a time, more as its end nears.
-	const toTheEnd = async (page: Page, count: number): Promise<void> => {
+	/** The phone's list holds only the rows around the screen: its last is reached by scrolling. */
+	const toTheEnd = async (page: Page, last: string): Promise<void> => {
 		await expect(async () => {
-			await lines(page).last().scrollIntoViewIfNeeded();
-			await expect(lines(page)).toHaveCount(count, { timeout: 200 });
-		}).toPass({ timeout: 90_000, intervals: [50] });
-		// The count can arrive after the last scroll.
-		await lines(page).last().scrollIntoViewIfNeeded();
+			await lines(page)
+				.first()
+				.evaluate((line) => {
+					const list = line.parentElement as HTMLElement;
+					list.scrollTop = list.scrollHeight;
+				});
+			await expect(lines(page).last().getByText(last, { exact: true })).toBeInViewport({
+				timeout: 1000
+			});
+		}).toPass();
+		await expect(lines(page)).toHaveCount(100);
 	};
 
 	const scroller = (page: Page): Locator =>
@@ -934,8 +941,7 @@ test.describe('scale', () => {
 			await page.goto(path);
 			await expect(lines(page)).toHaveCount(100);
 			await expect(lines(page).first()).toContainText('Row 380');
-			await toTheEnd(page, 380);
-			await expect(lines(page).last().getByText('Row 1', { exact: true })).toBeInViewport();
+			await toTheEnd(page, 'Row 1');
 			return;
 		}
 		await open(page, path);
@@ -997,15 +1003,12 @@ test.describe('scale', () => {
 			await page.goto(path);
 			await expect(lines(page)).toHaveCount(100);
 			await expect(lines(page).first()).toContainText('Row 10000');
-			await toTheEnd(page, 10_000);
-			await expect(lines(page).last().getByText('Row 1', { exact: true })).toBeInViewport();
+			await toTheEnd(page, 'Row 1');
 
 			const started = Date.now();
 			await lines(page).last().getByRole('button').tap();
-			// By role, the sheet is searched for through all 10,000 rows: seconds of the runner's time.
-			const sheet = page.locator('[role="dialog"]');
-			await sheet.getByLabel('Reps', { exact: true }).fill('7');
-			await sheet.getByRole('button', { name: 'Close' }).tap();
+			await page.getByRole('dialog').getByLabel('Reps', { exact: true }).fill('7');
+			await page.getByRole('dialog').getByRole('button', { name: 'Close' }).tap();
 			await expect(lines(page).last()).toContainText(/Reps\s*7/u);
 			expect(Date.now() - started, 'editing the last of them, ms').toBeLessThan(15_000);
 			return;
@@ -1181,7 +1184,7 @@ test.describe('phone', () => {
 		await expect(page.getByRole('dialog', { name: 'Date' })).toBeVisible();
 		await page.keyboard.press('Escape');
 		await expect(page.getByRole('dialog', { name: 'Date' })).toHaveCount(0);
-		await sheet.getByRole('button', { name: 'Close' }).tap();
+		await page.getByRole('dialog').getByRole('button', { name: 'Close' }).tap();
 		await expect(lines(page).first()).toContainText('12');
 	});
 
@@ -1229,7 +1232,7 @@ test.describe('phone', () => {
 		await expect(option).toBeVisible();
 		expect((await option.boundingBox())?.height).toBeGreaterThanOrEqual(44);
 		await option.tap();
-		await sheet.getByRole('button', { name: 'Close' }).tap();
+		await page.getByRole('dialog').getByRole('button', { name: 'Close' }).tap();
 		await expect(line(page, 'Exercise 1')).toContainText('Tempo');
 	});
 

@@ -183,11 +183,16 @@ test('a long grouped grid of tall rows edits and selects the row under the point
 	if (isPhone()) {
 		const rows = page.locator('[data-row]');
 		const last = groupHeads(page).filter({ hasText: 'W14' });
-		// The list draws a hundred rows at a time, more as its end nears.
+		// The list holds only the rows around the screen.
+		const edited = rows.getByText('147', { exact: true });
 		await expect(async () => {
-			await rows.last().scrollIntoViewIfNeeded();
-			await expect(last).toContainText(/1,?445/u, { timeout: 500 });
+			await rows.first().evaluate((row) => {
+				const list = row.parentElement as HTMLElement;
+				list.scrollTop = list.scrollHeight;
+			});
+			await expect(edited).toHaveCount(1, { timeout: 500 });
 		}).toPass();
+		await expect(last).toContainText(/1,?445/u);
 		await rows
 			.filter({ has: page.getByText('147', { exact: true }) })
 			.getByRole('button')
