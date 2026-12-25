@@ -310,7 +310,6 @@
 
 	/** The sheet leaves this row: what reads is kept, what does not is told. */
 	function close(): void {
-		// Deleted elsewhere under the sheet: there is no row left to keep this in.
 		if (current !== null && stored === undefined && touched) {
 			// A deleted row keeps no values: its name is the one the sheet last had.
 			const primary = app.ws.primaryField(tableId);
