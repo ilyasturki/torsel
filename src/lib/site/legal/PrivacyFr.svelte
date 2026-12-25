@@ -70,6 +70,20 @@
 		remplir aucun champ par l’IA et ne relies aucun client MCP, rien ne part chez Anthropic. Une
 		conversation que tu supprimes peut être restaurée pendant 30 jours, puis le serveur l’efface.
 	</p>
+	<p>
+		Par défaut, l’assistant ou un client MCP peut envoyer un contenu de tes tables, sans te
+		demander, à une liste fixe de sites, pour y chercher ou y prendre une image : un titre, un nom,
+		un nombre, une date, un mot d’une note. Ces sites sont Wikipédia, Wiktionnaire, Wikidata,
+		Wikimedia Commons, TMDB, IMDb, Amazon (images), Open Library, Letterboxd (images), Open Food
+		Facts, MusicBrainz, Spotify (images), Apple (images), YouTube (images), IGDB (images), GitHub,
+		MDN et data.gouv.fr. Ils voient le serveur de Torsel, jamais ton appareil ni ton compte. Un mot
+		de passe, une clé, un identifiant de connexion ou la partie secrète d’un lien privé, quand le
+		serveur les reconnaît, ne partent pas sans ton accord. Pour tout autre site, un contenu de tes
+		tables que le serveur reconnaît attend ton accord. Pour ne rien envoyer ainsi, choisis «
+		Toujours demander » dans les Réglages, à « Quand l’IA ouvre un lien » : seules les adresses que
+		tu as écrites ou approuvées s’ouvrent alors. Ce choix ne change pas la recherche web d’Anthropic
+		ni les suggestions de noms ci-dessous.
+	</p>
 </LegalSection>
 
 <LegalSection title="Suggestions de noms">

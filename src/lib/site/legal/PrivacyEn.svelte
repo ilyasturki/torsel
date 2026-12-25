@@ -66,6 +66,19 @@
 		with AI or connect an MCP client, nothing goes to Anthropic. A thread you delete can be restored for
 		30 days, then the server deletes it.
 	</p>
+	<p>
+		By default, the assistant or an MCP client can send something from your tables, without asking
+		you, to a fixed list of sites, to search them or take a picture from them: a title, a name, a
+		number, a date, a word of a note. These sites are Wikipedia, Wiktionary, Wikidata, Wikimedia
+		Commons, TMDB, IMDb, Amazon (images), Open Library, Letterboxd (images), Open Food Facts,
+		MusicBrainz, Spotify (images), Apple (images), YouTube (images), IGDB (images), GitHub, MDN and
+		data.gouv.fr. They see Torsel’s server, never your device or your account. A password, a key, a
+		sign-in or the private part of a link, when the server recognizes it, does not leave without
+		your approval. For any other site, table content the server recognizes waits for your approval.
+		To send nothing this way, choose “Always ask” in Settings, under “When AI opens a link”: only
+		the addresses you wrote or approved then open. This choice does not change Anthropic’s web
+		search or the suggestions for names below.
+	</p>
 </LegalSection>
 
 <LegalSection title="Suggestions for names">
