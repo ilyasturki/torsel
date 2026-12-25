@@ -3,7 +3,7 @@
 
 	import { app } from '#lib/client/app.svelte.ts';
 	import { dropDraft, readDraft, writeDraft } from '#lib/client/drafts.ts';
-	import { addedRow, openedForm, refused } from '#lib/client/events.ts';
+	import { addedRow, openedForm, refused, typedIn } from '#lib/client/events.ts';
 	import {
 		editText,
 		formatDate,
@@ -289,6 +289,7 @@
 			if (value !== null) write({ [dateField.id]: value });
 			return;
 		}
+		typedIn('form');
 		const under = scopeField && (edits[scopeField.id] ?? carried(scopeField));
 		if (value === null) delete edits[dateField.id];
 		else edits[dateField.id] = value;
@@ -671,6 +672,7 @@
 			if (value !== undefined) write({ [field.id]: value });
 			return;
 		}
+		typedIn('form');
 		typing(field);
 		texts[field.id] = text;
 		edits[field.id] = readValue(field, text) ?? null;
@@ -684,6 +686,7 @@
 			write({ [field.id]: value });
 			return;
 		}
+		if (!sameValue(shown(field), value)) typedIn('form');
 		typing(field);
 		edits[field.id] = value;
 		delete texts[field.id];
@@ -786,8 +789,9 @@
 	};
 	function take(id: string, value: Value): void {
 		const field = fields.find((other) => other.id === id);
-		if (field === undefined) filled[id] = value;
-		else set(field, value);
+		if (field !== undefined) return set(field, value);
+		typedIn('form');
+		filled[id] = value;
 	}
 	// Offers whose field has no box on screen are made under the name, with the field said.
 	const loose = $derived(
@@ -963,6 +967,7 @@
 			write({ [field.id]: value });
 			return;
 		}
+		typedIn('form');
 		const before = keyValue(field);
 		if (sets && !blank(before) && !sameValue(before, value)) dropNumbers();
 		edits[field.id] = value;
@@ -1007,6 +1012,7 @@
 		if (scopeField === undefined || sourceField === undefined) return;
 		finish();
 		const value = valueFor(app.ws, scopeField, name);
+		typedIn('form');
 		picks = {
 			day: formDay,
 			values: { ...(picks.day === formDay ? picks.values : {}), [scopeField.id]: value }
@@ -1068,6 +1074,7 @@
 		if (next.logged !== null) {
 			void revise(next.logged);
 		} else if (next.planned !== null) {
+			typedIn('form');
 			chosen = next.planned.id;
 			const date = dateField === undefined ? undefined : edits[dateField.id];
 			edits = grouping !== undefined && grouping.id in edits ? { [grouping.id]: groupValue } : {};

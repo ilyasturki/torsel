@@ -3,7 +3,7 @@
 
 	import { app } from '#lib/client/app.svelte.ts';
 	import { dropDraft, readDraft, writeDraft } from '#lib/client/drafts.ts';
-	import { addedRow, openedForm, refused } from '#lib/client/events.ts';
+	import { addedRow, openedForm, refused, typedIn } from '#lib/client/events.ts';
 	import { editText, formatValue, readValue } from '#lib/client/format.ts';
 	import { beforeLeaving } from '#lib/client/leaving.ts';
 	import { dropOffer, holdOffer, offerOf } from '#lib/client/offers.svelte.ts';
@@ -366,7 +366,7 @@
 	): void {
 		// A new row's form that closed meanwhile was saved or dropped without them: no other row takes them.
 		if (row === null) {
-			if (shown) values[field.id] = imagesValue([...imagesOf(values[field.id]), ...added]);
+			if (shown) set(field, imagesValue([...imagesOf(values[field.id]), ...added]));
 			return;
 		}
 		const next = imagesValue([...imagesOf(app.ws.live(row)?.data[field.id]), ...added]);
@@ -375,7 +375,10 @@
 	}
 
 	function set(field: FieldDef, value: Value): void {
-		if (!same(values[field.id], value)) delete restored[field.id];
+		if (!same(values[field.id], value)) {
+			delete restored[field.id];
+			if (current === null) typedIn('sheet');
+		}
 		values[field.id] = value;
 		if (PICKED.has(field.type)) keep(field);
 	}
@@ -498,7 +501,10 @@
 					) {
 						texts[field.id] = event.target.value;
 						// Typed in again, it is this sheet's own.
-						if (event.isTrusted) delete restored[field.id];
+						if (event.isTrusted) {
+							delete restored[field.id];
+							if (current === null) typedIn('sheet');
+						}
 					}
 				}}
 			>

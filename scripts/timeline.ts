@@ -44,7 +44,9 @@ export function timeline(items: Parameters<typeof rowOf>[0][]): string {
 					([key, value]) =>
 						`${key}=${typeof value === 'string' ? value.replace(/\.0000$/u, '') : value}`
 				);
-			const mark = SLIPS.test(name) || gap >= PAUSE_S ? '!' : ' ';
+			// The rest before a row is no hesitation: a row is slow by its own entry.
+			const slow = name === 'row_added' ? Number(data.seconds) : gap;
+			const mark = SLIPS.test(name) || slow >= PAUSE_S ? '!' : ' ';
 			out.push(
 				`${mark} ${clock(last)} +${String(gap).padStart(3)}s  ${String(data.screen).padEnd(8)} ${name} ${said.join(' ')}`.trimEnd()
 			);
@@ -53,8 +55,11 @@ export function timeline(items: Parameters<typeof rowOf>[0][]): string {
 		if (added.length > 0) {
 			const taps = added.map((row) => Number(row.data.taps));
 			const seconds = added.map((row) => Number(row.data.seconds));
+			const pauses = added.map((row) => Number(row.data.pause));
+			const line = (name: string, values: number[]): string =>
+				`${name} ${values.join(' ')} (median ${median(values)})`;
 			out.push(
-				`rows ${added.length}: taps ${taps.join(' ')} (median ${median(taps)}), seconds ${seconds.join(' ')} (median ${median(seconds)})`
+				`rows ${added.length}: ${line('taps', taps)}, ${line('entry seconds', seconds)}, ${line('pause before', pauses)}`
 			);
 		}
 		const refusals = rows.filter((row) => row.name.endsWith('_refused'));

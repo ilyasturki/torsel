@@ -56,6 +56,22 @@ function nobody(): boolean {
 	return import.meta.env.APP_BUILD && deviceToken() === null;
 }
 
+function event<N extends EventName>(name: N, data: EventData<N>, order: number): ClientEvent {
+	const sent = data as Record<string, string | number>;
+	return { name, at: Date.now(), seq: order, session, screen, data: sent };
+}
+
+function enqueue(owner: string | undefined, events: ClientEvent[]): void {
+	const queue = read();
+	if (owner !== undefined && queue.owner !== undefined && queue.owner !== owner) {
+		queue.events = [];
+	}
+	queue.owner = owner ?? queue.owner;
+	queue.events = [...queue.events, ...events].slice(-MAX_KEPT);
+	write(queue);
+	timer ??= setTimeout(() => void flush(), SEND_AFTER_MS);
+}
+
 /** Never throws and never waits: counting must not break what it counts. */
 export function record<N extends EventName>(name: N, data: EventData<N>): void {
 	try {
@@ -66,17 +82,8 @@ export function record<N extends EventName>(name: N, data: EventData<N>): void {
 			inMinute = 0;
 		}
 		if ((inMinute += 1) > MAX_A_MINUTE) return;
-		const queue = read();
-		const owner = me.account?.id;
-		if (owner !== undefined && queue.owner !== undefined && queue.owner !== owner) {
-			queue.events = [];
-		}
-		queue.owner = owner ?? queue.owner;
-		const sent = data as Record<string, string | number>;
-		const event = { name, at: now, seq: (seq += 1), session, screen, data: sent };
-		queue.events = [...queue.events, event].slice(-MAX_KEPT);
-		write(queue);
-		timer ??= setTimeout(() => void flush(), SEND_AFTER_MS);
+		enqueue(me.account?.id, [event(name, data, (seq += 1))]);
+		keepLeft();
 	} catch {
 		// Storage full or refused: the event is dropped.
 	}
@@ -141,20 +148,60 @@ function putBack(batch: ClientEvent[]): void {
 	}
 }
 
-// Taps and time since a form opened, a screen changed or the last row was added.
+// Since a form opened, a screen changed or the last row was added: the pause up to the first
+// tap or key, then the time from it.
 let taps = 0;
 let since = 0;
-let added = 0;
+let first = 0;
 
 function restartMeter(): void {
 	taps = 0;
 	since = Date.now();
+	first = 0;
 }
 
-const meter = (): { taps: number; seconds: number } => ({
-	taps: Math.min(taps, 10_000),
-	seconds: Math.min(Math.round((Date.now() - since) / 1000), 86_400)
-});
+const between = (from: number, to: number): number =>
+	Math.min(Math.round((to - from) / 1000), 86_400);
+
+function meter(): { taps: number; pause: number; seconds: number } {
+	const now = Date.now();
+	return {
+		taps: Math.min(taps, 10_000),
+		pause: between(since, first || now),
+		seconds: between(first || now, now)
+	};
+}
+
+// The forms holding something typed or chosen that no row has taken.
+const dirty = new Set<AddSource>();
+// A reload or a killed app runs no teardown: the next launch reads this and counts them as left.
+const LEFT = 'torsel.left.';
+
+function keepLeft(): void {
+	try {
+		if (dirty.size === 0 || off || nobody()) return localStorage.removeItem(LEFT + session);
+		const events = [...dirty].map((from) => event('form_left', { from, ...meter() }, seq + 1));
+		localStorage.setItem(LEFT + session, JSON.stringify({ owner: me.account?.id, events }));
+	} catch {
+		// Storage full or refused: the form is not counted.
+	}
+}
+
+async function countLeft(): Promise<void> {
+	// Each launch holds a lock for as long as it lives. Without locks (plain http) every other is taken for dead.
+	void navigator.locks?.request(
+		LEFT + session,
+		{ ifAvailable: true },
+		(lock) => lock && new Promise<never>(() => {})
+	);
+	const alive = (await navigator.locks?.query())?.held?.map((lock) => lock.name) ?? [];
+	for (const key of Object.keys(localStorage)) {
+		if (!key.startsWith(LEFT) || key === LEFT + session || alive.includes(key)) continue;
+		const held = JSON.parse(localStorage.getItem(key) ?? 'null') as Queue | null;
+		localStorage.removeItem(key);
+		if (held !== null && !nobody()) enqueue(held.owner, held.events);
+	}
+}
 
 export function openedScreen(next: Screen): void {
 	screen = next;
@@ -164,22 +211,28 @@ export function openedScreen(next: Screen): void {
 
 export const currentScreen = (): Screen => screen;
 
-/** A form on screen: what closing it says, when nothing was added since it opened. */
+/** A form on screen: what closing it says, when something typed or chosen in it was not added. */
 export function openedForm(from: AddSource): () => void {
 	restartMeter();
-	const before = added;
 	return () => {
-		if (added === before && taps > 0) record('form_left', { from, ...meter() });
+		if (dirty.delete(from)) record('form_left', { from, ...meter() });
+		keepLeft();
 	};
+}
+
+export function typedIn(from: AddSource): void {
+	dirty.add(from);
+	keepLeft();
 }
 
 const recent = new Map<string, { at: number; from: AddSource; group: number | undefined }>();
 
 export function addedRow(from: AddSource, id: string, group: number | undefined): void {
-	added += 1;
+	dirty.delete(from);
 	recent.set(id, { at: Date.now(), from, group });
 	record('row_added', { from, ...meter() });
 	restartMeter();
+	keepLeft();
 }
 
 function corrected(id: string, how: 'edited' | 'deleted' | 'undone'): void {
@@ -285,7 +338,14 @@ export function scriptError(error: unknown): void {
 }
 
 export function watchEvents(): () => void {
-	const tap = (): void => void (taps += 1);
+	const acted = (): void => {
+		first ||= Date.now();
+		if (dirty.size > 0) keepLeft();
+	};
+	const tap = (): void => {
+		taps += 1;
+		acted();
+	};
 	const failed = (event: ErrorEvent): void => scriptError(event.error);
 	const rejected = (event: PromiseRejectionEvent): void => scriptError(event.reason);
 	const online = (): void => void flush();
@@ -298,7 +358,9 @@ export function watchEvents(): () => void {
 		took(actionOf(path), ms);
 	});
 	restartMeter();
+	void countLeft().catch(() => {});
 	window.addEventListener('pointerdown', tap, true);
+	window.addEventListener('keydown', acted, true);
 	window.addEventListener('error', failed);
 	window.addEventListener('unhandledrejection', rejected);
 	window.addEventListener('online', online);
@@ -307,6 +369,7 @@ export function watchEvents(): () => void {
 	return () => {
 		stopWatching();
 		window.removeEventListener('pointerdown', tap, true);
+		window.removeEventListener('keydown', acted, true);
 		window.removeEventListener('error', failed);
 		window.removeEventListener('unhandledrejection', rejected);
 		window.removeEventListener('online', online);

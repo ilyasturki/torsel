@@ -77,9 +77,9 @@ type Check = readonly string[] | 'count' | 'place';
 
 const EVENTS = {
 	screen_opened: {},
-	row_added: { from: ADD_SOURCES, taps: 'count', seconds: 'count' },
+	row_added: { from: ADD_SOURCES, taps: 'count', pause: 'count', seconds: 'count' },
 	row_corrected: { from: ADD_SOURCES, how: CORRECTIONS },
-	form_left: { from: ADD_SOURCES, taps: 'count', seconds: 'count' },
+	form_left: { from: ADD_SOURCES, taps: 'count', pause: 'count', seconds: 'count' },
 	picker_closed: { picker: PICKERS },
 	assistant_opened: {},
 	assistant_answered: { seconds: 'count' },
