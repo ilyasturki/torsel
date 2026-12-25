@@ -258,16 +258,16 @@ test('a sheet focuses its first field and never drops a half-filled row', async 
 	await expect(dialog).toHaveCount(0);
 
 	await newRowButton(page).click();
-	await dialog.getByLabel('Reps').fill('12');
+	await dialog.getByLabel('Reps', { exact: true }).fill('12');
 
 	await page.keyboard.press('Escape');
 	await expect(dialog.getByText('Discard your changes?')).toBeVisible();
 	await page.getByRole('button', { name: 'Keep editing' }).click();
-	await expect(dialog.getByLabel('Reps')).toHaveValue('12');
+	await expect(dialog.getByLabel('Reps', { exact: true })).toHaveValue('12');
 
 	await page.mouse.click(2, 2);
 	await expect(dialog.getByText('Discard your changes?')).toBeVisible();
-	await expect(dialog.getByLabel('Reps')).toHaveValue('12');
+	await expect(dialog.getByLabel('Reps', { exact: true })).toHaveValue('12');
 
 	await page.getByRole('button', { name: 'Discard' }).click();
 	await expect(dialog).toHaveCount(0);
@@ -495,7 +495,7 @@ test('a number typed in a sheet stays and is saved', async ({ page, context, acc
 	await page.goto(tablePath(lifts));
 
 	await newRowButton(page).click();
-	const reps = page.getByRole('dialog').getByLabel('Reps');
+	const reps = page.getByRole('dialog').getByLabel('Reps', { exact: true });
 	await reps.pressSequentially('12');
 	await expect(reps).toHaveValue('12');
 	await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
@@ -627,7 +627,7 @@ test('entry hints the last row done for the picked key, past rows planned and le
 	await expect(reps, 'what was typed stays').toHaveValue('6');
 
 	await page.getByRole('button', { name: 'Oct 21: 70 × 8' }).click();
-	await expect(page.getByRole('dialog').getByLabel('Kg')).toHaveValue('70');
+	await expect(page.getByRole('dialog').getByLabel('Kg', { exact: true })).toHaveValue('70');
 });
 
 test.describe('in another locale', () => {

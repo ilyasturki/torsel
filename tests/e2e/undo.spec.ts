@@ -122,8 +122,8 @@ test('a cell edit', async ({ page }) => {
 test('a row edited in its sheet, and a new row', async ({ page }) => {
 	await page.getByRole('button', { name: 'Open row' }).first().click();
 	const sheet = page.getByRole('dialog');
-	await sheet.getByLabel('Kg').fill('120');
-	await sheet.getByLabel('Kg').press('Enter');
+	await sheet.getByLabel('Kg', { exact: true }).fill('120');
+	await sheet.getByLabel('Kg', { exact: true }).press('Enter');
 	await undoAndRedoInToast(
 		page,
 		page.getByRole('gridcell', { name: '100' }),
@@ -152,8 +152,8 @@ test('a sheet opened after a change hides its toast, and keeps the toasts it rai
 	await expect(sheet).toBeVisible();
 	await expect(page.getByRole('status')).toHaveCount(0);
 
-	await sheet.getByLabel('Kg').fill('120');
-	await sheet.getByLabel('Kg').press('Enter');
+	await sheet.getByLabel('Kg', { exact: true }).fill('120');
+	await sheet.getByLabel('Kg', { exact: true }).press('Enter');
 	await expect(toastButton(page, 'Undo')).toBeVisible();
 });
 
@@ -285,8 +285,8 @@ test('a fresh change clears redo, and the keyboard reaches both', async ({ page 
 	await page.keyboard.press('Control+z');
 	await expect(page.getByRole('status')).toContainText('Undid: ');
 	await page.getByRole('button', { name: 'Open row' }).first().click();
-	await page.getByRole('dialog').getByLabel('Kg').fill('90');
-	await page.getByRole('dialog').getByLabel('Kg').press('Enter');
+	await page.getByRole('dialog').getByLabel('Kg', { exact: true }).fill('90');
+	await page.getByRole('dialog').getByLabel('Kg', { exact: true }).press('Enter');
 	await expect(page.getByRole('gridcell', { name: '90' })).toBeVisible();
 	await page.keyboard.press('Control+Shift+z');
 	await expect(page.getByRole('status')).toContainText('Nothing to redo');
@@ -388,7 +388,7 @@ test('undo puts back the cells still carrying what the step wrote, and says so',
 	void account;
 	await page.getByRole('button', { name: 'Open row' }).click();
 	await page.getByRole('dialog').getByLabel('Exercise').fill('Bench');
-	await page.getByRole('dialog').getByLabel('Kg').fill('120');
+	await page.getByRole('dialog').getByLabel('Kg', { exact: true }).fill('120');
 	await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
 	await expect(cell(page, '120')).toBeVisible();
 	await writtenElsewhere(context.request, 'Bench', 'Deadlift');

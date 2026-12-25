@@ -212,9 +212,12 @@ test.describe('a price', () => {
 
 		await newRowButton(page).click();
 		const sheet = page.getByRole('dialog');
-		await sheet.getByLabel('Price').fill('$12');
+		await sheet.getByLabel('Price', { exact: true }).fill('$12');
 		await expect(page.getByRole('status')).toContainText(grid.en.otherCurrency('euros'));
-		await expect(sheet.getByLabel('Price')).toHaveAttribute('aria-invalid', 'true');
+		await expect(sheet.getByLabel('Price', { exact: true })).toHaveAttribute(
+			'aria-invalid',
+			'true'
+		);
 	});
 
 	test('a column made a currency takes the table currency', async ({ page, context, account }) => {

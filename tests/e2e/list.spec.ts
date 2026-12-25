@@ -76,7 +76,7 @@ test('a list row ticks, changes its choice in place and opens on its title', asy
 
 	await kettle.getByRole('button', { name: 'Descale the kettle' }).click();
 	const sheet = page.getByRole('dialog', { name: 'Descale the kettle' });
-	await expect(sheet.getByLabel('Minutes')).toHaveValue('10');
+	await expect(sheet.getByLabel('Minutes', { exact: true })).toHaveValue('10');
 	await sheet.getByRole('button', { name: 'Next row' }).click();
 	await expect(page.getByRole('dialog', { name: 'Mow the lawn' })).toBeVisible();
 });

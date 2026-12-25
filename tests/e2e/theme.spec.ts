@@ -41,7 +41,7 @@ for (const scheme of SCHEMES) {
 		await page.emulateMedia({ colorScheme: scheme });
 		await page.goto(await seedLifts(context.request));
 		await page.getByRole('button', { name: 'Open row' }).first().click();
-		const kg = page.getByRole('dialog').getByLabel('Kg');
+		const kg = page.getByRole('dialog').getByLabel('Kg', { exact: true });
 		await expect(kg).toHaveValue('100');
 		const drawn = await kg.evaluate((element) => {
 			for (let at: Element | null = element; at !== null; at = at.parentElement) {

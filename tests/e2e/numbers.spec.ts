@@ -149,8 +149,8 @@ for (const { locale, budget, edited, seen, words, entry } of LOCALES) {
 
 			await page.getByRole('button', { name: words.openRow }).first().click();
 			const sheet = page.getByRole('dialog');
-			const year = sheet.getByLabel('Year');
-			const money = sheet.getByLabel('Budget');
+			const year = sheet.getByLabel('Year', { exact: true });
+			const money = sheet.getByLabel('Budget', { exact: true });
 			const when = sheet.getByLabel('Seen', { exact: true });
 			await expect(year).toHaveValue('2024');
 			await expect(money).toHaveValue(budget);
