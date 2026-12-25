@@ -4,6 +4,7 @@
 	import type { FieldDef } from '#lib/core/model.ts';
 	import { fieldDef } from '#lib/core/workspace.ts';
 	import Dialog from '#lib/ui/Dialog.svelte';
+	import { untrack } from 'svelte';
 
 	import LookupSettings from './LookupSettings.svelte';
 
@@ -17,19 +18,26 @@
 	$effect.pre(() => {
 		if (field !== undefined) shown = field;
 	});
+	// Sheets stack in the order they mount: a new one each time lands over the row sheet asking for it.
+	let openings = $state(0);
+	$effect.pre(() => {
+		if (reconnect.field !== null) untrack(() => (openings += 1));
+	});
 </script>
 
-<Dialog
-	bind:open={
-		() => field !== undefined,
-		(open) => {
-			if (!open) reconnect.field = null;
+{#key openings}
+	<Dialog
+		bind:open={
+			() => field !== undefined,
+			(open) => {
+				if (!open) reconnect.field = null;
+			}
 		}
-	}
-	title={shown?.name ?? ''}
-	readFirst
->
-	{#if shown}
-		<LookupSettings field={shown} />
-	{/if}
-</Dialog>
+		title={shown?.name ?? ''}
+		readFirst
+	>
+		{#if shown}
+			<LookupSettings field={shown} />
+		{/if}
+	</Dialog>
+{/key}
