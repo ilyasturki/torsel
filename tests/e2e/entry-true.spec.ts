@@ -17,6 +17,7 @@ import {
 	pick,
 	rpc,
 	seed,
+	syncFromSource,
 	tablePath,
 	test,
 	toastButton,
@@ -1216,4 +1217,24 @@ test('a table with nothing to match on offers no "Last time" line in Display', a
 	await viewSettings(page);
 	await expect(page.getByRole('group', { name: 'Fields to fill in' })).toBeVisible();
 	await expect(page.getByRole('group', { name: '"Last time" matches on' })).toHaveCount(0);
+});
+
+test('the rows of a table filled by a service open from its form', async ({
+	page,
+	context,
+	account
+}) => {
+	const seeded = await seedTable(
+		context.request,
+		'Readings',
+		[
+			{ name: 'Date', type: 'date' },
+			{ name: 'Kg', type: 'number' }
+		],
+		[['2026-01-04', 80]]
+	);
+	syncFromSource(account, 'Readings', ['Kg']);
+	await page.goto(seeded.path);
+	await press(button(page, /80/u));
+	await expect(page.getByRole('dialog')).toContainText('80');
 });
