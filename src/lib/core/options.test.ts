@@ -32,7 +32,7 @@ function workspace() {
 
 const choices = (...list: string[]) => list.map((name) => ({ name, color: null }));
 
-function shopping() {
+function shopping(bought: Value[][] = []) {
 	const { ws, table } = workspace();
 	const list = table(
 		'Items',
@@ -57,7 +57,7 @@ function shopping() {
 			{ name: 'Quantity', type: 'number' },
 			{ name: 'Price', type: 'number' }
 		],
-		[]
+		bought
 	);
 	return { ws, list, log };
 }
@@ -75,14 +75,13 @@ describe('the options a source offers', () => {
 	});
 
 	it('plan as many rows as the count column says, one where it says none', () => {
-		const { ws, list, log } = shopping();
-		const source = defaultSource(
-			ws,
-			ws.field(log.fieldIds[0])!,
-			list.id,
-			ws.field(log.fieldIds[2])
-		)!;
+		// Quantity numbers each day's buys of an item, so it counts rather than starts.
+		const { ws, list, log } = shopping(
+			['Milk', 'Eggs'].flatMap((item) => [1, 2].map((at) => [item, 'Market', at]))
+		);
+		const source = defaultSource(ws, ws.field(log.fieldIds[0])!, list.id)!;
 		expect(source.count).toBe(list.fieldIds[2]);
+		expect(source.starts?.map((start) => start.field)).toEqual([log.fieldIds[3]]);
 		expect(sourceOptions(ws, source, 'Market').map((o) => o.planned)).toEqual([2, 1]);
 	});
 

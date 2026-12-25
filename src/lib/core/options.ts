@@ -1,4 +1,4 @@
-import { fold } from './form.ts';
+import { counterField, dayField, fold } from './form.ts';
 import type { ChoiceSource, FieldDef, Rec, Value } from './model.ts';
 import { isNumeric } from './model.ts';
 import type { Workspace } from './workspace.ts';
@@ -60,13 +60,24 @@ export function valueFor(ws: Workspace, field: FieldDef, name: string): Value {
 const alike = (a: FieldDef, b: FieldDef): boolean =>
 	fold(a.name).replace(/s$/u, '') === fold(b.name).replace(/s$/u, '');
 
+/** The table's field that numbers the rows of one `field` in a day, if any. */
+export function counterBy(ws: Workspace, field: FieldDef): FieldDef | undefined {
+	const fields = ws.fields(field.table);
+	const rows = ws.rows(field.table);
+	const day = dayField(fields, rows, []);
+	const others = fields.filter((other) => other.id !== field.id);
+	return counterField(others, [field], rows, (row) =>
+		String(row.data[day?.id ?? ''] ?? '').slice(0, 10)
+	);
+}
+
 /** A source for `field` out of `target`, matched up by the fields' names. */
 export function defaultSource(
 	ws: Workspace,
 	field: FieldDef,
-	target: string,
-	counter?: FieldDef
+	target: string
 ): ChoiceSource | undefined {
+	const counter = counterBy(ws, field);
 	const theirs = ws.fields(target);
 	const named =
 		theirs.find((other) => alike(other, field)) ?? ws.primaryField(target) ?? theirs.at(0);

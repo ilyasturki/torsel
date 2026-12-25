@@ -506,6 +506,69 @@ describe('assistant tools', () => {
 		expect(ctx.ws.rows(table.created)).toHaveLength(3);
 	});
 
+	it('sets where a form takes its choices from, matched by field names, and clears it', async () => {
+		const { call, ctx } = session();
+		const items = (await call('create_table', {
+			name: 'Items',
+			fields: [
+				{ name: 'Item', type: 'text' },
+				{ name: 'Shop', type: 'choice', choices: ['Market', 'Bakery'] },
+				{ name: 'Price', type: 'number' }
+			]
+		})) as { base: string };
+		const buys = (await call('create_table', {
+			base: items.base,
+			name: 'Buys',
+			fields: [
+				{ name: 'Item', type: 'choice', choices: [] },
+				{ name: 'Shop', type: 'choice', choices: ['Market', 'Bakery'] },
+				{ name: 'Price', type: 'number' }
+			]
+		})) as { id: string };
+		const at = { base: items.base, table: 'Buys' };
+		const made = (await call('create_view', {
+			...at,
+			name: 'Shopping',
+			type: 'entry',
+			config: { daily: ['Shop'], source: { field: 'Item', table: 'Items' } }
+		})) as { id: string };
+		const views = async (): Promise<unknown> =>
+			((await call('describe_base', { base: items.base })) as { tables: { views: unknown }[] })
+				.tables[1].views;
+
+		expect(await views()).toEqual(
+			expect.arrayContaining([
+				expect.objectContaining({
+					config: expect.objectContaining({
+						daily: ['Shop'],
+						source: {
+							field: 'Item',
+							table: 'Items',
+							name: 'Item',
+							where: { field: 'Shop', equals: 'Shop' },
+							starts: [{ field: 'Price', from: 'Price' }]
+						}
+					})
+				})
+			])
+		);
+
+		const update = (source: unknown): Promise<unknown> =>
+			call('update_view', { ...at, view: made.id, config: { source } });
+		await update({ field: 'Item', table: 'Items', where: null, starts: [] });
+		expect(ctx.ws.view(made.id)?.config.source).not.toHaveProperty('where');
+		expect(await update({ field: 'Price', table: 'Items' })).toEqual({
+			error: expect.stringMatching(/not a choice, link or text/u)
+		});
+		expect(await update({ field: 'Item', table: 'Buys' })).toEqual({
+			error: expect.stringMatching(/another table/u)
+		});
+		await update(null);
+		expect(ctx.ws.view(made.id)?.config.source).toBeUndefined();
+		expect(ctx.ws.view(made.id)?.config.daily).toHaveLength(1);
+		expect(ctx.ws.fields(buys.id)).toHaveLength(3);
+	});
+
 	it('renames, resorts a view and deletes a base, as the person can by hand', async () => {
 		const { call, actions, ctx } = session();
 		const made = (await call('create_table', {

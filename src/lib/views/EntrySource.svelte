@@ -1,9 +1,8 @@
 <script lang="ts">
 	import { app } from '#lib/client/app.svelte.ts';
-	import { counterField, dayField } from '#lib/core/form.ts';
 	import type { ChoiceSource, FieldDef, ViewConfig } from '#lib/core/model.ts';
 	import { isNumeric } from '#lib/core/model.ts';
-	import { defaultSource } from '#lib/core/options.ts';
+	import { counterBy, defaultSource } from '#lib/core/options.ts';
 	import { home as homeWords } from '#lib/i18n/home.ts';
 	import { views as words } from '#lib/i18n/views.ts';
 	import Field from '#lib/ui/Field.svelte';
@@ -46,20 +45,10 @@
 	];
 
 	const picked = $derived(fields.filter((field) => PICKED.has(field.type)));
-	function counterBy(field: string): FieldDef | undefined {
-		const own = app.ws.field(field);
-		if (own === undefined) return undefined;
-		const rows = app.ws.rows(tableId);
-		const day = dayField(fields, rows, []);
-		const others = fields.filter((other) => other.id !== field);
-		return counterField(others, [own], rows, (row) =>
-			String(row.data[day?.id ?? ''] ?? '').slice(0, 10)
-		);
-	}
-
 	const started = $derived.by(() => {
 		if (source === undefined) return [];
-		const counter = counterBy(source.field)?.id;
+		const own = app.ws.field(source.field);
+		const counter = own && counterBy(app.ws, own)?.id;
 		return fields.filter(
 			(field) =>
 				(isNumeric(field.type) || field.type === 'text') &&
@@ -72,7 +61,7 @@
 	/** The fields' names match the two tables up; what is chosen here afterwards is kept. */
 	function connect(field: string, table: string): void {
 		const own = app.ws.field(field);
-		const next = own && defaultSource(app.ws, own, table, counterBy(field));
+		const next = own && defaultSource(app.ws, own, table);
 		if (next !== undefined) edit((view) => (view.source = next));
 	}
 

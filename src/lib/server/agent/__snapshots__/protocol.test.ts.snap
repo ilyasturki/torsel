@@ -671,6 +671,12 @@ exports[`lists the same tools in every era 1`] = `
                           },
                           "type": "array",
                         },
+                        "daily": {
+                          "items": {
+                            "type": "string",
+                          },
+                          "type": "array",
+                        },
                         "fields": {
                           "items": {
                             "type": "string",
@@ -829,6 +835,85 @@ exports[`lists the same tools in every era 1`] = `
                               "type": "null",
                             },
                           ],
+                        },
+                        "source": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "count": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                },
+                                {
+                                  "description": "clears it: one row per option",
+                                  "type": "null",
+                                },
+                              ],
+                              "description": "its number field saying how many rows of an option a day takes",
+                            },
+                            "field": {
+                              "description": "the field whose options come from another table",
+                              "type": "string",
+                            },
+                            "name": {
+                              "description": "its field naming each option",
+                              "type": "string",
+                            },
+                            "starts": {
+                              "description": "fields of this table and the field of the other one each starts from before any row, and shows as its target",
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "field": {
+                                    "type": "string",
+                                  },
+                                  "from": {
+                                    "type": "string",
+                                  },
+                                },
+                                "required": [
+                                  "field",
+                                  "from",
+                                ],
+                                "type": "object",
+                              },
+                              "type": "array",
+                            },
+                            "table": {
+                              "description": "that other table of the same base, one row per option",
+                              "type": "string",
+                            },
+                            "where": {
+                              "anyOf": [
+                                {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "equals": {
+                                      "description": "a choice, link or text field of the table",
+                                      "type": "string",
+                                    },
+                                    "field": {
+                                      "type": "string",
+                                    },
+                                  },
+                                  "required": [
+                                    "field",
+                                    "equals",
+                                  ],
+                                  "type": "object",
+                                },
+                                {
+                                  "type": "null",
+                                },
+                              ],
+                              "description": "only its rows whose \`field\` reads as what is picked in \`equals\`, such as {"field": "Session", "equals": "Session"}",
+                            },
+                          },
+                          "required": [
+                            "field",
+                            "table",
+                          ],
+                          "type": "object",
                         },
                         "tall": {
                           "type": "boolean",
@@ -2679,6 +2764,13 @@ exports[`lists the same tools in every era 1`] = `
               ],
               "description": "grid: colour rules in order, the first a row meets colours it, such as [{"when": {"field": "RPE", "op": "gte", "value": 9}, "color": "red"}, {"choices": "Status"}]; a scale shades its own cells",
             },
+            "daily": {
+              "description": "entry: fields picked once a day and kept for the rows added that day, such as ["Shop"]",
+              "items": {
+                "type": "string",
+              },
+              "type": "array",
+            },
             "fields": {
               "description": "entry: the fields to fill, in order; a new view keeps every field filled by hand, update_view narrows them",
               "items": {
@@ -2871,6 +2963,93 @@ exports[`lists the same tools in every era 1`] = `
                 },
               ],
               "description": "grid: the sort keys in order, each next one breaking the ties of the ones before, such as [{"field": "Date", "dir": "desc"}, {"field": "Set", "dir": "asc"}]",
+            },
+            "source": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "count": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                        },
+                        {
+                          "description": "clears it: one row per option",
+                          "type": "null",
+                        },
+                      ],
+                      "description": "its number field saying how many rows of an option a day takes",
+                    },
+                    "field": {
+                      "description": "the field whose options come from another table",
+                      "type": "string",
+                    },
+                    "name": {
+                      "description": "its field naming each option",
+                      "type": "string",
+                    },
+                    "starts": {
+                      "description": "fields of this table and the field of the other one each starts from before any row, and shows as its target",
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "field": {
+                            "type": "string",
+                          },
+                          "from": {
+                            "type": "string",
+                          },
+                        },
+                        "required": [
+                          "field",
+                          "from",
+                        ],
+                        "type": "object",
+                      },
+                      "type": "array",
+                    },
+                    "table": {
+                      "description": "that other table of the same base, one row per option",
+                      "type": "string",
+                    },
+                    "where": {
+                      "anyOf": [
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "equals": {
+                              "description": "a choice, link or text field of the table",
+                              "type": "string",
+                            },
+                            "field": {
+                              "type": "string",
+                            },
+                          },
+                          "required": [
+                            "field",
+                            "equals",
+                          ],
+                          "type": "object",
+                        },
+                        {
+                          "type": "null",
+                        },
+                      ],
+                      "description": "only its rows whose \`field\` reads as what is picked in \`equals\`, such as {"field": "Session", "equals": "Session"}",
+                    },
+                  },
+                  "required": [
+                    "field",
+                    "table",
+                  ],
+                  "type": "object",
+                },
+                {
+                  "type": "null",
+                },
+              ],
+              "description": "entry: the options of one field are the rows of another table, in its order, with their progress through the day; what is left out is matched by field names; null removes it",
             },
             "tall": {
               "description": "grid: rows three times as tall, for larger images and text on three lines",
@@ -3367,7 +3546,7 @@ exports[`lists the same tools in every era 1`] = `
       "openWorldHint": false,
       "readOnlyHint": false,
     },
-    "description": "Changes a view: its name, or its settings (filters of a grid, list or chart; sort, colour rules, totals and hidden fields of a grid; the fields of an entry, a list or a chart). Only the settings given change, a list given whole; null clears a sort, the filters, the colours or the totals.",
+    "description": "Changes a view: its name, or its settings (filters of a grid, list or chart; sort, colour rules, totals and hidden fields of a grid; the fields of an entry, a list or a chart; what an entry keeps for the day and where its options come from). Only the settings given change, a list given whole; null clears a sort, the filters, the colours or the totals.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
@@ -3577,6 +3756,13 @@ exports[`lists the same tools in every era 1`] = `
               ],
               "description": "grid: colour rules in order, the first a row meets colours it, such as [{"when": {"field": "RPE", "op": "gte", "value": 9}, "color": "red"}, {"choices": "Status"}]; a scale shades its own cells",
             },
+            "daily": {
+              "description": "entry: fields picked once a day and kept for the rows added that day, such as ["Shop"]",
+              "items": {
+                "type": "string",
+              },
+              "type": "array",
+            },
             "fields": {
               "description": "entry: the fields to fill, in order; a new view keeps every field filled by hand, update_view narrows them",
               "items": {
@@ -3769,6 +3955,93 @@ exports[`lists the same tools in every era 1`] = `
                 },
               ],
               "description": "grid: the sort keys in order, each next one breaking the ties of the ones before, such as [{"field": "Date", "dir": "desc"}, {"field": "Set", "dir": "asc"}]",
+            },
+            "source": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "count": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                        },
+                        {
+                          "description": "clears it: one row per option",
+                          "type": "null",
+                        },
+                      ],
+                      "description": "its number field saying how many rows of an option a day takes",
+                    },
+                    "field": {
+                      "description": "the field whose options come from another table",
+                      "type": "string",
+                    },
+                    "name": {
+                      "description": "its field naming each option",
+                      "type": "string",
+                    },
+                    "starts": {
+                      "description": "fields of this table and the field of the other one each starts from before any row, and shows as its target",
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "field": {
+                            "type": "string",
+                          },
+                          "from": {
+                            "type": "string",
+                          },
+                        },
+                        "required": [
+                          "field",
+                          "from",
+                        ],
+                        "type": "object",
+                      },
+                      "type": "array",
+                    },
+                    "table": {
+                      "description": "that other table of the same base, one row per option",
+                      "type": "string",
+                    },
+                    "where": {
+                      "anyOf": [
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "equals": {
+                              "description": "a choice, link or text field of the table",
+                              "type": "string",
+                            },
+                            "field": {
+                              "type": "string",
+                            },
+                          },
+                          "required": [
+                            "field",
+                            "equals",
+                          ],
+                          "type": "object",
+                        },
+                        {
+                          "type": "null",
+                        },
+                      ],
+                      "description": "only its rows whose \`field\` reads as what is picked in \`equals\`, such as {"field": "Session", "equals": "Session"}",
+                    },
+                  },
+                  "required": [
+                    "field",
+                    "table",
+                  ],
+                  "type": "object",
+                },
+                {
+                  "type": "null",
+                },
+              ],
+              "description": "entry: the options of one field are the rows of another table, in its order, with their progress through the day; what is left out is matched by field names; null removes it",
             },
             "tall": {
               "description": "grid: rows three times as tall, for larger images and text on three lines",

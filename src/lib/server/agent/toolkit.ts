@@ -66,6 +66,7 @@ import {
 	totalsFor
 } from '../../core/conditions.ts';
 import { sameValue } from '../../core/entry.ts';
+import { defaultSource } from '../../core/options.ts';
 import type { Role } from '../../core/shared.ts';
 import { ROLES } from '../../core/shared.ts';
 import { REGISTERED } from '../../core/functions.ts';
@@ -78,6 +79,7 @@ import {
 	toStored
 } from '../../core/formula.ts';
 import type {
+	ChoiceSource,
 	BaseDef,
 	Change,
 	Choice,
@@ -971,6 +973,30 @@ function describeColor(ws: Workspace, view: ViewDef, rule: ColorRule): z.infer<t
 	return { scale: name(rule.scale), color: rule.color as z.infer<typeof COLOR> };
 }
 
+const PICKED = z.string().describe('a choice, link or text field of the table');
+
+const CHOICE_SOURCE = z.strictObject({
+	field: PICKED.describe('the field whose options come from another table'),
+	table: z.string().describe('that other table of the same base, one row per option'),
+	name: z.string().optional().describe('its field naming each option'),
+	where: z
+		.strictObject({ field: z.string(), equals: PICKED })
+		.nullable()
+		.optional()
+		.describe(
+			'only its rows whose `field` reads as what is picked in `equals`, such as {"field": "Session", "equals": "Session"}'
+		),
+	count: fieldOrNull('one row per option')
+		.optional()
+		.describe('its number field saying how many rows of an option a day takes'),
+	starts: z
+		.array(z.strictObject({ field: z.string(), from: z.string() }))
+		.optional()
+		.describe(
+			'fields of this table and the field of the other one each starts from before any row, and shows as its target'
+		)
+});
+
 const VIEW_CONFIG = z
 	.strictObject({
 		hidden: z.array(z.string()).optional().describe('grid: hidden fields'),
@@ -1018,6 +1044,17 @@ const VIEW_CONFIG = z
 			.describe(
 				'entry: the fields that identify "last time" for prefilling, in order, such as ["Exercise"]; with two or more, the first repeats its last occurrence row by row, such as ["Session", "Exercise"]'
 			),
+		daily: z
+			.array(z.string())
+			.optional()
+			.describe(
+				'entry: fields picked once a day and kept for the rows added that day, such as ["Shop"]'
+			),
+		source: CHOICE_SOURCE.nullable()
+			.optional()
+			.describe(
+				'entry: the options of one field are the rows of another table, in its order, with their progress through the day; what is left out is matched by field names; null removes it'
+			),
 		group: fieldOrNull('no groups')
 			.optional()
 			.describe(
@@ -1064,6 +1101,41 @@ function handFilled(ws: Workspace, tableId: string): string[] {
 		.map((field) => field.id);
 }
 
+function choiceSource(
+	ws: Workspace,
+	tableId: string,
+	input: z.infer<typeof CHOICE_SOURCE>
+): ChoiceSource {
+	const picked = (name: string): FieldDef => {
+		const field = findField(ws, tableId, name);
+		if (!['choice', 'link', 'text'].includes(field.type))
+			throw new ToolError(`${name} is not a choice, link or text field`);
+		return field;
+	};
+	const own = picked(input.field);
+	const other = findTable(ws, ws.table(tableId)?.base ?? '', input.table);
+	if (other.id === tableId)
+		throw new ToolError('the options come from another table than this one');
+	const theirs = (name: string): string => findField(ws, other.id, name).id;
+
+	const source = defaultSource(ws, own, other.id);
+	if (source === undefined) throw new ToolError(`${other.name} has no field to name the options`);
+	if (input.name !== undefined) source.name = theirs(input.name);
+	if (input.where === null) delete source.where;
+	else if (input.where !== undefined) {
+		source.where = { field: theirs(input.where.field), equals: picked(input.where.equals).id };
+	}
+	if (input.count === null) delete source.count;
+	else if (input.count !== undefined) source.count = theirs(input.count);
+	if (input.starts !== undefined) {
+		source.starts = input.starts.map((start) => ({
+			field: findField(ws, tableId, start.field).id,
+			from: theirs(start.from)
+		}));
+	}
+	return source;
+}
+
 function viewConfig(
 	ws: Workspace,
 	tableId: string,
@@ -1090,6 +1162,10 @@ function viewConfig(
 	if (input.tall !== undefined) config.tall = input.tall;
 	if (input.fields !== undefined) config.fields = ids(input.fields);
 	if (input.match !== undefined) config.match = ids(input.match);
+	if (input.daily !== undefined) config.daily = ids(input.daily);
+	if (input.source !== undefined) {
+		config.source = input.source === null ? undefined : choiceSource(ws, tableId, input.source);
+	}
 	if (input.group !== undefined) {
 		config.group = id(input.group);
 		if (config.group !== null && ws.field(config.group)?.type === 'image')
@@ -1531,6 +1607,8 @@ const VIEW_OUT = z.strictObject({
 		tall: z.boolean().optional(),
 		fields: z.array(z.string()).optional(),
 		match: z.array(z.string()).optional(),
+		daily: z.array(z.string()).optional(),
+		source: CHOICE_SOURCE.optional(),
 		group: fieldOrNull('no groups').optional(),
 		title: z.string().optional(),
 		show: z.array(z.string()).optional(),
@@ -1550,7 +1628,20 @@ export function describeView(ws: Workspace, view: ViewDef): z.infer<typeof VIEW_
 	const name = (id: string): string => ws.field(id)?.name ?? id;
 	const out: z.infer<typeof VIEW_OUT>['config'] = {};
 
-	for (const key of ['hidden', 'fields', 'match', 'show'] as const) {
+	if (config.source !== undefined && ws.table(config.source.table) !== undefined) {
+		const { field, table, name: named, where, count, starts } = config.source;
+		out.source = {
+			field: name(field),
+			table: ws.table(table)?.name ?? table,
+			name: name(named),
+			...(where && { where: { field: name(where.field), equals: name(where.equals) } }),
+			...(count !== undefined && { count: name(count) }),
+			...(starts && {
+				starts: starts.map((start) => ({ field: name(start.field), from: name(start.from) }))
+			})
+		};
+	}
+	for (const key of ['hidden', 'fields', 'match', 'daily', 'show'] as const) {
 		const ids = config[key];
 		if (ids !== undefined) out[key] = ids.map(name);
 	}
@@ -2377,7 +2468,7 @@ const ALL: Tool[] = [
 		name: 'update_view',
 		title: TITLES.update_view,
 		description:
-			'Changes a view: its name, or its settings (filters of a grid, list or chart; sort, colour rules, totals and hidden fields of a grid; the fields of an entry, a list or a chart). Only the settings given change, a list given whole; null clears a sort, the filters, the colours or the totals.',
+			'Changes a view: its name, or its settings (filters of a grid, list or chart; sort, colour rules, totals and hidden fields of a grid; the fields of an entry, a list or a chart; what an entry keeps for the day and where its options come from). Only the settings given change, a list given whole; null clears a sort, the filters, the colours or the totals.',
 		input: z.strictObject({
 			base: BASE,
 			table: TABLE,
