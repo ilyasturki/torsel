@@ -1239,6 +1239,23 @@ test('the rows of a table filled by a service open from its form', async ({
 	await expect(page.getByRole('dialog')).toContainText('80');
 });
 
+test('a slow second tap on Delete adds the set back no more', async ({ page, context }) => {
+	const seeded = await correcting(page, context.request);
+	const at = (await button(page, 'Delete').filter({ visible: true }).last().boundingBox())!;
+	const tap = (): Promise<void> => {
+		const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
+		return onPhone() ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
+	};
+	// From here time moves only when told to.
+	await page.clock.pauseAt(Date.now() + 60_000);
+	await tap();
+	await page.clock.runFor(450);
+	await tap();
+	await page.clock.resume();
+	await pause(page);
+	expect(await stored(context, seeded.table)).toHaveLength(0);
+});
+
 test('an unreadable number left in a correction is named as typed', async ({ page, context }) => {
 	const seeded = await seedSets(context.request);
 	await startPull(page, seeded.path);

@@ -977,10 +977,10 @@
 	let settling = $state(false);
 	let settled: ReturnType<typeof setTimeout> | undefined;
 
-	function settle(): void {
+	function settle(wait = DOUBLE_TAP): void {
 		settling = true;
 		clearTimeout(settled);
-		settled = setTimeout(() => (settling = false), DOUBLE_TAP);
+		settled = setTimeout(() => (settling = false), wait);
 	}
 
 	function touch(): void {
@@ -1358,7 +1358,8 @@
 		editGroup = null;
 		editTexts = {};
 		finish();
-		settle();
+		// Longer than a double tap: « Add » has taken this button's place.
+		settle(2 * DOUBLE_TAP);
 		// The rows numbered after it close the gap.
 		const after = counter === undefined ? [] : following(row, counter.id);
 		applyWithUndo(
