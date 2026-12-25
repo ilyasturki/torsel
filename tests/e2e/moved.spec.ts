@@ -655,6 +655,11 @@ moving(
 		expect((await push({ owner: user.id })).status()).toBe(412);
 		// An app installed before says nothing of whose rows it holds.
 		expect((await push({})).status()).toBe(200);
+		const fetched = await context.request.post(
+			`${site.current}/api/blobs/b_abcdefabcdef/fetch?owner=${user.id}`,
+			{ data: { url: 'https://example.com/a.png' }, headers: { origin: site.current } }
+		);
+		expect(fetched.status()).toBe(412);
 
 		await apiSignIn(context.request, site.current, mine);
 		await page.goto(`${site.current}${table}`);
@@ -775,3 +780,28 @@ moving(
 		expect(new URL(page.url()).origin).toBe(site.former);
 	}
 );
+
+moving('Continue waits for what was typed in the blank row of a table', async ({ page, site }) => {
+	moving.slow();
+	const account = newAccount(site.database);
+	const offer = `Torsel is now at ${new URL(site.current).host}`;
+	await site.move();
+	await withTable(page, site.former, account);
+	await expect(page.getByText(offer, { exact: true })).toBeVisible();
+	await page.goto(`${site.former}/app`);
+	await expect(page.getByText(offer, { exact: true })).toBeVisible();
+
+	const { records } = JSON.parse(await held(page.context().request, site.former)) as {
+		records: { id: string; parent: string; data: Record<string, unknown> }[];
+	};
+	const row = records.find((record) => Object.values(record.data).includes('Already there'))!;
+	const field = Object.keys(row.data).find((key) => row.data[key] === 'Already there')!;
+	await page.evaluate(
+		([table, draft]) => localStorage.setItem(`torsel.draft.grid.${table}`, draft),
+		[row.parent, JSON.stringify({ row: '', field, text: 'Half typed' })]
+	);
+
+	await page.getByRole('button', { name: 'Continue', exact: true }).click();
+	await expect(page.getByText(`${offer}. Not saved yet: Table 1`)).toBeVisible();
+	expect(new URL(page.url()).origin).toBe(site.former);
+});

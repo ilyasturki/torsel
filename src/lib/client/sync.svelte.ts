@@ -292,9 +292,10 @@ export async function syncNow(): Promise<void> {
 /** The browser is signed in as someone else: a fresh page claims the store, or says whose it is. */
 function changedAccount(): void {
 	blocked = true;
+	// Before the reload takes the page: what awaits this sync must not take it for a good one.
+	sync.status = 'other-account';
 	// A reload would lose what only this tab's memory holds.
-	if (app.saveFailed) sync.status = 'other-account';
-	else window.location.reload();
+	if (!app.saveFailed) window.location.reload();
 }
 
 /** What fits of the unsent changes goes now, in a request that outlives the page. */

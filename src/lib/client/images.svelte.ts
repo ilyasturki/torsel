@@ -218,7 +218,8 @@ export async function fetchLinks(
 	const one = async (link: string): Promise<ImageRef | string> => {
 		for (;;) {
 			try {
-				const answer = await request<{ ref: ImageRef }>(`/api/blobs/${base}/fetch`, {
+				const query = app.actor.user ? `?${new URLSearchParams({ owner: app.actor.user })}` : '';
+				const answer = await request<{ ref: ImageRef }>(`/api/blobs/${base}/fetch${query}`, {
 					method: 'POST',
 					body: { url: link }
 				});

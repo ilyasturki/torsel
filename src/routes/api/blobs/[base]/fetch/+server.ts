@@ -1,5 +1,7 @@
 import { error, json } from '@sveltejs/kit';
 
+import { OTHER_OWNER } from '#lib/core/protocol.ts';
+import { errors } from '#lib/i18n/errors.ts';
 import { images as words } from '#lib/i18n/images.ts';
 import { getDatabase } from '#lib/server/db/client.ts';
 import { requireCredential } from '#lib/server/http/guards.ts';
@@ -25,8 +27,12 @@ const REFUSED: Record<IngestProblem, [number, () => string]> = {
 };
 
 /** The image at `{url}`, fetched once by the server and stored in this base like an upload. */
-export const POST: RequestHandler = async ({ locals, params, request }) => {
+export const POST: RequestHandler = async ({ locals, params, request, url: { searchParams } }) => {
 	const { user } = requireCredential(locals);
+	const owner = searchParams.get('owner');
+	if (owner !== null && owner !== user.id) {
+		error(OTHER_OWNER, errors.otherAccount);
+	}
 	const db = getDatabase();
 	const home = storingIn(db, user.id, params.base);
 	if (home === null) {

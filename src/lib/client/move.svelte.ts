@@ -48,7 +48,8 @@ function draftedTable(key: string): string | undefined {
 			),
 		row: () => part === '' || app.ws.live(part) !== undefined,
 		grid: () =>
-			app.ws.live(draft.row ?? '') !== undefined && app.ws.field(draft.field ?? '') !== undefined,
+			(draft.row === '' || app.ws.live(draft.row ?? '') !== undefined) &&
+			app.ws.field(draft.field ?? '') !== undefined,
 		offer: () => offered(draft, app.ws.field(part), row?.data[part])
 	}[kind];
 	return typed?.() ? table.id : undefined;
@@ -111,12 +112,16 @@ export async function considerOnlyHere(): Promise<void> {
 	if (localStorage.getItem(TOLD) === sync.movedTo) return;
 	if (!app.ws.bases().some((base) => app.ws.tables(base.id).length > 0)) return;
 	const db = await app.store();
+	await countOutbox();
 	// A signed-out store that synced everything is on its account too.
-	const synced = (await app.meta('owner')) !== undefined && db && !(await holdsUnsent(db));
+	const synced =
+		(await app.meta('owner')) !== undefined &&
+		db &&
+		outbox.waiting === 0 &&
+		!(await holdsUnsent(db));
 	move.onlyHere = !synced && me.account === null;
 }
 
-/** Said once: this browser has seen it. */
 export function toldOnlyHere(): void {
 	if (sync.movedTo !== null) localStorage.setItem(TOLD, sync.movedTo);
 }
