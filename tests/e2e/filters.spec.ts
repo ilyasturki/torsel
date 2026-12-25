@@ -108,6 +108,8 @@ async function toastClear(page: Page, field: Locator): Promise<boolean> {
 	);
 }
 
+const said = (page: Page, rules: string | RegExp): Locator =>
+	page.getByRole('button', { name: rules });
 const panel = (page: Page): Locator => page.locator('aside[aria-label="Ask"]');
 const thread = (page: Page): Locator => page.getByTestId('thread');
 const isPhone = (): boolean => test.info().project.name === 'phone';
@@ -165,7 +167,7 @@ test('the assistant filters a grid and sets a colour rule, both undone from its 
 
 	await seeTable(page);
 	const grid = page.getByRole('grid');
-	await expect(page.getByText(/: 2 of 4$/u)).toBeVisible();
+	await expect(said(page, /, 2 of 4$/u)).toBeVisible();
 	await expect(grid.getByRole('gridcell', { name: 'Squat' })).toHaveCount(0);
 	await expect(grid.getByRole('gridcell', { name: '85', exact: true })).toBeVisible();
 	await expect(grid.locator('tr[data-color="red"]')).toHaveCount(1);
@@ -352,7 +354,7 @@ test('the header filters the grid by several typed conditions and colours its ro
 	await expect(page.getByRole('status').getByRole('button', { name: 'Undo' })).toHaveCount(0);
 	await first.getByRole('textbox', { name: 'Value' }).fill('bench');
 	await first.getByRole('textbox', { name: 'Value' }).press('Enter');
-	await expect(page.getByText(/: 2 of 4$/u)).toBeVisible();
+	await expect(said(page, /, 2 of 4$/u)).toBeVisible();
 	await expect
 		.poll(() => toastClear(page, first.getByRole('textbox', { name: 'Value' })))
 		.toBe(true);
@@ -363,7 +365,7 @@ test('the header filters the grid by several typed conditions and colours its ro
 	await pick(second, 'Condition', 'is more than');
 	await second.getByRole('textbox', { name: 'Value' }).fill('80');
 	await second.getByRole('textbox', { name: 'Value' }).press('Enter');
-	await expect(page.getByText(/: 1 of 4$/u)).toBeVisible();
+	await expect(said(page, /, 1 of 4$/u)).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(page.getByRole('dialog', { name: 'Filter' })).toHaveCount(0);
 	if (!isPhone()) await expect(page.getByRole('button', { name: 'Filter (2)' })).toBeVisible();
@@ -405,7 +407,7 @@ test('a custom formula filters by any expression, and a refused one says why', a
 	await formula.fill('"Kg" * "Reps" > 600');
 	await formula.press('Enter');
 	await expect(row.getByRole('alert')).toHaveCount(0);
-	await expect(page.getByText(/: 1 of 4$/u)).toBeVisible();
+	await expect(said(page, /, 1 of 4$/u)).toBeVisible();
 });
 
 test('a date filter takes the last so many days, weeks or months', async ({
@@ -423,7 +425,7 @@ test('a date filter takes the last so many days, weeks or months', async ({
 	const row = editor.locator('[data-condition]').first();
 	await pick(row, 'Field', 'Day');
 	await pick(row, 'Value', 'the past…');
-	await expect(page.getByText('Day is the past 7 days: 2 of 4')).toBeVisible();
+	await expect(said(page, 'Day is the past 7 days, 2 of 4')).toBeVisible();
 
 	const [around, unit] = await Promise.all(
 		[row, row.getByRole('combobox', { name: 'Unit' })].map((part) => part.boundingBox())
@@ -436,15 +438,15 @@ test('a date filter takes the last so many days, weeks or months', async ({
 	await count.fill('2');
 	await count.press('Enter');
 	await pick(row, 'Unit', 'weeks');
-	await expect(page.getByText('Day is the past 2 weeks: 3 of 4')).toBeVisible();
+	await expect(said(page, 'Day is the past 2 weeks, 3 of 4')).toBeVisible();
 	await count.fill('none');
 	await count.press('Enter');
 	await expect(count).toHaveValue('2');
 	await pick(row, 'Unit', 'months');
-	await expect(page.getByText('Day is the past 2 months: 4 of 4')).toBeVisible();
+	await expect(said(page, 'Day is the past 2 months, 4 of 4')).toBeVisible();
 
 	await page.reload();
-	await expect(page.getByText('Day is the past 2 months: 4 of 4')).toBeVisible();
+	await expect(said(page, 'Day is the past 2 months, 4 of 4')).toBeVisible();
 });
 
 test('a list shows its filter in the header, where it is cleared', async ({
@@ -484,7 +486,7 @@ test.describe('in French', () => {
 		}));
 		await page.goto(tablePath(table));
 		await expect(
-			page.getByText('Exercise contient «\u00a0ench\u00a0», Kg vaut au moins 80\u00a0: 2 sur 4')
+			said(page, 'Exercise contient « ench », Kg vaut au moins 80, 2 sur 4')
 		).toBeVisible();
 		const total = page.getByRole('grid').locator('[data-total="Kg"]');
 		await expect(total).toHaveText(/82,5/u);
@@ -507,7 +509,7 @@ test.describe('in French', () => {
 			filters: [{ field: day, op: 'is', value: 'past-3-days' }]
 		}));
 		await page.goto(tablePath(table));
-		await expect(page.getByText('Day est les 3 derniers jours\u00a0: 2 sur 4')).toBeVisible();
+		await expect(said(page, 'Day est les 3 derniers jours, 2 sur 4')).toBeVisible();
 	});
 });
 
