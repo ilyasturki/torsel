@@ -10,6 +10,7 @@
 		listConnectedApps,
 		listTokens,
 		revokeToken,
+		setLinkMode,
 		setPassword
 	} from '#lib/client/auth.ts';
 	import { formatDate, syncedLine } from '#lib/client/format.ts';
@@ -20,6 +21,7 @@
 	import { downloadBackup, shell } from '#lib/client/shell.svelte.ts';
 	import { EMAIL, eraseDevice, sync } from '#lib/client/sync.svelte.ts';
 	import { showToast } from '#lib/client/toast.svelte.ts';
+	import type { LinkMode } from '#lib/core/links.ts';
 	import { signInPath } from '#lib/core/return-path.ts';
 	import { common } from '#lib/i18n/common.ts';
 	import { connections as connectionWords } from '#lib/i18n/connections.ts';
@@ -54,6 +56,9 @@
 	let apps = $state<ConnectedApp[]>([]);
 	let appProblem = $state('');
 	let signInConnects = $state(false);
+	let savingLinks = $state(false);
+	let linksProblem = $state('');
+	let linksRefused = $state(0);
 	let offline = $state(false);
 	let remembered = $state<string>();
 	void app.meta<string>(EMAIL).then((email) => (remembered = email));
@@ -139,6 +144,25 @@
 		}
 	}
 
+	async function saveLinks(mode: LinkMode): Promise<void> {
+		const account = me.account;
+		if (!account || account.links === mode) return;
+		const before = account.links;
+		linksProblem = '';
+		savingLinks = true;
+		account.links = mode;
+		try {
+			await setLinkMode(mode);
+		} catch (error) {
+			account.links = before;
+			linksRefused += 1;
+			refusedOffline('sign_in', error);
+			linksProblem = words.linksFailed;
+		} finally {
+			savingLinks = false;
+		}
+	}
+
 	async function mint(): Promise<void> {
 		tokenProblem = '';
 		try {
@@ -166,6 +190,10 @@
 		}
 	}
 
+	const LINKS: Option<LinkMode>[] = [
+		{ value: 'auto', label: words.askInDoubt },
+		{ value: 'ask', label: words.alwaysAsk }
+	];
 	const ACCESS: Option<PublicToken['access']>[] = [
 		{ value: 'write', label: words.readWrite },
 		{ value: 'read', label: words.readOnly }
@@ -260,6 +288,22 @@
 		<section class={section}>
 			<h2 class={heading}>{connectionWords.title}</h2>
 			<Connections />
+			{#if me.account.links !== undefined}
+				<div class="mt-2 flex flex-col gap-2">
+					<Field label={words.links}>
+						<!-- The list keeps showing a pick its owner took back. -->
+						{#key linksRefused}
+							<Select
+								class="sm:w-64"
+								options={LINKS}
+								bind:value={() => me.account?.links, (mode) => mode && void saveLinks(mode)}
+								disabled={savingLinks}
+							/>
+						{/key}
+					</Field>
+					{#if linksProblem}<p role="alert">{linksProblem}</p>{/if}
+				</div>
+			{/if}
 		</section>
 	{/if}
 

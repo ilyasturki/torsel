@@ -52,6 +52,10 @@ const en = {
 			lastUsed === null ? 'never used' : `last used ${lastUsed}`
 		].join(', '),
 	appRevokeFailed: 'Couldn’t revoke the app. Try again.',
+	links: 'When AI opens a link',
+	askInDoubt: 'Ask when in doubt',
+	alwaysAsk: 'Always ask',
+	linksFailed: 'Couldn’t save this choice. Try again.',
 	import: 'Import',
 	export: 'Export',
 	cantUndo: 'This can’t be undone.',
@@ -108,6 +112,10 @@ const fr: typeof en = {
 			lastUsed === null ? 'jamais utilisée' : `utilisée le ${lastUsed}`
 		].join(', '),
 	appRevokeFailed: 'Impossible de révoquer l’app. Réessaie.',
+	links: 'Quand l’IA ouvre un lien',
+	askInDoubt: 'Demander en cas de doute',
+	alwaysAsk: 'Toujours demander',
+	linksFailed: 'Impossible d’enregistrer ce choix. Réessaie.',
 	import: 'Importer',
 	export: 'Exporter',
 	cantUndo: 'Impossible de revenir en arrière.',

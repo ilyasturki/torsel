@@ -1,3 +1,4 @@
+import type { LinkMode } from '../core/links.ts';
 import { shell as words } from '../i18n/shell.ts';
 import {
 	ANSWER_WAIT_MS,
@@ -13,7 +14,14 @@ import {
 	whenNoWrite
 } from './api.ts';
 
-export type Account = { id: string; email: string; createdAt: number; hasPassword: boolean };
+export type Account = {
+	id: string;
+	email: string;
+	createdAt: number;
+	hasPassword: boolean;
+	/** Absent from a server older than the setting. */
+	links?: LinkMode;
+};
 
 export type PublicToken = {
 	id: string;
@@ -169,6 +177,10 @@ export async function verifyLink(token: string): Promise<Proof> {
 
 export async function setPassword(password: string): Promise<void> {
 	await request<unknown>('/api/auth/password', { method: 'POST', body: { password } });
+}
+
+export async function setLinkMode(mode: LinkMode): Promise<void> {
+	await request<undefined>('/api/ai/links', { method: 'PUT', body: { mode } });
 }
 
 export async function logout(): Promise<void> {

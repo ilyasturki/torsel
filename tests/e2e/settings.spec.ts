@@ -93,6 +93,36 @@ test('mints a read-only token that expires, and lists what it may do and when it
 	await expect(details).toHaveText(/, read only, last used \w+ \d+, \d{4}, expires /u);
 });
 
+test('AI asks before every link once told to, and a choice that fails is not shown as kept', async ({
+	page,
+	account,
+	pageErrors
+}) => {
+	void account;
+	const kept = async (): Promise<unknown> =>
+		(await (await page.request.get('/api/auth/session')).json()).user.links;
+	await page.goto('/app/settings');
+	const links = page.getByRole('combobox', { name: 'When AI opens a link' });
+	await expect(links).toHaveValue('Ask when in doubt');
+
+	await page.route('**/api/ai/links', (route) => route.abort());
+	await pick(links, 'Always ask');
+	await expect(page.getByRole('alert')).toHaveText('Couldn’t save this choice. Try again.');
+	await expect(links).toHaveValue('Ask when in doubt');
+	expect(await kept()).toBe('auto');
+	await page.unroute('**/api/ai/links');
+	expect(pageErrors.splice(0)).toEqual(['console: Failed to load resource: net::ERR_FAILED']);
+
+	await pick(links, 'Always ask');
+	await expect.poll(kept).toBe('ask');
+	await expect(page.getByRole('alert')).toHaveCount(0);
+	await page.reload();
+	await expect(links).toHaveValue('Always ask');
+
+	await pick(links, 'Ask when in doubt');
+	await expect.poll(kept).toBe('auto');
+});
+
 test.describe('in French', () => {
 	test.use({ locale: 'fr-FR' });
 
