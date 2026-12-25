@@ -171,6 +171,8 @@ export type ToolContext = {
 	// Tells the addresses the server may call: a model can be talked into putting the person's data in one.
 	// Read once for all those of a call, a column of links being hundreds.
 	reach(): (address: Address) => boolean;
+	// Whether a card the person can still see already asks about all these addresses.
+	asked?(urls: string[]): boolean;
 	// What the app shows for the person; absent where there is no screen, as over MCP.
 	show?(effect: Effect): void;
 	// Tables created through this context, so in this turn.

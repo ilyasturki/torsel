@@ -177,6 +177,38 @@ describe('an address the model chose', () => {
 		expect(mcp.text).toContain('open Torsel in a browser');
 	});
 
+	it('waits on one card, however often it is called before the yes', async () => {
+		const read = (id: string, path: string) => ({
+			type: 'tool' as const,
+			id,
+			name: 'read_source',
+			input: { url: `${site}${path}` }
+		});
+		await assistant.say('what is new?', [[read('toolu_1', '/a'), read('toolu_2', '/b')]]);
+		const thread = assistant.thread();
+		await approve();
+		const [first, second] = await assistant.say(
+			'go on',
+			[[read('toolu_3', '/a'), read('toolu_4', '/b')]],
+			thread
+		);
+		expect([first.isError, second.isError]).toEqual([false, true]);
+		expect(cards().map(({ ask }) => ask.urls)).toEqual([[`${site}/a`], [`${site}/b`]]);
+
+		// The edit takes the message and its card off the screen: the question is asked anew.
+		const [edited] = await assistant.say('rather this', [[read('toolu_5', '/c')]], thread);
+		expect(edited.action).not.toBeNull();
+		const [anew] = await assistant.say('no, this', [[read('toolu_6', '/c')]], thread, 'edit');
+		expect(anew.action).not.toBeNull();
+	});
+
+	it('waits on one card over MCP too', async () => {
+		await callTool(db, caller, 'read_source', { url: stolen() });
+		const again = await callTool(db, caller, 'read_source', { url: stolen() });
+		expect(again.text).toContain('asks them first');
+		expect(cards()).toHaveLength(1);
+	});
+
 	it('takes the yes for the very address shown, not for its site', async () => {
 		await callTool(db, caller, 'read_source', { url: stolen() });
 		await approve();

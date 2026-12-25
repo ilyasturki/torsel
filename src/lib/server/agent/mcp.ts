@@ -39,8 +39,8 @@ import {
 	ownOrigins,
 	siteOrigin
 } from '../config.ts';
-import { lastToolChange, recordDecisions, recordToolChange } from './threads.ts';
-import { reachFor } from './outbound.ts';
+import { lastToolChange, readToolActions, recordDecisions, recordToolChange } from './threads.ts';
+import { reachFor, waiting } from './outbound.ts';
 import type { Tool, ToolContext } from './toolkit.ts';
 import { TOOLS, runTool } from './toolkit.ts';
 
@@ -228,6 +228,7 @@ export async function execute(
 			attach: (image) => attached?.push(image),
 			// A script of the person's own calls what it was written to; an MCP client has a model choose.
 			reach: path === 'api' ? () => () => true : reachFor(db, caller.userId),
+			asked: (urls) => waiting(readToolActions(db, caller.userId, caller.tokenId), urls),
 			sources: sourceHost(db, caller.userId),
 			connectors: connectorHost(db, caller.userId),
 			images: inTurn ? images.host : host,

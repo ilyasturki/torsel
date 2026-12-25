@@ -49,7 +49,7 @@ import {
 import { followUp, tablesNote } from './followup.ts';
 import type { Meter } from './quota.ts';
 import { generateTitle } from './title.ts';
-import { foundBy, reachFor } from './outbound.ts';
+import { foundBy, reachFor, waiting } from './outbound.ts';
 import { turnSources } from './turn-sources.ts';
 import type { Action, ToolContext } from './toolkit.ts';
 import { TOOLS, describeView, runTool, toolNamed } from './toolkit.ts';
@@ -545,6 +545,18 @@ export async function runTurn(turn: Turn): Promise<void> {
 				row.role === 'user' && row.meta !== null && !dropped(row.seq) ? [row.meta.prompt] : []
 			);
 		}),
+		asked(urls) {
+			// A card shows under its call, so one whose call an edit or a retry dropped is gone.
+			const calls = new Set(
+				[...messages, ...arrived].flatMap(({ content }) =>
+					Array.isArray(content)
+						? content.flatMap((block) => (block.type === 'tool_use' ? [block.id] : []))
+						: []
+				)
+			);
+			const cards = readActions(db, threadId).filter(({ id }) => calls.has(id));
+			return waiting(cards, urls);
+		},
 		sources: sources.host,
 		connectors: connectorHost(db, userId),
 		pages: pageHost(userId, (url) => foundBy([...messages, ...arrived])(url)),

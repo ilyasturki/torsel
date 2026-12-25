@@ -75,6 +75,21 @@ export function giveTitle(db: Database, threadId: string, title: string): boolea
 	);
 }
 
+/** The conversation a connected tool's cards go to. */
+function toolThread(db: Executor, userId: string, source: string): string | undefined {
+	return db
+		.select({ id: threads.id })
+		.from(threads)
+		.where(and(eq(threads.userId, userId), eq(threads.source, source), isNull(threads.deletedAt)))
+		.orderBy(desc(threads.updatedAt))
+		.get()?.id;
+}
+
+export function readToolActions(db: Database, userId: string, source: string): ThreadAction[] {
+	const thread = toolThread(db, userId, source);
+	return thread === undefined ? [] : readActions(db, thread);
+}
+
 /** A change a connected tool wrote, as a card in that tool's own thread, made at its first write. */
 export function recordToolChange(
 	db: Database,
@@ -89,14 +104,7 @@ export function recordToolChange(
 	}
 ): void {
 	db.transaction((tx) => {
-		let threadId = tx
-			.select({ id: threads.id })
-			.from(threads)
-			.where(
-				and(eq(threads.userId, userId), eq(threads.source, source.id), isNull(threads.deletedAt))
-			)
-			.orderBy(desc(threads.updatedAt))
-			.get()?.id;
+		let threadId = toolThread(tx, userId, source.id);
 		if (threadId === undefined) {
 			const now = new Date();
 			threadId = randomUUID();

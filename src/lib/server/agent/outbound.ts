@@ -3,6 +3,7 @@ import { and, eq, sql } from 'drizzle-orm';
 
 import { sentUrl } from '../../core/connector.ts';
 import type { ConnectorSpec } from '../../core/connector.ts';
+import type { ThreadAction } from '../../core/thread.ts';
 import { assistant as words } from '../../i18n/assistant.ts';
 import { listConnectors } from '../connectors/store.ts';
 import type { Database } from '../db/client.ts';
@@ -144,7 +145,15 @@ export function reachFor(
 	};
 }
 
-/** Leaves a card and refuses the call when it would reach an address the person neither gave nor accepted. */
+/** Whether one of these cards still waits for a yes to all these addresses. */
+export function waiting(cards: Pick<ThreadAction, 'connection'>[], urls: string[]): boolean {
+	return cards.some(
+		({ connection: ask }) =>
+			ask?.ask === 'reach' && ask.approved !== true && urls.every((url) => ask.urls.includes(url))
+	);
+}
+
+/** Leaves a card, unless one already waits, and refuses the call when it would reach an address the person neither gave nor accepted. */
 export function askToReach(
 	ctx: ToolContext,
 	addresses: Address[],
@@ -154,12 +163,14 @@ export function askToReach(
 	const urls = [...new Set(addresses.filter((address) => !may(address)).map(({ url }) => url))];
 	if (urls.length === 0) return;
 	const hosts = [...new Set(urls.map((url) => URL.parse(url)?.host ?? url))];
-	ctx.commit({
-		summary: words.reach(hosts.join(', ')),
-		changes: [],
-		applied: true,
-		connection: { ask: 'reach', urls }
-	});
+	if (ctx.asked?.(urls) !== true) {
+		ctx.commit({
+			summary: words.reach(hosts.join(', ')),
+			changes: [],
+			applied: true,
+			connection: { ask: 'reach', urls }
+		});
+	}
 	// An app not updated yet draws the card without its button.
 	const buttonless =
 		ctx.actor.path === 'mcp'
