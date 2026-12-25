@@ -180,6 +180,7 @@ export function session(sheets: Record<string, Sheet> = {}): Session {
 		connectors: fakeConnectors(),
 		pages: {
 			found: () => false,
+			room: Infinity,
 			kept: () => undefined,
 			read: (url) =>
 				url.includes('401')

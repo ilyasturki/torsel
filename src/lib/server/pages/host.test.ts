@@ -80,4 +80,21 @@ describe('read_page', () => {
 		sites[doc] = { body: 'a'.repeat(2 * 1024 * 1024 + 1) };
 		expect(await turn([doc])(doc)).toBe('the page is over 2 MB');
 	});
+
+	it('stops once a turn has read 300,000 characters, and starts anew on the next', async () => {
+		const docs = Array.from({ length: 7 }, (_, at) => `https://a.example/${at}`);
+		for (const url of docs) sites[url] = { body: 'a'.repeat(60_000) };
+		const read = turn(docs);
+		const answers = [];
+		for (const url of docs) answers.push(await read(url));
+
+		expect(answers.map((answer) => typeof answer)).toEqual([
+			...Array.from({ length: 5 }, () => 'object'),
+			'string',
+			'string'
+		]);
+		expect(answers[5]).toContain('answer from them');
+		expect(calls()).toHaveLength(5);
+		expect(typeof (await turn(docs)(docs[5]))).toBe('object');
+	});
 });

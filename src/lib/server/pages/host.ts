@@ -8,6 +8,8 @@ import { pageText } from './text.ts';
 
 const WAIT_MS = 20_000;
 const MAX_BYTES = 2 * 1024 * 1024;
+/** What one turn may read, in characters: more would not fit the conversation, sent whole each time. */
+const TURN_TEXT = 300_000;
 const NONE = { kind: 'none', name: null } as const;
 
 const asPage: typeof guardedFetch = (url, request) =>
@@ -39,6 +41,7 @@ export function pageHost(userId: string, found: (url: string) => boolean): PageH
 	let last: { url: string; page: Page } | undefined;
 	return {
 		found,
+		room: TURN_TEXT,
 		kept: (url) => (last?.url === url ? last.page : undefined),
 		async read(url) {
 			const start = URL.parse(url);

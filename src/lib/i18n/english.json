@@ -155,6 +155,7 @@
 	"src/lib/server/agent/outbound.ts\tthese addresses",
 	"src/lib/server/agent/outbound.ts\tthis address",
 	"src/lib/server/agent/page-tools.ts\tRead a web page",
+	"src/lib/server/agent/page-tools.ts\tthe pages read for this message already hold as much text as one reply takes: answer from them, and tell the person which pages you left out",
 	"src/lib/server/agent/page-tools.ts\tweb pages cannot be read here",
 	"src/lib/server/agent/source-tools.ts\t\"{ref}\" is not linked to a source",
 	"src/lib/server/agent/source-tools.ts\tChange a linked table’s source",

@@ -9,6 +9,8 @@ export type Page = { url: string; title: string; text: string };
 export type PageHost = {
 	/** Whether a web search of this conversation turned this very address up. */
 	found(url: string): boolean;
+	/** The characters this turn may still be given. */
+	room: number;
 	/** The page opened last, when it is this one: its next part comes without a new call. */
 	kept(url: string): Page | undefined;
 	read(url: string): Promise<Page>;
@@ -40,6 +42,11 @@ export function pageTools(fail: (message: string) => never): Tool[] {
 			openWorld: true,
 			run: async (ctx, input: { url: string; from?: number }) => {
 				const pages = ctx.pages ?? fail('web pages cannot be read here');
+				if (pages.room <= 0) {
+					fail(
+						'the pages read for this message already hold as much text as one reply takes: answer from them, and tell the person which pages you left out'
+					);
+				}
 				const url = input.url.trim();
 				if (!/^https?:$/u.test(URL.parse(url)?.protocol ?? '')) fail(problemText('url'));
 				const from = input.from ?? 0;
@@ -48,10 +55,12 @@ export function pageTools(fail: (message: string) => never): Tool[] {
 				try {
 					const page = kept ?? (await pages.read(url));
 					const end = from + MAX_TEXT;
+					const text = page.text.slice(from, end);
+					pages.room -= text.length;
 					return {
 						url: page.url,
 						title: page.title,
-						text: page.text.slice(from, end),
+						text,
 						...(end < page.text.length ? { next: end } : {})
 					};
 				} catch (error) {
