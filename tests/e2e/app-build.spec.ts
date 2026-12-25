@@ -226,7 +226,11 @@ test('an older server put back while the app stays open is synced with again', a
 		})
 		.toContain('TEST rollback');
 	// What the older server refused is logged by the browser itself.
-	pageErrors.splice(0, pageErrors.length, ...pageErrors.filter((one) => !one.includes('ERR_FAILED')));
+	pageErrors.splice(
+		0,
+		pageErrors.length,
+		...pageErrors.filter((one) => !one.includes('ERR_FAILED'))
+	);
 });
 
 test('a revoked device asks to sign in again and shows no e-mail', async ({ page, context }) => {
