@@ -730,3 +730,48 @@ moving.describe('in French', () => {
 		await expect(only).toHaveCount(0);
 	});
 });
+
+moving(
+	'Continue waits for a text set aside, not for one emptied or left with a table gone',
+	async ({ page, site }) => {
+		moving.slow();
+		const account = newAccount(site.database);
+		const offer = `Torsel is now at ${new URL(site.current).host}`;
+		await site.move();
+		const table = await withTable(page, site.former, account);
+		await expect(page.getByText(offer, { exact: true })).toBeVisible();
+
+		await page.goto(`${site.former}${table}/entry`);
+		const name = page.getByRole('main').getByLabel('Name');
+		await name.fill('Never mind');
+		await name.fill('');
+		await page.evaluate(() => {
+			const draft = JSON.stringify({ row: 'gone', field: 'gone', text: 'Orphan' });
+			localStorage.setItem('torsel.draft.grid.gone', draft);
+		});
+		await page.reload();
+		await expect(page.getByText(offer, { exact: true })).toBeVisible();
+
+		// Typed in a cell by a page that died, over a value another device has changed since.
+		const { records } = JSON.parse(await held(page.context().request, site.former)) as {
+			records: { id: string; parent: string; kind: string; data: Record<string, unknown> }[];
+		};
+		const row = records.find((record) => Object.values(record.data).includes('Already there'))!;
+		const field = Object.keys(row.data).find((key) => row.data[key] === 'Already there')!;
+		await page.evaluate(
+			([table, draft]) => localStorage.setItem(`torsel.draft.grid.${table}`, draft),
+			[row.parent, JSON.stringify({ row: row.id, field, text: 'Half typed', over: 'Older value' })]
+		);
+		await page.goto(`${site.former}${table}`);
+		await expect(cell(page, 'Already there')).toBeVisible();
+		await expect
+			.poll(() => page.evaluate(() => Object.keys(localStorage)))
+			.toContain(`torsel.draft.offer.${row.id}.${field}`);
+		await page.reload();
+
+		const go = page.getByRole('button', { name: 'Continue', exact: true });
+		await go.click();
+		await expect(page.getByText(`${offer}. Not saved yet: Table 1`)).toBeVisible();
+		expect(new URL(page.url()).origin).toBe(site.former);
+	}
+);
