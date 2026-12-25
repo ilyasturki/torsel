@@ -31,6 +31,7 @@ import {
 	ownerToken,
 	pick,
 	rpc,
+	script,
 	seed,
 	signIn,
 	tablePath,
@@ -843,6 +844,39 @@ test.describe('image links', () => {
 			data: { url: url('/dune.jpg') }
 		});
 		expect(refused.status()).toBe(403);
+	});
+
+	test('the card of a yes shows every address it covers', async ({ page, context, account }) => {
+		void account;
+		const url = await servePosters(context.request);
+		await seedMovies(context.request);
+		const links = Array.from({ length: 7 }, (_, at) => url(`/dune.jpg?n=${at}`));
+		const key = await script(context.request, [
+			{
+				blocks: [
+					{
+						type: 'tool',
+						id: 'toolu_posters',
+						name: 'add_rows',
+						input: {
+							base: 'Films',
+							table: 'Movies',
+							rows: links.map((Poster, at) => ({ Title: `Film ${at}`, Poster }))
+						}
+					}
+				]
+			},
+			{ blocks: [{ type: 'text', text: 'It needs your yes.' }] }
+		]);
+		await page.goto('/app');
+		await openAsk(page);
+		await page.getByPlaceholder('Ask about your tables').fill(`${key} add seven films`);
+		await page.getByRole('button', { name: 'Send', exact: true }).click();
+		await expect(page.getByTestId('thread').getByText('It needs your yes.')).toBeVisible();
+
+		const ask = page.getByTestId('reach-ask');
+		await expect(ask.getByRole('button', { name: 'Approve' })).toBeVisible();
+		for (const link of links) await expect(ask.getByText(link, { exact: true })).toBeVisible();
 	});
 
 	test('a connected tool adds a poster to a row by its link', async ({
