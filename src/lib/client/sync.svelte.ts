@@ -4,7 +4,7 @@ import type { Rec } from '../core/model.ts';
 import { OTHER_OWNER, pushBatch } from '../core/protocol.ts';
 import type { Cursor, SyncAnswer } from '../core/protocol.ts';
 import { refused } from './events.ts';
-import { ApiError, NO_SERVER, OFFLINE, deviceToken, holdFor, request } from './api.ts';
+import { ApiError, NO_SERVER, OFFLINE, deviceToken, forgetKeys, holdFor, request } from './api.ts';
 import { hideDrafts, storedKeys } from './drafts.ts';
 import type { TakenBack, Unsent } from './app.svelte.ts';
 import { app } from './app.svelte.ts';
@@ -579,5 +579,6 @@ export async function signOut(): Promise<boolean> {
 }
 
 export function eraseDevice(): Promise<void> {
+	forgetKeys();
 	return app.reset(['owner', SIGNED_IN, EMAIL, 'thread', 'syncedAt']);
 }

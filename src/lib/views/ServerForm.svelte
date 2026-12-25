@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { ApiError, DEFAULT_SERVER, apiBase, checkServer, setApiBase } from '#lib/client/api.ts';
+	import { me } from '#lib/client/session.svelte.ts';
 	import { shell as words } from '#lib/i18n/shell.ts';
 	import Input from '#lib/ui/Input.svelte';
 	import Button from '#lib/ui/Button.svelte';
@@ -14,8 +15,13 @@
 		const address = server.trim().replace(/\/+$/u, '');
 		try {
 			await checkServer(address);
-			setApiBase(address);
-			onconnected(address);
+			if (setApiBase(address)) {
+				// What this page holds is the other server's account: nothing more of it is sent.
+				me.account = null;
+				location.reload();
+			} else {
+				onconnected(address);
+			}
 		} catch (error) {
 			problem = error instanceof ApiError ? error.message : words.badAddress;
 		}

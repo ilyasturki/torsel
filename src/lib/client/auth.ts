@@ -2,10 +2,14 @@ import { shell as words } from '../i18n/shell.ts';
 import {
 	DEFAULT_SERVER,
 	accountAt,
+	apiBase,
+	deviceToken,
 	request,
+	sameServer,
 	setApiBase,
 	setDeviceToken,
-	takeOwner
+	takeOwner,
+	whenNoWrite
 } from './api.ts';
 
 export type Account = { id: string; email: string; createdAt: number; hasPassword: boolean };
@@ -45,8 +49,9 @@ function clientFields(): Record<string, string> {
 		: { client: 'web' };
 }
 
-function adopt<T extends { token?: string }>(answer: T): T {
-	if (answer.token !== undefined) {
+/** `from`: a key answered by a server since left is not kept for the next one. */
+function adopt<T extends { token?: string }>(from: string | null, answer: T): T {
+	if (answer.token !== undefined && sameServer(from, apiBase())) {
 		setDeviceToken(answer.token);
 	}
 	return answer;
@@ -54,6 +59,7 @@ function adopt<T extends { token?: string }>(answer: T): T {
 
 /** `movedTo`: the server's new address, told to a web page still on a former one. */
 export async function session(): Promise<{ user: Account | null; movedTo: string | null }> {
+	const sent = deviceToken();
 	const {
 		user,
 		movedTo = null,
@@ -61,25 +67,31 @@ export async function session(): Promise<{ user: Account | null; movedTo: string
 	} = await request<{ user: Account | null; movedTo?: string; takesOwner?: boolean }>(
 		'/api/auth/session'
 	);
-	if (user === null) {
+	// A key stored for this server since the address changed was not asked about.
+	if (user === null && sent !== null && sent === deviceToken()) {
 		setDeviceToken(null);
 	}
-	if (import.meta.env.APP_BUILD && user !== null && movedTo !== null) {
-		await followServer(movedTo, user.id);
-	}
-	// After the follow, which forgets it: both addresses are one server.
 	takeOwner(takesOwner);
+	// Not awaited: the first send does not wait for the new address.
+	if (import.meta.env.APP_BUILD && user !== null && movedTo !== null) {
+		void followServer(movedTo, user.id);
+	}
 	return { user, movedTo: import.meta.env.APP_BUILD ? null : movedTo };
 }
 
-/** Only to the address the app ships with, once it knows this token as the same account. */
+/** Only to the address the app ships with, between its own, once it knows this token as the same account. */
 async function followServer(to: string, userId: string): Promise<void> {
-	if (to !== DEFAULT_SERVER) {
+	const from = apiBase();
+	const token = deviceToken();
+	if (to !== DEFAULT_SERVER || !sameServer(from, to) || (await accountAt(to)) !== userId) {
 		return;
 	}
-	if ((await accountAt(to)) === userId) {
-		setApiBase(to);
-	}
+	whenNoWrite(() => {
+		// Signed out or sent elsewhere while this was asked.
+		if (apiBase() === from && deviceToken() === token) {
+			setApiBase(to);
+		}
+	});
 }
 
 export async function authConfig(): Promise<AuthConfig> {
@@ -91,12 +103,13 @@ export async function lookup(email: string): Promise<Lookup> {
 }
 
 export async function login(email: string, password: string): Promise<void> {
+	const from = apiBase();
 	const answer = await request<{ token?: string } | undefined>('/api/auth/login', {
 		method: 'POST',
 		body: { email, password, ...clientFields() }
 	});
 	if (answer !== undefined) {
-		adopt(answer);
+		adopt(from, answer);
 	}
 }
 
@@ -125,6 +138,7 @@ export async function verifyCode(
 	claim: string | null
 ): Promise<Proof> {
 	return adopt(
+		apiBase(),
 		await request<Proof>('/api/auth/verify-code', {
 			method: 'POST',
 			body: { email, code, ...(claim === null ? {} : { claim }), ...clientFields() }
