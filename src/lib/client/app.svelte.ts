@@ -60,7 +60,8 @@ import {
 	readWritten,
 	requeueImages,
 	save,
-	shareKey
+	shareKey,
+	rewriteStoredOff
 } from './local.ts';
 
 export type Group = {
@@ -215,6 +216,7 @@ class TorselApp {
 		);
 		this.db = db;
 		await eraseIfOrdered(db);
+		await rewriteStoredOff(db);
 
 		const time = await readMeta<Time>(db, TIME_KEY);
 		if (time === undefined) {

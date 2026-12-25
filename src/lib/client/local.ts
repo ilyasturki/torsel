@@ -3,6 +3,7 @@ import { openDB } from 'idb';
 
 import type { ImageRef } from '../core/images.ts';
 import type { Rec } from '../core/model.ts';
+import { storedOff } from '../core/lookup.ts';
 import type { Cursor } from '../core/protocol.ts';
 import type { ActionStatus } from '../core/thread.ts';
 import { dropDrafts } from './drafts.ts';
@@ -79,6 +80,23 @@ export async function openLocal(name = 'torsel', blocked?: () => void): Promise<
 		},
 		blocked
 	});
+}
+
+const OFF_REWRITTEN = 'lookupOff';
+
+/** Once per device: a `null` stored since means an undo, not a switch-off. */
+export async function rewriteStoredOff(db: LocalDb): Promise<void> {
+	const tx = db.transaction(BOTH, 'readwrite');
+	const meta = tx.objectStore('meta');
+	if (!(await meta.get(OFF_REWRITTEN))) {
+		const records = tx.objectStore('records');
+		for (const stored of await records.getAll()) {
+			const rec = storedOff(stored.rec);
+			if (rec !== undefined) await records.put({ ...stored, rec });
+		}
+		await meta.put(true, OFF_REWRITTEN);
+	}
+	await tx.done;
 }
 
 export async function readMeta<T>(db: LocalDb, key: string): Promise<T | undefined> {

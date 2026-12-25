@@ -1,7 +1,7 @@
 import type { Locale } from '../i18n/locale.ts';
 import words from './written-words.json' with { type: 'json' };
 import called from './lookup-fields.json' with { type: 'json' };
-import type { FieldDef, FieldType, Value } from './model.ts';
+import type { FieldDef, FieldType, Rec, Value } from './model.ts';
 import type { Workspace } from './workspace.ts';
 
 /** A text field's `lookup`: typing a name suggests things from outside, and the pick fills other fields. */
@@ -62,6 +62,19 @@ export type LookupSpec = {
 
 // What a person's turning suggestions off stores: null there would let a name bring them back.
 export const NO_LOOKUP = { provider: 'none' };
+
+/** A switch-off once stored as `null`, rewritten; undefined for any other record. */
+export function storedOff(rec: Rec): Rec | undefined {
+	const clock = rec.clocks.lookup;
+	if (rec.kind !== 'field' || rec.data.lookup !== null || clock === undefined) return undefined;
+	// The server's migration stamps the same, so its copy and a device's agree.
+	const next = `${clock.slice(0, 14)}.zzzzzzzz-off`;
+	return {
+		...rec,
+		data: { ...rec.data, lookup: NO_LOOKUP },
+		clocks: { ...rec.clocks, lookup: next }
+	};
+}
 
 export const NEAR = /^-?\d{1,2}(\.\d{1,8})?,-?\d{1,3}(\.\d{1,8})?$/u;
 

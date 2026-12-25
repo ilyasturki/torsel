@@ -23,6 +23,7 @@ import {
 	readOutbox,
 	readShares,
 	readWritten,
+	rewriteStoredOff,
 	save,
 	sent,
 	shareKey
@@ -268,4 +269,31 @@ describe('a table shared with the account', () => {
 		expect(await readImage(db, other.id)).toBeDefined();
 		expect((await readOutbox(db)).map(({ base }) => base)).toEqual(['b_1']);
 	});
+});
+
+it('rewrites a stored switch-off once, leaving what was unsent unsent', async () => {
+	const off = (id: string, dirty: boolean): Stored => ({
+		id,
+		dirty,
+		rec: {
+			id,
+			kind: 'field',
+			data: { lookup: null },
+			clocks: { lookup: '0mvxwzguo.0001.xq61ig' }
+		} as unknown as Rec
+	});
+	const lookups = async () =>
+		(await db.getAll('records')).map(({ id, dirty, rec }) => [id, dirty, rec.data.lookup]);
+	await save(db, [off('clean', false), off('unsent', true)]);
+
+	await rewriteStoredOff(db);
+	expect(await lookups()).toEqual([
+		['clean', false, { provider: 'none' }],
+		['unsent', true, { provider: 'none' }]
+	]);
+
+	// Since then, `null` is what an undo of turning suggestions on leaves.
+	await save(db, [off('undone', true)]);
+	await rewriteStoredOff(db);
+	expect((await lookups()).at(-2)).toEqual(['undone', true, null]);
 });
