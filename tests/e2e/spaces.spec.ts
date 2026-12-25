@@ -1,7 +1,13 @@
 import names from '../../src/lib/i18n/names.ts';
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
 
-import { createBase, createTable, defaultViews, insertRows } from '../../src/lib/core/actions.ts';
+import {
+	addField,
+	createBase,
+	createTable,
+	defaultViews,
+	insertRows
+} from '../../src/lib/core/actions.ts';
 import {
 	expect,
 	menuItem,
@@ -162,6 +168,36 @@ test('a space is made, renamed, moved and deleted, its tables with it until rest
 	await toastButton(page, 'Undo').click();
 	await tab(page, 'Perso').click();
 	await expect(rows(page)).toContainText(['Films', 'Expenses']);
+});
+
+test('deleting a space says which fields elsewhere use its data', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	await seed(context.request, (ws, commit) => {
+		const tables = ['Sport', 'Perso'].map((name) => {
+			const base = createBase(ws, name);
+			commit(base.changes);
+			const table = createTable(ws, base.id, `${name} list`, [{ name: 'Name', type: 'text' }], () =>
+				defaultViews(names.en)
+			);
+			commit(table.changes);
+			return table.id;
+		});
+		commit(addField(ws, tables[0], { name: 'Film', type: 'link', target: tables[1] }).changes);
+	});
+	await page.goto('/app');
+
+	await hold(page, tab(page, 'Perso'));
+	await menuItem(page, 'Delete').click();
+	await expect(dialog(page)).toContainText('1 field in another space uses its data.');
+	await dialog(page).getByRole('button', { name: 'Cancel' }).click();
+	await hold(page, tab(page, 'Sport'));
+	await menuItem(page, 'Delete').click();
+	await expect(dialog(page)).toContainText('Its 1 table goes with it.');
+	await expect(dialog(page)).not.toContainText('another space');
 });
 
 test('a table is put higher in its space, and stays there', async ({ page, context, account }) => {
