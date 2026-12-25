@@ -9,7 +9,6 @@
 	import { isDated, isNumeric } from '#lib/core/model.ts';
 	import { ratingScale } from '#lib/core/values.ts';
 	import { imagesOf } from '#lib/core/images.ts';
-	import { createdAt } from '#lib/core/workspace.ts';
 	import { table as tableWords } from '#lib/i18n/table.ts';
 	import { views as words } from '#lib/i18n/views.ts';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
@@ -24,7 +23,7 @@
 	import { focus } from '#lib/ui/styles.ts';
 
 	import CellValue from './CellValue.svelte';
-	import { filteredRows } from './grid.ts';
+	import { filteredRows, listKey, listSorted } from './grid.ts';
 	import ImageCell from './ImageCell.svelte';
 	import ImageThumb from './ImageThumb.svelte';
 	import RowSheet from './RowSheet.svelte';
@@ -84,13 +83,6 @@
 			: row.data[field.id];
 	}
 
-	function groupKey(row: Rec): string {
-		if (group === undefined) return '';
-		const value = row.data[group.id];
-		if (value === null || value === undefined) return '';
-		return isDated(group.type) ? String(value).slice(0, 10) : String(value);
-	}
-
 	function groupLabel(key: string): string {
 		if (key === '') return group === undefined ? '' : words.noValue;
 		if (isDated(group?.type ?? 'text'))
@@ -108,17 +100,11 @@
 			computed,
 			formulaHits((stored) => app.formulaPreview(tableId, stored))
 		);
-		const rows = [...shown].sort((a, b) => {
-			if (isDated(group?.type ?? 'text')) {
-				const order = groupKey(b).localeCompare(groupKey(a));
-				if (order !== 0) return order;
-			}
-			return createdAt(b) - createdAt(a);
-		});
+		const rows = listSorted(shown, group);
 
 		const out = new Map<string, Rec[]>();
 		for (const row of rows.slice(0, limit)) {
-			const key = groupKey(row);
+			const key = listKey(group, row);
 			let list = out.get(key);
 			if (list === undefined) {
 				list = [];

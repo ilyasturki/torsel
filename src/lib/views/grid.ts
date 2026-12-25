@@ -1,7 +1,7 @@
 import type { LocaleFormats } from '#lib/client/format.ts';
 import { currentFormats, formatValue } from '#lib/client/format.ts';
 import type { RowUpdate } from '#lib/core/actions.ts';
-import { updateRecord, updateRow, writeRows } from '#lib/core/actions.ts';
+import { listLayout, updateRecord, updateRow, writeRows } from '#lib/core/actions.ts';
 import { parseCells, writeCells } from '#lib/core/csv.ts';
 import type { FormulaHits, Reading } from '#lib/core/conditions.ts';
 import type { Total } from '#lib/core/conditions.ts';
@@ -16,7 +16,8 @@ import type {
 	Value,
 	ViewDef
 } from '#lib/core/model.ts';
-import { hasChoices, sortsOf } from '#lib/core/model.ts';
+import { hasChoices, isDated, sortsOf } from '#lib/core/model.ts';
+import { createdAt } from '#lib/core/workspace.ts';
 import type { SqlRow } from '#lib/core/sql.ts';
 import {
 	CHOICES_JOIN,
@@ -119,6 +120,44 @@ function compareCells(a: Value | undefined, b: Value | undefined, direction: num
 	const order =
 		typeof a === 'number' && typeof b === 'number' ? a - b : collator.compare(String(a), String(b));
 	return order * direction;
+}
+
+export function listKey(group: FieldDef | undefined, row: Rec): string {
+	if (group === undefined) return '';
+	const value = row.data[group.id];
+	if (value === null || value === undefined) return '';
+	return isDated(group.type) ? String(value).slice(0, 10) : String(value);
+}
+
+/** The order a list stacks rows in: the newest first, the later day first where it groups by one. */
+export function listSorted(rows: readonly Rec[], group: FieldDef | undefined): Rec[] {
+	return [...rows].sort((a, b) => {
+		if (group !== undefined && isDated(group.type)) {
+			const order = listKey(group, b).localeCompare(listKey(group, a));
+			if (order !== 0) return order;
+		}
+		return createdAt(b) - createdAt(a);
+	});
+}
+
+/** A table's rows in the order its first screen shows them. */
+export function shownRows(ws: Workspace, tableId: string, computed: Computed): Rec[] {
+	const view = ws.views(tableId)[0];
+	if (view?.type === 'list') {
+		const { group } = listLayout(ws.fields(tableId), view.config);
+		const stacks = new Map<string, Rec[]>();
+		for (const row of listSorted(ws.rows(tableId), group)) {
+			const key = listKey(group, row);
+			stacks.set(key, [...(stacks.get(key) ?? []), row]);
+		}
+		return [...stacks.values()].flat();
+	}
+	if (view?.type !== 'grid') return ws.rows(tableId);
+	const rows = gridRows(ws, tableId, { ...view.config, filters: [] }, computed);
+	const group = groupFieldOf(ws, tableId, view.config);
+	return group === undefined
+		? rows
+		: groupRows(ws, group, rows, view.config, computed).flatMap((stack) => stack.rows);
 }
 
 export type RowGroup = { key: string; value: Value; rows: Rec[] };

@@ -6,7 +6,8 @@ import {
 	createView,
 	defaultViews,
 	insertRows,
-	type FieldSpec
+	type FieldSpec,
+	reorder
 } from '../../src/lib/core/actions.ts';
 import { DELETED, type Rec, type Value, type ViewConfig } from '../../src/lib/core/model.ts';
 import type { Workspace } from '../../src/lib/core/workspace.ts';
@@ -139,7 +140,8 @@ function seedSets(
 	lifts: string[] = ['Row', 'Curl'],
 	more: string[] = [],
 	planned = 2,
-	extra: Value[][] = []
+	extra: Value[][] = [],
+	planListed = false
 ): Promise<Seeded & { view: string }> {
 	return seed(request, (ws, commit) => {
 		const base = createBase(ws, 'Gym');
@@ -163,6 +165,12 @@ function seedSets(
 				...more.map((lift) => [lift, 'Pull', planned, '8-12'])
 			]
 		);
+		if (planListed) {
+			const others = ws.views(plan.id).map((view) => view.id);
+			const list = createView(ws, plan.id, { name: 'Listed', type: 'list', config: {} });
+			commit(list.changes);
+			commit(reorder(ws, [list.id, ...others]));
+		}
 		const log = filled(
 			ws,
 			commit,
@@ -1343,4 +1351,12 @@ test('another lift picked during a correction leaves the logged set alone', asyn
 	await box(page, 'Reps').fill('7');
 	await press(add(page));
 	await expect.poll(() => sets(context, seeded)).toEqual(['22 × 7', '40 × 10']);
+});
+
+test('the form takes its lifts in the order their table shows them', async ({ page, context }) => {
+	const seeded = await seedSets(context.request, ['Row', 'Curl'], [], 2, [], true);
+	await page.goto(seeded.path);
+	await press(button(page, /^Pull/u));
+	await expect(option(page, /^(Row|Curl)/u)).toHaveText([/Curl/u, /Row/u]);
+	await expect(box(page, 'Kg')).toHaveValue('10');
 });

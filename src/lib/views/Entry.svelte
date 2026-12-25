@@ -85,6 +85,7 @@
 	import EntryKey from './EntryKey.svelte';
 	import EntryOptions from './EntryOptions.svelte';
 	import FieldInput from './FieldInput.svelte';
+	import { shownRows } from './grid.ts';
 	import { invalidText } from './invalid.ts';
 	import ImageInput from './ImageInput.svelte';
 	import Offers from './Offers.svelte';
@@ -533,7 +534,8 @@
 	const options = $derived.by(() => {
 		void app.version;
 		if (source === undefined) return [];
-		const listed = sourceOptions(app.ws, source, scope);
+		const shown = shownRows(app.ws, source.table, app.computed(source.table));
+		const listed = sourceOptions(app.ws, source, scope, shown);
 		const corrected = edited === undefined ? '' : optionOf(edited);
 		for (const name of [...dayRows.map(optionOf).reverse(), picksSource, corrected]) {
 			if (name !== '' && !listed.some((option) => sameName(option.name, name))) {

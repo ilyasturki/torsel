@@ -10,7 +10,8 @@ import {
 	defaultViews,
 	insertRows,
 	reorder,
-	updateRecord
+	updateRecord,
+	createView
 } from '#lib/core/actions.ts';
 import { Hlc } from '#lib/core/clock.ts';
 import { guessColumns, parseCells, parseCsv, toCsv } from '#lib/core/csv.ts';
@@ -32,6 +33,7 @@ import {
 	parseTsv,
 	pasteChanges,
 	sampleRows,
+	shownRows,
 	summarize,
 	toHtml,
 	toTsv,
@@ -70,6 +72,39 @@ function fixture() {
 	const [note, kg, day, style, lift, done, sum] = ws.fields(table.id);
 	return { ws, commit, tableId: table.id, target, note, kg, day, style, lift, done, sum };
 }
+
+describe("a table's rows as its first screen shows them", () => {
+	const names_ = (ws: Workspace, rows: { data: Record<string, unknown> }[], id: string) =>
+		rows.map((row) => row.data[id]);
+	const table = () => {
+		const made = fixture();
+		const { ws, commit, tableId, note, kg } = made;
+		const added = [
+			['a', 2],
+			['b', 3],
+			['c', 1]
+		].map(([name, weight]) => ({ [note.id]: name, [kg.id]: weight }));
+		commit(insertRows(ws, tableId, added).changes);
+		return made;
+	};
+	const first = (made: ReturnType<typeof table>, type: 'list' | 'grid', config: object) => {
+		const view = createView(made.ws, made.tableId, { name: 'First', type, config });
+		made.commit(view.changes);
+		const others = made.ws.views(made.tableId).map((other) => other.id);
+		made.commit(reorder(made.ws, [view.id, ...others.filter((id) => id !== view.id)]));
+		return names_(made.ws, shownRows(made.ws, made.tableId, new Map()), made.note.id);
+	};
+
+	it('are newest first where it is a list', () => {
+		expect(first(table(), 'list', {})).toEqual(['c', 'b', 'a']);
+	});
+
+	it('follow the sort of a grid', () => {
+		const made = table();
+		const sort = [{ field: made.kg.id, dir: 'desc' }];
+		expect(first(made, 'grid', { sort })).toEqual(['b', 'a', 'c']);
+	});
+});
 
 describe('tsv', () => {
 	it('keeps blank lines and cells, so a paste lines up by position', () => {

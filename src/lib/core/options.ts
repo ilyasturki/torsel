@@ -24,14 +24,19 @@ export type Option = {
 };
 
 /** The source's rows within `scope`, in its own order, one per name. */
-export function sourceOptions(ws: Workspace, source: ChoiceSource, scope: string): Option[] {
+export function sourceOptions(
+	ws: Workspace,
+	source: ChoiceSource,
+	scope: string,
+	rows: readonly Rec[] = ws.rows(source.table)
+): Option[] {
 	const named = ws.field(source.name);
 	if (named === undefined) return [];
 	const scoped = source.where !== undefined && ws.field(source.where.equals) !== undefined;
 	const where = scoped ? ws.field(source.where!.field) : undefined;
 	const count = source.count === undefined ? undefined : ws.field(source.count);
 	const found = new Map<string, Option>();
-	for (const row of ws.rows(source.table)) {
+	for (const row of rows) {
 		if (where !== undefined && !sameName(nameOf(ws, where, row.data[where.id]), scope)) continue;
 		const name = nameOf(ws, named, row.data[named.id]);
 		if (name === '' || found.has(fold(name))) continue;
