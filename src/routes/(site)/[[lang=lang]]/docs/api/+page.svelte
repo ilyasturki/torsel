@@ -4,6 +4,7 @@
 	import { site as t } from '#lib/i18n/site.ts';
 	import { entries, shape } from '#lib/site/api-doc.ts';
 	import Seo from '#lib/site/Seo.svelte';
+	import Sheet from '#lib/site/Sheet.svelte';
 
 	let { data } = $props();
 
@@ -18,7 +19,7 @@
 
 <Seo title={t.api} description={t.apiDescription} path="/docs/api" {locale} />
 
-<article class="flex gap-12 rounded-panel bg-raised p-5 shadow-raised lg:px-16 lg:py-14">
+<Sheet class="flex gap-12">
 	<nav class="sticky top-6 hidden w-56 shrink-0 self-start lg:block" aria-label={t.apiOperations}>
 		<ul class="flex flex-col">
 			{#each operations as { method, operation } (operation.operationId)}
@@ -107,4 +108,4 @@
 			</section>
 		{/each}
 	</div>
-</article>
+</Sheet>

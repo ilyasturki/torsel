@@ -1,109 +1,229 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 
-import { expect, switchView, test, nameTable } from './harness.ts';
+import { expect, nameTable, switchView, test } from './harness.ts';
 
-function wasmRequests(page: Page): string[] {
-	const seen: string[] = [];
+const region = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
+
+const picture = (page: Page) =>
+	page
+		.getByRole('img', { name: /^Five handwritten lists/u })
+		.evaluate((image: HTMLImageElement) => image.decode().then(() => image.currentSrc));
+
+test('says what it is over the handwritten lists and loads no SQLite on the way', async ({
+	page,
+	isMobile
+}) => {
+	const wasm: string[] = [];
 	page.on('request', (request) => {
-		if (request.url().endsWith('.wasm')) seen.push(request.url());
+		if (request.url().endsWith('.wasm')) wasm.push(request.url());
 	});
-	return seen;
-}
-
-async function countFrames(page: Page): Promise<void> {
-	await page.addInitScript(() => {
-		const raf = window.requestAnimationFrame.bind(window);
-		const counter = window as unknown as { rafCount: number };
-		counter.rafCount = 0;
-		window.requestAnimationFrame = (callback) => {
-			counter.rafCount += 1;
-			return raf(callback);
-		};
-	});
-}
-
-const frames = (page: Page): Promise<number> =>
-	page.evaluate(() => (window as unknown as { rafCount: number }).rafCount);
-
-const prompt = (page: Page, text: string): Locator =>
-	page.getByRole('group', { name: 'Prompts' }).getByRole('button', { name: text });
-
-const posters = (page: Page): Locator => page.getByTestId('posters');
-
-test('says what it is, shows the work done and loads no SQLite on the way', async ({ page }) => {
-	const wasm = wasmRequests(page);
 	await page.goto('/');
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your numbers, taking shape.');
-	await expect(page.getByRole('link', { name: 'Start now' }).first()).toBeInViewport();
-	const demo = page.getByTestId('demo');
-	await expect(demo.getByRole('gridcell', { name: 'Rent' })).toBeVisible();
-	await demo.scrollIntoViewIfNeeded();
-	await expect(demo.getByRole('gridcell', { name: '7680' })).toBeInViewport();
-	await expect(
-		demo.getByTestId('change').filter({ hasText: 'Add "By category" to Budget' })
-	).toBeInViewport();
-	await expect(prompt(page, 'Add Netflix 13 and climbing 45, both fun.')).toBeVisible();
-	await posters(page).scrollIntoViewIfNeeded();
-	await expect(posters(page).getByText('Average kg')).toBeVisible();
-	await expect(posters(page).getByText('Sum of kg')).toBeVisible();
-	await expect(posters(page).getByText('Perfect Days')).toBeVisible();
-	await page.getByRole('heading', { name: 'Free and open source.' }).scrollIntoViewIfNeeded();
-	await page.waitForTimeout(300);
-	expect(wasm).toEqual([]);
-});
-
-test('three tables of other kinds show what a person ends up with', async ({ page }) => {
-	await page.goto('/');
-	const section = posters(page);
-	await section.scrollIntoViewIfNeeded();
-	await expect(
-		section.getByRole('heading', { name: 'One table for each thing you keep track of.' })
-	).toBeVisible();
-	await expect(section.getByTestId('poster')).toHaveCount(3);
-	const captions = section.getByRole('figure');
-	await expect(captions.nth(0)).toContainText('Weigh-ins');
-	await expect(captions.nth(0)).toContainText(/\d+ weigh-ins/u);
-	await expect(captions.nth(1)).toContainText('180 sets');
-	await expect(captions.nth(2)).toContainText('8 movies');
-	await expect(section.getByText('7-day rolling average')).toBeVisible();
-	for (const muscle of ['Back', 'Chest', 'Legs', 'Shoulders']) {
-		await expect(section.getByText(muscle, { exact: true })).toBeVisible();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+		'One place for everything you keep track of'
+	);
+	await expect(page.getByRole('link', { name: 'Start your first table' }).first()).toBeInViewport();
+	expect(await picture(page)).toContain(isMobile ? 'fridge-en-phone-day' : 'fridge-en-desktop-day');
+	for (const title of [
+		'Ask your list anything',
+		'Log it in one tap',
+		'Watch a goal get closer',
+		'No signal? It still works',
+		'Keep a list with someone',
+		'Claude and other AIs can write it down too',
+		'What will you keep first?'
+	]) {
+		const heading = region(page, title).getByRole('heading', { name: title, level: 2 });
+		await heading.scrollIntoViewIfNeeded();
+		await expect(heading).toBeInViewport();
 	}
-});
-
-test('nothing on the page scrolls sideways', async ({ page }) => {
-	await page.goto('/');
-	await expect(page.getByTestId('demo').getByRole('gridcell', { name: 'Rent' })).toBeVisible();
-	await posters(page).scrollIntoViewIfNeeded();
-	await expect(posters(page).getByText('Average kg')).toBeVisible();
 	const widths = await page.evaluate(() => [
 		document.documentElement.scrollWidth,
 		document.documentElement.clientWidth
 	]);
 	expect(widths[0]).toBe(widths[1]);
+	expect(wasm).toEqual([]);
 });
 
-test('composes the demo for the width it gets', async ({ page, isMobile }) => {
-	await page.goto('/');
-	const demo = page.getByTestId('demo');
-	await expect(demo.getByRole('gridcell', { name: 'Rent' })).toBeVisible();
-	await demo.scrollIntoViewIfNeeded();
-	await expect(demo.getByRole('columnheader', { name: /Per year/u })).toBeInViewport();
-	const category = demo.getByRole('columnheader', { name: 'Category' });
-	await expect(demo.getByRole('button', { name: 'Budget', exact: true })).toBeVisible();
-	if (isMobile) {
-		await expect(category).toBeHidden();
-		const thread = await demo.getByTestId('thread').boundingBox();
-		const grid = await demo.getByRole('grid').boundingBox();
-		expect((thread?.y ?? 0) + (thread?.height ?? 0)).toBeLessThanOrEqual(grid?.y ?? 0);
-	} else {
-		await expect(category).toBeVisible();
+test('shows each list as it was written by hand, in the page’s language', async ({ page }) => {
+	for (const [path, names, locale] of [
+		[
+			'/',
+			[
+				'The spending list, written by hand',
+				'The list of runs, written by hand',
+				'Weight, drawn by hand on squared paper',
+				'The books to read, written by hand'
+			],
+			'en'
+		],
+		[
+			'/fr',
+			[
+				'La liste des dépenses, écrite à la main',
+				'La liste des courses à pied, écrite à la main',
+				'Le poids, tracé à la main sur du papier quadrillé',
+				'Les livres à lire, écrits à la main'
+			],
+			'fr'
+		]
+	] as const) {
+		await page.goto(path);
+		for (const name of names) {
+			const sheet = page.getByRole('img', { name });
+			await sheet.scrollIntoViewIfNeeded();
+			await expect(sheet).toHaveAttribute('src', new RegExp(`-${locale}[.]`, 'u'));
+			await expect
+				.poll(() => sheet.evaluate((image: HTMLImageElement) => image.naturalWidth))
+				.toBeGreaterThan(0);
+		}
 	}
 });
 
-test('the call to action reaches a working app with no account', async ({ page }) => {
+test('keeps the magnet under the button on a short, wide window', async ({ page, isMobile }) => {
+	test.skip(isMobile, 'a phone held upright gets the tall picture');
+	for (const [width, height] of [
+		[844, 390],
+		[667, 375],
+		[1366, 650]
+	] as const) {
+		await page.setViewportSize({ width, height });
+		await page.goto('/');
+		const fridge = page.getByRole('img', { name: /^Five handwritten lists/u });
+		const button = page.getByRole('link', { name: 'Start your first table' }).first();
+		// The magnet's top is half way down the picture's 16:9 first screen.
+		const magnet = await fridge.evaluate((image) => {
+			const box = image.getBoundingClientRect();
+			return box.top + scrollY + (box.width * 9) / 16 / 2;
+		});
+		const box = (await button.boundingBox())!;
+		expect(box.y + box.height).toBeLessThan(magnet);
+	}
+});
+
+test('keeps the first screen to the mark, and brings the header once past it', async ({ page }) => {
 	await page.goto('/');
-	await page.getByRole('main').getByRole('link', { name: 'Start now' }).first().click();
+	const header = page.getByRole('banner');
+	await expect(page.getByRole('link', { name: 'Torsel home' })).toBeInViewport();
+	await expect(header).toBeHidden();
+	await expect(async () => {
+		await page.evaluate(() => scrollTo(0, innerHeight * 2));
+		await expect(header).toBeVisible({ timeout: 500 });
+	}).toPass();
+	await expect(header.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/app/login');
+	await page.evaluate(() => scrollTo(0, 0));
+	await expect(header).toBeHidden();
+});
+
+test.describe('at night', () => {
+	test.use({ colorScheme: 'dark' });
+
+	test('shows the fridge under the lamp', async ({ page, isMobile }) => {
+		await page.goto('/');
+		expect(await picture(page)).toContain(
+			isMobile ? 'fridge-en-phone-night' : 'fridge-en-desktop-night'
+		);
+	});
+});
+
+test('a question about the written list is answered from its rows', async ({ page }) => {
+	await page.goto('/');
+	const ask = region(page, 'Ask your list anything');
+	await expect(ask.getByText('45.30', { exact: true })).toBeVisible();
+	await expect(async () => {
+		await ask.getByRole('button', { name: 'What did it all come to?' }).click();
+		await expect(ask.getByText('108.55', { exact: true })).toBeVisible({ timeout: 500 });
+	}).toPass();
+	await ask.getByRole('button', { name: 'What was the biggest?' }).click();
+	await expect(ask.getByText('groceries 42.10', { exact: true })).toBeVisible();
+	await expect(ask.getByRole('button', { name: 'What was the biggest?' })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+});
+
+test('a run is logged in one tap, at the distance chosen', async ({ page, isMobile }) => {
+	await page.goto('/');
+	const log = region(page, 'Log it in one tap');
+	const today = log.getByRole('listitem').filter({ hasText: 'Today' });
+	const press = (name: string) => {
+		const button = log.getByRole('button', { name, exact: true });
+		return isMobile ? button.tap() : button.click();
+	};
+	await expect(async () => {
+		await press('Add');
+		await expect(today.first()).toContainText('5.0 km', { timeout: 500 });
+	}).toPass();
+	await press('Distance plus');
+	await press('Add');
+	await expect(today.first()).toContainText('5.5 km');
+});
+
+test('the goal chart covers the period asked for', async ({ page }) => {
+	await page.goto('/');
+	const goal = region(page, 'Watch a goal get closer');
+	await expect(goal.getByRole('img', { name: 'From 77.2 kg to 73.1 kg' })).toBeVisible();
+	await expect(goal.getByText('1.1 kg left')).toBeVisible();
+	await expect(goal.getByText('Sep 20', { exact: true })).toBeVisible();
+	await expect(async () => {
+		await goal.getByRole('button', { name: '1 year' }).click();
+		await expect(goal.getByRole('img', { name: 'From 82.4 kg to 73.1 kg' })).toBeVisible({
+			timeout: 500
+		});
+	}).toPass();
+	await expect(goal.getByText('Sep 20', { exact: true })).toBeHidden();
+});
+
+test('what the phone adds in airplane mode reaches the computer afterwards', async ({ page }) => {
+	await page.goto('/');
+	const offline = region(page, 'No signal? It still works');
+	const phone = offline.getByRole('figure', { name: 'Your phone' });
+	const computer = offline.getByRole('figure', { name: 'Your computer' });
+	const airplane = offline.getByRole('switch', { name: 'Airplane mode' });
+	const coffees = (side: typeof phone, role: 'listitem' | 'row') =>
+		side.getByRole(role).filter({ hasText: 'coffee' });
+	await expect(airplane).toBeChecked();
+	await expect(phone.getByRole('status')).toHaveText('Offline, 1 to send');
+	const add = phone.getByRole('button', { name: 'Add a coffee' });
+	await expect(async () => {
+		await add.click();
+		await expect(phone.getByRole('status')).not.toHaveText('Offline, 1 to send', {
+			timeout: 500
+		});
+	}).toPass();
+	for (let i = 0; i < 6; i += 1) await add.click();
+	await expect(add).toBeEnabled();
+	await expect(coffees(computer, 'row')).toHaveCount(0);
+	await airplane.click();
+	await expect(phone.getByRole('status')).toHaveText('Saved');
+	await expect(coffees(computer, 'row')).toHaveCount(6);
+	await expect(offline.getByRole('link', { name: 'Get the Android app' })).toHaveAttribute(
+		'href',
+		/\/releases\/latest$/u
+	);
+});
+
+test('an invitation to a list is accepted, or declined and taken back', async ({ page }) => {
+	await page.goto('/');
+	const share = region(page, 'Keep a list with someone');
+	await expect(async () => {
+		await share.getByRole('button', { name: 'Decline' }).click();
+		await expect(share.getByRole('button', { name: 'Undo' })).toBeVisible({ timeout: 500 });
+	}).toPass();
+	await share.getByRole('button', { name: 'Undo' }).click();
+	await share.getByRole('button', { name: 'Accept' }).click();
+	await expect(share.getByRole('table')).toContainText('Shared by Lea');
+	await expect(share.getByRole('row').filter({ hasText: 'Dune' })).toContainText('Read');
+	await expect(share.getByRole('row').filter({ hasText: 'Emma' })).not.toContainText('Read');
+	await share.getByRole('button', { name: 'Show the invitation again' }).click();
+	await expect(share.getByRole('button', { name: 'Accept' })).toBeVisible();
+});
+
+test('both calls to action reach a working app with no account', async ({ page }) => {
+	await page.goto('/');
+	await expect(
+		page.getByRole('main').getByRole('link', { name: 'Start your first table' })
+	).toHaveCount(2);
+	await page.getByRole('main').getByRole('link', { name: 'Start your first table' }).last().click();
 	await expect(page).toHaveURL(/\/app$/u);
 	await page.getByRole('button', { name: 'New table' }).first().click();
 	await nameTable(page);
@@ -114,11 +234,6 @@ test.describe('with its worker', () => {
 
 	test('what the page says about going offline holds', async ({ page, context }) => {
 		test.skip(process.env.TORSEL_TEST_DEV === '1', 'the worker is only registered in a build');
-		await page.goto('/');
-		await expect(
-			page.getByText('your tables stay in your browser until you sync them')
-		).toBeVisible();
-
 		await page.goto('/app');
 		await page.getByRole('button', { name: 'New table' }).first().click();
 		await nameTable(page);
@@ -135,12 +250,8 @@ test.describe('with its worker', () => {
 	});
 });
 
-test('links the real sign-in, privacy and terms', async ({ page }) => {
+test('links privacy and terms from the foot of the page', async ({ page }) => {
 	await page.goto('/');
-	await expect(page.getByRole('banner').getByRole('link', { name: 'Sign in' })).toHaveAttribute(
-		'href',
-		'/app/login'
-	);
 	const footer = page.getByRole('contentinfo');
 	await footer.getByRole('link', { name: 'Terms' }).click();
 	await expect(page.getByRole('heading', { name: 'Terms', level: 1 })).toBeVisible();
@@ -152,238 +263,20 @@ test('swaps the header for a signed-in visitor', async ({ page, account }) => {
 	void account;
 	await page.goto('/');
 	const header = page.getByRole('banner');
-	await expect(header.getByRole('link', { name: 'Open Torsel' })).toBeVisible();
+	await expect(async () => {
+		await page.evaluate(() => scrollTo(0, innerHeight * 2));
+		await expect(header.getByRole('link', { name: 'Open Torsel' })).toBeVisible({ timeout: 500 });
+	}).toPass();
 	await expect(header.getByRole('link', { name: 'Sign in' })).toBeHidden();
-});
-
-test('the changes made ahead are real: they undo, and a prompt adds more', async ({
-	page,
-	isMobile
-}) => {
-	const wasm = wasmRequests(page);
-	await page.goto('/');
-	const demo = page.getByTestId('demo');
-	await expect(demo.getByRole('gridcell', { name: 'Rent' })).toBeVisible();
-
-	const card = demo.getByTestId('change').filter({ hasText: 'New field "Per year" in Budget' });
-	await expect(card).toHaveAttribute('data-status', 'applied');
-	await expect(demo.getByRole('gridcell', { name: '7680' })).toBeVisible();
-
-	await card.getByRole('button', { name: 'Undo New field "Per year" in Budget' }).click();
-	await expect(card).toHaveAttribute('data-status', 'undone');
-	await expect(demo.getByRole('columnheader', { name: /Per year/u })).toBeHidden();
-	await card.getByRole('button', { name: 'Redo New field "Per year" in Budget' }).click();
-	await expect(demo.getByRole('columnheader', { name: /Per year/u })).toBeVisible();
-
-	await prompt(page, 'Add Netflix 13 and climbing 45, both fun.').click();
-	await expect(
-		demo.getByTestId('change').filter({ hasText: 'Add 2 rows to Budget' })
-	).toBeVisible();
-	await expect(demo.getByTestId('row-count')).toHaveText('8 rows');
-	await expect(demo.getByRole('gridcell', { name: '156' })).toBeVisible();
-	expect(wasm.length).toBeGreaterThan(0);
-
-	await demo
-		.getByRole('group', { name: 'Views' })
-		.getByRole('button', { name: 'By category' })
-		.click();
-	await expect(
-		demo.getByRole('group', { name: 'Views' }).getByRole('button', { name: 'By category' })
-	).toHaveAttribute('aria-pressed', 'true');
-	await expect(demo.getByText('Sum of amount')).toBeVisible();
-	await expect(demo.getByText('1288')).toBeVisible();
-	// A phone's width thins the axis to every other label.
-	const shown = isMobile ? ['Food', 'Home'] : ['Food', 'Fun', 'Home', 'Transport'];
-	for (const category of shown) {
-		await expect(demo.locator('svg text', { hasText: category })).toBeVisible();
-	}
-
-	await demo.getByRole('button', { name: 'Start over' }).click();
-	await expect(demo.getByTestId('change')).toHaveCount(0);
-	await expect(demo.getByRole('columnheader', { name: /Per year/u })).toBeHidden();
-	await expect(demo.getByTestId('row-count')).toHaveText('6 rows');
-	await expect(prompt(page, 'Add what each one costs per year.')).toBeVisible();
-});
-
-test('the table name switches between the examples, each keeping its table and thread', async ({
-	page
-}) => {
-	await page.goto('/');
-	const demo = page.getByTestId('demo');
-	await expect(demo.getByRole('gridcell', { name: 'Rent' })).toBeVisible();
-	const open = async (from: string, to: string): Promise<void> => {
-		await expect(async () => {
-			await demo.getByRole('button', { name: from, exact: true }).click();
-			await expect(page.getByRole('menu', { name: 'Examples' })).toBeVisible({ timeout: 500 });
-		}).toPass();
-		await page.getByRole('menuitem', { name: to }).click();
-		await expect(demo.getByRole('button', { name: to, exact: true })).toBeVisible();
-	};
-	await open('Budget', 'Clients');
-	await expect(demo.getByRole('gridcell', { name: 'Delta' })).toBeVisible();
-
-	await prompt(page, 'Delta signed. Mark it won.').click();
-	const card = demo.getByTestId('change').filter({ hasText: 'Change 1 row in Clients' });
-	await expect(card).toContainText('Delta · Stage');
-	await expect(card).toContainText('Talking');
-	await expect(card).toContainText('Won');
-
-	await open('Clients', 'Budget');
-	await expect(demo.getByTestId('change')).toHaveCount(2);
-	await open('Budget', 'Clients');
-	await expect(card).toBeVisible();
 });
 
 test.describe('with reduced motion', () => {
 	test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
-	test('the cells hold still, the chart stands grown and a prompt applies at once', async ({
-		page
-	}) => {
-		await countFrames(page);
+	test('the fridge is lit from the first frame', async ({ page }) => {
 		await page.goto('/');
-		const chart = page.locator('[data-testid="field"][data-shape="chart"]');
-		await expect(chart).toBeAttached();
-		await expect(page.getByTestId('demo').getByRole('gridcell', { name: 'Rent' })).toBeVisible();
-
-		await page.waitForTimeout(600);
-		const before = await frames(page);
-		await page.waitForTimeout(800);
-		expect(await frames(page)).toBe(before);
-
-		// The last bar rises past the middle of the field; no bar reaches the copy.
-		const box = await page.getByRole('heading', { level: 1 }).locator('..').boundingBox();
-		const cells = await chart.evaluate(
-			(canvas: HTMLCanvasElement, copy) => {
-				const context = canvas.getContext('2d') as CanvasRenderingContext2D;
-				const pitch = canvas.clientWidth / canvas.width;
-				const alpha = (x: number, y: number): number => context.getImageData(x, y, 1, 1).data[3];
-				const last = canvas.width - 2;
-				let tallest = canvas.height;
-				while (tallest > 0 && alpha(last, tallest - 1) > 120) tallest -= 1;
-				// The cells whose centre falls inside the copy's box.
-				let under = 0;
-				const right = Math.min(canvas.width - 1, Math.floor(copy.right / pitch - 0.5));
-				const bottom = Math.min(canvas.height - 1, Math.floor(copy.bottom / pitch - 0.5));
-				for (let x = Math.ceil(copy.left / pitch - 0.5); x <= right; x++) {
-					for (let y = Math.ceil(copy.top / pitch - 0.5); y <= bottom; y++) {
-						under = Math.max(under, alpha(x, y));
-					}
-				}
-				return { tallest: tallest / canvas.height, under };
-			},
-			{
-				left: box?.x ?? 0,
-				right: (box?.x ?? 0) + (box?.width ?? 0),
-				top: box?.y ?? 0,
-				bottom: (box?.y ?? 0) + (box?.height ?? 0)
-			}
-		);
-		expect(cells.tallest).toBeLessThan(0.5);
-		expect(cells.under).toBeLessThan(120);
-
-		await prompt(page, 'Add Netflix 13 and climbing 45, both fun.').click();
-		await expect(page.getByTestId('change')).toHaveCount(3);
-		await expect(page.getByTestId('row-count')).toHaveText('8 rows');
+		const lit = page.getByRole('img', { name: /^Five handwritten lists/u });
+		await expect(lit).toHaveCSS('animation-name', 'none');
+		await expect(lit).toHaveCSS('opacity', '1');
 	});
-});
-
-test.describe('with motion', () => {
-	test.use({ contextOptions: { reducedMotion: 'no-preference' } });
-
-	test('the prompt is typed and the assistant works before the change lands', async ({ page }) => {
-		await page.goto('/');
-		const demo = page.getByTestId('demo');
-		await expect(demo.getByRole('gridcell', { name: 'Rent' })).toBeVisible();
-		await prompt(page, 'Add Netflix 13 and climbing 45, both fun.').click();
-		await expect(demo.getByRole('status')).toHaveText('Working…');
-		await expect(demo.getByTestId('change')).toHaveCount(3);
-		await expect(demo.getByRole('status')).toBeHidden();
-	});
-
-	test('runs the cells while the tab is visible', async ({ page }) => {
-		await countFrames(page);
-		await page.goto('/');
-		await page.waitForTimeout(800);
-		const before = await frames(page);
-		await page.waitForTimeout(500);
-		expect(await frames(page)).toBeGreaterThan(before);
-	});
-
-	test('the cells stop drawing once scrolled away', async ({ page }) => {
-		await countFrames(page);
-		await page.goto('/');
-		await page.waitForTimeout(800);
-		const demo = page.getByTestId('demo');
-		await demo.evaluate((element) => element.scrollIntoView({ block: 'center' }));
-		await expect(page.locator('[data-testid="field"][data-shape="chart"]')).not.toBeInViewport();
-		await expect(page.locator('[data-testid="field"][data-shape="band"]')).not.toBeInViewport();
-		await page.waitForTimeout(400);
-		const before = await frames(page);
-		await page.waitForTimeout(800);
-		expect(await frames(page)).toBe(before);
-	});
-
-	test('the cells take colour under the pointer or a finger', async ({ page, isMobile }) => {
-		await page.goto('/');
-		const chart = page.locator('[data-testid="field"][data-shape="chart"]');
-		await expect(chart).toBeAttached();
-		// The first column's thirtieth cell, by its centre: below the header, above the first bar.
-		const pitch = (): Promise<number> =>
-			chart.evaluate((canvas: HTMLCanvasElement) => canvas.clientWidth / canvas.width);
-		const alpha = (): Promise<number> =>
-			chart.evaluate((canvas: HTMLCanvasElement) => {
-				const context = canvas.getContext('2d') as CanvasRenderingContext2D;
-				return context.getImageData(0, 29, 1, 1).data[3];
-			});
-		// Away from the bars a cell rests under 14% opacity (36 of 255); a redraw comes within two frames.
-		await expect
-			.poll(async () => {
-				const size = await pitch();
-				if (isMobile) await page.touchscreen.tap(size / 2, size * 29.5);
-				else await page.mouse.move(size / 2, size * 29.5);
-				await page.waitForTimeout(80);
-				return alpha();
-			})
-			.toBeGreaterThan(190);
-	});
-});
-
-test('a change card made ahead opens its view by touch or click', async ({ page, isMobile }) => {
-	await page.goto('/');
-	const demo = page.getByTestId('demo');
-	const show = demo
-		.getByTestId('change')
-		.filter({ hasText: 'Add "By category" to Budget' })
-		.getByRole('button', { name: /Show/u });
-	if (isMobile) await show.tap();
-	else await show.click();
-	await expect(demo.getByText('Sum of amount')).toBeVisible();
-	await expect(demo.getByText('1230')).toBeVisible();
-});
-
-test('the sample stays in the page and out of the app', async ({ page }) => {
-	await page.goto('/');
-	const demo = page.getByTestId('demo');
-	await demo.getByRole('group', { name: 'Views' }).getByRole('button', { name: 'Entry' }).click();
-	await demo.getByRole('group', { name: 'New row' }).getByRole('combobox').fill('TEST coffee');
-	await demo.getByRole('button', { name: 'Add', exact: true }).click();
-	await expect(demo.getByTestId('row-count')).toHaveText('7 rows');
-
-	await page.getByRole('main').getByRole('link', { name: 'Start now' }).first().click();
-	await expect(page).toHaveURL(/\/app$/u);
-	await expect(page.getByRole('button', { name: 'New table' }).first()).toBeVisible();
-	await expect(page.getByText('Budget', { exact: true })).toBeHidden();
-	const records = await page.evaluate(
-		() =>
-			new Promise<number>((resolve, reject) => {
-				const open = indexedDB.open('torsel');
-				open.onerror = () => reject(new Error('could not open the local database'));
-				open.onsuccess = () => {
-					const count = open.result.transaction('records').objectStore('records').count();
-					count.onsuccess = () => resolve(count.result);
-				};
-			})
-	);
-	expect(records).toBe(0);
 });

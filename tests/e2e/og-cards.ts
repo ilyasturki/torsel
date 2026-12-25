@@ -17,6 +17,11 @@ const font = (subset: string): string =>
 		)
 	).toString('base64')}`;
 
+const fridge = (locale: string): string =>
+	`data:image/webp;base64,${readFileSync(
+		join(root, `src/lib/site/landing/fridge/fridge-${locale}-desktop-day.webp`)
+	).toString('base64')}`;
+
 const cards = { 'og.png': 'en', 'og-fr.png': 'fr' } as const;
 
 const browser = await chromium.launch();
@@ -26,14 +31,14 @@ for (const [file, locale] of Object.entries(cards)) {
 	await page.setContent(`<!doctype html><html lang="${locale}"><head><style>
 @font-face { font-family: F; src: url(${font('latin')}) format('woff2'); font-weight: 100 900; }
 @font-face { font-family: F; src: url(${font('latin-ext')}) format('woff2'); font-weight: 100 900; unicode-range: U+0100-024F; }
-html, body { margin: 0; width: 1200px; height: 630px; background: #000; color: #fff; font-family: F; }
-body { display: grid; place-content: center; justify-items: center; }
-svg { width: 528px; height: auto; display: block; }
-h1 { font-size: 44px; font-weight: 600; letter-spacing: -0.01em; margin: 80px 0 0; }
-p { font-size: 26px; color: #a3a5ad; margin: 14px 0 0; }
+html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; color: #16171b; font-family: F; }
+img { position: absolute; top: -45px; width: 1200px; }
+svg { position: absolute; top: 34px; left: 40px; width: 132px; display: block; }
+h1 { position: relative; max-width: 13em; margin: 88px auto 0; font-size: 58px; font-weight: 500; line-height: 1.04; letter-spacing: -0.032em; text-align: center; text-wrap: balance; }
 </style></head><body>
-<svg viewBox="0 0 65.74 16" fill="#fff"><path fill-rule="evenodd" d="${mark}"/><path transform="translate(22)" d="${word}"/></svg>
-<h1>${t.tagline}</h1><p>${t.cardLead}</p></body></html>`);
+<img src="${fridge(locale)}" alt="">
+<svg viewBox="0 0 65.74 16" fill="#16171b"><path fill-rule="evenodd" d="${mark}"/><path transform="translate(22)" d="${word}"/></svg>
+<h1>${t.headline}</h1></body></html>`);
 	await page.evaluate(() => document.fonts.ready);
 	await page.screenshot({ path: join(root, 'static', file) });
 }

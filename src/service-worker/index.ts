@@ -4,7 +4,12 @@ import { self } from '$app/service-worker';
 
 const CACHE = `shell-${version}`;
 const SHELL = '/app';
-const PRECACHED = new Set([...immutable, ...assets].map((asset) => `/${asset.path}`));
+// The landing's photographs stay out: the app never shows them.
+const PRECACHED = new Set(
+	[...immutable, ...assets]
+		.filter((asset) => !asset.path.includes('/fridge-'))
+		.map((asset) => `/${asset.path}`)
+);
 
 // A weak signal hangs instead of failing, and logging a set can't wait on it.
 const NETWORK_PATIENCE_MS = 3000;

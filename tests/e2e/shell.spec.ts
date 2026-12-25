@@ -69,9 +69,9 @@ function seedTwoTables(request: APIRequestContext) {
 
 test('the root page renders on the server and links into the app', async ({ page }) => {
 	const response = await page.goto('/');
-	expect(await response?.text()).toContain('A spreadsheet you just ask.');
+	expect(await response?.text()).toContain('One place for everything you keep track of');
 	await expect(
-		page.getByRole('main').getByRole('link', { name: 'Start now' }).first()
+		page.getByRole('main').getByRole('link', { name: 'Start your first table' }).first()
 	).toHaveAttribute('href', '/app');
 });
 

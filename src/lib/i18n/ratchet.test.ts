@@ -246,8 +246,6 @@ const OUTSIDE = new Set([
 	'src/lib/dev',
 	'src/routes/dev',
 	'src/lib/site/legal',
-	'src/lib/site/landing/examples.ts',
-	'src/lib/site/landing/examples-fr.ts',
 	'src/lib/site/seo.ts',
 	'src/lib/site/site.ts',
 	'src/lib/i18n',

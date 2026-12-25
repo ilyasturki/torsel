@@ -55,7 +55,7 @@ export function metaTags({ title, description, path, locale }: PageMeta): MetaTa
 		{ property: 'og:image', content: image },
 		{ property: 'og:image:width', content: '1200' },
 		{ property: 'og:image:height', content: '630' },
-		{ property: 'og:image:alt', content: site.logoAlt },
+		{ property: 'og:image:alt', content: site.cardAlt },
 		{ name: 'twitter:card', content: 'summary_large_image' },
 		{ name: 'twitter:title', content: name },
 		{ name: 'twitter:description', content: description },

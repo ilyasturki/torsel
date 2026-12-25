@@ -20,7 +20,7 @@ test('the french home names its language, its twin and its own card', async ({ r
 	expect(response.status()).toBe(200);
 	const html = await response.text();
 	expect(html).toContain('<html lang="fr"');
-	expect(html).toContain('Tes chiffres prennent forme.');
+	expect(html).toContain('Un seul endroit pour tout ce que tu notes.');
 	expect(html).toContain(`<link rel="canonical" href="${ORIGIN}/fr"`);
 	expect(html).toContain(`<link rel="alternate" hreflang="en" href="${ORIGIN}/"`);
 	expect(html).toContain(`<link rel="alternate" hreflang="fr" href="${ORIGIN}/fr"`);
@@ -89,57 +89,25 @@ test.describe('in french', () => {
 		await expect(page).toHaveURL(/\/fr\/privacy$/u);
 	});
 
-	test('the home shows the demo on french tables and loads no SQLite', async ({ page }) => {
-		const wasm: string[] = [];
-		page.on('request', (request) => {
-			if (request.url().endsWith('.wasm')) wasm.push(request.url());
-		});
+	test('the home reads in french, over french lists', async ({ page }) => {
 		await page.goto('/fr');
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-			'Tes chiffres prennent forme.'
+			'Un seul endroit pour tout ce que tu notes'
 		);
-		const demo = page.getByTestId('demo');
-		await expect(demo.getByRole('gridcell', { name: 'Loyer' })).toBeVisible();
-		await demo.scrollIntoViewIfNeeded();
-		await expect(demo.getByRole('columnheader', { name: /Par an/u })).toBeInViewport();
-		await expect(demo.getByRole('gridcell', { name: '7680' })).toBeVisible();
-		await expect(demo.getByTestId('row-count')).toHaveText('6 lignes');
-		await expect(demo.getByTestId('change').first()).toContainText('Nouveau champ');
-		await expect(
-			demo.getByRole('group', { name: 'Vues' }).getByRole('button', { name: 'Grille' })
-		).toBeVisible();
-		await expect(
-			page
-				.getByRole('group', { name: 'Demandes' })
-				.getByRole('button', { name: 'Ajoute Netflix 13 et escalade 45, en loisirs.' })
-		).toBeVisible();
-		const posters = page.getByTestId('posters');
-		await posters.scrollIntoViewIfNeeded();
-		await expect(
-			posters.getByRole('heading', { name: 'Une table pour chaque chose que tu notes.' })
-		).toBeVisible();
-		await expect(posters.getByText('Moyenne de kg')).toBeVisible();
-		await expect(posters.getByText('180 séries')).toBeVisible();
-		await expect(posters.getByText('Le Voyage de Chihiro')).toBeVisible();
-		await expect(page.getByRole('heading', { name: 'Gratuit et open source.' })).toBeAttached();
-		await page.waitForTimeout(300);
-		expect(wasm).toEqual([]);
+		const lists = page.getByRole('img', { name: /^Cinq listes/u });
+		await expect
+			.poll(() => lists.evaluate((image: HTMLImageElement) => image.currentSrc))
+			.toContain('fridge-fr-');
+		const ask = page.getByRole('region', { name: 'Demande ce que tu veux à ta liste' });
+		await expect(ask.getByText('45,30', { exact: true })).toBeVisible();
+		await expect(async () => {
+			await ask.getByRole('button', { name: 'Ça fait combien en tout\u00a0?' }).click();
+			await expect(ask.getByText('108,55', { exact: true })).toBeVisible({ timeout: 500 });
+		}).toPass();
 		const widths = await page.evaluate(() => [
 			document.documentElement.scrollWidth,
 			document.documentElement.clientWidth
 		]);
 		expect(widths[0]).toBe(widths[1]);
-	});
-
-	test('a prompt on the french demo lands in the french table', async ({ page }) => {
-		await page.goto('/fr');
-		const demo = page.getByTestId('demo');
-		await expect(demo.getByRole('gridcell', { name: 'Loyer' })).toBeVisible();
-		await page
-			.getByRole('group', { name: 'Demandes' })
-			.getByRole('button', { name: 'Ajoute Netflix 13 et escalade 45, en loisirs.' })
-			.click();
-		await expect(demo.getByTestId('row-count')).toHaveText('8 lignes');
-		await expect(demo.getByRole('gridcell', { name: 'Escalade' })).toBeAttached();
 	});
 });

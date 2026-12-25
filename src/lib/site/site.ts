@@ -13,7 +13,7 @@ export const CONTACT = 'me@ilyasturki.com';
 export const LEGAL_UPDATED = '2026-12-25';
 
 export const SITE_DESCRIPTION =
-	'A spreadsheet you just ask. Say what you need and Torsel writes the formula, adds the rows and draws the chart. It works offline and its code is open.';
+	'One place for everything you keep track of. Tell Torsel what you spent, ran or read and it keeps the tables, draws the charts and answers your questions. It works offline, on Android too, and its code is open.';
 
 /** What robots.txt keeps crawlers off and the sitemap leaves out. `/app$`: robots rules match by prefix. */
 export const PRIVATE_ROBOTS_RULES = ['/app$', '/app/', '/api/'];

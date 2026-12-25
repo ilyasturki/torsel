@@ -9,7 +9,13 @@
 
 	import { REPOSITORY, localePath } from './site.ts';
 
+	let { floating = false }: { floating?: boolean } = $props();
+
 	const locale = $derived(page.params.lang ?? 'en');
+
+	let scrolled = $state(0);
+	let screen = $state(0);
+	const hidden = $derived(floating && scrolled <= screen * 0.85);
 
 	// The page renders signed out and learns the session after hydration.
 	let signedIn = $state(false);
@@ -22,26 +28,36 @@
 	});
 
 	const quiet =
-		'inline-flex h-control items-center rounded-box px-3 font-medium text-ink-3 transition-colors motion hover:bg-tint hover:text-ink';
+		'inline-flex h-control items-center rounded-box px-3 font-medium text-door-ink-soft transition-colors motion hover:bg-tint-2 hover:text-door-ink';
 </script>
+
+<svelte:window bind:scrollY={scrolled} bind:innerHeight={screen} />
 
 <!-- The app header's geometry, so the mark and the buttons hold still when the app opens. -->
 <header
-	class="flex min-h-13 items-center justify-between gap-3 bg-glass px-gutter py-2.5 shadow-raised backdrop-blur-glass max-sm:pr-2"
+	class="inset-x-0 top-0 z-20 bg-door/85 pt-safe shadow-raised backdrop-blur-glass transition-[translate,visibility] motion-slow {floating
+		? 'fixed'
+		: 'relative'} {hidden ? 'invisible -translate-y-full' : ''}"
 >
-	<a href={localePath(locale, '/')} class="text-ink" aria-label={t.home}>
-		<Logo wordmark class="h-4" />
-	</a>
-	<nav class="flex items-center gap-1" aria-label={t.siteNav}>
-		<a href={REPOSITORY} class="{quiet} max-sm:hidden" rel="me">{t.github}</a>
-		{#if !signedIn}
-			<a href={LOGIN} class={quiet}>{t.signIn}</a>
-		{/if}
+	<div class="flex min-h-13 items-center justify-between gap-3 px-gutter py-2.5 max-sm:pr-2">
 		<a
-			href={HOME}
-			class="inline-flex h-control items-center rounded-box bg-fill px-3 font-semibold text-on-fill transition-opacity motion hover:opacity-90"
+			href={localePath(locale, '/')}
+			class="inline-flex h-control items-center text-door-ink transition-opacity motion hover:opacity-70"
+			aria-label={t.home}
 		>
-			{signedIn ? t.open : t.start}
+			<Logo wordmark class="h-4" />
 		</a>
-	</nav>
+		<nav class="flex items-center gap-1" aria-label={t.siteNav}>
+			<a href={REPOSITORY} class="{quiet} max-sm:hidden" rel="me">{t.github}</a>
+			{#if !signedIn}
+				<a href={LOGIN} class={quiet}>{t.signIn}</a>
+			{/if}
+			<a
+				href={HOME}
+				class="site-lamp inline-flex h-control items-center px-3 font-semibold transition-colors motion"
+			>
+				{signedIn ? t.open : t.start}
+			</a>
+		</nav>
+	</div>
 </header>

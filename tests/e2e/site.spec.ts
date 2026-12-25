@@ -103,8 +103,17 @@ async function headerPlace(page: Page): Promise<unknown> {
 	};
 }
 
-test('keeps the header still from the site into the app', async ({ page }) => {
+/** The landing holds its header back until the first screen is gone. */
+async function pastFirstScreen(page: Page): Promise<void> {
 	await page.goto('/');
+	await expect(async () => {
+		await page.evaluate(() => scrollTo(0, innerHeight * 2));
+		await expect(page.getByRole('banner')).toBeVisible({ timeout: 500 });
+	}).toPass();
+}
+
+test('keeps the header still from the site into the app', async ({ page }) => {
+	await pastFirstScreen(page);
 	const site = await headerPlace(page);
 	await page.getByRole('banner').getByRole('link', { name: 'Start now' }).click();
 	await expect(page).toHaveURL(/\/app$/u);
@@ -113,7 +122,7 @@ test('keeps the header still from the site into the app', async ({ page }) => {
 
 test('keeps the header still when a signed-in visitor opens Torsel', async ({ page, account }) => {
 	void account;
-	await page.goto('/');
+	await pastFirstScreen(page);
 	const open = page.getByRole('banner').getByRole('link', { name: 'Open Torsel' });
 	await expect(open).toBeVisible();
 	const site = await headerPlace(page);
