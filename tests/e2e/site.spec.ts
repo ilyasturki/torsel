@@ -89,15 +89,17 @@ test('shows signed-out visitors a way in and signed-in ones the way back', async
 
 async function headerPlace(page: Page): Promise<unknown> {
 	const header = page.getByRole('banner');
-	const [box, last] = await Promise.all([
+	const [box, first] = await Promise.all([
 		header.boundingBox(),
-		header.locator('a:visible, button:visible').last().boundingBox()
+		header
+			.locator('a:visible, button:visible')
+			.first()
+			.evaluate(
+				(control) =>
+					control.getBoundingClientRect().x + parseFloat(getComputedStyle(control).paddingLeft)
+			)
 	]);
-	return {
-		height: box?.height,
-		width: box?.width,
-		end: (last?.x ?? 0) + (last?.width ?? 0)
-	};
+	return { height: box?.height, width: box?.width, start: first };
 }
 
 /** The landing holds its header back until the first screen is gone. */
