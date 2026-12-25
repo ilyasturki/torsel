@@ -133,6 +133,8 @@ test.describe('a wide table on a desktop', () => {
 		await page.keyboard.press('ControlOrMeta+f');
 		await page.getByRole('textbox', { name: 'Find' }).fill('Dry');
 		await expect(page.getByText('1 of 30')).toBeVisible();
+		await page.getByRole('textbox', { name: 'Find' }).fill('North');
+		await expect(page.getByText(/^1 of \d+$/u)).toBeVisible();
 		expect(await columns(page)).toEqual(['Item', 'Units × Price', 'Batch']);
 		await page.keyboard.press('Escape');
 

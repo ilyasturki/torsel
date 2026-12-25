@@ -2464,12 +2464,13 @@
 		const text = needle.trim().toLocaleLowerCase();
 		if (!finding || text === '') return [];
 		const out: { r: number; c: number; field: FieldDef }[] = [];
-		// What a fold or a date's line says is found too, at the column that stands for it.
+		// What a fold, a date's line or the line above says is found too, where it stands for the row.
 		const places = seen.flatMap((field) => {
 			const own = fieldIndex.get(field.id);
 			if (own !== undefined) return [{ field, c: own }];
 			const fold = wideness.folds.find((item) => item.members.includes(field.id));
-			return fold === undefined ? [] : [{ field, c: fieldIndex.get(fold.lead) ?? 0 }];
+			if (fold !== undefined) return [{ field, c: fieldIndex.get(fold.lead) ?? 0 }];
+			return wideness.same.includes(field.id) ? [{ field, c: 0 }] : [];
 		});
 		rows.forEach((row, r) => {
 			for (const { field, c } of places) {
