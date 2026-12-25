@@ -13,6 +13,8 @@ import { DELETED, type Rec, type Value } from '../../src/lib/core/model.ts';
 import {
 	expect,
 	pick,
+	mint,
+	rpc,
 	seed,
 	signIn,
 	tablePath,
@@ -199,6 +201,48 @@ function seedProjects(request: APIRequestContext) {
 
 test.beforeEach(async ({ account }) => {
 	void account;
+});
+
+test('a connected tool sets where the choices come from, and is refused what cannot be', async ({
+	page,
+	context
+}) => {
+	test.skip(onPhone(), 'the protocol is the same whatever the screen');
+	const seeded = await seedProjects(context.request);
+	const token = await mint(context.request);
+	const update = (source: unknown) =>
+		rpc(context.request, token, 'update_view', {
+			base: 'Work',
+			table: 'Time',
+			view: 'Track',
+			config: { source }
+		});
+	const wanted = {
+		field: 'Task',
+		table: 'Tasks',
+		where: { field: 'Project', equals: 'Project' },
+		count: 'Blocks',
+		starts: [{ field: 'Minutes', from: 'Minutes' }]
+	};
+
+	expect((await update(null)).isError).toBeFalsy();
+	for (const refused of [
+		{ ...wanted, field: 'Minutes' },
+		{ field: 'Task', table: 'Time' },
+		{ ...wanted, table: 'Nowhere' },
+		{ ...wanted, where: { field: 'Nothing', equals: 'Project' } }
+	]) {
+		expect((await update(refused)).isError, JSON.stringify(refused)).toBe(true);
+	}
+	expect((await update(wanted)).isError).toBeFalsy();
+
+	await page.goto(seeded.path);
+	await press(button(page, /^Garden/u));
+	await expect(form(page).getByRole('button', { name: /^Weed/u })).toBeVisible();
+	await expect(form(page).getByRole('button', { name: /^Water/u })).toBeVisible();
+	await expect(form(page).getByRole('button', { name: /^Paint/u })).toHaveCount(0);
+	await press(form(page).getByRole('button', { name: /^Weed/u }));
+	await expect(box(page, 'Minutes')).toHaveValue('30');
 });
 
 test('set by hand, a shop brings its articles, each at its price, and stays for the day', async ({
