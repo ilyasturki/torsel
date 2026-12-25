@@ -174,6 +174,8 @@ test('a published grid shows what its view shows, read only, until it is unpubli
 		const rows = guest.page.locator('[data-row]');
 		await expect(rows.nth(0)).toContainText('Mint');
 		await expect(rows.nth(1)).toContainText('Basil');
+		await expect(guest.page.getByRole('searchbox')).toBeVisible();
+		await expect(guest.page.getByRole('button', { name: /^(?:Filter|Sort)$/u })).toHaveCount(0);
 		await rows.nth(0).getByRole('button').click();
 		const row = guest.page.getByRole('dialog', { name: 'Mint' });
 		await expect(row).toBeVisible();

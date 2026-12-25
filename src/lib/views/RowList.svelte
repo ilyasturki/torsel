@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { tick as rendered, untrack } from 'svelte';
 
 	import { app } from '#lib/client/app.svelte.ts';
@@ -30,6 +31,9 @@
 	import { rowLook } from './row-look.ts';
 
 	export type Section = { group: RowGroup | null; day?: Rec; folded: boolean; rows: Rec[] };
+
+	/** Only the app's layout opens the filter and sort sheets: a published page has none. */
+	const ruled = $derived(page.route.id?.startsWith('/app') === true);
 
 	let {
 		fields,
@@ -324,7 +328,7 @@
 
 <div class="flex min-h-0 flex-1 flex-col">
 	{#if !searching && all.length > 0}
-		<div class="flex shrink-0 items-center gap-1 border-b border-rule px-4 pb-2">
+		<div class="flex shrink-0 items-center gap-1 border-b border-rule px-4 py-2">
 			<Input
 				class="min-w-0 flex-1"
 				type="search"
@@ -335,18 +339,20 @@
 				spellcheck="false"
 				bind:value={needle}
 			/>
-			<IconButton
-				icon="filter"
-				label={ruleWords.filter}
-				pressed={filtered}
-				onclick={() => (shell.rules = 'filter')}
-			/>
-			<IconButton
-				icon="sort"
-				label={viewWords.sort}
-				pressed={sorted}
-				onclick={() => (shell.rules = 'sort')}
-			/>
+			{#if ruled}
+				<IconButton
+					icon="filter"
+					label={ruleWords.filter}
+					pressed={filtered}
+					onclick={() => (shell.rules = 'filter')}
+				/>
+				<IconButton
+					icon="sort"
+					label={viewWords.sort}
+					pressed={sorted}
+					onclick={() => (shell.rules = 'sort')}
+				/>
+			{/if}
 		</div>
 	{/if}
 
