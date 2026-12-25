@@ -1,5 +1,6 @@
 import { shell as words } from '../i18n/shell.ts';
 import { locale } from '../i18n/runtime.ts';
+import { OWNER_HEADER } from '../core/protocol.ts';
 import { FORMER_ORIGIN, SITE_ORIGIN } from '../site/site.ts';
 
 export class ApiError extends Error {
@@ -93,10 +94,23 @@ export function setDeviceToken(token: string | null): void {
 	}
 }
 
+let holder: () => string = () => '';
+
+/** Whose data this tab holds, sent with every request so the server refuses a write for another. */
+export function holdFor(owner: () => string): void {
+	holder = owner;
+}
+
+export function ownerHeader(): Record<string, string> {
+	const owner = holder();
+	return owner === '' ? {} : { [OWNER_HEADER]: owner };
+}
+
 function appHeaders(): Record<string, string> {
 	return {
 		'accept-language': locale(),
-		'x-time-zone': Intl.DateTimeFormat().resolvedOptions().timeZone
+		'x-time-zone': Intl.DateTimeFormat().resolvedOptions().timeZone,
+		...ownerHeader()
 	};
 }
 

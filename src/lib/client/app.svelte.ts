@@ -42,6 +42,7 @@ import { filteredRows } from '../views/grid.ts';
 import { formulaHits } from '../views/rules.ts';
 import { draftKeys, dropDraft, dropDrafts } from './drafts.ts';
 import { HOME } from './paths.ts';
+import { typedTables } from './typed.ts';
 import { beforeChange, took, undidStep } from './events.ts';
 import type { Decision, LocalDb } from './local.ts';
 import {
@@ -895,7 +896,8 @@ class TorselApp {
 	/** Drops every local record for another account, unless one still has to reach the server or the disk. */
 	public async handOver(owner: string): Promise<boolean> {
 		await this.load();
-		if (this.saveFailed || !(await handOver(this.db as LocalDb, owner))) {
+		const typed = typedTables(this.ws).length > 0;
+		if (this.saveFailed || typed || !(await handOver(this.db as LocalDb, owner))) {
 			return false;
 		}
 		dropDrafts();

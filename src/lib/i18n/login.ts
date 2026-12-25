@@ -46,6 +46,8 @@ const en = {
 		'This link opened in a different browser from the one that created the account, so its password was removed. Set a new one in Settings.',
 	openSettings: 'Open Settings',
 	linkExpired: 'This link has expired or was already used.',
+	openHere: (email: string) => `${email} is signed in here`,
+	stay: 'Stay',
 	backToSignIn: 'Back to sign in'
 };
 
@@ -95,6 +97,8 @@ const fr: typeof en = {
 		'Ce lien s’est ouvert dans un autre navigateur que celui qui a créé le compte, donc son mot de passe a été retiré. Choisis-en un nouveau dans les Réglages.',
 	openSettings: 'Ouvrir les Réglages',
 	linkExpired: 'Ce lien a expiré ou a déjà servi.',
+	openHere: (email) => `Le compte ${email} est ouvert ici`,
+	stay: 'Rester sur ce compte',
 	backToSignIn: 'Retour à la connexion'
 };
 

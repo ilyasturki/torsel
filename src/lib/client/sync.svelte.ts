@@ -4,7 +4,8 @@ import type { Rec } from '../core/model.ts';
 import { OTHER_OWNER, pushBatch } from '../core/protocol.ts';
 import type { Cursor, SyncAnswer } from '../core/protocol.ts';
 import { refused } from './events.ts';
-import { ApiError, NO_SERVER, OFFLINE, deviceToken, request } from './api.ts';
+import { ApiError, NO_SERVER, OFFLINE, deviceToken, holdFor, request } from './api.ts';
+import { hideDrafts } from './drafts.ts';
 import type { TakenBack, Unsent } from './app.svelte.ts';
 import { app } from './app.svelte.ts';
 import { countOutbox, flushOutbox, retryMissing } from './images.svelte.ts';
@@ -120,6 +121,8 @@ const cursors = (): Cursor & { shares?: Record<string, Cursor> } =>
 
 /** Read from this tab's memory: another tab may have handed the store to another account. */
 const holding = (): { owner?: string } => (app.actor.user ? { owner: app.actor.user } : {});
+
+holdFor(() => app.actor.user);
 
 /** One entry per table, a later round's count added to the earlier one's. */
 function added(before: Unsent[], more: Unsent[]): Unsent[] {
@@ -295,7 +298,9 @@ function changedAccount(): void {
 	// Before the reload takes the page: what awaits this sync must not take it for a good one.
 	sync.status = 'other-account';
 	// A reload would lose what only this tab's memory holds.
-	if (!app.saveFailed) window.location.reload();
+	if (app.saveFailed) return;
+	hideDrafts(true);
+	window.location.reload();
 }
 
 /** What fits of the unsent changes goes now, in a request that outlives the page. */
@@ -347,6 +352,7 @@ export async function claimOwner(userId: string): Promise<boolean> {
 		sync.owned = true;
 		app.actor = { user: userId, path: 'device' };
 		blocked = false;
+		if (hideDrafts(false)) window.location.reload();
 		return true;
 	}
 
@@ -355,6 +361,7 @@ export async function claimOwner(userId: string): Promise<boolean> {
 	}
 
 	sync.status = 'other-account';
+	if (hideDrafts(true)) window.location.reload();
 	return false;
 }
 

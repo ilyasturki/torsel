@@ -27,6 +27,9 @@ export type RawSyncRequest = Omit<SyncRequest, 'push'> & { push: unknown[] };
 /** A device holding another account's rows: nothing is taken from it nor sent to it. */
 export const OTHER_OWNER = 412;
 
+/** On a write, the account whose data the client holds. */
+export const OWNER_HEADER = 'x-torsel-owner';
+
 // Past this a device's clock is off, not its network slow, and its unsent edits are dated wrong.
 export const MAX_SKEW_MS = 60_000;
 

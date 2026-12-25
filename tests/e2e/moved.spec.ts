@@ -813,3 +813,183 @@ moving('Continue waits for what was typed in the blank row of a table', async ({
 	await expect(page.getByText(`${offer}. Not saved yet: Table 1`)).toBeVisible();
 	expect(new URL(page.url()).origin).toBe(site.former);
 });
+
+async function typeRow(page: Page, name: string): Promise<void> {
+	await newRowButton(page).click();
+	await page.getByRole('dialog').getByLabel('Name').fill(name);
+}
+
+moving(
+	'Continue leaves another account open at the new address until it is signed out',
+	async ({ page, context, site }) => {
+		moving.slow();
+		const mine = newAccount(site.database);
+		const theirs = newAccount(site.database);
+		await site.move();
+		const their = await withTable(page, site.current, theirs);
+		await expect.poll(() => held(context.request, site.current)).toContain('Already there');
+		await typeRow(page, 'Theirs, half typed');
+
+		await withTable(page, site.former, mine);
+		const open = page.getByText(`${theirs.email} is signed in here`);
+		await page.getByRole('button', { name: 'Continue', exact: true }).click();
+		await expect(open).toBeVisible();
+		expect(await signedInAs(context.request, site.current)).toBe(theirs.email);
+
+		await page.reload();
+		await expect(open).toBeVisible();
+		await page.getByRole('button', { name: 'Stay', exact: true }).click();
+		await expect(page).toHaveURL(`${site.current}/app`);
+		await page.goto(`${site.current}${their}`);
+		await expect(page.getByRole('dialog').getByLabel('Name')).toHaveValue('Theirs, half typed');
+
+		const link = await context.request.post(`${site.former}/api/auth/move`, {
+			data: { to: '/app' }
+		});
+		const { url } = (await link.json()) as { url: string };
+		await page.goto(url);
+		await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+		const warned = page.getByRole('dialog', { name: 'Sign out?' });
+		await expect(warned).toContainText('1 change not sent yet stays on this device.');
+		expect(await signedInAs(context.request, site.current)).toBe(theirs.email);
+
+		await warned.getByRole('button', { name: 'Sign out', exact: true }).click();
+		await expect.poll(() => signedInAs(context.request, site.current)).toBe(mine.email);
+		await expect(page.getByText('This device holds another account’s data')).toBeVisible();
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+	}
+);
+
+moving(
+	'a sign-in mail opened where another account is signed in leaves it until it signs out',
+	async ({ page, context, site }) => {
+		moving.slow();
+		const mine = newAccount(site.database);
+		const theirs = newAccount(site.database);
+		await site.move();
+		const asked = await context.request.post(`${site.current}/api/auth/login-link`, {
+			data: { email: mine.email, client: 'web' }
+		});
+		expect(asked.status()).toBe(200);
+		const link = await mailedLink(mine.email, site.log);
+		await withTable(page, site.current, theirs);
+		await expect.poll(() => held(context.request, site.current)).toContain('Already there');
+
+		const token = new URL(link).searchParams.get('token');
+		const refused = await context.request.post(`${site.current}/api/auth/verify-link`, {
+			data: { token }
+		});
+		expect(refused.status()).toBe(409);
+		expect(await refused.json()).toMatchObject({ email: theirs.email });
+
+		await page.goto(link);
+		await expect(page.getByText(`${theirs.email} is signed in here`)).toBeVisible();
+		expect(await signedInAs(context.request, site.current)).toBe(theirs.email);
+
+		await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+		await expect(page).toHaveURL(`${site.current}/app`);
+		await expect.poll(() => signedInAs(context.request, site.current)).toBe(mine.email);
+		await expect(page.getByRole('button', { name: 'New table' }).first()).toBeVisible();
+		await expect(page.getByRole('gridcell', { name: 'Already there' })).toHaveCount(0);
+	}
+);
+
+moving(
+	'a row typed but not added waits for the account that typed it, unseen by another',
+	async ({ page, context, site }) => {
+		moving.slow();
+		const mine = newAccount(site.database);
+		const theirs = newAccount(site.database);
+		await site.move();
+		const table = await withTable(page, site.current, mine);
+		await expect.poll(() => held(context.request, site.current)).toContain('Already there');
+		await typeRow(page, 'Half typed');
+
+		await apiSignIn(context.request, site.current, theirs);
+		await page.evaluate(() => window.dispatchEvent(new Event('online')));
+
+		const others = page.getByText('This device holds another account’s data');
+		await expect(others).toBeVisible();
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await page.reload();
+		await expect(others).toBeVisible();
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await page.getByRole('button', { name: 'erase it' }).click();
+		await expect(page.getByRole('dialog')).toContainText('1 change never sent will be lost.');
+		await page.keyboard.press('Escape');
+
+		await apiSignIn(context.request, site.current, mine);
+		await page.goto(`${site.current}${table}`);
+		const sheet = page.getByRole('dialog');
+		await expect(sheet.getByLabel('Name')).toHaveValue('Half typed');
+		await sheet.getByRole('button', { name: 'Add', exact: true }).click();
+		await expect.poll(() => held(context.request, site.current)).toContain('Half typed');
+		expect(await held(context.request, site.current)).toContain('Already there');
+	}
+);
+
+moving(
+	'no write is taken from a client holding another account’s data',
+	async ({ page, context, site }) => {
+		const mine = newAccount(site.database);
+		const theirs = newAccount(site.database);
+		await site.move();
+		await apiSignIn(context.request, site.current, mine);
+		const session = await context.request.get(`${site.current}/api/auth/session`);
+		const { user } = (await session.json()) as { user: { id: string } };
+		const sent = page.waitForRequest((request) => request.headers()['x-torsel-owner'] === user.id);
+		await page.goto(`${site.current}/app`);
+		await sent;
+
+		await apiSignIn(context.request, site.current, theirs);
+		const headers = { 'x-torsel-owner': user.id, origin: site.current };
+		for (const [method, path] of [
+			['post', '/api/sync'],
+			['post', '/api/ai/threads'],
+			['post', '/api/ai/prompts'],
+			['post', '/api/sources'],
+			['post', '/api/connectors'],
+			['post', '/api/auth/tokens'],
+			['post', '/api/auth/password'],
+			['delete', '/api/grants/anything'],
+			['post', '/api/shares/t_abcdefabcdef']
+		] as const) {
+			const response = await context.request[method](`${site.current}${path}`, {
+				headers,
+				data: {}
+			});
+			expect(response.status(), path).toBe(412);
+		}
+
+		// An app installed before says nothing of whose data it holds.
+		const older = await context.request.post(`${site.current}/api/auth/tokens`, {
+			headers: { origin: site.current },
+			data: { label: 'Older app', scope: 'read' }
+		});
+		expect(older.status()).toBe(201);
+		const out = await context.request.post(`${site.current}/api/auth/logout`, { headers });
+		expect(out.status()).toBe(204);
+	}
+);
+
+moving.describe('in French, with another account open', () => {
+	moving.use({ locale: 'fr-FR' });
+
+	moving('the link page names it', async ({ page, context, site }) => {
+		const mine = newAccount(site.database);
+		const theirs = newAccount(site.database);
+		await site.move();
+		await context.request.post(`${site.current}/api/auth/login-link`, {
+			data: { email: mine.email, client: 'web' }
+		});
+		const link = await mailedLink(mine.email, site.log);
+		await apiSignIn(context.request, site.current, theirs);
+
+		await page.goto(link);
+		await expect(page.getByText(`Le compte ${theirs.email} est ouvert ici`)).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Se déconnecter' })).toBeVisible();
+		await page.getByRole('button', { name: 'Rester sur ce compte' }).click();
+		await expect(page).toHaveURL(`${site.current}/app`);
+		expect(await signedInAs(context.request, site.current)).toBe(theirs.email);
+	});
+});

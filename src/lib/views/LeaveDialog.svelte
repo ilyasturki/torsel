@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { app } from '#lib/client/app.svelte.ts';
 	import { countOutbox, outbox } from '#lib/client/images.svelte.ts';
+	import { typedTables } from '#lib/client/typed.ts';
 	import { downloadBackup } from '#lib/client/shell.svelte.ts';
 	import { settings as settingsWords } from '#lib/i18n/settings.ts';
 	import { shell as words } from '#lib/i18n/shell.ts';
@@ -26,7 +27,13 @@
 		if (open) void countOutbox();
 	});
 
-	const unsent = $derived(app.pending + outbox.waiting);
+	// A row typed but not added counts as a change.
+	const typed = $derived.by(() => {
+		void app.version;
+		return open ? typedTables(app.ws).length : 0;
+	});
+	const changes = $derived(app.pending + typed);
+	const unsent = $derived(changes + outbox.waiting);
 </script>
 
 <Dialog bind:open {title} readFirst>
@@ -34,7 +41,7 @@
 		{#if unsent === 0}
 			{settingsWords.cantUndo}
 		{:else}
-			{(erases ? words.lost : words.kept)(app.pending, outbox.waiting)}
+			{(erases ? words.lost : words.kept)(changes, outbox.waiting)}
 			{#if outbox.waiting > 0}{words.noPhotos}{/if}
 		{/if}
 	</p>

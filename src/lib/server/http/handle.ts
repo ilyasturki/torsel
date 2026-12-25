@@ -1,6 +1,7 @@
 import { json } from '@sveltejs/kit';
 import type { Handle } from '@sveltejs/kit/hooks';
 
+import { OTHER_OWNER, OWNER_HEADER } from '../../core/protocol.ts';
 import type { Credential } from '../auth/session.ts';
 import { SESSION_COOKIE, bearerToken, resolveCredential, secureCookies } from '../auth/session.ts';
 import type { Database } from '../db/client.ts';
@@ -210,6 +211,20 @@ export function createHandle(database: () => Database): Handle {
 			return cors(
 				json({ message: 'an API token reaches only /api/mcp and /api/v1' }, { status: 403 })
 			);
+		}
+
+		// A client still holding one account's data never writes into another; an older one says nothing.
+		const owner = event.request.headers.get(OWNER_HEADER);
+		if (
+			owner !== null &&
+			credential !== null &&
+			owner !== credential.user.id &&
+			MUTATING.has(event.request.method) &&
+			!(pathname in PUBLIC_API_ROUTES) &&
+			// Signing out is how a tab holding the other account's data gets past this.
+			pathname !== '/api/auth/logout'
+		) {
+			return cors(json({ message: errors.otherAccount }, { status: OTHER_OWNER }));
 		}
 
 		let zone: string | null = null;

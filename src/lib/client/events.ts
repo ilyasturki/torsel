@@ -13,7 +13,7 @@ import type {
 	Screen
 } from '../core/events.ts';
 import { ERROR_KINDS } from '../core/events.ts';
-import { ApiError, OFFLINE, apiBase, deviceToken, watchRequests } from './api.ts';
+import { ApiError, OFFLINE, apiBase, deviceToken, ownerHeader, watchRequests } from './api.ts';
 import { me } from './session.svelte.ts';
 
 const KEY = 'torsel.events';
@@ -109,7 +109,10 @@ export async function flush(leaving = false): Promise<void> {
 		batch = fresh.slice(0, MAX_BATCH);
 		// Out of the queue before they leave: a page closing never hears the answer, and would send them again.
 		write({ owner: queue.owner, events: fresh.slice(MAX_BATCH) });
-		const headers: Record<string, string> = { 'content-type': 'application/json' };
+		const headers: Record<string, string> = {
+			'content-type': 'application/json',
+			...ownerHeader()
+		};
 		const token = deviceToken();
 		if (token !== null) headers.authorization = `Bearer ${token}`;
 		const response = await fetch(`${base}/api/events`, {

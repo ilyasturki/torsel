@@ -92,6 +92,22 @@ export function issueLinkToken(db: Database, userId: string): string {
 	return token;
 }
 
+/** Whose a link still good is, without spending it. */
+export function emailTokenOwner(db: Database, token: string): string | null {
+	const row = db
+		.select({ userId: emailTokens.userId })
+		.from(emailTokens)
+		.where(
+			and(
+				eq(emailTokens.tokenHash, hashToken(token)),
+				isNull(emailTokens.usedAt),
+				gt(emailTokens.expiresAt, new Date())
+			)
+		)
+		.get();
+	return row?.userId ?? null;
+}
+
 export type Consumed = { userId: string; purpose: EmailTokenPurpose };
 
 /** The `used_at is null` guard makes a replay update nothing. */
