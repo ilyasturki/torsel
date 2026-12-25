@@ -499,10 +499,11 @@ test.describe('adding and correcting rows', () => {
 
 		const latest = page.getByRole('listitem').getByRole('button').first();
 		await latest.click();
-		const sheet = page.getByRole('dialog');
-		await expect(sheet.getByLabel('Kg')).toHaveValue('100');
-		await sheet.getByLabel('Kg').fill('105');
-		await sheet.getByLabel('Kg').press('Enter');
+		const kg = page.getByRole('textbox', { name: 'Kg' });
+		await expect(kg).toHaveValue('100');
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await kg.fill('105');
+		await kg.press('Enter');
 
 		await expect(latest).toContainText('105');
 	});

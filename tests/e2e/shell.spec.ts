@@ -648,7 +648,7 @@ test('entry hints the last row done for the picked key, past rows planned and le
 	await reps.fill('6');
 	await page.getByRole('button', { name: 'Bench', exact: true }).click();
 	await expect(kg).toHaveValue('70');
-	await expect(reps, 'another exercise brings its own numbers').toHaveValue('8');
+	await expect(reps, 'what was typed stays').toHaveValue('6');
 
 	await page.getByRole('button', { name: 'Oct 21: 70 × 8' }).click();
 	await expect(page.getByRole('dialog').getByLabel('Kg')).toHaveValue('70');
