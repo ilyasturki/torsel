@@ -87,23 +87,36 @@
 		query = '';
 	}
 
+	// Closing removes the input, and its blur closes again: only the first end counts.
+	let ended = false;
+
+	function end(chose: boolean): void {
+		if (!ended && !chose) dismissedPicker('cell');
+		ended = true;
+	}
+
+	function pick(next: string | string[] | null, down: number, right: number): void {
+		end(true);
+		onpick(next, down, right);
+	}
+
 	function choose(item: Item, down: number, right: number): void {
 		if (multiple) toggle(item);
-		else onpick(item.value, down, right);
+		else pick(item.value, down, right);
 	}
 
 	function keep(down: number, right: number): void {
-		dismissedPicker('cell');
+		end(false);
 		onkeep(down, right);
 	}
 
 	function cancel(): void {
-		dismissedPicker('cell');
+		end(false);
 		oncancel();
 	}
 
 	function done(down: number, right: number): void {
-		if (JSON.stringify(picked) === initial) dismissedPicker('cell');
+		end(JSON.stringify(picked) !== initial);
 		onpick(picked.length === 0 ? null : picked, down, right);
 	}
 
@@ -148,7 +161,7 @@
 			const item = items.at(active);
 			const right = event.shiftKey ? -1 : 1;
 			if (multiple) done(0, right);
-			else if (needle !== '' && item !== undefined) onpick(item.value, 0, right);
+			else if (needle !== '' && item !== undefined) pick(item.value, 0, right);
 			else keep(0, right);
 		} else if (event.key === 'Escape') {
 			event.preventDefault();
