@@ -425,3 +425,44 @@ test('a row with an address opens it on Google Maps', async ({ page, context, ac
 		'Chez Ancien 1 rue Vieille'
 	);
 });
+
+test('turned on for an arrival, address suggestions fill its town and leave the departure’s', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const path = await seed(context.request, (ws, commit) => {
+		const base = createBase(ws, 'Travel');
+		commit(base.changes);
+		const trips = createTable(
+			ws,
+			base.id,
+			'Trips',
+			['Départ', 'Ville de départ', 'Arrivée', 'Ville d’arrivée'].map((name) => ({
+				name,
+				type: 'text' as const
+			})),
+			() => defaultViews(names.en)
+		);
+		commit(trips.changes);
+		const [, from] = trips.fieldIds;
+		commit(insertRows(ws, trips.id, [{ [from]: 'Nantes' }]).changes);
+		return tablePath(trips.id);
+	});
+	await fakeStreets(page);
+	await page.goto(path);
+
+	await columnMenu(page, 'Arrivée', 'Edit field');
+	const settings = page.getByTestId('lookup-settings');
+	await pick(settings.getByRole('combobox', { name: 'Suggestions' }), 'Addresses');
+	await expect(settings.getByRole('combobox', { name: 'City' })).toHaveValue('Ville d’arrivée');
+	await press(page.getByRole('dialog').getByRole('button', { name: 'Close' }));
+
+	await press(page.getByRole('button', { name: 'Open row' }).first());
+	const dialog = page.getByRole('dialog');
+	await dialog.getByRole('combobox', { name: 'Arrivée' }).fill('33 ru');
+	await press(street(page));
+	await expect(dialog.getByRole('textbox', { name: 'Ville d’arrivée' })).toHaveValue('Lille');
+	await expect(dialog.getByRole('textbox', { name: 'Ville de départ' })).toHaveValue('Nantes');
+});

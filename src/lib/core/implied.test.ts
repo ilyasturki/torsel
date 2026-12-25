@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { addField, createBase, createTable, insertRows, updateRecord } from './actions.ts';
 import { Hlc } from './clock.ts';
+import { addressTargets } from './implied.ts';
 import { NO_LOOKUP, mapsUrl } from './lookup.ts';
 import type { LookupSpec } from './lookup.ts';
 import type { Change, Value } from './model.ts';
@@ -84,6 +85,18 @@ describe('a text field used as an address', () => {
 			postcode: main.field('Code postal').id
 		});
 		expect(main.lookup('Adresse du bureau')?.map).toEqual({});
+	});
+
+	it.each([
+		[['Départ', 'Ville de départ', 'Arrivée', 'Ville d’arrivée'], 'Ville d’arrivée'],
+		[['Départ', 'Ville de départ', 'Arrivée'], undefined],
+		[['Ville de départ', 'Adresse de départ', 'Arrivée', 'Ville'], undefined],
+		[['Domicile', 'Ville', 'Ville domicile'], 'Ville domicile']
+	])('turned on by hand among %j, takes its own town', (names, town) => {
+		const t = table(names);
+		const mine = names.find((name) => ['Arrivée', 'Domicile'].includes(name))!;
+		const map = addressTargets(t.ws, t.ws.get(t.field(mine).id)!);
+		expect(map.city).toBe(town === undefined ? undefined : t.field(town).id);
 	});
 
 	it('suggests near where the account looks for places', () => {

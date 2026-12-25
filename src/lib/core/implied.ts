@@ -133,12 +133,38 @@ function besides(ws: Workspace, field: Rec, siblings: Rec[]): Rec[] {
 	return siblings.filter((one) => qualifier(one) === mine);
 }
 
+/** Where a picked address goes: fields named after this one first, never ones named after another. */
+export function addressTargets(
+	ws: Workspace,
+	field: Rec,
+	locked: ReadonlySet<string> = new Set()
+): Record<string, string> {
+	const siblings = liveOf(ws, field.parent, 'field');
+	const mine = qualifier(field);
+	const anothers = (one: Rec): boolean => {
+		const theirs = qualifier(one);
+		return (
+			mine !== '' &&
+			theirs !== '' &&
+			theirs !== mine &&
+			siblings.some(
+				(named) =>
+					named.id !== one.id && named.data.type === 'text' && qualifier(named) === theirs
+			)
+		);
+	};
+	const pool = besides(ws, field, siblings).filter((one) => !locked.has(one.id) && !anothers(one));
+	const own = mine === '' ? [] : pool.filter((one) => qualifier(one) === mine);
+	const guess = (fields: Rec[]) => guessTargets('address', fields.map(fieldDef), field.id);
+	return { ...guess(pool), ...guess(own) };
+}
+
 function implied(ws: Workspace, field: Rec): LookupSpec | null {
 	const siblings = liveOf(ws, field.parent, 'field');
 	if (!isAddress(ws, field, siblings)) return null;
 	return {
 		provider: 'address',
 		...nearby(ws, field.parent),
-		map: guessTargets('address', besides(ws, field, siblings).map(fieldDef), field.id)
+		map: addressTargets(ws, field)
 	};
 }

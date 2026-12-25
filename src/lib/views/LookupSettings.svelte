@@ -16,7 +16,7 @@
 	import type { LookupSpec } from '#lib/core/lookup.ts';
 	import type { Change, FieldDef, FieldType, Value } from '#lib/core/model.ts';
 	import { numberedName } from '#lib/core/names.ts';
-	import { nearby } from '#lib/core/implied.ts';
+	import { addressTargets, nearby } from '#lib/core/implied.ts';
 	import { connections as connectionWords } from '#lib/i18n/connections.ts';
 	import { fields as fieldWords } from '#lib/i18n/fields.ts';
 	import { lookup as words } from '#lib/i18n/lookup.ts';
@@ -109,7 +109,11 @@
 			return;
 		}
 		const around = provider === 'address' ? nearby(app.ws, field.table) : { near: null };
-		apply({ provider, ...around, map: guessTargets(provider, others, field.id) });
+		const map =
+			provider === 'address'
+				? addressTargets(app.ws, app.ws.get(field.id)!, app.lockedFields(field.table))
+				: guessTargets(provider, others, field.id);
+		apply({ provider, ...around, map });
 	}
 
 	function aim(output: Output, target: string): void {
