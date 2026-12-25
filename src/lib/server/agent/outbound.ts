@@ -31,6 +31,18 @@ function addressKey(text: string): string | null {
 	return `${signIn}${url.host}${url.pathname.replace(/\/$/u, '')}${url.search}`;
 }
 
+/** Tells the calls these addresses allow: what was given in https is never called in clear. */
+function among(known: string[]): (url: string) => boolean {
+	const calls = new Set(
+		known.flatMap((address) => {
+			const key = addressKey(address);
+			const schemes = /^https:/iu.test(address) ? ['https:'] : ['https:', 'http:'];
+			return key === null ? [] : schemes.map((scheme) => scheme + key);
+		})
+	);
+	return (url) => calls.has(`${parsed(url)?.protocol}${addressKey(url)}`);
+}
+
 /** The address with a query parameter taken out; null when it has none. */
 function without(text: string, name: string): string | null {
 	const url = parsed(text);
@@ -47,7 +59,7 @@ function without(text: string, name: string): string | null {
 /** Whether the call is the link they typed less its key; a key the call carries itself is never theirs. */
 function keyless(typed: string, url: string, name: string): boolean {
 	const bare = without(typed, name);
-	return bare !== null && without(url, name) === null && addressKey(bare) === addressKey(url);
+	return bare !== null && without(url, name) === null && among([bare])(url);
 }
 
 /** The addresses written in what a person typed, without the punctuation around them. */
@@ -69,21 +81,17 @@ function says(text: string, value: string): boolean {
 
 /** Whether the person wrote this very address: one that only starts alike can carry their data. */
 export function wrote(prompts: string[], { url, said, key: name }: Address): boolean {
-	const key = addressKey(url);
-	if (key === null) return false;
 	const value = said?.trim() ?? '';
 	return prompts.some(
 		(text) =>
-			addressesIn(text).some(
-				(address) => addressKey(address) === key || (name != null && keyless(address, url, name))
-			) ||
+			among(addressesIn(text))(url) ||
+			(name != null && addressesIn(text).some((address) => keyless(address, url, name))) ||
 			(value !== '' && says(text, value))
 	);
 }
 
 /** Whether the person already said yes to this very address: on a card, or by linking or connecting it. */
 function accepted(db: Database, userId: string, url: string): boolean {
-	const key = addressKey(url);
 	const linked = db
 		.select({ url: sources.url })
 		.from(sources)
@@ -102,26 +110,24 @@ function accepted(db: Database, userId: string, url: string): boolean {
 		)
 		.all()
 		.flatMap(({ ask }) => (ask?.ask === 'reach' ? ask.urls : []));
-	return [...linked.map((row) => row.url), ...connected.map((row) => row.url), ...approved].some(
-		(known) => addressKey(known) === key
+	return among([...linked.map((row) => row.url), ...connected.map((row) => row.url), ...approved])(
+		url
 	);
 }
 
 /** The pages a conversation's searches turned up: Anthropic writes these blocks, not the model. */
 export function foundBy(messages: { role: string; content?: unknown }[]): (url: string) => boolean {
-	const found = messages.flatMap(({ role, content }) =>
-		role === 'assistant' && Array.isArray(content)
-			? (content as Anthropic.Beta.BetaContentBlockParam[]).flatMap((block) =>
-					block.type === 'web_search_tool_result' && Array.isArray(block.content)
-						? block.content.map(({ url }) => url)
-						: []
-				)
-			: []
+	return among(
+		messages.flatMap(({ role, content }) =>
+			role === 'assistant' && Array.isArray(content)
+				? (content as Anthropic.Beta.BetaContentBlockParam[]).flatMap((block) =>
+						block.type === 'web_search_tool_result' && Array.isArray(block.content)
+							? block.content.map(({ url }) => url)
+							: []
+					)
+				: []
+		)
 	);
-	return (url) => {
-		const key = addressKey(url);
-		return key !== null && found.some((known) => addressKey(known) === key);
-	};
 }
 
 /** The rule for addresses a model chose: `prompts` is what the person typed, where the server sees it. */

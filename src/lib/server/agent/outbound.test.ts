@@ -16,7 +16,7 @@ import { png } from '../images/pixels.fixture.test.ts';
 import type { McpCaller } from './mcp.ts';
 import { execute } from './mcp.ts';
 import { callTool } from './mcp.fixture.test.ts';
-import { wrote } from './outbound.ts';
+import { foundBy, reachFor, wrote } from './outbound.ts';
 import { appendMessages, listThreads, readActions } from './threads.ts';
 import { toolNamed } from './toolkit.ts';
 import type { Assistant } from './turn.fixture.test.ts';
@@ -184,6 +184,18 @@ describe('an address the model chose', () => {
 		const other = await callTool(db, caller, 'read_source', { url: `${site}/log?weight=82` });
 		expect(other.isError).toBe(true);
 		expect(hits).toEqual([]);
+	});
+
+	it('approved or found in https is not called in clear', async () => {
+		const secure = 'https://a.example/log';
+		await callTool(db, caller, 'read_source', { url: secure });
+		await approve();
+		expect(reachFor(db, userId)({ url: secure })).toBe(true);
+		expect(reachFor(db, userId)({ url: 'http://a.example/log' })).toBe(false);
+
+		const block = { type: 'web_search_tool_result', content: [{ url: secure }] };
+		const found = foundBy([{ role: 'assistant', content: [block] }]);
+		expect([found(secure), found('http://a.example/log')]).toEqual([true, false]);
 	});
 
 	it('is approved by its own account only', async () => {
@@ -359,6 +371,10 @@ describe('an address the person gave', () => {
 		['https://b.example/1,https://a.example/x.csv', 'https://a.example/x.csv', true],
 		['https://a.example/x.csv,https://b.example/1', 'https://a.example/x.csv', true],
 		['https://b.example/?u=1,https://c.example', 'https://b.example/?u=1,https://c.example', true],
+		['https://a.example/x.csv', 'http://a.example/x.csv', false],
+		['http://a.example/x.csv', 'https://a.example/x.csv', true],
+		['http://a.example/x.csv', 'http://a.example/x.csv', true],
+		['a.example/x.csv', 'http://a.example/x.csv', true],
 		['https://a.example/x.csv', 'https://a.example/x.csv?d=secret', false],
 		['https://a.example/x.csv', 'https://a.example/x.csv/secret', false],
 		['https://a.example/x.csv', 'https://secret@a.example/x.csv', false],
@@ -372,6 +388,7 @@ describe('an address the person gave', () => {
 		['https://a.example/d?q=a%20b&api_key=K', 'https://a.example/d?q=a%20b', true],
 		['https://a.example/d?api_key=K', 'https://a.example/d', true],
 		['https://a.example/d?api_key=K', 'https://a.example/d?api_key=secret', false],
+		['https://a.example/d?api_key=K', 'http://a.example/d', false],
 		['https://a.example/d?api_key=K', 'https://a.example/d?q=secret', false],
 		['https://a.example/d?q=a&api_key=K', 'https://a.example/d', false]
 	])('pasted with its key, "%s", makes %s given: %s', (text, url, given) => {
