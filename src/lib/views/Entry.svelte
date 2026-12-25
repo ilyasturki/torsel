@@ -13,7 +13,8 @@
 	import { fetchPicked, fillRow } from '#lib/client/lookup.svelte.ts';
 	import { dropOffer, holdOffer, offerOf } from '#lib/client/offers.svelte.ts';
 	import { choiceChanges, pickedValues } from '#lib/client/picked.ts';
-	import { tableUrl } from '#lib/client/nav.ts';
+	import { rowsView } from '#lib/client/directory.svelte.ts';
+	import { rowsUrl } from '#lib/client/nav.ts';
 	import { shell } from '#lib/client/shell.svelte.ts';
 	import { showToast } from '#lib/client/toast.svelte.ts';
 	import { currentDay } from '#lib/client/today.svelte.ts';
@@ -581,8 +582,7 @@
 
 	const rowsHref = $derived.by(() => {
 		void app.version;
-		const rows = app.ws.views(tableId).find(({ type }) => type === 'grid' || type === 'list');
-		return rows === undefined ? undefined : tableUrl(tableId, rows.id);
+		return rowsView(tableId) === undefined ? undefined : rowsUrl(tableId);
 	});
 
 	const ready = $derived.by(() => {

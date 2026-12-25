@@ -241,6 +241,7 @@
 	$effect(() => {
 		if (table !== undefined && view !== undefined) {
 			visitTable(table.id);
+			if (view.type !== 'chart') beforeChart = view.id;
 		}
 	});
 
@@ -260,6 +261,7 @@
 	const charts = $derived(
 		view?.type === 'chart' ? [] : views.filter((other) => other.type === 'chart')
 	);
+	let beforeChart = $state<string>();
 	const base = $derived.by(() => {
 		void app.version;
 		return table === undefined
@@ -269,9 +271,13 @@
 
 	const up = $derived.by((): { href: string; label: string } | null => {
 		if (onSettings) return { href: beforeSettings, label: common.back };
-		if (table === undefined) return null;
+		if (table === undefined) {
+			return page.params.table === undefined ? null : { href: HOME, label: words.allTables };
+		}
+		const opener =
+			view?.type === 'chart' ? views.find((other) => other.id === beforeChart)?.id : undefined;
 		return aside
-			? { href: tableUrl(table.id), label: table.name }
+			? { href: tableUrl(table.id, opener), label: table.name }
 			: { href: HOME, label: words.allTables };
 	});
 
@@ -441,7 +447,8 @@
 					<a
 						href={up.href}
 						class="-ml-3 inline-flex size-control shrink-0 items-center justify-center rounded-box text-ink-3 transition-colors motion hover:bg-tint hover:text-ink {aside ||
-						onSettings
+						onSettings ||
+						table === undefined
 							? ''
 							: 'sm:hidden'} {focus}"
 						aria-label={up.label}

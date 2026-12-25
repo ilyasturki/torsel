@@ -5,7 +5,7 @@
 
 	import { app } from '#lib/client/app.svelte.ts';
 	import { LinkImport } from '#lib/client/link.svelte.ts';
-	import { tableUrl } from '#lib/client/nav.ts';
+	import { rowsUrl } from '#lib/client/nav.ts';
 	import type { ImportStart } from '#lib/client/shell.svelte.ts';
 	import { shell } from '#lib/client/shell.svelte.ts';
 	import { applyWithUndo, showToast } from '#lib/client/toast.svelte.ts';
@@ -182,7 +182,7 @@
 		const group = app.apply(changes, label);
 		showToast(words.leftEmpty(label, unread, long, MAX_CELL), group?.id ?? null);
 		open = false;
-		void goto(tableUrl(into));
+		void goto(rowsUrl(into));
 	}
 
 	function create(): void {
@@ -198,7 +198,7 @@
 		const group = app.apply([...home.changes, ...made.changes], label);
 		showToast(words.leftEmpty(label, 0, made.long, MAX_CELL), group?.id ?? null);
 		open = false;
-		void goto(tableUrl(made.id));
+		void goto(rowsUrl(made.id));
 	}
 
 	/** What was typed: a link reads into a preview, anything else as pasted cells. */
@@ -220,7 +220,7 @@
 			applyWithUndo(deleteRecords(app.ws, [made.table]), tableWords.tableDeleted(name))
 		);
 		open = false;
-		void goto(tableUrl(made.table));
+		void goto(rowsUrl(made.table));
 	}
 
 	function run(): void {

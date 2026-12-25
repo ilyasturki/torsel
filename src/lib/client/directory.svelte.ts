@@ -97,6 +97,10 @@ export function firstView(tableId: string): string | undefined {
 	return views.get(tableId)?.first;
 }
 
+export function rowsView(tableId: string): string | undefined {
+	return app.ws.views(tableId).find(({ type }) => type === 'grid' || type === 'list')?.id;
+}
+
 export function openingView(tableId: string): string | undefined {
 	return viewToOpen(app.ws.views(tableId), app.canAddRows(tableId))?.id ?? firstView(tableId);
 }

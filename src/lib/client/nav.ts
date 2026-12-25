@@ -1,4 +1,4 @@
-import { firstView, openingView, tableSlug, viewSlug } from './directory.svelte.ts';
+import { firstView, openingView, rowsView, tableSlug, viewSlug } from './directory.svelte.ts';
 
 export { AUTHORIZE, HOME, INVITATION, LOGIN, SETTINGS } from './paths.ts';
 
@@ -9,4 +9,9 @@ export function tableUrl(tableId: string, viewId?: string): string {
 	return view === undefined || view === firstView(tableId)
 		? table
 		: `${table}/${encodeURIComponent(viewSlug(tableId, view) ?? view)}`;
+}
+
+/** The rows even on a phone, where a table opens on its form. */
+export function rowsUrl(tableId: string): string {
+	return tableUrl(tableId, rowsView(tableId));
 }
