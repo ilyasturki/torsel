@@ -69,9 +69,9 @@ export async function make(call: Call, lang: Lang, options: Options): Promise<Ma
 		if (earlier.lang !== lang) {
 			throw new Error('it is already there in the other language: remove it first');
 		}
-		if (!earlier.done) {
+		if (!earlier.done && !earlier.partlyRemoved && earlier.removing === undefined) {
 			throw new Error(
-				`"${spec.space}" was left half made by a run that stopped: delete that space in Torsel, then run again`
+				`"${spec.space}" was left half made by a run that stopped: run again with --remove, then run again`
 			);
 		}
 		if (earlier.removing !== undefined) {
@@ -89,7 +89,9 @@ export async function make(call: Call, lang: Lang, options: Options): Promise<Ma
 				`some tables of "${spec.space}" are missing: restore them in Torsel, or run with --remove and delete what it leaves, then run again`
 			);
 		}
-		return { already: true, waiting: null, problems: [] };
+		if (earlier.failed === undefined) return { already: true, waiting: null, problems: [] };
+		const [base] = Object.entries(ledger).find(([, entry]) => entry === earlier)!;
+		return retry(call, spec, base, earlier, () => writeLedger(options.record, ledger), options);
 	}
 
 	const empty = own.find(
@@ -218,7 +220,7 @@ async function build(
 		if (form !== undefined) await call('delete', { base, id: form.id });
 	}
 
-	const { places, assistant, suggestions, source } = spec;
+	const { places, assistant } = spec;
 	const near = { near: '48.877,2.341', nearName: 'Paris 9e' };
 	await call('update_field', {
 		base,
@@ -240,35 +242,107 @@ async function build(
 	}).catch(unlessUnchanged);
 
 	let waiting: string | null = null;
+	const failed: NonNullable<Entry['failed']> = [];
 	if (outside.species !== false)
 		try {
-			const { services } = (await call('list_services', {})) as { services: Service[] };
-			let service: { id: string; approved: boolean } | undefined = services.find(
-				(made) => made.name === suggestions.service.name
-			);
-			if (service === undefined) {
-				const { id } = (await call('connect_service', suggestions.service)) as { id: string };
-				service = { id, approved: false };
-				entry.service = id;
-			}
-			await call('update_field', {
-				base,
-				table: suggestions.table,
-				field: suggestions.field,
-				lookup: { provider: service.id, fields: { [suggestions.fill]: suggestions.fill } }
-			}).catch(unlessUnchanged);
-			if (!service.approved) waiting = service.id;
+			waiting = await suggest(call, spec, base, entry);
 		} catch (error) {
 			problems.push(String(error));
+			failed.push('species');
 		}
 
 	try {
-		await call('connect_source', { base, ...source, url: outside.holidays ?? source.url });
-		mine((await tables()).get(source.name)!.id);
+		mine(await connectHolidays(call, spec, base, outside));
 	} catch (error) {
 		problems.push(String(error));
+		failed.push('holidays');
 	}
+	if (failed.length > 0) entry.failed = failed;
 
+	return { already: false, waiting, problems };
+}
+
+/** Sets the suggestions of the plants up; the service still waiting for a yes, if it is. */
+async function suggest(
+	call: Call,
+	{ suggestions }: ReturnType<typeof discover>,
+	base: string,
+	entry: Entry
+): Promise<string | null> {
+	const { services } = (await call('list_services', {})) as { services: Service[] };
+	let service: { id: string; approved: boolean } | undefined = services.find(
+		(made) => made.name === suggestions.service.name
+	);
+	if (service === undefined) {
+		const { id } = (await call('connect_service', suggestions.service)) as { id: string };
+		service = { id, approved: false };
+		entry.service = id;
+	}
+	await call('update_field', {
+		base,
+		table: suggestions.table,
+		field: suggestions.field,
+		lookup: { provider: service.id, fields: { [suggestions.fill]: suggestions.fill } }
+	}).catch(unlessUnchanged);
+	return service.approved ? null : service.id;
+}
+
+/** The id of the holidays table. */
+async function connectHolidays(
+	call: Call,
+	{ source }: ReturnType<typeof discover>,
+	base: string,
+	{ holidays }: Options
+): Promise<string> {
+	await call('connect_source', { base, ...source, url: holidays ?? source.url });
+	const found = (await listBases(call)).find((item) => item.id === base);
+	return found!.tables.find((table) => table.name === source.name)!.id;
+}
+
+/** A table the person changed since it was made stays theirs, and keeps the state it was made in. */
+async function retry(
+	call: Call,
+	spec: ReturnType<typeof discover>,
+	base: string,
+	entry: Entry,
+	save: () => void,
+	options: Options
+): Promise<Made> {
+	const problems: string[] = [];
+	const failed: NonNullable<Entry['failed']> = [];
+	let waiting: string | null = null;
+	const stateNow = async (name: string) => {
+		const table = (await describeTables(call, base)).find((one) => one.name === name);
+		return table && { id: table.id, state: await stateOf(call, base, table) };
+	};
+	for (const part of entry.failed!) {
+		try {
+			if (part === 'holidays') {
+				const id = await connectHolidays(call, spec, base, options);
+				entry.tables[id] = null;
+				save();
+				entry.tables[id] = (await stateNow(spec.source.name))!.state;
+			} else if (options.species === false) {
+				failed.push(part);
+			} else {
+				const before = await stateNow(spec.suggestions.table);
+				if (before === undefined || entry.tables[before.id] !== before.state) {
+					throw new Error(
+						`"${spec.suggestions.table}" changed since it was made: set its suggestions up in Torsel`
+					);
+				}
+				waiting = await suggest(call, spec, base, entry);
+				entry.tables[before.id] = (await stateNow(spec.suggestions.table))!.state;
+			}
+		} catch (error) {
+			problems.push(String(error));
+			failed.push(part);
+		}
+		save();
+	}
+	if (failed.length > 0) entry.failed = failed;
+	else delete entry.failed;
+	save();
 	return { already: false, waiting, problems };
 }
 
@@ -313,10 +387,31 @@ function filledAsMade(table: Described, filled: Map<string, Fill>, lang: Lang): 
 	});
 }
 
-/**
- * Takes out what `make` made and the person has left as it was, deciding it all before writing.
- * Sharing and published views are not looked at: a token can't list them.
- */
+/** A run that was killed hashed nothing: what it can't have written is what marks the person's. */
+function halfMade({ name, fields, views }: Described, now: Snapshot, lang: Lang): boolean {
+	const { tables, source } = discover(lang);
+	if (name === source.name) return true;
+	const spec = tables.find((table) => table.name === name);
+	if (spec === undefined) return false;
+	const known = [...spec.fields, ...(spec.computed ?? [])].map((field) => field.name);
+	const named = spec.views.map((view) => view.name);
+	return (
+		fields.every((field) => known.includes(field.name)) &&
+		views.every(
+			(view) => view.type === 'grid' || view.type === 'entry' || named.includes(view.name)
+		) &&
+		now.rows.length <= spec.rows.length &&
+		spec.fields
+			.filter((field) => field.type === 'text')
+			.every((field) => {
+				const written = new Set<unknown>(spec.rows.map((row) => row[field.name]));
+				const at = now.columns.indexOf(field.name);
+				return now.rows.every((row) => !row[at] || written.has(row[at]));
+			})
+	);
+}
+
+/** Sharing and published views are not looked at: a token can't list them. */
 export async function remove(call: Client, { record }: Pick<Options, 'record'>): Promise<Removed> {
 	const ledger = readLedger(record);
 	const own = ownOf(await listBases(call));
@@ -349,8 +444,10 @@ export async function remove(call: Client, { record }: Pick<Options, 'record'>):
 		if (!fills.has(base)) fills.set(base, await call.filled(base));
 		const asMade =
 			(states.get(table.id) === hashOf(now) ||
-				(before !== undefined && changedOnlyByRemoval(before, now, gonesBefore))) &&
-			filledAsMade(table, fills.get(base)!, entry.lang);
+				(before !== undefined && changedOnlyByRemoval(before, now, gonesBefore)) ||
+				(!entry.done && halfMade(table, now, entry.lang))) &&
+			(filledAsMade(table, fills.get(base)!, entry.lang) ||
+				(!entry.done && table.fields.every((field) => !fills.get(base)!.has(field.id))));
 		// A second interruption compares with the first judgement: what was gone then still is.
 		found.push({ base, table, keep: !asMade, was: before ?? now });
 	}
@@ -388,7 +485,7 @@ export async function remove(call: Client, { record }: Pick<Options, 'record'>):
 	}
 	for (const entry of Object.values(ledger)) {
 		for (const id of Object.keys(entry.tables)) if (!there.has(id)) delete entry.tables[id];
-		const removedSome = gone.length > 0 || entry.removing !== undefined;
+		const removedSome = !entry.done || gone.length > 0 || entry.removing !== undefined;
 		if (removedSome && kept.some((item) => item.table.id in entry.tables)) {
 			entry.partlyRemoved = true;
 		}

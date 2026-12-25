@@ -297,3 +297,67 @@ test('a removal cut half way is finished by running it again', async ({
 	await call('delete', { id: space.id });
 	expect(await spaces(call)).toEqual(before);
 });
+
+/** A run killed at its `at`th call to `tool`: nothing after it reaches the server, its own tidying neither. */
+function killedAt(call: Client, tool: string, at = 1): Client {
+	let seen = 0;
+	const cut: Call = async (name, args) => {
+		if (name === tool) seen += 1;
+		if (seen >= at) throw new Error('TEST killed');
+		return call(name, args);
+	};
+	return Object.assign(cut, { filled: call.filled });
+}
+
+test('what a killed run left half made is cleaned by a removal', async ({
+	context,
+	account,
+	baseURL
+}, info) => {
+	const { call, options } = await setUp(context, account, baseURL!, info.outputPath('made.json'));
+	await call('create_base', { name: 'TEST own' });
+	const before = await spaces(call);
+	await expect(make(killedAt(call, 'update_field'), 'fr', options)).rejects.toThrow('TEST killed');
+	await expect(make(call, 'fr', options)).rejects.toThrow(/half made.*--remove/u);
+	// A row of the person's: the table holding it stays.
+	await call('add_rows', { base: 'Découvrir', table: 'Plantes', rows: [{ Nom: 'TEST fern' }] });
+
+	const { removed, kept } = await remove(call, options);
+	// With it stays all that it reads, through the rooms it links to.
+	expect(kept).toEqual(expect.arrayContaining(['Pièces', 'Plantes']));
+	expect(removed).toEqual(expect.arrayContaining(['Tâches', 'Ménage', 'Électricité']));
+	expect((await named(call, 'Découvrir')).tables.map((table) => table.name)).toEqual(kept);
+
+	await call('delete', { id: (await named(call, 'Découvrir')).id });
+	expect(await spaces(call)).toEqual(before);
+});
+
+test('a rerun retries the part a service failed', async ({ context, account, baseURL }, info) => {
+	const { call, options } = await setUp(context, account, baseURL!, info.outputPath('made.json'));
+	await call('create_base', { name: 'TEST own' });
+	const down: Call = async (name, args) => {
+		if (name === 'connect_source') throw new Error('TEST the service is down');
+		return call(name, args);
+	};
+	const failed = await make(Object.assign(down, { filled: call.filled }), 'fr', options);
+	expect(failed.problems).toEqual(['Error: TEST the service is down']);
+
+	expect(await make(call, 'fr', options)).toMatchObject({ already: false, problems: [] });
+	expect((await named(call, 'Découvrir')).tables.map((table) => table.name)).toEqual(ALL);
+	expect(await make(call, 'fr', options)).toMatchObject({ already: true });
+	expect((await remove(call, options)).removed).toEqual(ALL);
+});
+
+test('a half made space whose tables all stay is not asked to be removed for ever', async ({
+	context,
+	account,
+	baseURL
+}, info) => {
+	const { call, options } = await setUp(context, account, baseURL!, info.outputPath('made.json'));
+	await call('create_base', { name: 'TEST own' });
+	await expect(make(killedAt(call, 'create_table', 2), 'fr', options)).rejects.toThrow('killed');
+	await call('add_rows', { base: 'Découvrir', table: 'Pièces', rows: [{ Nom: 'TEST cellar' }] });
+
+	expect(await remove(call, options)).toMatchObject({ removed: [], kept: ['Pièces'] });
+	await expect(make(call, 'fr', options)).rejects.toThrow(/delete the tables it left/u);
+});

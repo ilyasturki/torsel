@@ -12,6 +12,8 @@ export type Entry = {
 	partlyRemoved?: boolean;
 	/** The connected service `make` set up itself. */
 	service?: string;
+	/** The parts an outside service failed, for the next run to retry. */
+	failed?: ('species' | 'holidays')[];
 	/** Each table's state as made, null while the making goes on. */
 	tables: Record<string, string | null>;
 	/** What a removal under way judged as made: what a run that finishes it compares with. */
