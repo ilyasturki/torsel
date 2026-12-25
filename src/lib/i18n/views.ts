@@ -62,6 +62,8 @@ const en = {
 	week: 'Week',
 	month: 'Month',
 	calculation: 'Calculation',
+	chartSettings: 'Chart settings',
+	filteredOut: 'No row passes the filter.',
 	aggregates: {
 		count: 'Row count',
 		sum: 'Sum',
@@ -209,6 +211,8 @@ const fr: typeof en = {
 	week: 'Semaine',
 	month: 'Mois',
 	calculation: 'Calcul',
+	chartSettings: 'Réglages du graphique',
+	filteredOut: 'Aucune ligne ne passe le filtre.',
 	aggregates: {
 		count: 'Nombre de lignes',
 		sum: 'Somme',

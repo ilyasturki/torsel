@@ -368,7 +368,7 @@ test('a published chart sends its figures, never its rows', async ({ page, brows
 	await guest.page.goto(link);
 	await expect(guest.page.getByText('Weight', { exact: true })).toBeVisible();
 	await expect(guest.page.getByText('11', { exact: true })).toBeVisible();
-	await expect(guest.page.getByTestId('chart-line')).toHaveCount(0);
+	await expect(guest.page.getByRole('button', { name: 'Chart settings' })).toHaveCount(0);
 
 	const bodies = await guest.bodies();
 	expect(bodies).not.toContain('Basil');

@@ -37,9 +37,7 @@ export const shell = $state({
 		hidden?: boolean;
 		/** Drops what the form stands on. */
 		remove?: () => void;
-	} | null,
-	/** A chart just added, which opens on its first setting. */
-	freshChart: null as string | null
+	} | null
 });
 
 export function isTyping(target: EventTarget | null): boolean {
