@@ -407,6 +407,16 @@
 		rulesShown = kind;
 		rulesSheet = kind;
 	}
+
+	$effect(() => {
+		const kind = shell.rules;
+		if (kind !== null) {
+			untrack(() => {
+				shell.rules = null;
+				openRules(kind);
+			});
+		}
+	});
 	let dropping = $state(false);
 
 	function hasFiles(event: DragEvent): boolean {

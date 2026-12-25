@@ -1012,12 +1012,15 @@ test.describe('sorting', () => {
 		await page.getByRole('textbox', { name: 'Filter Name' }).fill('row 2');
 		await page.keyboard.press('Enter');
 
-		await expect(page.getByText('Name contains "row 2": 11 of 30')).toBeVisible();
+		const said = page.getByRole('button', {
+			name: 'Filter (1): Name contains "row 2", 11 of 30'
+		});
+		await expect(said).toBeVisible();
 		await expect(at(page, 0, 0)).toHaveText('Row 2');
 		await expect(at(page, 1, 0)).toHaveText('Row 20');
 
 		await page.reload();
-		await expect(page.getByText('Name contains "row 2": 11 of 30')).toBeVisible();
+		await expect(said).toBeVisible();
 
 		await page.getByRole('button', { name: 'Clear filter' }).click();
 		await expect(at(page, 1, 0)).toHaveText('Row 2');

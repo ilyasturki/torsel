@@ -14,6 +14,8 @@
 		disabled = false,
 		chevron = true,
 		onclick,
+		oncontextmenu,
+		tall = false,
 		children,
 		end,
 		...rest
@@ -30,13 +32,16 @@
 		/** Off where the line says it leads somewhere without one. */
 		chevron?: boolean;
 		onclick?: (event: MouseEvent) => void;
+		oncontextmenu?: (event: MouseEvent) => void;
+		/** Room for a second line under the name. */
+		tall?: boolean;
 		children: Snippet;
 		end?: Snippet;
 	} = $props();
 
 	const current = $derived(chosen ? (rest['aria-current'] ?? 'page') : undefined);
 	const line = $derived(
-		`flex min-h-row w-full min-w-0 items-center gap-3 border-b border-rule px-4 py-2 text-left transition-colors motion last:border-b-0 hover:bg-tint disabled:text-ink-3 disabled:hover:bg-transparent ${focus} ${chosen ? 'bg-selected mark-selected' : ''} ${expanded ? 'font-semibold mark-selected' : ''}`
+		`flex ${tall ? 'min-h-16' : 'min-h-row'} w-full min-w-0 items-center gap-3 border-b border-rule px-4 py-2 text-left transition-colors motion last:border-b-0 hover:bg-tint disabled:text-ink-3 disabled:hover:bg-transparent ${focus} ${chosen ? 'bg-selected mark-selected' : ''} ${expanded ? 'font-semibold mark-selected' : ''}`
 	);
 </script>
 
@@ -61,6 +66,7 @@
 		aria-expanded={expanded ?? rest['aria-expanded']}
 		{disabled}
 		{onclick}
+		{oncontextmenu}
 	>
 		{@render inside()}
 	</button>

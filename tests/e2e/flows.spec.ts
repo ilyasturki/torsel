@@ -678,26 +678,24 @@ test.describe('fields and views', () => {
 		await expect(page.getByRole('button', { name: 'Horizontal axis: Date' })).toBeVisible();
 	});
 
-	test('Display names the filter a column set, and clears it', async ({
-		page,
-		context,
-		account
-	}) => {
+	test('the header names the filter and clears it', async ({ page, context, account }) => {
 		void account;
 		const { path } = await seedGym(context.request);
 		await page.goto(path);
-		await expect(cell(page, 'Squat')).toBeVisible();
-
-		await header(page, 'Exercise').getByRole('button').click();
-		await page.getByRole('textbox', { name: 'Filter Exercise' }).fill('squ');
-		await page.keyboard.press('Enter');
-		await expect(cell(page, 'Bench')).toHaveCount(0);
+		const rows = page.locator('[data-row]');
+		await expect(rows).toHaveCount(2);
 
 		await viewSettings(page);
-		const sheet = page.getByRole('dialog', { name: 'Display' });
-		await expect(sheet.getByText('Exercise contains "squ"')).toBeVisible();
-		await sheet.getByRole('button', { name: 'Clear filter' }).click();
-		await expect(cell(page, 'Bench')).toBeVisible();
+		await page.getByRole('button', { name: 'Options for Exercise' }).click();
+		await page.getByRole('textbox', { name: 'Filter Exercise' }).fill('squ');
+		await page.keyboard.press('Enter');
+		await expect(rows).toHaveCount(1);
+
+		await expect(
+			page.getByRole('button', { name: 'Filter (1): Exercise contains "squ", 1 of 2' })
+		).toBeVisible();
+		await page.getByRole('button', { name: 'Clear filter' }).click();
+		await expect(rows).toHaveCount(2);
 	});
 
 	test('a new view with no name gets one of its own', async ({ page, context, account }) => {

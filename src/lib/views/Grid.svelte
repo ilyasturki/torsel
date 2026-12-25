@@ -122,6 +122,8 @@
 	import GridColumnMenu from './GridColumnMenu.svelte';
 	import GridPicker from './GridPicker.svelte';
 	import GridRowMenu from './GridRowMenu.svelte';
+	import { newestFirst } from './row-look.ts';
+	import RowList, { type Section } from './RowList.svelte';
 	import RowSheet from './RowSheet.svelte';
 	import { stampOf, stampText } from './stamp.ts';
 	import type { Suggestion } from './Suggest.svelte';
@@ -389,6 +391,37 @@
 
 	const rowIndex = $derived(new Map(rows.map((row, index) => [row.id, index])));
 
+	// A phone reads the rows as a list, searched as it is typed, newest first unless the view sorts.
+	const sections = $derived.by((): Section[] => {
+		if (wide.current) return [];
+		void app.version;
+		const text = needle.trim().toLocaleLowerCase();
+		const found = (list: Rec[]): Rec[] => {
+			const kept =
+				text === ''
+					? list
+					: list.filter((row) =>
+							fields.some((field) =>
+								cellText(app.ws, field, cellValue(row, field, computed))
+									.toLocaleLowerCase()
+									.includes(text)
+							)
+						);
+			return sortsOf(view.config).length > 0 ? kept : newestFirst(kept, fields, computed);
+		};
+		if (groups === null) return [{ group: null, folded: false, rows: found(rows) }];
+		return groups.map((group) => ({
+			group,
+			folded: folded.has(group.key),
+			rows: found(group.rows)
+		}));
+	});
+	const order = $derived(
+		wide.current
+			? rows.map((row) => row.id)
+			: sections.flatMap((section) => (section.folded ? [] : section.rows.map((row) => row.id)))
+	);
+
 	const paintOf = $derived.by((): ((row: Rec) => Paint) | null => {
 		void app.version;
 		const rules = view.config.colors ?? [];
@@ -559,10 +592,41 @@
 	});
 
 	function openBlank(): void {
+		if (!wide.current) {
+			rowId = null;
+			rowOpen = true;
+			return;
+		}
 		const first = fields.findIndex((field) => field.type !== 'formula');
 		select(rows.length, Math.max(0, first));
 		table?.focus({ preventScroll: true });
 	}
+
+	function openFieldMenu(id: string): void {
+		menuField = id;
+		menuAnchor = panel ?? null;
+		menuOpen = true;
+	}
+
+	$effect(() => {
+		const id = gridJump.field;
+		if (id !== null) {
+			untrack(() => {
+				gridJump.field = null;
+				openFieldMenu(id);
+			});
+		}
+	});
+
+	function openListMenu(id: string): void {
+		if (readOnly) return;
+		select(rowIndex.get(id) ?? 0, 0);
+		rowMenuOpen = true;
+	}
+
+	$effect(() => {
+		if (!rowMenuOpen && !wide.current) untrack(() => (head = anchor = null));
+	});
 
 	$effect(() => {
 		if (gridJump.fitAll !== 0) {
@@ -2038,6 +2102,7 @@
 
 	function stepFind(by: number): void {
 		if (matches.length === 0) return;
+		if (!wide.current) return;
 		found = (found + by + matches.length) % matches.length;
 		const { r, c } = matches[found];
 		select(r, c);
@@ -2457,7 +2522,10 @@
 					}}
 					onkeydown={onfindkeydown}
 				/>
-				<span class="shrink-0 px-1 text-sm text-ink-3 tabular-nums" aria-live="polite">
+				<span
+					class="shrink-0 px-1 text-sm text-ink-3 tabular-nums max-sm:hidden"
+					aria-live="polite"
+				>
 					{needle.trim() === ''
 						? ''
 						: matches.length === 0
@@ -2466,12 +2534,14 @@
 				</span>
 				<IconButton
 					icon="arrow-up"
+					class="max-sm:hidden"
 					label={words.previousMatch}
 					disabled={matches.length === 0}
 					onclick={() => stepFind(-1)}
 				/>
 				<IconButton
 					icon="arrow-down"
+					class="max-sm:hidden"
 					label={words.nextMatch}
 					disabled={matches.length === 0}
 					onclick={() => stepFind(1)}
@@ -2506,375 +2576,401 @@
 			<IconButton icon="x" label={common.close} class="sm:ml-auto" onclick={closeFind} />
 		</div>
 	{/if}
-	{#if filters.length > 0}
-		<div class="flex shrink-0 items-center gap-2 px-3 py-1 text-sm text-ink-3">
-			<span class="min-w-0 truncate">
-				{words.filterBar(
-					filters.map((item) => conditionText(app.ws, tableId, item)).join(', '),
-					shown.length,
-					allRows.length
-				)}
-			</span>
-			<Button variant="ghost" onclick={() => setConfig({ filters: [] }, words.filterCleared)}>
-				{words.clearFilter}
-			</Button>
-		</div>
-	{/if}
-
-	<div
-		bind:this={scroller}
-		bind:clientHeight={viewHeight}
-		bind:clientWidth={viewWidth}
-		class="relative min-h-0 flex-1 overflow-auto text-cell"
-		style="scroll-padding-left: {stickyEnd}px"
-		{onscroll}
-	>
-		<div class="relative">
-			<table
-				bind:this={table}
-				role="grid"
-				tabindex="0"
-				aria-rowcount={total + 1}
-				aria-colcount={fields.length + 1}
-				aria-activedescendant={head !== null &&
-				layout.lineOf(headRow) >= start &&
-				layout.lineOf(headRow) < end
-					? cellId(headRow, headCol)
-					: undefined}
-				class="w-full table-fixed border-separate border-spacing-0 select-none"
-				style="outline: none"
-				onfocus={() => {
-					focused = true;
-					if (head === null) select(0, 0);
-				}}
-				onblur={() => (focused = false)}
-				{onkeydown}
-				onpointerdown={onbodypointerdown}
-				onmousedown={onbodymousedown}
-				onclick={onbodyclick}
-				oncontextmenu={onbodycontextmenu}
-			>
-				<colgroup>
-					<col style="width: {NUMBER_WIDTH}px" />
-					{#each fields as field, index (field.id)}
-						<col style="width: {widths[index]}px" />
-					{/each}
-					<col style="width: {ADD_WIDTH}px" />
-					<col />
-				</colgroup>
-				<thead>
-					<tr aria-rowindex={1}>
-						<th
-							class="sticky top-0 left-0 z-30 border-r border-b border-r-rule-col border-b-rule-strong bg-band"
-							aria-hidden="true"
-						></th>
+	{#if wide.current}
+		<div
+			bind:this={scroller}
+			bind:clientHeight={viewHeight}
+			bind:clientWidth={viewWidth}
+			class="relative min-h-0 flex-1 overflow-auto text-cell"
+			style="scroll-padding-left: {stickyEnd}px"
+			{onscroll}
+		>
+			<div class="relative">
+				<table
+					bind:this={table}
+					role="grid"
+					tabindex="0"
+					aria-rowcount={total + 1}
+					aria-colcount={fields.length + 1}
+					aria-activedescendant={head !== null &&
+					layout.lineOf(headRow) >= start &&
+					layout.lineOf(headRow) < end
+						? cellId(headRow, headCol)
+						: undefined}
+					class="w-full table-fixed border-separate border-spacing-0 select-none"
+					style="outline: none"
+					onfocus={() => {
+						focused = true;
+						if (head === null) select(0, 0);
+					}}
+					onblur={() => (focused = false)}
+					{onkeydown}
+					onpointerdown={onbodypointerdown}
+					onmousedown={onbodymousedown}
+					onclick={onbodyclick}
+					oncontextmenu={onbodycontextmenu}
+				>
+					<colgroup>
+						<col style="width: {NUMBER_WIDTH}px" />
 						{#each fields as field, index (field.id)}
-							{@const numeric =
-								(isNumeric(field.type) && field.type !== 'rating') || field.type === 'formula'}
-							{@const sortKey = sortOf(field)}
-							{@const sorted = sortKey?.dir ?? null}
-							<th
-								scope="col"
-								aria-colindex={index + 2}
-								aria-sort={sorted === 'asc'
-									? 'ascending'
-									: sorted === 'desc'
-										? 'descending'
-										: undefined}
-								class="sticky top-0 h-line border-r border-b border-b-rule-strong bg-band p-0 text-sm font-medium text-ink-3 {index ===
-								0
-									? 'left-11 z-30 border-r-rule-strong'
-									: 'z-20 border-r-rule-col'} {columnDrag?.field === field.id ? 'text-ink' : ''}"
-							>
-								{#if renaming === field.id}
-									<Input
-										{@attach (node: HTMLInputElement) => {
-											node.focus();
-											node.select();
-										}}
-										class="absolute inset-0 h-full rounded-none font-medium"
-										aria-label={words.nameOf(field.name)}
-										placeholder={field.name}
-										autocomplete="off"
-										bind:value={renameDraft}
-										onkeydown={(event) => {
-											if (event.key === 'Enter') {
-												event.preventDefault();
-												renameField(field);
-											} else if (event.key === 'Escape') {
-												event.preventDefault();
-												renaming = null;
-												table?.focus({ preventScroll: true });
-											}
-										}}
-										onblur={() => {
-											if (renaming === field.id) renameField(field);
-										}}
-									/>
-								{:else if readOnly}
-									<span
-										class="absolute inset-0 flex items-center px-3 whitespace-nowrap {numeric
-											? 'justify-end'
-											: field.type === 'check'
-												? 'justify-center'
-												: ''}"
-									>
-										<span class="min-w-0 truncate">{field.name}</span>
-									</span>
-								{:else}
-									<Tooltip shortcut={keys('alt', '↓')}>
-										{#snippet children(tip)}
-											<button
-												{...mergeProps(tip, {
-													onpointerdown: (event: PointerEvent) => onheaderdown(event, field),
-													onclick: (event: MouseEvent) => openMenu(event, field),
-													oncontextmenu: (event: MouseEvent) => {
-														event.preventDefault();
-														openMenu(event, field);
-													}
-												})}
-												type="button"
-												class="absolute inset-0 flex items-center gap-1 px-3 whitespace-nowrap transition-colors motion hover:text-ink {coverRules} {numeric
-													? 'justify-end'
-													: field.type === 'check'
-														? 'justify-center'
-														: ''}"
-											>
-												{#if field.type === 'formula'}<span>ƒ</span>{/if}
-												{#if edits && locked.has(field.id)}<Icon name="lock" class="size-3" />{/if}
-												<span class="flex min-w-0 items-center">
-													<span class="min-w-0 truncate">{field.name}</span>
-													{#if sortKey !== null}
-														<span class="-mr-3 flex shrink-0 items-center">
-															<Icon
-																name={sortKey.dir === 'asc' ? 'arrow-up' : 'arrow-down'}
-																class="size-3"
-															/>
-															{#if sortKeys.length > 1}
-																<span aria-hidden="true" class="text-sm text-ink-3 tabular-nums">
-																	{sortKey.level + 1}
-																</span>
-															{/if}
-														</span>
-													{/if}
-												</span>
-											</button>
-										{/snippet}
-									</Tooltip>
-								{/if}
-								{#if !readOnly}
-									<Tooltip shortcut="{keys('alt', 'shift', '←')} {keys('alt', 'shift', '→')}">
-										{#snippet children(tip)}
-											<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-											<div
-												{...mergeProps(tip, {
-													onpointerdown: (event: PointerEvent) => onresizedown(event, field, index),
-													ondblclick: () => refit(field)
-												})}
-												aria-hidden="true"
-												tabindex={-1}
-												class="absolute inset-y-0 right-0 w-2 cursor-col-resize touch-none hover:bg-tint-2 pointer-coarse:hidden"
-											></div>
-										{/snippet}
-									</Tooltip>
-								{/if}
-							</th>
+							<col style="width: {widths[index]}px" />
 						{/each}
-						<th
-							class="sticky top-0 z-20 border-b border-rule-strong bg-band"
-							aria-hidden={!owned || undefined}
-						>
-							{#if owned}
-								<AddField
-									{tableId}
-									bind:open={shell.addingField}
-									class="absolute inset-0 flex items-center justify-center text-ink-3 transition-colors motion hover:text-ink {coverRules}"
-									onmore={(name, type, at) => {
-										fieldId = null;
-										preset = { name, type, at };
-										fieldOpen = true;
-									}}
-								/>
-							{/if}
-						</th>
-						<th class="sticky top-0 z-20 border-b border-rule-strong bg-band" aria-hidden="true"
-						></th>
-					</tr>
-				</thead>
-				<tbody data-tall={tall || undefined}>
-					{#if start > 0}
-						<tr aria-hidden="true" style="height: {layout.tops[start]}px">
-							<td colspan={fields.length + 3} class="p-0"></td>
-						</tr>
-					{/if}
-					{#each visible as line, offset ('group' in line ? `group:${groups?.[line.group].key}` : rows[line.row].id)}
-						{#if 'group' in line}
-							{@render groupHeader(line.group, start + offset)}
-						{:else}
-							{@render dataRow(rows[line.row], line.row, start + offset)}
-						{/if}
-					{/each}
-					{#if end < total}
-						<tr aria-hidden="true" style="height: {layout.height - layout.tops[end]}px">
-							<td colspan={fields.length + 3} class="p-0"></td>
-						</tr>
-					{/if}
-					{#if showBlank && !blankOpen}
-						<tr class="group" aria-rowindex={total + 1}>
-							<td
-								role="rowheader"
-								class="sticky left-0 z-10 h-line border-r border-b border-r-rule-col border-b-rule bg-band p-0"
-							>
-								<button
-									type="button"
-									class="absolute inset-0 flex items-center justify-end pr-2 text-ink-3 transition-colors motion group-hover:bg-tint hover:text-ink {coverRules}"
-									aria-label={words.newRow}
-									onclick={() => {
-										rowId = null;
-										rowOpen = true;
-									}}
-								>
-									<Icon name="plus" class="size-3" />
-								</button>
-							</td>
-							<td colspan={fields.length + 2} class="h-line border-b border-rule p-0">
-								<button
-									type="button"
-									class="sticky left-11 flex h-line items-center px-3 text-ink-3 transition-colors motion group-hover:text-ink hover:text-ink {focus}"
-									onclick={openBlank}
-									data-enters
-								>
-									{words.newRow}
-								</button>
-							</td>
-						</tr>
-					{:else if showBlank}
-						<tr class="group" aria-rowindex={total + 1}>
-							<td
-								role="rowheader"
-								class="sticky left-0 z-10 h-cell border-r border-b border-r-rule-col border-b-rule bg-band p-0"
-							>
-								<button
-									type="button"
-									class="absolute inset-0 flex items-center justify-end pr-2 text-ink-3 transition-colors motion group-hover:bg-tint hover:text-ink {coverRules}"
-									aria-label={words.newRow}
-									onclick={() => {
-										rowId = null;
-										rowOpen = true;
-									}}
-								>
-									<Icon name="plus" class="size-3" />
-								</button>
-							</td>
-							{#each fields as field, c (field.id)}
-								{@render dataCell(null, rows.length, field, c)}
-							{/each}
-							<td colspan="2" class="border-b border-rule" aria-hidden="true"></td>
-						</tr>
-					{/if}
-				</tbody>
-				{#if totalled}
-					<tfoot>
-						<tr>
-							<td
-								class="sticky bottom-0 left-0 z-30 h-line border-t border-r border-t-rule-strong border-r-rule-col bg-band p-0"
+						<col style="width: {ADD_WIDTH}px" />
+						<col />
+					</colgroup>
+					<thead>
+						<tr aria-rowindex={1}>
+							<th
+								class="sticky top-0 left-0 z-30 border-r border-b border-r-rule-col border-b-rule-strong bg-band"
 								aria-hidden="true"
-							></td>
+							></th>
 							{#each fields as field, index (field.id)}
 								{@const numeric =
 									(isNumeric(field.type) && field.type !== 'rating') || field.type === 'formula'}
-								{@const total = view.config.totals?.[field.id]}
-								{@const figure = totals.get(field.id)}
-								<td
-									class="sticky bottom-0 h-line border-t border-r border-t-rule-strong bg-band p-0 {index ===
+								{@const sortKey = sortOf(field)}
+								{@const sorted = sortKey?.dir ?? null}
+								<th
+									scope="col"
+									aria-colindex={index + 2}
+									aria-sort={sorted === 'asc'
+										? 'ascending'
+										: sorted === 'desc'
+											? 'descending'
+											: undefined}
+									class="sticky top-0 h-line border-r border-b border-b-rule-strong bg-band p-0 text-sm font-medium text-ink-3 {index ===
 									0
 										? 'left-11 z-30 border-r-rule-strong'
-										: 'z-20 border-r-rule-col'}"
+										: 'z-20 border-r-rule-col'} {columnDrag?.field === field.id ? 'text-ink' : ''}"
+								>
+									{#if renaming === field.id}
+										<Input
+											{@attach (node: HTMLInputElement) => {
+												node.focus();
+												node.select();
+											}}
+											class="absolute inset-0 h-full rounded-none font-medium"
+											aria-label={words.nameOf(field.name)}
+											placeholder={field.name}
+											autocomplete="off"
+											bind:value={renameDraft}
+											onkeydown={(event) => {
+												if (event.key === 'Enter') {
+													event.preventDefault();
+													renameField(field);
+												} else if (event.key === 'Escape') {
+													event.preventDefault();
+													renaming = null;
+													table?.focus({ preventScroll: true });
+												}
+											}}
+											onblur={() => {
+												if (renaming === field.id) renameField(field);
+											}}
+										/>
+									{:else if readOnly}
+										<span
+											class="absolute inset-0 flex items-center px-3 whitespace-nowrap {numeric
+												? 'justify-end'
+												: field.type === 'check'
+													? 'justify-center'
+													: ''}"
+										>
+											<span class="min-w-0 truncate">{field.name}</span>
+										</span>
+									{:else}
+										<Tooltip shortcut={keys('alt', '↓')}>
+											{#snippet children(tip)}
+												<button
+													{...mergeProps(tip, {
+														onpointerdown: (event: PointerEvent) => onheaderdown(event, field),
+														onclick: (event: MouseEvent) => openMenu(event, field),
+														oncontextmenu: (event: MouseEvent) => {
+															event.preventDefault();
+															openMenu(event, field);
+														}
+													})}
+													type="button"
+													class="absolute inset-0 flex items-center gap-1 px-3 whitespace-nowrap transition-colors motion hover:text-ink {coverRules} {numeric
+														? 'justify-end'
+														: field.type === 'check'
+															? 'justify-center'
+															: ''}"
+												>
+													{#if field.type === 'formula'}<span>ƒ</span>{/if}
+													{#if edits && locked.has(field.id)}<Icon
+															name="lock"
+															class="size-3"
+														/>{/if}
+													<span class="flex min-w-0 items-center">
+														<span class="min-w-0 truncate">{field.name}</span>
+														{#if sortKey !== null}
+															<span class="-mr-3 flex shrink-0 items-center">
+																<Icon
+																	name={sortKey.dir === 'asc' ? 'arrow-up' : 'arrow-down'}
+																	class="size-3"
+																/>
+																{#if sortKeys.length > 1}
+																	<span aria-hidden="true" class="text-sm text-ink-3 tabular-nums">
+																		{sortKey.level + 1}
+																	</span>
+																{/if}
+															</span>
+														{/if}
+													</span>
+												</button>
+											{/snippet}
+										</Tooltip>
+									{/if}
+									{#if !readOnly}
+										<Tooltip shortcut="{keys('alt', 'shift', '←')} {keys('alt', 'shift', '→')}">
+											{#snippet children(tip)}
+												<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+												<div
+													{...mergeProps(tip, {
+														onpointerdown: (event: PointerEvent) =>
+															onresizedown(event, field, index),
+														ondblclick: () => refit(field)
+													})}
+													aria-hidden="true"
+													tabindex={-1}
+													class="absolute inset-y-0 right-0 w-2 cursor-col-resize touch-none hover:bg-tint-2 pointer-coarse:hidden"
+												></div>
+											{/snippet}
+										</Tooltip>
+									{/if}
+								</th>
+							{/each}
+							<th
+								class="sticky top-0 z-20 border-b border-rule-strong bg-band"
+								aria-hidden={!owned || undefined}
+							>
+								{#if owned}
+									<AddField
+										{tableId}
+										bind:open={shell.addingField}
+										class="absolute inset-0 flex items-center justify-center text-ink-3 transition-colors motion hover:text-ink {coverRules}"
+										onmore={(name, type, at) => {
+											fieldId = null;
+											preset = { name, type, at };
+											fieldOpen = true;
+										}}
+									/>
+								{/if}
+							</th>
+							<th class="sticky top-0 z-20 border-b border-rule-strong bg-band" aria-hidden="true"
+							></th>
+						</tr>
+					</thead>
+					<tbody data-tall={tall || undefined}>
+						{#if start > 0}
+							<tr aria-hidden="true" style="height: {layout.tops[start]}px">
+								<td colspan={fields.length + 3} class="p-0"></td>
+							</tr>
+						{/if}
+						{#each visible as line, offset ('group' in line ? `group:${groups?.[line.group].key}` : rows[line.row].id)}
+							{#if 'group' in line}
+								{@render groupHeader(line.group, start + offset)}
+							{:else}
+								{@render dataRow(rows[line.row], line.row, start + offset)}
+							{/if}
+						{/each}
+						{#if end < total}
+							<tr aria-hidden="true" style="height: {layout.height - layout.tops[end]}px">
+								<td colspan={fields.length + 3} class="p-0"></td>
+							</tr>
+						{/if}
+						{#if showBlank && !blankOpen}
+							<tr class="group" aria-rowindex={total + 1}>
+								<td
+									role="rowheader"
+									class="sticky left-0 z-10 h-line border-r border-b border-r-rule-col border-b-rule bg-band p-0"
 								>
 									<button
 										type="button"
-										data-total={field.name}
-										class="group/total flex size-full min-w-0 items-center gap-1.5 px-3 text-sm text-ink-3 transition-colors motion hover:text-ink {numeric
-											? 'justify-end'
-											: ''} {focus}"
-										aria-label={total === undefined
-											? `${ruleWords.calculate} ${field.name}`
-											: undefined}
-										title={total === undefined
-											? undefined
-											: ruleWords.total(ruleWords.totals[total], field.name)}
-										onclick={(event) => {
-											totalAnchor = event.currentTarget;
-											totalField = field.id;
-											totalOpen = true;
+										class="absolute inset-0 flex items-center justify-end pr-2 text-ink-3 transition-colors motion group-hover:bg-tint hover:text-ink {coverRules}"
+										aria-label={words.newRow}
+										onclick={() => {
+											rowId = null;
+											rowOpen = true;
 										}}
 									>
-										{#if total !== undefined && figure !== undefined}
-											<!-- Reversed and wrapping: a label with no room drops out of sight whole. -->
-											<span
-												class="flex h-full min-w-0 flex-1 flex-row-reverse flex-wrap content-start gap-x-1.5 overflow-hidden {numeric
-													? 'justify-start'
-													: 'justify-end'}"
-											>
-												<span
-													class="block h-full max-w-full content-center truncate font-medium text-ink tabular-nums"
-												>
-													{figure}
-												</span>
-												<span class="flex h-full items-center whitespace-nowrap">
-													{ruleWords.totals[total]}
-												</span>
-											</span>
-										{:else}
-											<span
-												class="flex items-center gap-1 opacity-0 group-hover/total:opacity-100 group-focus-visible/total:opacity-100 pointer-coarse:opacity-100"
-											>
-												<Icon name="sigma" class="size-3.5" /><span class="pointer-coarse:hidden">
-													{ruleWords.calculate}
-												</span>
-											</span>
-										{/if}
+										<Icon name="plus" class="size-3" />
 									</button>
 								</td>
-							{/each}
-							<td colspan="2" class="sticky bottom-0 z-20 border-t border-rule-strong bg-band"></td>
-						</tr>
-					</tfoot>
+								<td colspan={fields.length + 2} class="h-line border-b border-rule p-0">
+									<button
+										type="button"
+										class="sticky left-11 flex h-line items-center px-3 text-ink-3 transition-colors motion group-hover:text-ink hover:text-ink {focus}"
+										onclick={openBlank}
+										data-enters
+									>
+										{words.newRow}
+									</button>
+								</td>
+							</tr>
+						{:else if showBlank}
+							<tr class="group" aria-rowindex={total + 1}>
+								<td
+									role="rowheader"
+									class="sticky left-0 z-10 h-cell border-r border-b border-r-rule-col border-b-rule bg-band p-0"
+								>
+									<button
+										type="button"
+										class="absolute inset-0 flex items-center justify-end pr-2 text-ink-3 transition-colors motion group-hover:bg-tint hover:text-ink {coverRules}"
+										aria-label={words.newRow}
+										onclick={() => {
+											rowId = null;
+											rowOpen = true;
+										}}
+									>
+										<Icon name="plus" class="size-3" />
+									</button>
+								</td>
+								{#each fields as field, c (field.id)}
+									{@render dataCell(null, rows.length, field, c)}
+								{/each}
+								<td colspan="2" class="border-b border-rule" aria-hidden="true"></td>
+							</tr>
+						{/if}
+					</tbody>
+					{#if totalled}
+						<tfoot>
+							<tr>
+								<td
+									class="sticky bottom-0 left-0 z-30 h-line border-t border-r border-t-rule-strong border-r-rule-col bg-band p-0"
+									aria-hidden="true"
+								></td>
+								{#each fields as field, index (field.id)}
+									{@const numeric =
+										(isNumeric(field.type) && field.type !== 'rating') || field.type === 'formula'}
+									{@const total = view.config.totals?.[field.id]}
+									{@const figure = totals.get(field.id)}
+									<td
+										class="sticky bottom-0 h-line border-t border-r border-t-rule-strong bg-band p-0 {index ===
+										0
+											? 'left-11 z-30 border-r-rule-strong'
+											: 'z-20 border-r-rule-col'}"
+									>
+										<button
+											type="button"
+											data-total={field.name}
+											class="group/total flex size-full min-w-0 items-center gap-1.5 px-3 text-sm text-ink-3 transition-colors motion hover:text-ink {numeric
+												? 'justify-end'
+												: ''} {focus}"
+											aria-label={total === undefined
+												? `${ruleWords.calculate} ${field.name}`
+												: undefined}
+											title={total === undefined
+												? undefined
+												: ruleWords.total(ruleWords.totals[total], field.name)}
+											onclick={(event) => {
+												totalAnchor = event.currentTarget;
+												totalField = field.id;
+												totalOpen = true;
+											}}
+										>
+											{#if total !== undefined && figure !== undefined}
+												<!-- Reversed and wrapping: a label with no room drops out of sight whole. -->
+												<span
+													class="flex h-full min-w-0 flex-1 flex-row-reverse flex-wrap content-start gap-x-1.5 overflow-hidden {numeric
+														? 'justify-start'
+														: 'justify-end'}"
+												>
+													<span
+														class="block h-full max-w-full content-center truncate font-medium text-ink tabular-nums"
+													>
+														{figure}
+													</span>
+													<span class="flex h-full items-center whitespace-nowrap">
+														{ruleWords.totals[total]}
+													</span>
+												</span>
+											{:else}
+												<span
+													class="flex items-center gap-1 opacity-0 group-hover/total:opacity-100 group-focus-visible/total:opacity-100 pointer-coarse:opacity-100"
+												>
+													<Icon name="sigma" class="size-3.5" /><span class="pointer-coarse:hidden">
+														{ruleWords.calculate}
+													</span>
+												</span>
+											{/if}
+										</button>
+									</td>
+								{/each}
+								<td colspan="2" class="sticky bottom-0 z-20 border-t border-rule-strong bg-band"
+								></td>
+							</tr>
+						</tfoot>
+					{/if}
+				</table>
+				{#if isRange && head !== null}
+					<div
+						aria-hidden="true"
+						class="pointer-events-none absolute ring-1 ring-accent ring-inset"
+						style="left: {lefts[left]}px; top: {headHeight + layout.yOf(top)}px; width: {lefts[
+							right + 1
+						] - lefts[left]}px; height: {layout.yOf(bottom) + rowHeight - layout.yOf(top)}px"
+					></div>
 				{/if}
-			</table>
-			{#if isRange && head !== null}
-				<div
-					aria-hidden="true"
-					class="pointer-events-none absolute ring-1 ring-accent ring-inset"
-					style="left: {lefts[left]}px; top: {headHeight + layout.yOf(top)}px; width: {lefts[
-						right + 1
-					] - lefts[left]}px; height: {layout.yOf(bottom) + rowHeight - layout.yOf(top)}px"
-				></div>
-			{/if}
-			{#if filling !== null}
-				<div
-					aria-hidden="true"
-					class="pointer-events-none absolute z-15 border border-dashed border-accent"
-					style="top: {headHeight + layout.yOf(filling.top)}px; left: {lefts[
-						filling.left
-					]}px; width: {lefts[filling.right + 1] - lefts[filling.left]}px; height: {layout.yOf(
-						filling.bottom
-					) +
-						rowHeight -
-						layout.yOf(filling.top)}px"
-				></div>
-			{/if}
-			{#if columnDrag !== null}
-				<div
-					class="pointer-events-none absolute inset-y-0 z-40 w-0.5 bg-ink"
-					style="left: {Math.max(
-						lefts[columnDrag.at] ?? 0,
-						columnDrag.at === 0 ? 0 : scrollLeft + stickyEnd
-					)}px"
-				></div>
-			{/if}
+				{#if filling !== null}
+					<div
+						aria-hidden="true"
+						class="pointer-events-none absolute z-15 border border-dashed border-accent"
+						style="top: {headHeight + layout.yOf(filling.top)}px; left: {lefts[
+							filling.left
+						]}px; width: {lefts[filling.right + 1] - lefts[filling.left]}px; height: {layout.yOf(
+							filling.bottom
+						) +
+							rowHeight -
+							layout.yOf(filling.top)}px"
+					></div>
+				{/if}
+				{#if columnDrag !== null}
+					<div
+						class="pointer-events-none absolute inset-y-0 z-40 w-0.5 bg-ink"
+						style="left: {Math.max(
+							lefts[columnDrag.at] ?? 0,
+							columnDrag.at === 0 ? 0 : scrollLeft + stickyEnd
+						)}px"
+					></div>
+				{/if}
+			</div>
 		</div>
-	</div>
+	{:else}
+		<RowList
+			{fields}
+			all={allRows}
+			{sections}
+			{groupField}
+			{paints}
+			{totals}
+			totalled={view.config.totals ?? {}}
+			{subtotals}
+			{computed}
+			bind:needle
+			searching={finding}
+			filtered={filters.length > 0}
+			sorted={sortKeys.length > 0}
+			onopen={(id) => {
+				rowId = id;
+				rowOpen = true;
+			}}
+			onmenu={openListMenu}
+			ontoggle={toggleGroup}
+			onfield={openFieldMenu}
+		/>
+		{#if owned}
+			<AddField
+				{tableId}
+				bind:open={shell.addingField}
+				onmore={(name, type, at) => {
+					fieldId = null;
+					preset = { name, type, at };
+					fieldOpen = true;
+				}}
+			/>
+		{/if}
+	{/if}
 </div>
 
 <svelte:window onkeydown={onwindowkeydown} />
@@ -2913,7 +3009,7 @@
 	onaction={columnAction}
 	onCloseAutoFocus={onmenuclosed}
 />
-{#if totalField !== null}
+{#if totalField !== null && wide.current}
 	{@const field = fields.find((item) => item.id === totalField)}
 	{#if field !== undefined}
 		<Menu bind:open={totalOpen} anchor={totalAnchor} label={field.name} side="top">
@@ -3028,7 +3124,7 @@
 		</Drawer>
 	{/if}
 {/if}
-<RowSheet bind:open={rowOpen} {tableId} {rowId} order={rows.map((row) => row.id)} />
+<RowSheet bind:open={rowOpen} {tableId} {rowId} {order} />
 <FieldSheet
 	bind:open={fieldOpen}
 	{tableId}

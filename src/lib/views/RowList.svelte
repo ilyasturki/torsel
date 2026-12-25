@@ -1,0 +1,277 @@
+<script lang="ts">
+	import { app } from '#lib/client/app.svelte.ts';
+	import { fresh } from '#lib/client/assistant.svelte.ts';
+	import { shell } from '#lib/client/shell.svelte.ts';
+	import type { Paint, Total } from '#lib/core/conditions.ts';
+	import { imagesOf } from '#lib/core/images.ts';
+	import type { FieldDef, Rec, Value } from '#lib/core/model.ts';
+	import { isDated } from '#lib/core/model.ts';
+	import { grid as words } from '#lib/i18n/grid.ts';
+	import { rules as ruleWords } from '#lib/i18n/rules.ts';
+	import { views as viewWords } from '#lib/i18n/views.ts';
+	import Button from '#lib/ui/Button.svelte';
+	import Chip from '#lib/ui/Chip.svelte';
+	import { rowTint, scaleStep } from '#lib/ui/colors.ts';
+	import Empty from '#lib/ui/Empty.svelte';
+	import Icon from '#lib/ui/Icon.svelte';
+	import IconButton from '#lib/ui/IconButton.svelte';
+	import Input from '#lib/ui/Input.svelte';
+	import Row from '#lib/ui/Row.svelte';
+
+	import CellValue from './CellValue.svelte';
+	import { cellText, cellValue, groupLook, type Computed, type RowGroup } from './grid.ts';
+	import ImageThumb from './ImageThumb.svelte';
+	import { rowLook } from './row-look.ts';
+
+	export type Section = { group: RowGroup | null; folded: boolean; rows: Rec[] };
+
+	let {
+		fields,
+		all,
+		sections,
+		groupField,
+		paints,
+		totals,
+		totalled,
+		subtotals,
+		computed,
+		needle = $bindable(''),
+		searching,
+		filtered,
+		sorted,
+		onopen,
+		onmenu,
+		ontoggle,
+		onfield
+	}: {
+		/** The fields the view shows. */
+		fields: FieldDef[];
+		/** Every row of the table: what a row's line is chosen from, and whether there is any. */
+		all: Rec[];
+		sections: Section[];
+		groupField: FieldDef | undefined;
+		paints: Map<string, Paint> | null;
+		totals: Map<string, string>;
+		totalled: Partial<Record<string, Total>>;
+		subtotals: Map<string, string>[] | null;
+		computed: Computed;
+		needle?: string;
+		/** The find bar is up and holds the search. */
+		searching: boolean;
+		filtered: boolean;
+		sorted: boolean;
+		onopen: (rowId: string) => void;
+		onmenu: (rowId: string) => void;
+		ontoggle: (key: string) => void;
+		onfield: (fieldId: string) => void;
+	} = $props();
+
+	const PAGE = 100;
+	const SHORT = new Set(['currency', 'percent', 'duration', 'choice']);
+	// Only words give way when a line is short of room: a figure or a tag cut in two says nothing.
+	const WORDS = new Set(['text', 'link', 'choices', 'formula']);
+	let limit = $state(PAGE);
+	let list = $state<HTMLElement>();
+
+	const look = $derived(rowLook(fields, all, computed));
+
+	const shown = $derived.by(() => {
+		let left = limit;
+		return sections.map((section) => {
+			const rows = section.folded ? [] : section.rows.slice(0, Math.max(0, left));
+			left -= rows.length;
+			return { ...section, rows };
+		});
+	});
+	const empty = $derived(sections.every((section) => section.rows.length === 0));
+
+	$effect(() => {
+		const id = [...fresh][0];
+		if (id === undefined) return;
+		const added = [...(list?.querySelectorAll<HTMLElement>('[data-row]') ?? [])];
+		added.find((line) => line.dataset.row === id)?.scrollIntoView({ block: 'nearest' });
+	});
+
+	function onscroll(): void {
+		if (list === undefined) return;
+		if (list.scrollTop + list.clientHeight * 2 > list.scrollHeight) limit += PAGE;
+	}
+
+	const blank = (value: Value | undefined): boolean =>
+		value === null || value === undefined || value === '' || value === false;
+
+	const valueOf = (row: Rec, field: FieldDef): Value | undefined => cellValue(row, field, computed);
+
+	// A figure names itself only with its unit; a date and a word need no name.
+	const named = (field: FieldDef): boolean =>
+		field.type === 'number' || field.type === 'rating' || field.type === 'formula';
+
+	// A short value on its own sits beside the name; a longer one gets the line under it.
+	const alone = $derived(
+		look.values.length === 1 &&
+			(isDated(look.values[0].type) || named(look.values[0]) || SHORT.has(look.values[0].type))
+	);
+
+	function paint(row: Rec, field: FieldDef): string | undefined {
+		const scale = paints?.get(row.id)?.scales.get(field.id);
+		return scale === undefined ? undefined : scaleStep(scale.color, scale.step);
+	}
+
+	function tint(row: Rec): string | undefined {
+		const color = paints?.get(row.id)?.color;
+		return color === null || color === undefined ? undefined : rowTint(color);
+	}
+
+	const figureName = (id: string): string => {
+		const total = totalled[id];
+		const field = fields.find((item) => item.id === id);
+		return total === undefined || field === undefined
+			? ''
+			: ruleWords.total(ruleWords.totals[total], field.name);
+	};
+</script>
+
+{#snippet value(row: Rec, field: FieldDef)}
+	<span
+		class="flex items-center gap-1 rounded-box {WORDS.has(field.type) ? 'min-w-0' : 'shrink-0'}"
+		style={paint(row, field)}
+	>
+		{#if field.type === 'check'}
+			<Icon name="check" class="size-3.5" />{field.name}
+		{:else}
+			{#if named(field)}<span>{field.name}</span>{/if}
+			<span class="min-w-0 truncate text-ink">
+				<CellValue {field} value={valueOf(row, field)} />
+			</span>
+		{/if}
+	</span>
+{/snippet}
+
+{#snippet line(row: Rec)}
+	{@const title = look.title}
+	{@const written = look.values.filter((field) => !blank(valueOf(row, field)))}
+	{@const picture = look.pictures
+		.map((field) => ({ field, image: imagesOf(row.data[field.id])[0] }))
+		.find((found) => found.image !== undefined)}
+	{@const heading = title === undefined ? '' : cellText(app.ws, title, valueOf(row, title) ?? null)}
+	<div data-row={row.id} data-fresh={fresh.has(row.id) || undefined} style={tint(row)}>
+		<Row
+			tall
+			onclick={() => onopen(row.id)}
+			oncontextmenu={(event) => {
+				event.preventDefault();
+				onmenu(row.id);
+			}}
+		>
+			<span class="block truncate {heading === '' ? 'text-ink-3' : ''}">
+				{heading === '' ? viewWords.untitled : heading}
+			</span>
+			{#if !alone && written.length > 0}
+				<span class="flex min-w-0 items-center gap-3 overflow-hidden text-sm text-ink-3">
+					{#each written as field (field.id)}
+						{@render value(row, field)}
+					{/each}
+				</span>
+			{/if}
+			{#snippet end()}
+				{#if alone && written.length === 1}
+					<span class="max-w-1/2 shrink-0 truncate" style={paint(row, written[0])}>
+						<CellValue field={written[0]} value={valueOf(row, written[0])} />
+					</span>
+				{/if}
+				{#if picture?.image !== undefined}
+					<span class="size-10 shrink-0">
+						<ImageThumb base={picture.field.base} image={picture.image} fill />
+					</span>
+				{/if}
+			{/snippet}
+		</Row>
+	</div>
+{/snippet}
+
+<div class="flex min-h-0 flex-1 flex-col">
+	{#if !searching && all.length > 0}
+		<div class="flex shrink-0 items-center gap-1 border-b border-rule px-4 pb-2">
+			<Input
+				class="min-w-0 flex-1"
+				type="search"
+				enterkeyhint="search"
+				aria-label={words.find}
+				placeholder={words.find}
+				autocomplete="off"
+				spellcheck="false"
+				bind:value={needle}
+			/>
+			<IconButton
+				icon="filter"
+				label={ruleWords.filter}
+				pressed={filtered}
+				onclick={() => (shell.rules = 'filter')}
+			/>
+			<IconButton
+				icon="sort"
+				label={viewWords.sort}
+				pressed={sorted}
+				onclick={() => (shell.rules = 'sort')}
+			/>
+		</div>
+	{/if}
+
+	<div bind:this={list} class="min-h-0 flex-1 overflow-y-auto" {onscroll}>
+		{#each shown as section, at (section.group?.key ?? '')}
+			{#if section.group !== null && groupField !== undefined}
+				{@const group = section.group}
+				<h2 class="sticky top-0 z-10 border-b border-rule bg-band">
+					<Button
+						variant="ghost"
+						class="w-full justify-start! gap-2"
+						aria-expanded={!section.folded}
+						onclick={() => ontoggle(group.key)}
+					>
+						<Icon name="chevron" class="size-3 {section.folded ? '' : 'rotate-90'}" />
+						{#if group.value === null}
+							<span class="truncate">{viewWords.noValue}</span>
+						{:else if isDated(groupField.type)}
+							<span class="truncate">{cellText(app.ws, groupField, group.value)}</span>
+						{:else if groupField.type === 'choice'}
+							<Chip
+								name={String(group.value)}
+								color={groupField.choices.find((choice) => choice.name === group.value)?.color ??
+									null}
+							/>
+						{:else}
+							<span class="truncate">
+								<CellValue field={groupLook(groupField)} value={group.value} />
+							</span>
+						{/if}
+						<span class="text-ink-3 tabular-nums">{group.rows.length}</span>
+						<span class="ml-auto flex min-w-0 gap-3 overflow-hidden text-sm font-normal text-ink-3">
+							{#each subtotals?.[at] ?? [] as [id, figure] (id)}
+								<span class="truncate">
+									{figureName(id)} <span class="text-ink">{figure}</span>
+								</span>
+							{/each}
+						</span>
+					</Button>
+				</h2>
+			{/if}
+			{#each section.rows as row (row.id)}
+				{@render line(row)}
+			{/each}
+		{/each}
+		{#if empty && all.length > 0}
+			<Empty text={words.noMatch} />
+		{/if}
+	</div>
+
+	{#if totals.size > 0}
+		<div class="flex shrink-0 flex-wrap gap-x-2 border-t border-rule-strong bg-band px-1">
+			{#each totals as [id, figure] (id)}
+				<Button variant="ghost" onclick={() => onfield(id)}>
+					<span class="text-ink-3">{figureName(id)}</span>
+					<span class="tabular-nums">{figure}</span>
+				</Button>
+			{/each}
+		</div>
+	{/if}
+</div>

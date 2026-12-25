@@ -694,6 +694,10 @@
 						{#snippet end()}<Icon name="people" class="size-4 text-ink-3" />{/snippet}
 					</Row>
 					<Row disabled>Not now</Row>
+					<Row tall onclick={() => showToast('Opened')}>
+						<span class="block">Two lines</span>
+						<span class="block text-sm text-ink-3">tall</span>
+					</Row>
 				</div>
 			</Specimen>
 		</Section>

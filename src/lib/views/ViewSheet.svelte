@@ -4,6 +4,8 @@
 	import { goto } from '$app/navigation';
 
 	import { app } from '#lib/client/app.svelte.ts';
+	import { gridJump } from '#lib/client/grid.svelte.ts';
+	import { shell } from '#lib/client/shell.svelte.ts';
 	import { tableUrl } from '#lib/client/nav.ts';
 	import { applyWithUndo, showToast } from '#lib/client/toast.svelte.ts';
 	import {
@@ -17,6 +19,7 @@
 	import { isDated, isNumeric } from '#lib/core/model.ts';
 	import { repeatsRows } from '#lib/core/options.ts';
 	import { common } from '#lib/i18n/common.ts';
+	import { fields as fieldWords } from '#lib/i18n/fields.ts';
 	import { duplicateView } from '#lib/core/duplicate.ts';
 	import { isUnnamed, names, screens, viewName } from '#lib/i18n/names.ts';
 	import { views as words } from '#lib/i18n/views.ts';
@@ -28,12 +31,13 @@
 	import Field from '#lib/ui/Field.svelte';
 	import { fieldIcon } from '#lib/ui/field-icons.ts';
 	import Icon from '#lib/ui/Icon.svelte';
+	import IconButton from '#lib/ui/IconButton.svelte';
+	import { wide } from '#lib/ui/media.svelte.ts';
 	import Select, { type Option } from '#lib/ui/Select.svelte';
 	import Segmented from '#lib/ui/Segmented.svelte';
 	import { legend } from '#lib/ui/styles.ts';
 
 	import EntrySource from './EntrySource.svelte';
-	import { conditionText } from './rules.ts';
 	import { VIEW_TYPES, moveView, screenName } from './views.ts';
 
 	let {
@@ -227,27 +231,41 @@
 		{/if}
 
 		{#if type === 'grid'}
-			{#if (config.filters ?? []).length > 0}
-				<div class="flex items-center gap-2">
-					<span class="min-w-0 flex-1 truncate">
-						{(config.filters ?? []).map((item) => conditionText(app.ws, tableId, item)).join(', ')}
-					</span>
-					<Button variant="ghost" onclick={() => edit((next) => (next.filters = []))}>
-						{words.clearFilter}
-					</Button>
-				</div>
-			{/if}
 			<fieldset class="flex flex-col gap-1">
 				<legend class={legend}>{words.fieldsShown}</legend>
 				{#each fields as field (field.id)}
-					<label class="flex min-h-control items-center gap-2">
-						<Checkbox
-							checked={!checked('hidden', field, [])}
-							onchange={() => toggle('hidden', field.id, [])}
-						/>
-						{field.name}
-					</label>
+					<div class="flex items-center gap-2">
+						<label class="flex min-h-control min-w-0 flex-1 items-center gap-2">
+							<Checkbox
+								checked={!checked('hidden', field, [])}
+								onchange={() => toggle('hidden', field.id, [])}
+							/>
+							<span class="truncate">{field.name}</span>
+						</label>
+						{#if !wide.current}
+							<IconButton
+								icon="more"
+								label={words.optionsOf(field.name)}
+								onclick={() => {
+									open = false;
+									gridJump.field = field.id;
+								}}
+							/>
+						{/if}
+					</div>
 				{/each}
+				{#if owned && !wide.current}
+					<Button
+						variant="ghost"
+						class="self-start"
+						onclick={() => {
+							open = false;
+							shell.addingField = true;
+						}}
+					>
+						<Icon name="plus" />{fieldWords.addField}
+					</Button>
+				{/if}
 			</fieldset>
 		{:else if type === 'entry'}
 			<fieldset class="flex flex-col gap-1">

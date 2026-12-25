@@ -9,6 +9,8 @@
 	import type { FieldType } from '#lib/core/model.ts';
 	import { common } from '#lib/i18n/common.ts';
 	import { fields as words } from '#lib/i18n/fields.ts';
+	import Dialog from '#lib/ui/Dialog.svelte';
+	import { wide } from '#lib/ui/media.svelte.ts';
 	import Popover from '#lib/ui/Popover.svelte';
 	import Input from '#lib/ui/Input.svelte';
 	import Button from '#lib/ui/Button.svelte';
@@ -101,16 +103,7 @@
 	</button>
 {/snippet}
 
-<Popover
-	bind:open
-	{anchor}
-	role="dialog"
-	aria-label={words.addField}
-	align={anchor === null ? 'end' : 'start'}
-	sticky="always"
-	class="z-30 flex w-72 max-w-full flex-col gap-2 p-2"
-	trigger={anchor === null ? add_ : undefined}
->
+{#snippet form()}
 	<Input
 		bind:ref={field}
 		bind:value={name}
@@ -138,4 +131,23 @@
 			{common.add}
 		</Button>
 	</div>
-</Popover>
+{/snippet}
+
+{#if wide.current}
+	<Popover
+		bind:open
+		{anchor}
+		role="dialog"
+		aria-label={words.addField}
+		align={anchor === null ? 'end' : 'start'}
+		sticky="always"
+		class="z-30 flex w-72 max-w-full flex-col gap-2 p-2"
+		trigger={anchor === null ? add_ : undefined}
+	>
+		{@render form()}
+	</Popover>
+{:else}
+	<Dialog bind:open title={words.addField} typeOnOpen>
+		<div class="flex flex-col gap-2">{@render form()}</div>
+	</Dialog>
+{/if}
