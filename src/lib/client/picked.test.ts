@@ -104,6 +104,22 @@ describe('picking a suggestion', () => {
 		});
 	});
 
+	it.each([
+		['5 rue Basse, 75001 Paris', 'Lyon'],
+		['5 rue Basse, Paris, France', 'Lyon'],
+		['5 rue Basse 75001 Paris', 'Lyon'],
+		['7 rue de Paris', 'Paris']
+	])('takes the town along only when "%s" held it', (was, town) => {
+		const t = table();
+		t.commit(updateRecord(t.ws, t.title, { name: 'Adresse' }));
+		t.commit(updateRecord(t.ws, t.director, { name: 'Ville' }));
+		const field = t.ws.field(t.title)!;
+		const item = { title: '1 Rue Neuve', values: { city: 'Lyon' } };
+		const picked = pickedValues(t.ws, field, item, { [t.title]: was, [t.director]: 'Paris' });
+
+		expect(picked.values[t.director] ?? 'Paris').toBe(town);
+	});
+
 	it('brings no choice of its own: an unknown one is only offered', () => {
 		const t = table();
 		const lookup: LookupSpec = { provider: 'films', near: null, map: { genres: t.genre } };

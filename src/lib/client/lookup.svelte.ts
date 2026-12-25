@@ -2,7 +2,7 @@ import { updateRow } from '../core/actions.ts';
 import { suggest } from '../core/form.ts';
 import { isConnector, tableLanguage } from '../core/lookup.ts';
 import type { Found, Item } from '../core/lookup.ts';
-import type { FieldDef } from '../core/model.ts';
+import type { FieldDef, Value } from '../core/model.ts';
 import { createdAt } from '../core/workspace.ts';
 import { connections as connectionWords } from '../i18n/connections.ts';
 import { lookup as words } from '../i18n/lookup.ts';
@@ -138,13 +138,14 @@ export async function fillRow(
 	label: string,
 	rowId: string,
 	field: FieldDef,
-	found: Found
+	found: Found,
+	was: Value = null
 ): Promise<Picked | null> {
 	const before = { ...app.ws.live(rowId)?.data };
 	const item = await fetchPicked(field, found);
 	const row = app.ws.live(rowId);
 	if (item === null || row === undefined || row.data[field.id] !== found.title) return null;
-	const picked = pickedValues(app.ws, field, item, row.data);
+	const picked = pickedValues(app.ws, field, item, { ...row.data, [field.id]: was });
 	const values = Object.fromEntries(
 		Object.entries(picked.values).filter(
 			([id]) => JSON.stringify(row.data[id]) === JSON.stringify(before[id])

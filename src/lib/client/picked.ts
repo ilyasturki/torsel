@@ -16,7 +16,21 @@ export type Picked = {
 const filled = (value: Value | undefined): value is Value =>
 	value !== undefined && value !== null && value !== '' && !(Array.isArray(value) && !value.length);
 
-/** What a picked suggestion writes: the name into its field, each mapped value it knows into its own. */
+/** Whether an address says it: a town after a comma or a postcode, so « rue de Paris » names none. */
+function says(address: Value | undefined, output: 'city' | 'postcode', part: Value | undefined) {
+	if (!filled(address) || !filled(part)) return false;
+	const word = bare(String(part)).replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+	const around =
+		output === 'city'
+			? `(?:,|\\d{4,6})\\s*${word}(?=\\s*(?:,|$))`
+			: `(?<![^\\s,])${word}(?![^\\s,])`;
+	return new RegExp(around, 'u').test(bare(String(address)));
+}
+
+/**
+ * What a picked suggestion writes: the name into its field, each mapped value it knows into its own.
+ * `held` is the row as it was, its old address in the field's place.
+ */
 export function pickedValues(
 	ws: Workspace,
 	field: FieldDef,
@@ -29,7 +43,14 @@ export function pickedValues(
 	if (spec === null) return { values, offers };
 	// A setting nobody chose never replaces what a cell already says.
 	const guessed = ws.live(field.id)?.data.lookup == null;
+	// A town the old address said belongs to it, and leaves with it.
+	const stale = (['city', 'postcode'] as const).some((part) =>
+		says(held[field.id], part, held[spec.map[part]])
+	);
 	const kept = (output: string): boolean => {
+		if (stale && spec.provider === 'address' && (output === 'city' || output === 'postcode')) {
+			return false;
+		}
 		const value = held[spec.map[output]];
 		return guessed && filled(value) && bare(String(value)) !== bare(item.values[output] ?? '');
 	};
