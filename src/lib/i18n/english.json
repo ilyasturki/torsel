@@ -251,6 +251,7 @@
 	"src/lib/server/agent/toolkit.ts\tno x",
 	"src/lib/server/agent/toolkit.ts\tno y",
 	"src/lib/server/agent/toolkit.ts\ton {table.name}",
+	"src/lib/server/agent/toolkit.ts\tone row per option",
 	"src/lib/server/agent/toolkit.ts\tone series",
 	"src/lib/server/agent/toolkit.ts\tonly http and https links are fetched",
 	"src/lib/server/agent/toolkit.ts\tonly the owner of the table or an editor may add images to it",

@@ -922,7 +922,9 @@ test.describe('a set logged without its date in the form', () => {
 			await reps.fill(String(count));
 			await press(add);
 			// The row is in: "last time" reads it, and its numbers stay.
-			await expect(page.getByRole('button', { name: new RegExp(`× ${count}$`, 'u') })).toBeVisible();
+			await expect(
+				page.getByRole('button', { name: new RegExp(`× ${count}$`, 'u') })
+			).toBeVisible();
 			await expect(reps).toHaveValue(String(count));
 			await expect.soft(session).toHaveAttribute('aria-pressed', 'true');
 			if (count === 9) {
@@ -967,7 +969,9 @@ test.describe('a set logged without its date in the form', () => {
 			await page.getByRole('textbox', { name: 'Poids' }).fill('50');
 			await page.getByRole('textbox', { name: 'Reps' }).fill(String(count));
 			await press(add);
-			await expect(page.getByRole('button', { name: new RegExp(`× ${count}$`, 'u') })).toBeVisible();
+			await expect(
+				page.getByRole('button', { name: new RegExp(`× ${count}$`, 'u') })
+			).toBeVisible();
 		};
 
 		await press(chip('Hack Squat'));
