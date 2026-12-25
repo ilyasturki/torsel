@@ -1,38 +1,60 @@
 <script lang="ts">
 	import { page } from '$app/state';
 
-	import { HOME } from '#lib/client/paths.ts';
 	import { site as t } from '#lib/i18n/site.ts';
-	import Logo from '#lib/ui/Logo.svelte';
 
-	import { localePath } from '../site.ts';
-	import { DARK, PHONE, picture } from './pictures.ts';
+	import Actions from './Actions.svelte';
+	import Door from './Door.svelte';
+	import Budget from './examples/Budget.svelte';
+	import Habits from './examples/Habits.svelte';
+	import Search from './examples/Search.svelte';
+	import Workouts from './examples/Workouts.svelte';
+	import handwriting from './fonts/over-the-rainbow.woff2?url';
 
-	const locale = $derived(page.params.lang === 'fr' ? 'fr' : 'en');
+	const locale = $derived(page.params.lang ?? 'en');
+	const examples = $derived([
+		{ words: t.budget, Example: Budget },
+		{ words: t.habits, Example: Habits },
+		{ words: t.workouts, Example: Workouts },
+		{ words: t.search, Example: Search }
+	]);
+
+	let away = $state(false);
+
+	function rest(scene: HTMLElement): { destroy: () => void } {
+		const seen = new IntersectionObserver(([entry]) => (away = !entry.isIntersecting));
+		seen.observe(scene);
+		return { destroy: () => seen.disconnect() };
+	}
 </script>
 
-<section class="site-hero text-door-ink" aria-labelledby="landing-title">
-	<!-- Two layers: the unlit fridge shows at once, then the light comes on. -->
-	<div class="site-hero-photo">
-		<picture aria-hidden="true">
-			<source media="{PHONE} and {DARK}" srcset={picture(`${locale}-phone-night-unlit`)} />
-			<source media={PHONE} srcset={picture(`${locale}-phone-day-unlit`)} />
-			<source media={DARK} srcset={picture(`${locale}-desktop-night-unlit`)} />
-			<img src={picture(`${locale}-desktop-day-unlit`)} fetchpriority="high" alt="" />
-		</picture>
-		<picture>
-			<source media="{PHONE} and {DARK}" srcset={picture(`${locale}-phone-night`)} />
-			<source media={PHONE} srcset={picture(`${locale}-phone-day`)} />
-			<source media={DARK} srcset={picture(`${locale}-desktop-night`)} />
-			<img class="site-hero-lit" src={picture(`${locale}-desktop-day`)} alt={t.heroAlt} />
-		</picture>
+<svelte:head>
+	<link rel="preload" href={handwriting} as="font" type="font/woff2" crossorigin="anonymous" />
+</svelte:head>
+
+<section class={['landing-hero', away && 'landing-away']} aria-labelledby="landing-title" use:rest>
+	<Door name="scene" />
+	<h1 id="landing-title">
+		{#each t.headline as part, i (i)}<span>{part}</span>{' '}{/each}
+	</h1>
+	<div class="landing-row">
+		<div class="landing-ask" aria-hidden="true">
+			{#each examples as { words }, i (words.ask)}
+				<p style:--turn={i}><span>{words.ask}</span></p>
+			{/each}
+		</div>
+		<Actions />
 	</div>
-	<a class="site-hero-logo" href={localePath(locale, '/')} aria-label={t.home}>
-		<Logo wordmark class="h-5" />
-	</a>
-	<div class="site-hero-message">
-		<h1 id="landing-title" class="site-hero-title">{t.headline}</h1>
-		<p class="site-hero-lead text-door-ink-soft">{t.lead}</p>
-		<a class="site-cta max-portrait:mt-5.5 mt-6.5" href={HOME}>{t.heroStart}</a>
+	<ul class="sr-only" aria-label={t.examples}>
+		{#each examples as { words } (words.ask)}
+			<li>{words.ask}. {words.result}</li>
+		{/each}
+	</ul>
+	<div class="landing-sheet" aria-hidden="true">
+		{#each examples as { words, Example }, i (words.ask)}
+			<div class="landing-made" style:--turn={i}><div><Example {locale} /></div></div>
+			<div class="landing-note" style:--turn={i}><div><Example {locale} written /></div></div>
+		{/each}
+		<div class="landing-edge"></div>
 	</div>
 </section>

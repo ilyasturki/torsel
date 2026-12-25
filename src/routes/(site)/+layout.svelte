@@ -9,17 +9,16 @@
 
 	let { children } = $props();
 
-	// The landing's first screen holds only the mark: its header comes once that screen is gone.
 	const landing = $derived(page.route.id === '/(site)/[[lang=lang]]');
 </script>
 
 <svelte:head>
 	<!-- The headline sets its lines in this face: arriving late, it reflows the first screen. -->
 	<link rel="preload" href={font} as="font" type="font/woff2" crossorigin="anonymous" />
-	<!-- The sky of the first screen, then the door of the other pages. -->
+	<!-- The door: blue on the home page, white on the others. -->
 	<meta
 		name="theme-color"
-		content={landing ? '#a5b2c1' : '#d3d6da'}
+		content={landing ? '#2c5a7b' : '#d3d6da'}
 		media="(prefers-color-scheme: light)"
 	/>
 	<meta name="theme-color" content="#04122a" media="(prefers-color-scheme: dark)" />
@@ -27,7 +26,7 @@
 
 <!-- A full navigation out: the app's styles and storage start from their own load. -->
 <div class="site flex min-h-dvh flex-col pb-safe text-door-ink" data-sveltekit-reload>
-	<SiteHeader floating={landing} />
+	<SiteHeader over={landing} />
 	{#if landing}
 		{@render children()}
 	{:else}

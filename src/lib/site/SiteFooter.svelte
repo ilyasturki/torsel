@@ -5,7 +5,14 @@
 	import type { Locale } from '#lib/i18n/locale.ts';
 	import { site as t } from '#lib/i18n/site.ts';
 
-	import { LEGAL_NAME, LEGAL_REGISTRATION, REPOSITORY, basePath, localePath } from './site.ts';
+	import {
+		LEGAL_NAME,
+		LEGAL_REGISTRATION,
+		REPOSITORY,
+		STUDIO,
+		basePath,
+		localePath
+	} from './site.ts';
 
 	// An unknown address matches no route, so it has no `lang` parameter: the error page says.
 	let { locale = page.params.lang ?? 'en' }: { locale?: Locale } = $props();
@@ -28,6 +35,8 @@
 		<a class={item} href={localePath(locale, '/docs/api')}>{t.api}</a>
 		<a class={item} href={localePath(locale, '/privacy')}>{t.privacy}</a>
 		<a class={item} href={localePath(locale, '/terms')}>{t.terms}</a>
+		<a class={item} href={localePath(locale, '/legal')}>{t.legal}</a>
+		<a class={item} href={STUDIO} rel="author">T2D Studio</a>
 		<a
 			class={item}
 			href={twin}

@@ -659,11 +659,17 @@ button {
 	--thumb: calc(var(--line) * 3 - 8px);
 }
 
-/* The site. Its first screen, and the drawn pieces of the app lying on the fridge below it. */
+/* The site; `landing.css` holds its home page. */
 html:has(.site),
 body:has(.site) {
 	background: var(--door);
 	color: var(--door-ink);
+}
+
+:root:has(.landing) {
+	--door: light-dark(#2c5a7b, #04122a);
+	--door-ink: #ffffff;
+	--door-ink-soft: rgb(255 255 255 / 0.86);
 }
 
 @utility cast {
@@ -675,8 +681,7 @@ body:has(.site) {
 }
 
 @layer components {
-	.site-lamp,
-	.site-cta {
+	.site-lamp {
 		border-radius: 4px;
 		background: var(--lamp);
 		color: var(--on-lamp);
@@ -685,22 +690,6 @@ body:has(.site) {
 			&:hover {
 				background: var(--lamp-hover);
 			}
-		}
-	}
-
-	.site-cta {
-		display: inline-flex;
-		align-items: center;
-		height: 50px;
-		padding: 0 26px;
-		font-size: 17px;
-		font-weight: 500;
-		transition:
-			background-color 0.12s,
-			scale 0.12s;
-
-		&:active {
-			scale: 0.97;
 		}
 	}
 
@@ -713,54 +702,6 @@ body:has(.site) {
 		outline-offset: 3px;
 	}
 
-	.site-window {
-		overflow: hidden;
-		border-radius: 10px;
-	}
-
-	.site-bubble {
-		border-radius: 16px;
-	}
-
-	.site-chat {
-		border-radius: 20px;
-	}
-
-	.site-device {
-		border-radius: 38px;
-		padding: 10px;
-		background: #101114;
-		box-shadow:
-			inset 0 0 0 1px #4a4c52,
-			var(--cast);
-
-		& .site-screen {
-			border-radius: 29px;
-		}
-	}
-
-	.site-camera {
-		position: absolute;
-		top: 20px;
-		left: 50%;
-		translate: -50% 0;
-		background: #101114;
-	}
-
-	.site-lid {
-		margin-inline: 18px;
-		border-radius: 18px 18px 0 0;
-		background: #101114;
-	}
-
-	/* The base juts past the screen, with the notch one lifts it by. */
-	.site-hinge {
-		border-radius: 0 0 14px 14px;
-		background:
-			linear-gradient(light-dark(#93969d, #2a2c31) 0 0) top / 18% 6px no-repeat,
-			light-dark(#b9bcc2, #3b3d43);
-	}
-
 	.site-magnet img {
 		filter: drop-shadow(7px 9px 7px rgb(25 35 60 / 0.4));
 
@@ -769,118 +710,7 @@ body:has(.site) {
 		}
 	}
 
-	.site-hero {
-		/* A short, wide window would lift the magnet into the words. */
-		--screen: max(100svh, 660px, 360px + 27vw);
-		--tail: clamp(140px, 22svh, 260px);
-		position: relative;
-		z-index: 0;
-		display: flex;
-		flex-direction: column;
-		min-height: var(--screen);
-		container-type: inline-size;
-		-webkit-font-smoothing: antialiased;
-		-moz-osx-font-smoothing: grayscale;
-	}
-
-	/* The pictures run past the first screen and fade into the door below it. */
-	.site-hero-photo {
-		position: absolute;
-		inset: 0 0 auto;
-		z-index: -1;
-		height: calc(var(--screen) + var(--tail));
-		overflow: hidden;
-		mask-image: linear-gradient(#000 var(--screen), transparent);
-
-		/* The first screen is a cover crop of the picture's top 2560×1440, held by its bottom edge. */
-		& img {
-			--width: max(100cqw, var(--screen) * 16 / 9);
-			position: absolute;
-			top: calc(var(--screen) - var(--width) * 1440 / 2560);
-			left: calc((100cqw - var(--width)) / 2);
-			width: var(--width);
-			max-width: none;
-			aspect-ratio: 2560 / 1800;
-		}
-	}
-
-	.site-hero-lit {
-		animation: site-light 1.8s cubic-bezier(0.3, 0, 0.2, 1) 0.35s backwards;
-	}
-
-	.site-hero-logo {
-		align-self: flex-start;
-		margin: 14px 18px;
-		padding: 14px;
-
-		@media (hover: hover) {
-			&:hover {
-				opacity: 0.7;
-			}
-		}
-
-		&:active {
-			scale: 0.97;
-		}
-	}
-
-	.site-hero-message {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		margin-top: clamp(0px, 1.4vh, 32px);
-		padding: 0 24px;
-		text-align: center;
-	}
-
-	.site-hero-title {
-		max-width: 13em;
-		font-size: clamp(38px, 4.9vw, 76px);
-		font-weight: 500;
-		line-height: 1.04;
-		letter-spacing: -0.032em;
-		text-wrap: balance;
-	}
-
-	.site-hero-lead {
-		margin-top: 18px;
-		font-size: 18px;
-		line-height: 1.45;
-		text-wrap: balance;
-	}
-
-	/* The phone picture is 1170×2532 of screen, then the fridge carries on below. */
-	@media (max-aspect-ratio: 4/5) {
-		.site-hero {
-			--screen: max(100svh, 680px);
-		}
-
-		.site-hero-photo img {
-			--width: max(100cqw, var(--screen) * 1170 / 2532);
-			top: calc((var(--screen) - var(--width) * 2532 / 1170) * 0.47);
-			aspect-ratio: 1170 / 3165;
-		}
-
-		.site-hero-logo {
-			margin: 8px 6px;
-		}
-
-		.site-hero-message {
-			margin-top: 2.4vh;
-		}
-
-		.site-hero-title {
-			font-size: clamp(34px, 10.6vw, 72px);
-		}
-
-		.site-hero-lead {
-			max-width: 24em;
-			margin-top: 16px;
-			font-size: 17px;
-		}
-	}
-
-	/* The same window and lamp as the first screen, on a bare stretch of door. */
+	/* The door of a fridge, in daylight or under a lamp. */
 	.site-light {
 		position: absolute;
 		inset: 0;
@@ -897,79 +727,5 @@ body:has(.site) {
 		@media (prefers-color-scheme: dark) {
 			opacity: 0.45;
 		}
-	}
-
-	section:nth-of-type(odd) > .site-light {
-		scale: -1 1;
-	}
-
-	.site-ending {
-		min-height: max(92svh, 620px);
-		padding-top: clamp(96px, 16svh, 180px);
-	}
-
-	.site-ending-photo {
-		position: absolute;
-		inset: 0;
-		z-index: -1;
-		mask-image: linear-gradient(transparent, #000 22%, #000 82%, transparent);
-
-		& img {
-			width: 100%;
-			height: 100%;
-			object-fit: cover;
-			object-position: 50% 62%;
-
-			@media (max-aspect-ratio: 4/5) {
-				object-position: 50% 50%;
-			}
-		}
-	}
-
-	@media (prefers-color-scheme: dark) {
-		.site-hero-lit {
-			animation-duration: 0.7s;
-			animation-delay: 0.6s;
-		}
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.site-hero-lit {
-			animation: none;
-		}
-
-		.site-cta {
-			transition: none;
-		}
-	}
-}
-
-/* Under the first screen, the foot of the lists still shows. Outside the layers, to outrank the section's own padding. */
-.site-hero + section > .site-piece {
-	padding-top: clamp(150px, 24svh, 280px);
-
-	@media (max-aspect-ratio: 4/5) {
-		padding-top: 6rem;
-	}
-}
-
-/* The app's number field, restyled outside the layers so the rule outranks its utilities. */
-.site input {
-	font-size: 17px;
-
-	&:hover,
-	&:focus-visible {
-		background: var(--tint-2);
-	}
-
-	/* The stepper around it already draws the ring. */
-	&:focus-visible {
-		outline: none;
-	}
-}
-
-@keyframes site-light {
-	from {
-		opacity: 0;
 	}
 }

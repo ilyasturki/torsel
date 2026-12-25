@@ -20,7 +20,7 @@ test('the french home names its language, its twin and its own card', async ({ r
 	expect(response.status()).toBe(200);
 	const html = await response.text();
 	expect(html).toContain('<html lang="fr"');
-	expect(html).toContain('Un seul endroit pour tout ce que tu notes.');
+	expect(html).toContain('<title>Torsel, l’app qui te manque, en une phrase</title>');
 	expect(html).toContain(`<link rel="canonical" href="${ORIGIN}/fr"`);
 	expect(html).toContain(`<link rel="alternate" hreflang="en" href="${ORIGIN}/"`);
 	expect(html).toContain(`<link rel="alternate" hreflang="fr" href="${ORIGIN}/fr"`);
@@ -37,7 +37,7 @@ test('the french home names its language, its twin and its own card', async ({ r
 test('the sitemap lists both languages with their alternates', async ({ request }) => {
 	const xml = await (await request.get('/sitemap.xml', RETRY_RESET)).text();
 	expect(xml).toContain('xmlns:xhtml="http://www.w3.org/1999/xhtml"');
-	for (const path of ['/fr', '/fr/privacy', '/fr/terms']) {
+	for (const path of ['/fr', '/fr/privacy', '/fr/terms', '/fr/legal']) {
 		expect(xml).toContain(`<loc>${ORIGIN}${path}</loc>`);
 	}
 	expect(xml).toContain(`hreflang="fr" href="${ORIGIN}/fr/terms"`);
@@ -94,25 +94,11 @@ test.describe('in french', () => {
 		await expect(page).toHaveURL(/\/fr\/privacy$/u);
 	});
 
-	test('the home reads in french, over french lists', async ({ page }) => {
+	test('the legal notice reads in french', async ({ page }) => {
 		await page.goto('/fr');
-		await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-			'Un seul endroit pour tout ce que tu notes'
-		);
-		const lists = page.getByRole('img', { name: /^Cinq listes/u });
-		await expect
-			.poll(() => lists.evaluate((image: HTMLImageElement) => image.currentSrc))
-			.toContain('fridge-fr-');
-		const ask = page.getByRole('region', { name: 'Demande ce que tu veux à ta liste' });
-		await expect(ask.getByText('45,30', { exact: true })).toBeVisible();
-		await expect(async () => {
-			await ask.getByRole('button', { name: 'Ça fait combien en tout\u00a0?' }).click();
-			await expect(ask.getByText('108,55', { exact: true })).toBeVisible({ timeout: 500 });
-		}).toPass();
-		const widths = await page.evaluate(() => [
-			document.documentElement.scrollWidth,
-			document.documentElement.clientWidth
-		]);
-		expect(widths[0]).toBe(widths[1]);
+		await page.getByRole('contentinfo').getByRole('link', { name: 'Mentions légales' }).click();
+		await expect(page).toHaveURL(/\/fr\/legal$/u);
+		await expect(page.getByRole('heading', { name: 'Mentions légales', level: 1 })).toBeVisible();
+		await expect(page.getByText('SIREN 939 590 527').first()).toBeVisible();
 	});
 });

@@ -19,7 +19,7 @@ test('serves a sitemap of the public pages only', async ({ request }) => {
 	expect(response.status()).toBe(200);
 	expect(response.headers()['content-type']).toContain('xml');
 	const xml = await response.text();
-	for (const path of ['/', '/privacy', '/terms']) {
+	for (const path of ['/', '/privacy', '/terms', '/legal']) {
 		expect(xml).toContain(`<loc>${ORIGIN}${path}</loc>`);
 	}
 	expect(xml).not.toContain('/app');
@@ -36,6 +36,7 @@ test('renders the home page with its meta and structured data', async ({ request
 	expect(response.status()).toBe(200);
 	const html = await response.text();
 	expect(html).toContain('<html lang="en">');
+	expect(html).toContain('<title>Torsel, the app you’re missing, in one sentence</title>');
 	expect(html).toContain(`<link rel="canonical" href="${ORIGIN}/"`);
 	expect(html).toContain(`property="og:image" content="${ORIGIN}/og.png"`);
 	expect(html).toContain('name="twitter:card" content="summary_large_image"');
@@ -102,26 +103,21 @@ async function headerPlace(page: Page): Promise<unknown> {
 	return { height: box?.height, width: box?.width, start: first };
 }
 
-/** The landing holds its header back until the first screen is gone. */
-async function pastFirstScreen(page: Page): Promise<void> {
-	await page.goto('/');
-	await expect(async () => {
-		await page.evaluate(() => scrollTo(0, innerHeight * 2));
-		await expect(page.getByRole('banner')).toBeVisible({ timeout: 500 });
-	}).toPass();
-}
-
 test('keeps the header still from the site into the app', async ({ page }) => {
-	await pastFirstScreen(page);
+	await page.goto('/');
 	const site = await headerPlace(page);
-	await page.getByRole('banner').getByRole('link', { name: 'Start now' }).click();
+	await page
+		.getByRole('main')
+		.getByRole('link', { name: 'Try without an account' })
+		.first()
+		.click();
 	await expect(page).toHaveURL(/\/app$/u);
 	await expect.poll(() => headerPlace(page)).toEqual(site);
 });
 
 test('keeps the header still when a signed-in visitor opens Torsel', async ({ page, account }) => {
 	void account;
-	await pastFirstScreen(page);
+	await page.goto('/');
 	const open = page.getByRole('banner').getByRole('link', { name: 'Open Torsel' });
 	await expect(open).toBeVisible();
 	const site = await headerPlace(page);
