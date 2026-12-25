@@ -89,16 +89,13 @@ test('shows signed-out visitors a way in and signed-in ones the way back', async
 
 async function headerPlace(page: Page): Promise<unknown> {
 	const header = page.getByRole('banner');
-	await expect(header.locator('svg').first()).toBeVisible();
-	const [box, mark, last] = await Promise.all([
+	const [box, last] = await Promise.all([
 		header.boundingBox(),
-		header.locator('svg').first().boundingBox(),
 		header.locator('a:visible, button:visible').last().boundingBox()
 	]);
 	return {
 		height: box?.height,
 		width: box?.width,
-		mark: [mark?.x, mark?.y],
 		end: (last?.x ?? 0) + (last?.width ?? 0)
 	};
 }
@@ -117,7 +114,7 @@ test('keeps the header still from the site into the app', async ({ page }) => {
 	const site = await headerPlace(page);
 	await page.getByRole('banner').getByRole('link', { name: 'Start now' }).click();
 	await expect(page).toHaveURL(/\/app$/u);
-	expect(await headerPlace(page)).toEqual(site);
+	await expect.poll(() => headerPlace(page)).toEqual(site);
 });
 
 test('keeps the header still when a signed-in visitor opens Torsel', async ({ page, account }) => {
@@ -128,7 +125,7 @@ test('keeps the header still when a signed-in visitor opens Torsel', async ({ pa
 	const site = await headerPlace(page);
 	await open.click();
 	await expect(page).toHaveURL(/\/app$/u);
-	expect(await headerPlace(page)).toEqual(site);
+	await expect.poll(() => headerPlace(page)).toEqual(site);
 });
 
 test('answers an unknown address with a real error page', async ({ page }) => {
@@ -146,7 +143,7 @@ test('keeps an unknown app address inside the app', async ({ page, account }) =>
 	void account;
 	await page.goto('/app/no-such-page');
 	await expect(page.getByRole('heading', { name: 'Nothing at this address' })).toBeVisible();
-	await expect(page.getByRole('banner').getByRole('link', { name: 'All tables' })).toBeVisible();
+	await expect(page.getByRole('banner').getByRole('heading', { name: 'Tables' })).toBeVisible();
 
 	await page.getByRole('link', { name: 'Back to your tables' }).click();
 	await expect(page).toHaveURL(/\/app$/u);

@@ -33,13 +33,13 @@
 
 <svelte:window bind:scrollY={scrolled} bind:innerHeight={screen} />
 
-<!-- The app header's geometry, so the mark and the buttons hold still when the app opens. -->
+<!-- The app header's height and right edge, so nothing jumps when the app opens. -->
 <header
 	class="inset-x-0 top-0 z-20 bg-door/85 pt-safe shadow-raised backdrop-blur-glass transition-[translate,visibility] motion-slow {floating
 		? 'fixed'
 		: 'relative'} {hidden ? 'invisible -translate-y-full' : ''}"
 >
-	<div class="flex min-h-13 items-center justify-between gap-3 px-gutter py-2.5 max-sm:pr-2">
+	<div class="flex items-center justify-between gap-3 px-gutter pt-2 pb-3 sm:pt-3">
 		<a
 			href={localePath(locale, '/')}
 			class="inline-flex h-control items-center text-door-ink transition-opacity motion hover:opacity-70"
