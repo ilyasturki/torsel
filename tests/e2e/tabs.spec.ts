@@ -6,6 +6,7 @@ import {
 	cell,
 	editCell,
 	expect,
+	openAccount,
 	openAsk,
 	redo,
 	seedLifts,
@@ -173,6 +174,7 @@ test('an erase in one tab empties the other', async ({ page, context, pageErrors
 	const other = await secondTab(page, context, pageErrors);
 
 	await page.goto('/app/settings');
+	await openAccount(page);
 	await page.getByRole('button', { name: 'Sign out' }).click();
 	await page.getByRole('button', { name: 'Erase this device' }).click();
 	await page.getByRole('button', { name: 'Erase for good' }).click();
