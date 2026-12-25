@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
+
 	import { app } from '#lib/client/app.svelte.ts';
 	import { tableUrl } from '#lib/client/nav.ts';
 	import { chartSetup } from '#lib/core/actions.ts';
@@ -32,16 +34,32 @@
 		return { view, kind, values: values.slice(-SHOWN[kind]) } as const;
 	}
 
+	// A drawing copies every row of the table: after a change it waits for them to stop.
+	const QUIET_MS = 1000;
+	let settled = $state(untrack(() => app.version));
+
+	$effect(() => {
+		const version = app.version;
+		const wait = setTimeout(() => (settled = version), QUIET_MS);
+		return () => clearTimeout(wait);
+	});
+
+	const which = $derived(charts.map((view) => view.id).join());
+
 	/** The first chart with a shape to show, else the first. */
 	const chart = $derived.by(() => {
-		void app.version;
-		let first: ReturnType<typeof drawing> | undefined;
-		for (const view of charts) {
-			const drawn = drawing(view);
-			if (drawn.values.length > 1) return drawn;
-			first ??= drawn;
-		}
-		return first;
+		void settled;
+		void which;
+		void app.ready;
+		return untrack(() => {
+			let first: ReturnType<typeof drawing> | undefined;
+			for (const view of charts) {
+				const drawn = drawing(view);
+				if (drawn.values.length > 1) return drawn;
+				first ??= drawn;
+			}
+			return first;
+		});
 	});
 
 	const label = $derived.by(() => {
