@@ -1262,7 +1262,7 @@
 	}
 
 	.ink-habits p {
-		grid-template-columns: 4.2em repeat(4, 3.2em);
+		grid-template-columns: 4.2em repeat(4, 3.8em);
 	}
 
 	.ink-workouts div {
