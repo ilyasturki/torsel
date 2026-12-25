@@ -381,6 +381,7 @@
 	let menuAnchor = $state<HTMLElement | null>(null);
 	let menuPlace = $state<HTMLElement>();
 	let viewSettings = $state(false);
+	let settingsView = $state('');
 	let rulesSheet = $state<Rules | null>(null);
 	let rulesShown = $state<Rules>('filter');
 	let rulesPanel = $state<HTMLElement | null>(null);
@@ -689,7 +690,10 @@
 			{table}
 			{view}
 			{views}
-			ondisplay={() => (viewSettings = true)}
+			ondisplay={() => {
+				settingsView = view?.id ?? '';
+				viewSettings = true;
+			}}
 			onrules={openRules}
 		/>
 		{#if view !== undefined && wide.current}
@@ -701,7 +705,7 @@
 					}
 				}
 				bind:ref={rulesPanel}
-				anchor={menuAnchor ?? menuPlace?.querySelector('button') ?? null}
+				anchor={menuPlace?.querySelector('button') ?? null}
 				side="bottom"
 				align="end"
 				role="dialog"
@@ -713,7 +717,7 @@
 				}}
 				onCloseAutoFocus={(event) => {
 					event.preventDefault();
-					menuAnchor?.focus();
+					menuPlace?.querySelector('button')?.focus();
 				}}
 				class="z-40 flex w-xl max-w-full flex-col gap-2 p-3"
 			>
@@ -730,7 +734,7 @@
 			</Drawer>
 		{/if}
 		{#if view !== undefined}
-			<ViewSheet bind:open={viewSettings} tableId={table.id} viewId={view.id} />
+			<ViewSheet bind:open={viewSettings} tableId={table.id} viewId={settingsView} />
 		{/if}
 		<RowSheet bind:open={shell.newRow} tableId={newRowTable ?? table.id} />
 		<RowSheet bind:open={resuming} tableId={resumed?.table ?? table.id} rowId={resumed?.row} />
