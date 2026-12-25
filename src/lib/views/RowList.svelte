@@ -100,7 +100,9 @@
 
 	function onscroll(): void {
 		if (list === undefined) return;
-		if (list.scrollTop + list.clientHeight * 2 > list.scrollHeight) limit += PAGE;
+		// Adding rows costs more the longer the list is: the pages grow with it.
+		if (list.scrollTop + list.clientHeight * 2 > list.scrollHeight)
+			limit += Math.max(PAGE, Math.ceil(limit / 4));
 	}
 
 	const blank = (value: Value | undefined): boolean =>
