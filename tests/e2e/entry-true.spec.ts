@@ -1112,6 +1112,32 @@ test('the same session on another day keeps the lift open, at what that day knew
 	await expect(box(page, 'Kg')).toHaveValue('10');
 });
 
+test('numbers not added wait for their day while another shows its own session', async ({
+	page,
+	context
+}) => {
+	const seeded = await seedSets(context.request, ['Row', 'Curl'], [], 2, [
+		[yesterday(), 'Press', 'Push', 1, 50, 6]
+	]);
+	await startPull(page, seeded.path);
+	await press(option(page, /^Curl/u));
+	await box(page, 'Kg').fill('16');
+
+	await onYesterday(page, /^Pull/u);
+	await expect(box(page, 'Kg')).toHaveValue('50');
+	await page.reload();
+	await expect(box(page, 'Kg')).toHaveValue('50');
+	await press(option(page, /^Push/u).first());
+	await press(page.getByRole('dialog').getByRole('button', { name: 'Today', exact: true }));
+	await expect(option(page, /^Curl/u)).toHaveAttribute('aria-expanded', 'true');
+	await expect(box(page, 'Kg')).toHaveValue('16');
+	await pause(page);
+	await press(add(page));
+	await expect
+		.poll(async () => (await stored(context, seeded.table)).map((row) => row[seeded.ids[4]]))
+		.toContain(16);
+});
+
 test('a plan turned to another day shows that day’s session', async ({ page, context }) => {
 	const seeded = await seedTable(
 		context.request,
