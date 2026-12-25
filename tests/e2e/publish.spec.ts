@@ -281,7 +281,7 @@ test('a view is not published while the device cannot sync', async ({ page, acco
 
 	await page.route('**/api/sync', (route) => route.abort('internetdisconnected'));
 	await button.click();
-	await expect(dialog.getByRole('alert')).toHaveText('This view isn’t synced yet');
+	await expect(dialog.getByRole('alert')).toHaveText('This isn’t synced yet');
 	expect(await (await page.request.get('/api/publications')).json()).toEqual([]);
 
 	await page.unroute('**/api/sync');
@@ -306,7 +306,7 @@ test('a change the server refuses keeps back only what it could show', async ({
 	await tableMenu(page, 'Publish to web');
 	const dialog = page.getByRole('dialog', { name: 'Publish to web' });
 	await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
-	await expect(dialog.getByRole('alert')).toHaveText('This view isn’t synced yet');
+	await expect(dialog.getByRole('alert')).toHaveText('This isn’t synced yet');
 	await page.keyboard.press('Escape');
 
 	await page.goto(shelf.wall);
@@ -353,7 +353,7 @@ test('a view is not published while a row it links to is held back', async ({ pa
 	await tableMenu(page, 'Publish to web');
 	const dialog = page.getByRole('dialog', { name: 'Publish to web' });
 	await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
-	await expect(dialog.getByRole('alert')).toHaveText('This view isn’t synced yet');
+	await expect(dialog.getByRole('alert')).toHaveText('This isn’t synced yet');
 	expect(await (await page.request.get('/api/publications')).json()).toEqual([]);
 });
 

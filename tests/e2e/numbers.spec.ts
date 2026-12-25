@@ -168,7 +168,7 @@ for (const { locale, budget, edited, seen, words, entry } of LOCALES) {
 				});
 		});
 
-		test('entry hints what the grid shows and stores what was typed', async ({
+		test('entry fills what the grid shows and stores what was typed', async ({
 			page,
 			context,
 			account
@@ -179,10 +179,9 @@ for (const { locale, budget, edited, seen, words, entry } of LOCALES) {
 
 			const year = page.getByRole('textbox', { name: 'Year' });
 			const money = page.getByRole('textbox', { name: 'Budget' });
-			await expect(year).toHaveValue('');
 			await page.getByRole('combobox', { name: 'Title' }).fill('Dune');
-			await expect(year).toHaveAttribute('placeholder', '2024');
-			await expect(money).toHaveAttribute('placeholder', budget);
+			await expect(year).toHaveValue('2024');
+			await expect(money).toHaveValue(budget);
 			await expect(page.getByRole('button', { name: /^Seen\s?:/u })).toBeVisible();
 
 			await page.getByRole('combobox', { name: 'Title' }).fill('TEST film');
