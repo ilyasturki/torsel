@@ -144,6 +144,13 @@ export const openRowButtons = (page: Page, name = 'Open row'): Locator =>
 		? page.locator('[data-row]').getByRole('button')
 		: page.getByRole('button', { name, exact: true });
 
+/** The grid's head column, or on a phone the line in the table's "…". */
+export async function openAddField(page: Page): Promise<void> {
+	const name = /^(Add a field|Ajouter un champ)$/u;
+	if (onPhone()) await tableMenu(page, name);
+	else await page.getByRole('button', { name }).click();
+}
+
 /** For what only the grid does: a phone lists rows and edits them in their sheet. */
 export function gridOnly(): void {
 	base.skip(onPhone(), 'a phone lists rows: the grid is a desk’s');
@@ -151,7 +158,7 @@ export function gridOnly(): void {
 
 // What a table's "…" and a column's menu keep under their "More".
 const UNDER_MORE =
-	/^(Insert |Duplicate|Fill empty|Find and replace|Fit all|Edit formula|Publish|Import into|Export|New selection|New form|New cards|Rename table|Move to|Publier)/u;
+	/^(Insert |Duplicate|Fill empty|Find and replace|Fit all|Edit formula|Modifier la formule|Publish|Import into|Export|New selection|New form|New cards|Rename table|Move to|Publier)/u;
 
 export async function openMore(page: Page): Promise<void> {
 	await page
@@ -544,7 +551,7 @@ export async function seed<T>(
 }
 
 /** One table with one row, Squat at 100 kg, in a base named Gym; returns its path. */
-export function seedLifts(request: APIRequestContext): Promise<string> {
+export function seedLifts(request: APIRequestContext, { form = true } = {}): Promise<string> {
 	return seed(request, (ws, commit) => {
 		const base = createBase(ws, 'Gym');
 		commit(base.changes);
@@ -556,7 +563,7 @@ export function seedLifts(request: APIRequestContext): Promise<string> {
 				{ name: 'Exercise', type: 'text' },
 				{ name: 'Kg', type: 'number' }
 			],
-			() => defaultViews(names.en)
+			() => defaultViews(names.en).filter((view) => form || view.type !== 'entry')
 		);
 		commit(lifts.changes);
 		commit(

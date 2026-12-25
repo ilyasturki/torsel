@@ -1,5 +1,5 @@
 import names from '../../src/lib/i18n/names.ts';
-import type { APIRequestContext, Page } from '@playwright/test';
+import type { APIRequestContext, Locator, Page } from '@playwright/test';
 
 import {
 	createBase,
@@ -9,7 +9,17 @@ import {
 	updateRecord
 } from '../../src/lib/core/actions.ts';
 import type { Value, ViewConfig } from '../../src/lib/core/model.ts';
-import { expect, seed, tablePath, test, viewSettings, gridOnly } from './harness.ts';
+import {
+	expect,
+	seed,
+	tablePath,
+	test,
+	viewSettings,
+	gridOnly,
+	cell,
+	columnMenu,
+	newRowButton
+} from './harness.ts';
 
 const isPhone = (): boolean => test.info().project.name === 'phone';
 
@@ -29,7 +39,8 @@ function seedSets(
 				{ name: 'Kg', type: 'number' },
 				{ name: 'RPE', type: 'number' }
 			],
-			() => defaultViews(names.en)
+			// With no form, a phone's new rows open in a sheet.
+			() => defaultViews(names.en).filter((view) => !isPhone() || view.type !== 'entry')
 		);
 		commit(table.changes);
 		const [exercise, kg, rpe] = table.fieldIds;
@@ -50,15 +61,11 @@ function seedSets(
 	});
 }
 
-async function columnMenu(page: Page, field: string, item: string): Promise<void> {
-	await page
-		.getByRole('grid')
-		.getByRole('columnheader', { name: field, exact: true })
-		.getByRole('button')
-		.click();
-	if (isPhone()) await page.getByRole('dialog').getByRole('button', { name: item }).click();
-	else await page.getByRole('menuitem', { name: item }).click();
-}
+// The group lines: rows of the grid, or a phone's headings.
+const groupHeads = (page: Page): Locator =>
+	isPhone()
+		? page.getByRole('main').getByRole('heading', { level: 2 })
+		: page.getByRole('grid').locator('tr[data-group]');
 
 test('a column groups the rows, each header carrying its count and subtotals, folded on this device', async ({
 	page,
@@ -109,6 +116,7 @@ test('a range cleared across a folded group leaves its rows alone', async ({
 	context,
 	account
 }) => {
+	gridOnly();
 	void account;
 	const { table } = await seedSets(context.request, ([exercise]) => ({ group: exercise }));
 	await page.goto(tablePath(table));
@@ -171,7 +179,27 @@ test('a long grouped grid of tall rows edits and selects the row under the point
 	});
 	await page.goto(tablePath(table));
 	const grid = page.getByRole('grid');
-	await expect(grid.locator('tr[data-group]').first()).toContainText('W0');
+	await expect(groupHeads(page).first()).toContainText('W0');
+	if (isPhone()) {
+		const rows = page.locator('[data-row]');
+		const last = groupHeads(page).filter({ hasText: 'W14' });
+		// The list draws a hundred rows at a time, more as its end nears.
+		await expect(async () => {
+			await rows.last().scrollIntoViewIfNeeded();
+			await expect(last).toContainText(/1,?445/u, { timeout: 500 });
+		}).toPass();
+		await rows
+			.filter({ has: page.getByText('147', { exact: true }) })
+			.getByRole('button')
+			.click();
+		const sheet = page.getByRole('dialog');
+		await sheet.getByLabel('N', { exact: true }).fill('1000');
+		await sheet.getByRole('button', { name: 'Close' }).click();
+		await expect(sheet).toHaveCount(0);
+		await expect(last).toContainText(/2,?298/u);
+		await expect(rows.getByText('147', { exact: true })).toHaveCount(0);
+		return;
+	}
 
 	await grid
 		.locator('xpath=ancestor::div[contains(@class, "overflow-auto")][1]')
@@ -183,14 +211,12 @@ test('a long grouped grid of tall rows edits and selects the row under the point
 
 	const cell = grid.getByRole('gridcell', { name: '147', exact: true });
 	await cell.click();
-	if (isPhone()) await page.keyboard.press('Escape');
 	await page.keyboard.type('1000');
 	await page.keyboard.press('Enter');
 	await expect(grid.getByRole('gridcell', { name: /^1,?000$/u })).toBeVisible();
 	await expect(grid.getByRole('gridcell', { name: '147', exact: true })).toHaveCount(0);
 	await expect(w14).toContainText(/2,?298/u);
 
-	if (isPhone()) return;
 	await grid.getByRole('gridcell', { name: '138', exact: true }).scrollIntoViewIfNeeded();
 	const from = await grid.getByRole('gridcell', { name: '138', exact: true }).boundingBox();
 	const to = await grid.getByRole('gridcell', { name: '141', exact: true }).boundingBox();
@@ -238,19 +264,21 @@ test('a row inserted inside a group stays in it', async ({ page, context, accoun
 		return { table: made.id };
 	});
 	await page.goto(tablePath(table));
-	const grid = page.getByRole('grid');
-	const headers = grid.locator('tr[data-group]');
+	const headers = groupHeads(page);
 	await expect(headers).toHaveCount(3);
 
-	const eighty = grid.getByRole('gridcell', { name: '80', exact: true });
 	if (isPhone()) {
-		await eighty.dispatchEvent('contextmenu', { bubbles: true, cancelable: true });
+		await page
+			.locator('[data-row]')
+			.filter({ has: page.getByText('80', { exact: true }) })
+			.getByRole('button')
+			.dispatchEvent('contextmenu', { bubbles: true, cancelable: true });
 		await page
 			.getByRole('dialog', { name: 'Row' })
 			.getByRole('button', { name: 'Insert row below' })
 			.click();
 	} else {
-		await eighty.click({ button: 'right' });
+		await page.getByRole('gridcell', { name: '80', exact: true }).click({ button: 'right' });
 		await page.getByRole('menuitem', { name: 'Insert row below' }).click();
 	}
 	await expect(headers).toHaveCount(3);
@@ -262,18 +290,23 @@ test('a row added to a folded group opens it', async ({ page, context, account }
 	const { table } = await seedSets(context.request, ([exercise]) => ({ group: exercise }));
 	await page.goto(tablePath(table));
 	const grid = page.getByRole('grid');
-	const headers = grid.locator('tr[data-group]');
-	const blank = headers.filter({ hasText: 'No value' });
+	const blank = groupHeads(page).filter({ hasText: 'No value' });
 	await blank.getByRole('button').click();
-	await expect(grid.getByRole('gridcell', { name: '20', exact: true })).toHaveCount(0);
-	await grid.getByRole('button').filter({ hasText: 'New row' }).click();
-	if (isPhone()) await page.keyboard.press('Escape');
-	await page.keyboard.press('ArrowRight');
-	await page.keyboard.type('72');
-	await page.keyboard.press('Enter');
+	await expect(cell(page, '20')).toHaveCount(0);
+	if (isPhone()) {
+		await newRowButton(page).click();
+		const sheet = page.getByRole('dialog', { name: 'New row' });
+		await sheet.getByLabel('Kg', { exact: true }).fill('72');
+		await sheet.getByRole('button', { name: 'Add', exact: true }).click();
+	} else {
+		await grid.getByRole('button').filter({ hasText: 'New row' }).click();
+		await page.keyboard.press('ArrowRight');
+		await page.keyboard.type('72');
+		await page.keyboard.press('Enter');
+	}
 	await expect(blank.getByRole('button')).toHaveAttribute('aria-expanded', 'true');
 	await expect(blank.getByRole('button')).toHaveText(/No value\s*2/u);
-	await expect(grid.getByRole('gridcell', { name: '72', exact: true })).toBeVisible();
+	await expect(cell(page, '72')).toBeVisible();
 });
 
 test('a grid is sorted and grouped from its columns, not from its view settings', async ({
@@ -306,8 +339,6 @@ test.describe('in French', () => {
 		const { table } = await seedSets(context.request);
 		await page.goto(tablePath(table));
 		await columnMenu(page, 'Exercise', 'Grouper les lignes');
-		await expect(page.getByRole('grid').locator('tr[data-group]').last()).toContainText(
-			/Sans valeur\s*1/u
-		);
+		await expect(groupHeads(page).last()).toContainText(/Sans valeur\s*1/u);
 	});
 });

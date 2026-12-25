@@ -8,7 +8,17 @@ import {
 	defaultViews,
 	insertRows
 } from '../../src/lib/core/actions.ts';
-import { expect, openTable, seed, showRows, tablePath, test, gridOnly } from './harness.ts';
+import {
+	expect,
+	openTable,
+	seed,
+	showRows,
+	tablePath,
+	test,
+	gridOnly,
+	columnMenu,
+	editCell
+} from './harness.ts';
 
 const isPhone = (): boolean => test.info().project.name === 'phone';
 
@@ -67,8 +77,18 @@ const at = (page: Page, row: number, col: number): Locator =>
 
 async function open(page: Page, path: string): Promise<void> {
 	await page.goto(path);
-	await expect(page.getByRole('grid')).toBeVisible();
+	await expect(page.locator('[role="grid"], [data-row]').first()).toBeVisible();
 }
+
+// A phone has no formula cell to tap: the field's menu opens the editor.
+async function editFormula(page: Page, col: number, name: string, item: string): Promise<void> {
+	if (isPhone()) await columnMenu(page, name, item);
+	else await edit(at(page, 0, col));
+}
+
+/** A row's value: its cell, or on a phone its line, where the newest row comes first. */
+const shown = (page: Page, row: number, col: number, rows: number): Locator =>
+	isPhone() ? page.locator('[data-row]').nth(rows - 1 - row) : at(page, row, col);
 
 async function edit(cell: Locator): Promise<void> {
 	await cell.scrollIntoViewIfNeeded();
@@ -92,8 +112,7 @@ test.describe('formulas through links', () => {
 		const paths = await seedGym(context.request);
 		await open(page, paths.sets);
 
-		const looked = at(page, 0, 2);
-		await edit(looked);
+		await editFormula(page, 2, 'Muscle', 'Edit formula');
 		const formula = page.getByRole('textbox', { name: 'Formula of Muscle' });
 		await expect(formula).toBeFocused();
 		await formula.fill('');
@@ -106,24 +125,18 @@ test.describe('formulas through links', () => {
 		await expect(formula).toHaveValue('"Exercise"."Muscle"');
 		await formula.press('Enter');
 		await expect(formula).toHaveCount(0);
-		await expect(looked).toHaveText('chest');
-		await expect(at(page, 2, 2)).toHaveText('legs');
+		await expect(shown(page, 0, 2, 3)).toContainText('chest');
+		await expect(shown(page, 2, 2, 3)).toContainText('legs');
 
 		await openTable(page, 'Exercises');
 		await showRows(page);
-		const muscle = at(page, 0, 1);
-		await expect(muscle).toHaveText('chest');
-		await edit(muscle);
-		const input = page.getByRole('gridcell').getByRole('textbox');
-		await input.fill('pecs');
-		await input.press('Enter');
-		await expect(muscle).toHaveText('pecs');
+		await editCell(page, 'chest', 'pecs');
 
 		await openTable(page, 'Sets');
 		await showRows(page);
-		await expect(at(page, 0, 2)).toHaveText('pecs');
-		await expect(at(page, 1, 2)).toHaveText('pecs');
-		await expect(at(page, 2, 2)).toHaveText('legs');
+		await expect(shown(page, 0, 2, 3)).toContainText('pecs');
+		await expect(shown(page, 1, 2, 3)).toContainText('pecs');
+		await expect(shown(page, 2, 2, 3)).toContainText('legs');
 	});
 
 	test('a rollup folds the rows linking here', async ({ page, context, account }) => {
@@ -196,8 +209,7 @@ test.describe('formula functions', () => {
 		const paths = await seedGym(context.request);
 		await open(page, paths.exercises);
 
-		const total = at(page, 0, 2);
-		await edit(total);
+		await editFormula(page, 2, 'Total', 'Edit formula');
 		const formula = page.getByRole('textbox', { name: 'Formula of Total' });
 		await formula.fill('');
 		await choose(formula, page, 'lef', 'LEFT');
@@ -211,8 +223,8 @@ test.describe('formula functions', () => {
 		await formula.pressSequentially('3) || LEN("Muscle")');
 		await formula.press('Enter');
 		await expect(formula).toHaveCount(0);
-		await expect(total).toHaveText('Ben5');
-		await expect(at(page, 1, 2)).toHaveText('Squ4');
+		await expect(shown(page, 0, 2, 2)).toContainText('Ben5');
+		await expect(shown(page, 1, 2, 2)).toContainText('Squ4');
 	});
 
 	test.describe('in French', () => {
@@ -223,7 +235,7 @@ test.describe('formula functions', () => {
 			const paths = await seedGym(context.request);
 			await open(page, paths.exercises);
 
-			await edit(at(page, 0, 2));
+			await editFormula(page, 2, 'Total', 'Modifier la formule');
 			const formula = page.getByRole('textbox', { name: 'Formule de Total' });
 			await formula.fill('');
 			await choose(formula, page, 'datedi', 'DATEDIF');

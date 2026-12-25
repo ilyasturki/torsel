@@ -19,7 +19,11 @@ import {
 	tablePath,
 	test,
 	toastButton,
-	newRowButton
+	newRowButton,
+	openAddField,
+	openColumnMenu,
+	newRowFields,
+	showRows
 } from './harness.ts';
 
 const LONG = 'A value far longer than any column could ever show on one line of a grid';
@@ -152,10 +156,24 @@ function seedPlain(request: APIRequestContext, count: number) {
 	});
 }
 
+const sideways = (page: Page): Promise<boolean> =>
+	page.evaluate(() =>
+		[...document.querySelectorAll<HTMLElement>('main *')].some(
+			(node) =>
+				node.scrollWidth > node.clientWidth + 1 &&
+				['auto', 'scroll'].includes(getComputedStyle(node).overflowX)
+		)
+	);
+
 const at = (page: Page, row: number, col: number): Locator =>
 	page.locator(`#grid-cell-${row}-${col}`);
 
 const grid = (page: Page): Locator => page.getByRole('grid');
+
+/** A phone's lines, one row each, and the one a name is on. */
+const lines = (page: Page): Locator => page.locator('[data-row]');
+const line = (page: Page, name: string): Locator =>
+	lines(page).filter({ has: page.getByText(name, { exact: true }) });
 
 /** The line under the last row that opens the blank row to type in. */
 const newRowLine = (page: Page): Locator =>
@@ -309,6 +327,7 @@ test.describe('cells', () => {
 	});
 
 	test('no click on a cell changes any column width', async ({ page, context, account }) => {
+		gridOnly();
 		void account;
 		await open(page, (await seedEveryType(context.request)).path);
 
@@ -331,15 +350,17 @@ test.describe('cells', () => {
 		account
 	}) => {
 		void account;
-		await open(page, (await seedLifts(context.request)).path);
+		const { path } = await seedLifts(context.request);
+		await page.goto(path);
 
-		const cell = at(page, 0, 4);
-		await expect(cell).toHaveText('20');
-		if (isPhone()) {
-			await cell.tap();
-		} else {
-			await cell.dblclick();
-		}
+		// A phone has no formula cell: the field's menu opens the editor, the line shows the result.
+		const cell = isPhone() ? line(page, 'Exercise 1') : at(page, 0, 4);
+		const third = isPhone() ? line(page, 'Exercise 3') : at(page, 2, 4);
+		const value = (figure: number): RegExp =>
+			new RegExp(isPhone() ? `Volume\\s*${figure}` : `^${figure}$`, 'u');
+		await expect(cell).toHaveText(value(20));
+		if (isPhone()) await columnMenu(page, 'Volume', 'Edit formula');
+		else await cell.dblclick();
 		const formula = page.getByRole('textbox', { name: 'Formula of Volume' });
 		await expect(formula).toBeFocused();
 		await expect(formula).toHaveValue('"Kg" * 2');
@@ -349,7 +370,7 @@ test.describe('cells', () => {
 		await formula.press('Enter');
 		await expect(page.getByRole('alert')).toHaveText('unknown field: "Kilos"');
 		await expect(formula).toBeVisible();
-		await expect(cell).toHaveText('20');
+		await expect(cell).toHaveText(value(20));
 
 		await formula.fill('');
 		await formula.pressSequentially('k');
@@ -359,12 +380,12 @@ test.describe('cells', () => {
 		await formula.pressSequentially(' * 3');
 		await formula.press('Enter');
 		await expect(formula).toHaveCount(0);
-		await expect(cell).toHaveText('30');
-		await expect(at(page, 2, 4)).toHaveText('90');
+		await expect(cell).toHaveText(value(30));
+		await expect(third).toHaveText(value(90));
 
 		if (!isPhone()) {
 			await page.keyboard.press('Control+z');
-			await expect(cell).toHaveText('20');
+			await expect(cell).toHaveText(value(20));
 			await page.keyboard.press('Enter');
 			await expect(formula).toHaveValue('"Kg" * 2');
 			await formula.press('Escape');
@@ -378,6 +399,7 @@ test.describe('cells', () => {
 		context,
 		account
 	}) => {
+		gridOnly();
 		void account;
 		await open(page, (await seedLifts(context.request)).path);
 
@@ -419,15 +441,23 @@ test.describe('cells', () => {
 
 	test('a check flips on one click, and on Space', async ({ page, context, account }) => {
 		void account;
-		await open(page, (await seedLifts(context.request)).path);
+		const { path } = await seedLifts(context.request);
+		if (isPhone()) {
+			await page.goto(path);
+			const box = line(page, 'Exercise 1').getByRole('checkbox', { name: 'Done' });
+			await box.tap();
+			await expect(box).toBeChecked();
+			await box.tap();
+			await expect(box).not.toBeChecked();
+			return;
+		}
+		await open(page, path);
 
 		const cell = at(page, 0, 3);
-		await press(cell);
+		await cell.click();
 		await expect(cell.getByRole('img', { name: 'Yes' })).toBeVisible();
-		if (!isPhone()) {
-			await page.keyboard.press('Space');
-			await expect(cell.getByRole('img', { name: 'Yes' })).toHaveCount(0);
-		}
+		await page.keyboard.press('Space');
+		await expect(cell.getByRole('img', { name: 'Yes' })).toHaveCount(0);
 	});
 });
 
@@ -655,6 +685,7 @@ test.describe('new rows', () => {
 	});
 
 	test('a check in the blank row makes the row', async ({ page, context, account }) => {
+		gridOnly();
 		void account;
 		await open(page, (await seedLifts(context.request)).path);
 
@@ -671,6 +702,7 @@ test.describe('columns', () => {
 		context,
 		account
 	}) => {
+		gridOnly();
 		void account;
 		await open(page, (await seedPlain(context.request, 3)).path);
 		await expect(page.getByRole('button', { name: 'Add a field' })).toBeVisible();
@@ -685,6 +717,7 @@ test.describe('columns', () => {
 		context,
 		account
 	}) => {
+		gridOnly();
 		void account;
 		await open(page, (await seedPlain(context.request, 3)).path);
 		await expect(at(page, 3, 0)).toHaveCount(0);
@@ -697,6 +730,7 @@ test.describe('columns', () => {
 	});
 
 	test('start fitted to their content', async ({ page, context, account }) => {
+		gridOnly();
 		void account;
 		await open(page, (await seedPlain(context.request, 50)).path);
 
@@ -712,7 +746,16 @@ test.describe('columns', () => {
 
 	test('a long value truncates inside its column', async ({ page, context, account }) => {
 		void account;
-		await open(page, (await seedEveryType(context.request)).path);
+		const { path } = await seedEveryType(context.request);
+		if (isPhone()) {
+			await page.goto(path);
+			const name = lines(page).getByText(LONG).first();
+			await expect(name).toBeVisible();
+			expect(await name.evaluate((text) => text.scrollWidth > text.clientWidth)).toBe(true);
+			expect(await sideways(page), 'nothing scrolls sideways').toBe(false);
+			return;
+		}
+		await open(page, path);
 
 		const cell = at(page, 0, 0);
 		await expect(cell.getByText(LONG)).toBeVisible();
@@ -730,7 +773,15 @@ test.describe('columns', () => {
 		account
 	}) => {
 		void account;
-		await open(page, (await seedEveryType(context.request)).path);
+		const { path } = await seedEveryType(context.request);
+		if (isPhone()) {
+			await page.goto(path);
+			await expect(lines(page).first()).toBeVisible();
+			await openAddField(page);
+			await expect(page.getByRole('dialog', { name: 'Add a field' })).toBeVisible();
+			return;
+		}
+		await open(page, path);
 
 		const add = page.getByRole('button', { name: 'Add a field' });
 		const column = await page.locator('thead th').filter({ has: add }).boundingBox();
@@ -833,7 +884,17 @@ test.describe('columns', () => {
 
 	test('the header stays on top of a long table', async ({ page, context, account }) => {
 		void account;
-		await open(page, (await seedPlain(context.request, 60)).path);
+		const { path } = await seedPlain(context.request, 60);
+		if (isPhone()) {
+			await page.goto(path);
+			const find = page.getByRole('searchbox', { name: 'Find' });
+			const top = (await find.boundingBox())?.y;
+			await lines(page).last().scrollIntoViewIfNeeded();
+			await expect(lines(page).first()).not.toBeInViewport();
+			expect((await find.boundingBox())?.y).toBe(top);
+			return;
+		}
+		await open(page, path);
 		const before = await header(page, 'Name').boundingBox();
 
 		await grid(page)
@@ -847,6 +908,14 @@ test.describe('columns', () => {
 });
 
 test.describe('scale', () => {
+	// The list draws a hundred lines at a time, more as its end nears.
+	const toTheEnd = async (page: Page, count: number): Promise<void> => {
+		await expect(async () => {
+			await lines(page).last().scrollIntoViewIfNeeded();
+			await expect(lines(page)).toHaveCount(count, { timeout: 200 });
+		}).toPass({ timeout: 90_000 });
+	};
+
 	const scroller = (page: Page): Locator =>
 		grid(page).locator('xpath=ancestor::div[contains(@class,"overflow-auto")][1]');
 
@@ -856,7 +925,16 @@ test.describe('scale', () => {
 		account
 	}) => {
 		void account;
-		await open(page, (await seedPlain(context.request, 380)).path);
+		const { path } = await seedPlain(context.request, 380);
+		if (isPhone()) {
+			await page.goto(path);
+			await expect(lines(page)).toHaveCount(100);
+			await expect(lines(page).first()).toContainText('Row 380');
+			await toTheEnd(page, 380);
+			await expect(lines(page).last().getByText('Row 1', { exact: true })).toBeInViewport();
+			return;
+		}
+		await open(page, path);
 		await expect(page.getByText('380 rows')).toBeVisible();
 
 		const rendered = await page.locator('tbody tr').count();
@@ -910,7 +988,23 @@ test.describe('scale', () => {
 		test.slow();
 		void account;
 		await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-		await open(page, (await seedPlain(context.request, 10_000)).path);
+		const { path } = await seedPlain(context.request, 10_000);
+		if (isPhone()) {
+			await page.goto(path);
+			await expect(lines(page)).toHaveCount(100);
+			await expect(lines(page).first()).toContainText('Row 10000');
+			await toTheEnd(page, 10_000);
+			await expect(lines(page).last().getByText('Row 1', { exact: true })).toBeInViewport();
+
+			const started = Date.now();
+			await lines(page).last().getByRole('button').tap();
+			await page.getByRole('dialog').getByLabel('Reps', { exact: true }).fill('7');
+			await page.getByRole('dialog').getByRole('button', { name: 'Close' }).tap();
+			await expect(lines(page).last()).toContainText(/Reps\s*7/u);
+			expect(Date.now() - started, 'editing the last of them, ms').toBeLessThan(15_000);
+			return;
+		}
+		await open(page, path);
 		await expect(page.getByText('10000 rows')).toBeVisible();
 		expect(await page.locator('tbody tr').count()).toBeLessThan(120);
 		await expect(at(page, 0, 0)).toHaveText('Row 1');
@@ -929,15 +1023,6 @@ test.describe('scale', () => {
 			element.scrollTop = 0;
 		});
 		await expect(at(page, 0, 0)).toHaveText('Row 1');
-
-		if (isPhone()) {
-			await at(page, 0, 1).tap();
-			await expect(editor(page)).toBeFocused();
-			await editor(page).fill('7');
-			await editor(page).press('Enter');
-			await expect(at(page, 0, 1)).toHaveText('7');
-			return;
-		}
 
 		await at(page, 0, 0).click();
 		await page.keyboard.press('Control+End');
@@ -975,7 +1060,23 @@ test.describe('scale', () => {
 test.describe('sorting', () => {
 	test('sorts from the header and clears it', async ({ page, context, account }) => {
 		void account;
-		await open(page, (await seedPlain(context.request, 5)).path);
+		const { path } = await seedPlain(context.request, 5);
+		if (isPhone()) {
+			await page.goto(path);
+			const first = lines(page).first();
+			const sort = page.getByRole('button', { name: 'Sort', exact: true });
+			await expect(first).toContainText('Row 5');
+			await columnMenu(page, 'Reps', 'Sort ascending');
+			await expect(first).toContainText('Row 1');
+			await expect(sort).toHaveAttribute('aria-pressed', 'true');
+			await page.reload();
+			await expect(first).toContainText('Row 1');
+			await columnMenu(page, 'Reps', 'Clear sort');
+			await expect(first).toContainText('Row 5');
+			await expect(sort).toHaveAttribute('aria-pressed', 'false');
+			return;
+		}
+		await open(page, path);
 		const reps = header(page, 'Reps');
 		await expect(at(page, 0, 1)).toHaveText('1');
 
@@ -993,7 +1094,20 @@ test.describe('sorting', () => {
 
 	test('blank values stay last whichever way it sorts', async ({ page, context, account }) => {
 		void account;
-		await open(page, (await seedLifts(context.request)).path);
+		const { path } = await seedLifts(context.request);
+		if (isPhone()) {
+			await page.goto(path);
+			await line(page, 'Exercise 1').getByRole('button').tap();
+			await page.getByRole('dialog').getByLabel('Kg', { exact: true }).fill('');
+			await page.getByRole('dialog').getByRole('button', { name: 'Close' }).tap();
+			await columnMenu(page, 'Kg', 'Sort ascending');
+			await expect(lines(page).last()).toContainText('Exercise 1');
+			await columnMenu(page, 'Kg', 'Sort descending');
+			await expect(lines(page).first()).toContainText('Exercise 3');
+			await expect(lines(page).last()).toContainText('Exercise 1');
+			return;
+		}
+		await open(page, path);
 
 		await at(page, 0, 1).dblclick();
 		await editor(page).fill('');
@@ -1009,9 +1123,12 @@ test.describe('sorting', () => {
 
 	test('filters by a field and clears it', async ({ page, context, account }) => {
 		void account;
-		await open(page, (await seedPlain(context.request, 30)).path);
+		await page.goto((await seedPlain(context.request, 30)).path);
+		// The first row a view lists: the grid's top one, or a phone's newest.
+		const nth = (grid: number, phone: number): Locator =>
+			isPhone() ? lines(page).nth(phone) : at(page, grid, 0);
 
-		await header(page, 'Name').getByRole('button').click();
+		await openColumnMenu(page, 'Name');
 		await page.getByRole('textbox', { name: 'Filter Name' }).fill('row 2');
 		await page.keyboard.press('Enter');
 
@@ -1019,14 +1136,14 @@ test.describe('sorting', () => {
 			name: 'Filter (1): Name contains "row 2", 11 of 30'
 		});
 		await expect(said).toBeVisible();
-		await expect(at(page, 0, 0)).toHaveText('Row 2');
-		await expect(at(page, 1, 0)).toHaveText('Row 20');
+		await expect(nth(0, 10)).toContainText('Row 2');
+		await expect(nth(1, 9)).toContainText('Row 20');
 
 		await page.reload();
 		await expect(said).toBeVisible();
 
 		await page.getByRole('button', { name: 'Clear filter' }).click();
-		await expect(at(page, 1, 0)).toHaveText('Row 2');
+		await expect(nth(1, 28)).toContainText('Row 2');
 		await expect(page.getByRole('button', { name: 'Clear filter' })).toHaveCount(0);
 	});
 });
@@ -1036,33 +1153,30 @@ test.describe('phone', () => {
 		test.skip(!isPhone(), 'a thumb is the point here');
 	});
 
-	test('a tap edits in a control sized for a thumb, and scrolling leaves the first column', async ({
+	test('a tap edits in a control sized for a thumb, and nothing scrolls sideways', async ({
 		page,
 		context,
 		account
 	}) => {
 		void account;
-		await open(page, (await seedEveryType(context.request)).path);
+		await page.goto((await seedEveryType(context.request)).path);
+		await expect(lines(page).first()).toBeVisible();
+		expect(await sideways(page), 'nothing scrolls sideways').toBe(false);
 
-		const sticky = await at(page, 0, 0).boundingBox();
-		expect(sticky?.width, 'the first column leaves room for the rest').toBeLessThan(160);
+		await lines(page).first().getByRole('button').first().tap();
+		const sheet = page.getByRole('dialog');
+		const number = sheet.getByLabel('Number', { exact: true });
+		expect((await number.boundingBox())?.height).toBeGreaterThanOrEqual(43);
+		await expect(number).toHaveAttribute('inputmode', 'decimal');
+		await number.fill('12');
+		await number.blur();
 
-		const reps = at(page, 0, 1);
-		await reps.tap();
-		const input = reps.locator('input');
-		await expect(input).toBeFocused();
-		expect((await input.boundingBox())?.height).toBeGreaterThanOrEqual(43);
-		await expect(input).toHaveAttribute('inputmode', 'decimal');
-		await input.fill('12');
-		await input.press('Enter');
-		await expect(reps).toHaveText('12');
-
-		const date = at(page, 0, 2);
-		await date.scrollIntoViewIfNeeded();
-		await date.tap();
+		await sheet.getByLabel('Date', { exact: true }).tap();
 		await expect(page.getByRole('dialog', { name: 'Date' })).toBeVisible();
 		await page.keyboard.press('Escape');
 		await expect(page.getByRole('dialog', { name: 'Date' })).toHaveCount(0);
+		await sheet.getByRole('button', { name: 'Close' }).tap();
+		await expect(lines(page).first()).toContainText('12');
 	});
 
 	test('Enter in a number moves down the column with the same keyboard', async ({
@@ -1071,55 +1185,59 @@ test.describe('phone', () => {
 		account
 	}) => {
 		void account;
-		await open(page, (await seedLifts(context.request)).path);
+		await page.goto((await seedLifts(context.request)).path);
+		await line(page, 'Exercise 3').getByRole('button').tap();
 
-		await at(page, 0, 1).tap();
-		for (const [index, kg] of ['60', '62.5'].entries()) {
-			const input = at(page, index, 1).locator('input');
-			await expect(input).toBeFocused();
-			await expect(input).toHaveAttribute('inputmode', 'decimal');
-			await input.fill(kg);
-			await input.press('Enter');
-			await expect(at(page, index, 1)).toHaveText(kg);
+		const sheet = page.getByRole('dialog');
+		const kg = sheet.getByLabel('Kg', { exact: true });
+		await kg.tap();
+		for (const [name, figure] of [
+			['Exercise 3', '60'],
+			['Exercise 2', '62.5']
+		]) {
+			await expect(sheet.getByRole('heading', { name })).toBeVisible();
+			await expect(kg).toBeFocused();
+			await expect(kg).toHaveAttribute('inputmode', 'decimal');
+			await kg.fill(figure);
+			await kg.press('Enter');
 		}
-		const last = at(page, 2, 1).locator('input');
-		await expect(last).toBeFocused();
-		await last.press('Enter');
-		await expect(page.getByRole('gridcell').locator('input')).toHaveCount(0);
+		await expect(sheet.getByRole('heading', { name: 'Exercise 1' })).toBeVisible();
+		await expect(kg).toBeFocused();
+		await kg.press('Enter');
+		await expect(sheet).toHaveCount(0);
 		expect(
 			await page.evaluate(() => document.activeElement?.tagName),
 			'off the last row the keyboard goes away'
-		).toBe('BODY');
+		).not.toBe('INPUT');
+		await expect(line(page, 'Exercise 3')).toContainText(/Kg\s*60/u);
+		await expect(line(page, 'Exercise 2')).toContainText(/Kg\s*62\.5/u);
 	});
 
 	test('a choice offers options big enough to tap', async ({ page, context, account }) => {
 		void account;
-		await open(page, (await seedLifts(context.request)).path);
+		await page.goto((await seedLifts(context.request)).path);
 
-		await at(page, 0, 2).tap();
-		const option = page.getByRole('option', { name: 'Tempo', exact: true });
+		await line(page, 'Exercise 1').getByRole('button').tap();
+		const sheet = page.getByRole('dialog');
+		const option = sheet.getByRole('button', { name: 'Tempo', exact: true });
 		await expect(option).toBeVisible();
 		expect((await option.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-		await expect(page.getByRole('combobox', { name: 'Style' })).toHaveAttribute(
-			'inputmode',
-			'none'
-		);
 		await option.tap();
-		await expect(at(page, 0, 2)).toHaveText('Tempo');
+		await sheet.getByRole('button', { name: 'Close' }).tap();
+		await expect(line(page, 'Exercise 1')).toContainText('Tempo');
 	});
 
-	test('a tap in the blank row makes a row', async ({ page, context, account }) => {
+	test('a tap on Add makes a row', async ({ page, context, account }) => {
 		void account;
-		await open(page, (await seedLifts(context.request)).path);
+		await page.goto((await seedLifts(context.request)).path);
 
-		await newRowLine(page).tap();
-		const blank = at(page, 3, 0);
-		await blank.tap();
-		await blank.locator('input').fill('Row four');
-		await blank.locator('input').press('Enter');
-		await expect(page.getByText('4 rows')).toBeVisible();
-		await expect(at(page, 3, 0)).toHaveText('Row four');
-		await expect(at(page, 4, 0).locator('input')).toHaveCount(0);
+		await newRowButton(page).tap();
+		const fields = newRowFields(page);
+		await fields.getByLabel('Exercise', { exact: true }).fill('Row four');
+		await fields.getByRole('button', { name: 'Add', exact: true }).tap();
+		await showRows(page);
+		await expect(line(page, 'Row four')).toBeVisible();
+		await expect(lines(page)).toHaveCount(4);
 	});
 });
 
