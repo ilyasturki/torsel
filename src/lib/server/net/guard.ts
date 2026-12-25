@@ -287,6 +287,12 @@ function refusal(error: unknown): FetchRefused {
 	return new FetchRefused('network', error instanceof Error ? error.message : String(error));
 }
 
+export function refuseInClear(from: URL, to: URL): void {
+	if (from.protocol === 'https:' && to.protocol === 'http:') {
+		throw new FetchRefused('network', 'a secure address leads to an unprotected one');
+	}
+}
+
 /** GET a URL anyone could have chosen: http(s) only, no private address even after a redirect, within budget. */
 export async function guardedFetch(
 	target: string | URL,
@@ -312,6 +318,7 @@ export async function guardedFetch(
 			return answer;
 		}
 		const next = new URL(location, url);
+		refuseInClear(url, next);
 		if (next.origin !== url.origin && headers !== undefined) {
 			headers = Object.fromEntries(
 				Object.entries(headers).filter(([name]) => name.toLowerCase() !== 'authorization')

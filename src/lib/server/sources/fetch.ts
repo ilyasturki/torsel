@@ -1,5 +1,5 @@
 import type { Fetched } from '../net/guard.ts';
-import { FetchRefused, guardedFetch } from '../net/guard.ts';
+import { FetchRefused, guardedFetch, refuseInClear } from '../net/guard.ts';
 import type { Feed, Item } from './read.ts';
 import { ReadFailed, readBody } from './read.ts';
 
@@ -144,6 +144,7 @@ export async function page(
 		if (answer.status >= 300 && answer.status < 400 && location !== undefined) {
 			const next = URL.parse(location, url);
 			if (next === null) throw new PullFailed('network');
+			refuseInClear(url, next);
 			url = unkeyed(next, request.auth);
 			continue;
 		}

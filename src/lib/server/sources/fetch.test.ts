@@ -242,6 +242,23 @@ describe('the guard on every hop', () => {
 	});
 });
 
+describe('a redirect from https', () => {
+	it('is not followed in clear', async () => {
+		const sent: string[] = [];
+		const answer = pull(
+			{ url: 'https://example.com/?q=Dune', auth: { kind: 'none', name: null }, secret: null, rows: null },
+			CAPS,
+			async (url) => {
+				sent.push(String(url));
+				const headers = { location: 'http://example.com/?q=Dune' };
+				return { url: String(url), status: 302, headers, body: Buffer.alloc(0) };
+			}
+		);
+		expect(await problem(answer)).toBe('network');
+		expect(sent).toEqual(['https://example.com/?q=Dune']);
+	});
+});
+
 describe('linkNext and redact', () => {
 	it('reads the next page out of a Link header', () => {
 		expect(linkNext('<https://a/2>; rel="next", <https://a/9>; rel="last"')).toBe('https://a/2');
