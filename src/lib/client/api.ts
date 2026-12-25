@@ -76,6 +76,7 @@ export function apiBase(): string | null {
 
 export function setApiBase(base: string | null): void {
 	configured = base;
+	ownerTaken = false;
 	persist(SERVER_KEY, base);
 }
 
@@ -96,6 +97,13 @@ export function setDeviceToken(token: string | null): void {
 
 let holder: () => string = () => '';
 
+// An older server's CORS preflight refuses a header it doesn't know, and the request with it.
+let ownerTaken = false;
+
+export function takeOwner(taken: boolean): void {
+	ownerTaken = taken;
+}
+
 /** Whose data this tab holds, sent with every request so the server refuses a write for another. */
 export function holdFor(owner: () => string): void {
 	holder = owner;
@@ -103,7 +111,7 @@ export function holdFor(owner: () => string): void {
 
 export function ownerHeader(): Record<string, string> {
 	const owner = holder();
-	return owner === '' ? {} : { [OWNER_HEADER]: owner };
+	return !ownerTaken || owner === '' ? {} : { [OWNER_HEADER]: owner };
 }
 
 function appHeaders(): Record<string, string> {

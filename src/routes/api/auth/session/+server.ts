@@ -9,10 +9,11 @@ export const GET: RequestHandler = ({ locals, request, url }) => {
 	// Asked at an older address, the app learns where to continue.
 	const movedTo = olderOrigin(request) === null ? undefined : siteOrigin(url);
 	if (locals.credential === null) {
-		return json({ user: null, credential: null, movedTo });
+		return json({ user: null, credential: null, movedTo, takesOwner: true });
 	}
 
 	const { user, token } = locals.credential;
 
-	return json({ user: publicUser(user), credential: publicToken(token, true), movedTo });
+	const credential = publicToken(token, true);
+	return json({ user: publicUser(user), credential, movedTo, takesOwner: true });
 };

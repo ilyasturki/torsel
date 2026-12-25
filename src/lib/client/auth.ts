@@ -1,5 +1,12 @@
 import { shell as words } from '../i18n/shell.ts';
-import { DEFAULT_SERVER, accountAt, request, setApiBase, setDeviceToken } from './api.ts';
+import {
+	DEFAULT_SERVER,
+	accountAt,
+	request,
+	setApiBase,
+	setDeviceToken,
+	takeOwner
+} from './api.ts';
 
 export type Account = { id: string; email: string; createdAt: number; hasPassword: boolean };
 
@@ -47,19 +54,22 @@ function adopt<T extends { token?: string }>(answer: T): T {
 
 /** `movedTo`: the server's new address, told to a web page still on a former one. */
 export async function session(): Promise<{ user: Account | null; movedTo: string | null }> {
-	const { user, movedTo = null } = await request<{ user: Account | null; movedTo?: string }>(
+	const {
+		user,
+		movedTo = null,
+		takesOwner = false
+	} = await request<{ user: Account | null; movedTo?: string; takesOwner?: boolean }>(
 		'/api/auth/session'
 	);
 	if (user === null) {
 		setDeviceToken(null);
 	}
-	if (!import.meta.env.APP_BUILD) {
-		return { user, movedTo };
-	}
-	if (user !== null && movedTo !== null) {
+	if (import.meta.env.APP_BUILD && user !== null && movedTo !== null) {
 		await followServer(movedTo, user.id);
 	}
-	return { user, movedTo: null };
+	// After the follow, which forgets it: both addresses are one server.
+	takeOwner(takesOwner);
+	return { user, movedTo: import.meta.env.APP_BUILD ? null : movedTo };
 }
 
 /** Only to the address the app ships with, once it knows this token as the same account. */
