@@ -188,6 +188,19 @@ describe('private and local addresses', () => {
 	});
 });
 
+describe('words no URL can carry', () => {
+	it('sends half of a surrogate pair as a replacement character', async () => {
+		const answer = await call(owner.token, 'POST', '/api/connectors/try', {
+			spec: spec(),
+			secret: KEY,
+			q: 'ab\ud800'
+		});
+
+		expect(answer.status).toBe(200);
+		expect(new URL(fetched.mock.calls[0][0]).searchParams.get('q')).toBe('ab\ufffd');
+	});
+});
+
 describe('redirects and the key', () => {
 	const redirect = (to: string) => async (url: string | URL) =>
 		new URL(url).host === 'api.example.com' && new URL(url).pathname === '/search'

@@ -54,5 +54,5 @@ export const MAX_VALUES = 12;
 
 /** What an approval card or the settings show as sent: the URL with the typed words in its slot. */
 export function sentUrl(url: string, words: string): string {
-	return url.replaceAll(QUERY_SLOT, encodeURIComponent(words));
+	return url.replaceAll(QUERY_SLOT, encodeURIComponent(words.toWellFormed()));
 }
