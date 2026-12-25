@@ -247,6 +247,7 @@
 	"src/lib/server/agent/toolkit.ts\tit points to a private address",
 	"src/lib/server/agent/toolkit.ts\tit took too long to answer",
 	"src/lib/server/agent/toolkit.ts\tknown to its owner only",
+	"src/lib/server/agent/toolkit.ts\tno cover",
 	"src/lib/server/agent/toolkit.ts\tno groups",
 	"src/lib/server/agent/toolkit.ts\tno x",
 	"src/lib/server/agent/toolkit.ts\tno y",
