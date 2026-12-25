@@ -4,13 +4,17 @@ import { expect, it } from 'vitest';
 
 import { KNOWN } from '../server/agent/weigh.ts';
 
+const read = (path: string): string => readFileSync(new URL(path, import.meta.url), 'utf8');
+const said = (page: string): string =>
+	read(`legal/Privacy${page}.svelte`)
+		.replace(/<[^>]*>/gu, ' ')
+		.replace(/\s+/gu, ' ');
+
 it.each([
 	['En', /server (?:also )?opens the pages/u, /request to the assistant/u, /fill/u],
 	['Fr', /serveur de Torsel ouvre (?:aussi )?les pages/u, /demande faite à l’assistant/u, /rempl/u]
 ])('the privacy page (%s) says only a request opens web pages', (page, opens, request, fill) => {
-	const source = readFileSync(new URL(`legal/Privacy${page}.svelte`, import.meta.url), 'utf8');
-	const [sentence] = source
-		.replace(/\s+/gu, ' ')
+	const [sentence] = said(page)
 		.split('. ')
 		.filter((one) => opens.test(one));
 	expect(sentence).toMatch(request);
@@ -18,23 +22,32 @@ it.each([
 });
 
 it.each([
-	['En', 'By default, the assistant', /without asking you/u, 'Always ask'],
-	['Fr', 'Par défaut, l’assistant', /sans te demander/u, 'Toujours demander']
+	['En', /the AI may send a word from your tables to sites like (\S+) or (\S+)\./u, 'Always ask'],
+	[
+		'Fr',
+		/l’IA peut envoyer un mot de tes tables à des sites comme (\S+) ou (\S+)\./u,
+		'Toujours demander'
+	]
 ])(
-	'the privacy page (%s) names every site that may receive table content unasked, and the way out',
-	(page, start, unasked, choice) => {
-		const source = readFileSync(new URL(`legal/Privacy${page}.svelte`, import.meta.url), 'utf8');
-		const said = source
-			.replace(/\s+/gu, ' ')
-			.split('<p>')
-			.find((one) => one.trim().startsWith(start));
-		const named = said
-			?.normalize('NFKD')
-			.replace(/[\p{M}\s.]/gu, '')
-			.toLowerCase()
-			.replace('wiktionnaire', 'wiktionary');
-		for (const { site } of KNOWN) expect(named).toContain(site);
-		expect(said).toMatch(unasked);
-		expect(said).toContain(choice);
+	'the privacy page (%s) says table content may go to known sites, and the way out',
+	(page, sends, choice) => {
+		const [, ...examples] = sends.exec(said(page)) ?? [];
+		expect(examples).toHaveLength(2);
+		for (const site of examples) {
+			const name = site.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
+			expect(KNOWN.map((known) => known.site)).toContain(name);
+		}
+		expect(said(page)).toContain(choice);
+		expect(read('../i18n/settings.ts')).toContain(`alwaysAsk: '${choice}'`);
 	}
 );
+
+it.each([
+	['En', /even an AI you connected yourself, may also be shown to it/u],
+	['Fr', /même une IA que tu as connectée, peut aussi lui être montrée/u]
+])('the privacy page (%s) names who receives data', (page, connected) => {
+	for (const name of ['Anthropic', 'Brevo', 'Cloudflare', 'Google', 'Hetzner', 'Umami']) {
+		expect(said(page)).toContain(name);
+	}
+	expect(said(page)).toMatch(connected);
+});
