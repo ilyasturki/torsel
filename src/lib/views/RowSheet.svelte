@@ -4,7 +4,14 @@
 	import { app } from '#lib/client/app.svelte.ts';
 	import { dropDraft, readDraft, writeDraft } from '#lib/client/drafts.ts';
 	import { addedRow, openedForm, refused, typedIn } from '#lib/client/events.ts';
-	import { editText, formatNumber, formatValue, readValue } from '#lib/client/format.ts';
+	import {
+		currencyName,
+		editText,
+		formatNumber,
+		formatValue,
+		otherCurrency,
+		readValue
+	} from '#lib/client/format.ts';
 	import { beforeLeaving } from '#lib/client/leaving.ts';
 	import { dropOffer, holdOffer, offerOf } from '#lib/client/offers.svelte.ts';
 	import { shell } from '#lib/client/shell.svelte.ts';
@@ -20,7 +27,7 @@
 	import type { Found } from '#lib/core/lookup.ts';
 	import type { FieldDef, Value } from '#lib/core/model.ts';
 	import { isContact, isDated, isNumeric } from '#lib/core/model.ts';
-	import { coerce, freshValue, isAddress } from '#lib/core/values.ts';
+	import { coerce, currencyOf, freshValue, isAddress } from '#lib/core/values.ts';
 	import { common } from '#lib/i18n/common.ts';
 	import { fields as fieldWords } from '#lib/i18n/fields.ts';
 	import { shell as shellWords } from '#lib/i18n/shell.ts';
@@ -122,6 +129,12 @@
 	const same = (a: Value | undefined, b: Value | undefined): boolean =>
 		JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
+	const foreign = (field: FieldDef, text: string): boolean =>
+		field.type === 'currency' && otherCurrency(text, currencyOf(field));
+
+	const foreignText = (field: FieldDef): string =>
+		gridWords.otherCurrency(currencyName(currencyOf(field)));
+
 	function unreadable(field: FieldDef): boolean {
 		// Only these hold typed text: a tick, a file and a search box fire `input` too.
 		if (!isNumeric(field.type) && !isDated(field.type) && !isContact(field.type)) return false;
@@ -129,7 +142,7 @@
 		if (text === '') return false;
 		return isContact(field.type)
 			? coerce(field, text) === null
-			: readValue(field, text) === undefined;
+			: foreign(field, text) || readValue(field, text) === undefined;
 	}
 
 	const dirty = $derived(
@@ -274,7 +287,8 @@
 	};
 
 	function reject(field: FieldDef): void {
-		showToast(invalidText(field, texts[field.id]));
+		const text = texts[field.id];
+		showToast(foreign(field, text) ? foreignText(field) : invalidText(field, text));
 		// A date's input puts the last date back once left.
 		if (field.type === 'date' || field.type === 'datetime') delete texts[field.id];
 	}
@@ -635,8 +649,18 @@
 										: undefined}
 									inputmode={field.type === 'duration' ? 'text' : 'decimal'}
 									invalid={unreadable(field)}
-									oninput={(text) => set(field, readValue(field, text) ?? null)}
+									oninput={(text) => {
+										// Another currency is named at once and never read as this one.
+										if (foreign(field, text)) showToast(foreignText(field));
+										else set(field, readValue(field, text) ?? null);
+									}}
 									onstep={(direction) => nudge(field, direction)}
+									onkeydown={(event) => {
+										if (field.type !== 'duration') return;
+										if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+										event.preventDefault();
+										nudge(field, event.key === 'ArrowUp' ? 1 : -1);
+									}}
 								/>
 							{:else}
 								<FieldInput

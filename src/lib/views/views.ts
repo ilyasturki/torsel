@@ -2,7 +2,6 @@ import { goto } from '$app/navigation';
 
 import { app } from '#lib/client/app.svelte.ts';
 import { tableUrl } from '#lib/client/nav.ts';
-import { shell } from '#lib/client/shell.svelte.ts';
 import { applyWithUndo } from '#lib/client/toast.svelte.ts';
 import { chartSetup, createView, reorder, shifted } from '#lib/core/actions.ts';
 import { isDated, type FieldDef, type ViewDef, type ViewType } from '#lib/core/model.ts';
