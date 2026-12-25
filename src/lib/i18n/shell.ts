@@ -80,6 +80,8 @@ const en = {
 		(large ? ': too large' : ''),
 	otherAccount: 'This device holds another account’s data, <erase>erase it</erase>',
 	otherUnsent: 'Some of it isn’t sent yet: sign out, then sign in with that account.',
+	otherHere: 'These tables belong to another account than the one signed in here.',
+	otherOffline: 'Nothing is lost. Go online, sign out, then sign in with that account.',
 	eraseTitle: 'Erase this device?',
 	eraseOtherTitle: 'Erase the other account’s data?',
 	signOutTitle: 'Sign out?',
@@ -161,6 +163,9 @@ const fr: typeof en = {
 		(large ? ' : trop volumineux' : ''),
 	otherAccount: 'Cet appareil contient les données d’un autre compte, <erase>les effacer</erase>',
 	otherUnsent: 'Tout n’est pas envoyé : déconnecte-toi, puis connecte-toi avec ce compte.',
+	otherHere: 'Ces tables sont à un autre compte que celui connecté ici.',
+	otherOffline:
+		'Rien n’est perdu. Repasse en ligne, déconnecte-toi, puis connecte-toi avec ce compte-là.',
 	eraseTitle: 'Effacer cet appareil ?',
 	eraseOtherTitle: 'Effacer les données de l’autre compte ?',
 	signOutTitle: 'Se déconnecter ?',

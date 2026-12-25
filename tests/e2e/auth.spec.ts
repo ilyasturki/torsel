@@ -540,6 +540,51 @@ test.describe('local data at sign-in', () => {
 		await expect.poll(() => serverRecords(page)).toContain('Table 1');
 	});
 
+	test('offline, another account left signed in gets no tables, only the way back to them', async ({
+		page,
+		pageErrors
+	}) => {
+		const first = newAccount();
+		await signIn(page.context(), first);
+		await page.goto('/app/settings');
+		await openAccount(page);
+		await page.getByRole('button', { name: 'Sign out' }).click();
+		await expect(page.getByText('Signed out')).toBeVisible();
+		await page.goto('/app');
+		await makeTable(page, 'Table 1');
+		// The owner, signed out, keeps them with no server to ask.
+		await page.route('**/api/**', (route) => route.abort());
+		await page.reload();
+		await expect(page.getByRole('heading', { name: 'Table 1' })).toBeVisible();
+		await page.unroute('**/api/**');
+		await page.goto('/app/login');
+		await passwordSignIn(page, newAccount());
+		await expect(page.getByRole('status')).toContainText('another account');
+
+		await page.route('**/api/**', (route) => route.abort());
+		await page.goto('/app');
+		await expect(page.getByRole('status')).toContainText(
+			'These tables belong to another account than the one signed in here.'
+		);
+		await expect(page.getByText('Nothing is lost. Go online, sign out')).toBeVisible();
+		await expect(page.getByRole('button')).toHaveCount(0);
+		await expect(page.getByText('Table 1')).toHaveCount(0);
+
+		await page.unroute('**/api/**');
+		await page.evaluate(() => window.dispatchEvent(new Event('online')));
+		await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+		await page.waitForURL('**/app/login');
+		await passwordSignIn(page, first);
+		await expect.poll(() => serverRecords(page)).toContain('Table 1');
+		await expect(page.getByRole('link', { name: 'Table 1' }).first()).toBeVisible();
+		// The requests this test cut itself.
+		pageErrors.splice(
+			0,
+			pageErrors.length,
+			...pageErrors.filter((one) => !one.includes('ERR_FAILED'))
+		);
+	});
+
 	test('a half-typed entry stays out of reach of another account, and waits for its own', async ({
 		page
 	}) => {
