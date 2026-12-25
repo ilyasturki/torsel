@@ -12,7 +12,17 @@ import {
 } from '../../src/lib/core/actions.ts';
 import { toStored } from '../../src/lib/core/formula.ts';
 import type { Rec, Value } from '../../src/lib/core/model.ts';
-import { columnMenu, expect, openAsk, script, seed, showRows, tablePath, test } from './harness.ts';
+import {
+	columnMenu,
+	expect,
+	openAsk,
+	openRowButtons,
+	script,
+	seed,
+	showRows,
+	tablePath,
+	test
+} from './harness.ts';
 
 const FIELDS: FieldSpec[] = [
 	{ name: 'Title', type: 'text' },
@@ -352,14 +362,14 @@ test.describe('every type in the row sheet', () => {
 		const movies = await seedMovies(context.request);
 		await page.goto(movies.grid);
 
-		await page.getByRole('button', { name: 'Open row' }).first().click();
+		await openRowButtons(page).first().click();
 		const sheet = page.getByRole('dialog');
 		await expect(sheet.getByLabel('Title')).toHaveValue('Dune');
 		await expect(sheet.getByLabel('Notes')).toHaveValue('First line\nSecond line');
 		await expect(sheet.getByLabel('Year', { exact: true })).toHaveValue('12021');
 		await expect(sheet.getByLabel('Price', { exact: true })).toHaveValue('12.50');
 		await expect(sheet.getByText('€', { exact: true })).toBeVisible();
-		await expect(sheet.getByLabel('Share')).toHaveValue('40');
+		await expect(sheet.getByLabel('Share', { exact: true })).toHaveValue('40');
 		await expect(sheet.getByRole('slider', { name: 'Score' })).toHaveAttribute(
 			'aria-valuenow',
 			'8'
@@ -397,7 +407,7 @@ test.describe('every type in the row sheet', () => {
 		await sheet.getByLabel('Notes').fill('Rewritten\non two lines');
 		await sheet.getByLabel('Year', { exact: true }).fill('2021');
 		await sheet.getByLabel('Price', { exact: true }).fill('15');
-		await sheet.getByLabel('Share').fill('55.5');
+		await sheet.getByLabel('Share', { exact: true }).fill('55.5');
 		await sheet.getByRole('slider', { name: 'Score' }).focus();
 		await page.keyboard.press('ArrowRight');
 		await expect(sheet.getByRole('slider', { name: 'Score' })).toHaveAttribute(
