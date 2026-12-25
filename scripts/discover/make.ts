@@ -507,7 +507,9 @@ export async function remove(call: Client, { record }: Pick<Options, 'record'>):
 		for (const entry of Object.values(ledger)) delete entry.tables[table.id];
 		save();
 	}
-	for (const entry of Object.values(ledger)) {
+	for (const [base, entry] of Object.entries(ledger)) {
+		// Another account's token sees none of this entry's space.
+		if (!own.some(({ id }) => id === base)) continue;
 		for (const id of Object.keys(entry.tables)) if (!there.has(id)) delete entry.tables[id];
 		const removedSome = !entry.done || gone.length > 0 || entry.removing !== undefined;
 		if (removedSome && kept.some((item) => item.table.id in entry.tables)) {

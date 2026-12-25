@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 
 import type { APIRequestContext, BrowserContext } from '@playwright/test';
 
@@ -7,7 +8,7 @@ import type { Call, Client } from '../../scripts/discover/client.ts';
 import { make, remove } from '../../scripts/discover/make.ts';
 
 import type { Account } from './harness.ts';
-import { expect, ownerToken, signIn, test } from './harness.ts';
+import { expect, newAccount, ownerToken, signIn, test } from './harness.ts';
 
 const LINKS = process.env.TORSEL_TEST_SOURCES ?? '';
 
@@ -163,6 +164,22 @@ test('a token alone is told what to approve, can’t approve it, and run again f
 	await approve();
 	expect(await make(call, 'fr', mine)).toMatchObject({ held: [], problems: [] });
 	expect((await named(call, 'Découvrir')).tables.map((table) => table.name)).toEqual(ALL);
+});
+
+test('another account’s token leaves the record of what was made alone', async ({
+	browser,
+	context,
+	account,
+	baseURL
+}, info) => {
+	const { call, options } = await setUp(context, account, baseURL!, info.outputPath('made.json'));
+	await make(call, 'fr', options);
+	const record = readFileSync(options.record, 'utf8');
+	const other = await browser.newContext({ baseURL });
+	await signIn(other, newAccount());
+	expect((await remove(await token(other.request, baseURL!), options)).removed).toEqual([]);
+	expect(readFileSync(options.record, 'utf8')).toBe(record);
+	await other.close();
 });
 
 test('a space of that name that the script did not make is never written to nor removed', async ({
