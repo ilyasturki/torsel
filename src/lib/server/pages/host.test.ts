@@ -93,6 +93,11 @@ describe('read_page', () => {
 		expect(toolNamed('read_page')?.description).toContain('the same url as the first time');
 	});
 
+	it('says a page cannot be reached when it leads to a malformed address', async () => {
+		sites[doc] = { location: 'https://[nowhere/' };
+		expect(await turn([doc])(doc)).toBe('the link could not be reached');
+	});
+
 	it('refuses a page over 2 MB, in words of its own', async () => {
 		sites[doc] = { body: 'a'.repeat(2 * 1024 * 1024 + 1) };
 		expect(await turn([doc])(doc)).toBe('the page is over 2 MB');

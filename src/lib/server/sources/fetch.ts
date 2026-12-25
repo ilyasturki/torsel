@@ -142,7 +142,9 @@ export async function page(
 		});
 		const location = answer.headers.location;
 		if (answer.status >= 300 && answer.status < 400 && location !== undefined) {
-			url = unkeyed(new URL(location, url), request.auth);
+			const next = URL.parse(location, url);
+			if (next === null) throw new PullFailed('network');
+			url = unkeyed(next, request.auth);
 			continue;
 		}
 		if (answer.status === 401 || answer.status === 403) throw new PullFailed('auth');
