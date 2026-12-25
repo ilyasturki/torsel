@@ -1,0 +1,140 @@
+import { and, eq, sql } from 'drizzle-orm';
+
+import { sentUrl } from '../../core/connector.ts';
+import { assistant as words } from '../../i18n/assistant.ts';
+import { listConnectors } from '../connectors/store.ts';
+import type { Database } from '../db/client.ts';
+import { sources, threadActions, threads } from '../db/schema.ts';
+import type { ToolContext } from './toolkit.ts';
+
+/** An address a tool would call; `said` is what stands for it in the person's words, such as a member name. */
+export type Address = { url: string; said?: string };
+
+/** What reaches the site, whichever way the address was typed; null for what is no web address. */
+function addressKey(text: string): string | null {
+	try {
+		const url = new URL(/^https?:\/\//iu.test(text) ? text : `https://${text}`);
+		const signIn =
+			url.username === '' && url.password === '' ? '' : `${url.username}:${url.password}@`;
+		return `${signIn}${url.host}${url.pathname.replace(/\/$/u, '')}${url.search}`;
+	} catch {
+		return null;
+	}
+}
+
+/** The addresses written in what a person typed, without the punctuation around them. */
+function addressesIn(text: string): string[] {
+	return text.split(/[\s<>"«»“”]+/u).flatMap((token) => {
+		const from = token.search(/https?:\/\//iu);
+		const bare = from > 0 ? token.slice(from) : token.replace(/^[([{'‘’]+/u, '');
+		return bare.includes('.') ? [bare, bare.replace(/[.,;:!?…)\]}'‘’]+$/u, '')] : [];
+	});
+}
+
+const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+
+function says(text: string, value: string): boolean {
+	return new RegExp(`(?<![\\p{L}\\p{N}_-])${escaped(value)}(?![\\p{L}\\p{N}_-])`, 'iu').test(text);
+}
+
+/** Whether the person wrote this very address: one that only starts alike can carry their data. */
+export function wrote(prompts: string[], { url, said }: Address): boolean {
+	const key = addressKey(url);
+	if (key === null) return false;
+	const value = said?.trim() ?? '';
+	return prompts.some(
+		(text) =>
+			addressesIn(text).some((address) => addressKey(address) === key) ||
+			(value !== '' && says(text, value))
+	);
+}
+
+/** Whether the person already said yes to this very address: on a card, or by linking or connecting it. */
+function accepted(db: Database, userId: string, url: string): boolean {
+	const key = addressKey(url);
+	const linked = db
+		.select({ url: sources.url })
+		.from(sources)
+		.where(eq(sources.userId, userId))
+		.all();
+	const connected = listConnectors(db, userId).filter((row) => row.approvedAt !== null);
+	const approved = db
+		.select({ ask: threadActions.connection })
+		.from(threadActions)
+		.innerJoin(threads, eq(threads.id, threadActions.threadId))
+		.where(
+			and(
+				eq(threads.userId, userId),
+				sql`json_extract(${threadActions.connection}, '$.approved') = 1`
+			)
+		)
+		.all()
+		.flatMap(({ ask }) => (ask?.ask === 'reach' ? ask.urls : []));
+	return [...linked.map((row) => row.url), ...connected.map((row) => row.url), ...approved].some(
+		(known) => addressKey(known) === key
+	);
+}
+
+/** The rule for addresses a model chose: `prompts` is what the person typed, where the server sees it. */
+export function reachFor(
+	db: Database,
+	userId: string,
+	prompts: () => string[] = () => []
+): ToolContext['mayReach'] {
+	return (address) => wrote(prompts(), address) || accepted(db, userId, address.url);
+}
+
+/** Leaves a card and refuses the call when it would reach an address the person neither gave nor accepted. */
+export function askToReach(
+	ctx: ToolContext,
+	addresses: Address[],
+	fail: (message: string) => never
+): void {
+	const urls = [
+		...new Set(addresses.filter((address) => !ctx.mayReach(address)).map(({ url }) => url))
+	];
+	if (urls.length === 0) return;
+	const hosts = [...new Set(urls.map((url) => URL.parse(url)?.host ?? url))];
+	ctx.commit({
+		summary: words.reach(hosts.join(', ')),
+		changes: [],
+		applied: true,
+		connection: { ask: 'reach', urls }
+	});
+	fail(
+		`not called yet, and nothing was written: the person did not give ${urls.length === 1 ? 'this address' : 'these addresses'}, so a card in Torsel asks them first. Tell them so in a line and stop there; once they approve, make this same call again`
+	);
+}
+
+/** Whether a service may be tried: its address as given, or as filled with the word to try. */
+export function mayTry(ctx: ToolContext, url: string, word: string): boolean {
+	return ctx.mayReach({ url }) || ctx.mayReach({ url: sentUrl(url, word) });
+}
+
+/** The person's yes to the addresses a card showed them; whether there was such a card. */
+export function approveReach(
+	db: Database,
+	userId: string,
+	threadId: string,
+	actionId: string
+): boolean {
+	const ask = db
+		.select({ connection: threadActions.connection })
+		.from(threadActions)
+		.innerJoin(threads, eq(threads.id, threadActions.threadId))
+		.where(
+			and(
+				eq(threads.userId, userId),
+				eq(threadActions.threadId, threadId),
+				eq(threadActions.id, actionId)
+			)
+		)
+		.get()?.connection;
+	if (ask?.ask !== 'reach') return false;
+	// The same question asked twice in a thread takes one answer.
+	db.update(threadActions)
+		.set({ connection: { ...ask, approved: true } })
+		.where(and(eq(threadActions.threadId, threadId), eq(threadActions.connection, ask)))
+		.run();
+	return true;
+}

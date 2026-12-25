@@ -28,8 +28,10 @@
 	);
 	// A try of an earlier version says nothing about where this one sends the key.
 	const current = $derived(tried?.version === connector?.version ? tried : null);
-	const untried = $derived(needsKey && current?.key !== key);
-	const results = $derived(needsKey ? (current?.results ?? []) : (connector?.sample ?? []));
+	// Nothing was read from it yet: its address is the assistant's own, so the person tries it first.
+	const unread = $derived(needsKey || connector?.sample.length === 0);
+	const untried = $derived(unread && current?.key !== key);
+	const results = $derived(unread ? (current?.results ?? []) : (connector?.sample ?? []));
 
 	async function run(work: () => Promise<void>): Promise<void> {
 		if (busy) return;
@@ -56,7 +58,7 @@
 				const read = await trySpec(
 					{ name, url, items, title, subtitle, values, auth },
 					one.example ?? name,
-					{ id: one.id, secret: key }
+					{ id: one.id, secret: needsKey ? key : null }
 				);
 				tried = { version: one.version, key, results: read.results };
 				return;

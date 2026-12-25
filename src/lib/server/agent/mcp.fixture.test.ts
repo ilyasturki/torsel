@@ -1,6 +1,8 @@
 import type { Database } from '../db/client.ts';
 import type { McpCaller } from './mcp.ts';
 import { serveMcp } from './mcp.ts';
+import { approveReach } from './outbound.ts';
+import { listThreads, readActions } from './threads.ts';
 
 export function within<T>(promise: Promise<T>, ms = 3000): Promise<T> {
 	return Promise.race([
@@ -40,4 +42,19 @@ export async function callTool(
 		body.startsWith('{') ? body : (/^data: (.*)$/mu.exec(body)?.[1] ?? '')
 	) as { result: { isError?: boolean; content: { text: string }[] } };
 	return { isError: result.isError, text: result.content[0].text };
+}
+
+/** `callTool` for a person who approves each address the call asks about. */
+export async function callApproved(
+	db: Database,
+	caller: McpCaller,
+	name: string,
+	args: unknown
+): Promise<{ isError?: boolean; text: string }> {
+	const first = await callTool(db, caller, name, args);
+	if (first.isError !== true || !first.text.includes('asks them first')) return first;
+	for (const { id } of listThreads(db, caller.userId)) {
+		for (const action of readActions(db, id)) approveReach(db, caller.userId, id, action.id);
+	}
+	return callTool(db, caller, name, args);
 }

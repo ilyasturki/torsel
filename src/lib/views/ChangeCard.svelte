@@ -21,6 +21,7 @@
 	import CellValue from './CellValue.svelte';
 	import { phraseText } from './rules.ts';
 	import ConnectionAsk from './ConnectionAsk.svelte';
+	import ReachAsk from './ReachAsk.svelte';
 	import SourceAsk from './SourceAsk.svelte';
 	import SourceKey from './SourceKey.svelte';
 
@@ -28,8 +29,14 @@
 	let {
 		action,
 		onopen,
-		onshow
-	}: { action: ThreadAction; onopen?: () => void; onshow?: () => void } = $props();
+		onshow,
+		onapproved
+	}: {
+		action: ThreadAction;
+		onopen?: () => void;
+		onshow?: () => void;
+		onapproved?: () => void;
+	} = $props();
 
 	// A card stays short: past these, one click shows the rest.
 	const ROWS = 5;
@@ -390,6 +397,8 @@
 	<SourceKey {action} />
 	{#if action.connection?.ask === 'link' || action.connection?.ask === 'stop'}
 		<SourceAsk ask={action.connection} />
+	{:else if action.connection?.ask === 'reach'}
+		<ReachAsk {action} ask={action.connection} {onapproved} />
 	{:else if action.connection}
 		<ConnectionAsk ask={action.connection} />
 	{/if}

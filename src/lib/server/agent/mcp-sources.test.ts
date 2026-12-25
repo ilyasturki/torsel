@@ -18,7 +18,7 @@ import { overLimit } from '../sources/limits.ts';
 import { readSource, updateSource } from '../sources/store.ts';
 import type { McpCaller } from './mcp.ts';
 import type { SourceHost } from './source-tools.ts';
-import { callTool, within } from './mcp.fixture.test.ts';
+import { callApproved, within } from './mcp.fixture.test.ts';
 import { listThreads, readActions } from './threads.ts';
 
 const shared = vi.hoisted(() => ({ db: undefined as unknown }));
@@ -86,7 +86,7 @@ beforeEach(async () => {
 });
 
 function tool(name: string, args: unknown): Promise<{ isError?: boolean; text: string }> {
-	return callTool(db, caller, name, args);
+	return callApproved(db, caller, name, args);
 }
 
 function movies(): Parameters<SourceHost['connect']>[0] {

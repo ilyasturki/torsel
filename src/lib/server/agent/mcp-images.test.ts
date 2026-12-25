@@ -15,7 +15,7 @@ import { runMigrations } from '../db/migrate.ts';
 import { loadWorkspace, writeChanges } from '../db/records.ts';
 import type { McpCaller } from './mcp.ts';
 import { execute } from './mcp.ts';
-import { callTool, within } from './mcp.fixture.test.ts';
+import { callApproved, within } from './mcp.fixture.test.ts';
 import type { Tool } from './toolkit.ts';
 import { png } from '../images/pixels.fixture.test.ts';
 
@@ -90,7 +90,7 @@ beforeEach(async () => {
 });
 
 function tool(name: string, args: unknown): Promise<{ isError?: boolean; text: string }> {
-	return callTool(db, caller, name, args);
+	return callApproved(db, caller, name, args);
 }
 
 function field(ws: Workspace, name: string): string {

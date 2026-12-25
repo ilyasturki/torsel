@@ -11,6 +11,7 @@ import { assistant } from '../../i18n/assistant.ts';
 import { sources as words } from '../../i18n/sources.ts';
 import type { Auth, AuthKind } from '../sources/fetch.ts';
 import { AUTH_KINDS } from '../sources/fetch.ts';
+import { askToReach } from './outbound.ts';
 import type { Tool, ToolContext } from './toolkit.ts';
 
 export type SourcePreview = {
@@ -131,10 +132,10 @@ function linkOf(input: LinkInput, fail: (message: string) => never) {
 	if (input.preset !== undefined) {
 		const preset = presetSource(input.preset, input.value ?? '', words);
 		if (preset === null) fail(`${input.preset} can’t read "${input.value ?? ''}"`);
-		return { url: preset.url, preset };
+		return { url: preset.url, said: input.value, preset };
 	}
 	if (input.url === undefined || input.url.trim() === '') fail('give url, or preset and value');
-	return { url: input.url.trim(), preset: null };
+	return { url: input.url.trim(), said: undefined, preset: null };
 }
 
 function authOf(input: { kind: AuthKind; name?: string } | undefined): Auth {
@@ -221,6 +222,7 @@ export function sourceTools(
 			) => {
 				const sources = host(ctx, fail);
 				const link = linkOf(input, fail);
+				askToReach(ctx, [link], fail);
 				try {
 					const preview = await sources.preview({
 						url: link.url,
@@ -321,6 +323,7 @@ export function sourceTools(
 					if (found === undefined) fail(`no base "${input.base}"`);
 					base = found.id;
 				}
+				askToReach(ctx, [link], fail);
 				let columns: Column[] | undefined =
 					input.fields?.map((field) => ({
 						path: field.from,

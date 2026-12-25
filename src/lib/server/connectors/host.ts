@@ -23,11 +23,14 @@ const REFUSALS: Record<Refusal, string> = {
 	changed: 'the service changed meanwhile'
 };
 
-async function tried(proposal: Proposal) {
+async function tried(proposal: Proposal, reachable: boolean) {
 	const { id: _, try: word, ...input } = proposal;
 	const described = SPEC.safeParse(input);
 	if (!described.success) throw new ConnectorFailure(inputProblem(SPEC, described.error));
 	const spec = checkedSpec(described.data);
+	if (!reachable) {
+		return { spec, results: [], needsKey: spec.auth.kind !== 'none', tried: false };
+	}
 	let read: Read;
 	try {
 		// Never with a stored key: a conversation must not choose where one is used.
@@ -36,7 +39,7 @@ async function tried(proposal: Proposal) {
 		if (!(error instanceof PullFailed)) throw error;
 		// Without its key a service answers 401, 403 or another error status; the rest is a wrong URL.
 		if (spec.auth.kind !== 'none' && (error.problem === 'auth' || error.problem === 'status'))
-			return { spec, results: [], needsKey: true };
+			return { spec, results: [], needsKey: true, tried: true };
 		throw new ConnectorFailure(problemText(error.problem));
 	}
 	const results = read.results.slice(0, 3).map(({ title, subtitle, values }) => ({
@@ -55,7 +58,7 @@ async function tried(proposal: Proposal) {
 			`nothing at ${unread.map((value) => value.path).join(', ')}; the results hold ${read.paths.slice(0, 40).join(', ')}`
 		);
 	}
-	return { spec, results, needsKey: false };
+	return { spec, results, needsKey: false, tried: true };
 }
 
 /** The assistant's and MCP's way to connect services, as the account. */
@@ -63,12 +66,12 @@ export function connectorHost(db: Database, userId: string): ConnectorHost {
 	return {
 		list: () => listConnectors(db, userId).map(publicConnector),
 		approved: (id) => approvedConnector(db, userId, id),
-		propose: async (proposal) => {
+		propose: async (proposal, reachable) => {
 			if (overLookupLimit(userId)) {
 				throw new ConnectorFailure('too many lookups in the last minute; wait and call again');
 			}
 			try {
-				const { spec, results, needsKey } = await tried(proposal);
+				const { spec, results, needsKey, tried: ran } = await tried(proposal, reachable);
 				const waiting = listConnectors(db, userId).find(
 					(row) =>
 						row.approvedAt === null &&
@@ -86,7 +89,7 @@ export function connectorHost(db: Database, userId: string): ConnectorHost {
 					example: proposal.try.trim(),
 					sample: results
 				});
-				return { connector: publicConnector(row), results, needsKey };
+				return { connector: publicConnector(row), results, needsKey, tried: ran };
 			} catch (error) {
 				if (error instanceof ConnectorRefused) throw new ConnectorFailure(REFUSALS[error.reason]);
 				throw error;

@@ -363,6 +363,14 @@
 		}
 	}
 
+	/** The call that waited for a yes is made again, unless the conversation moved on. */
+	function goOn(turn: number): void {
+		if (assistant.kind === 'tool' || assistant.busy || offline || lastPrompt()?.seq !== turn)
+			return;
+		pinned = true;
+		void send({ prompt: words.goOn, context: context(), where, files: [] });
+	}
+
 	function take(suggestion: Suggestion): void {
 		if (suggestion.complete) {
 			prompt = suggestion.text;
@@ -744,7 +752,11 @@
 						{/each}
 					</p>
 				{:else if item.kind === 'change'}
-					<ChangeCard action={item.action} onopen={closeOnPhone} />
+					<ChangeCard
+						action={item.action}
+						onopen={closeOnPhone}
+						onapproved={() => goOn(item.action.turn)}
+					/>
 					{@const turn = turnEnd(at)}
 					{#if turn !== null}
 						{@const undone = turnActions(turn).every((action) => action.status === 'undone')}

@@ -141,7 +141,8 @@ function fakeConnectors(): ConnectorHost {
 				: Promise.resolve({
 						connector: { ...DRINKS, name, approved: false },
 						results: [{ title: 'Mojito', subtitle: '', values: { Glass: 'Highball' } }],
-						needsKey: false
+						needsKey: false,
+						tried: true
 					})
 	};
 }
@@ -166,6 +167,7 @@ export function session(sheets: Record<string, Sheet> = {}): Session {
 			});
 			actions.push(action);
 		},
+		mayReach: () => true,
 		history: {
 			last: () => {
 				const undone = new Set(made.map((action) => action.undoes));

@@ -4,6 +4,7 @@ import { CONNECTOR_AUTH, MAX_VALUES, VALUE_TYPES } from '../../core/connector.ts
 import type { Connector, Sample } from '../../core/connector.ts';
 import { assistant as words } from '../../i18n/assistant.ts';
 import type { ConnectorRow } from '../db/schema.ts';
+import { mayTry } from './outbound.ts';
 import type { Tool, ToolContext } from './toolkit.ts';
 
 export type Proposal = {
@@ -23,6 +24,8 @@ export type Proposed = {
 	results: Sample[];
 	/** The service asks for its key: only the person has it, so it was not tried. */
 	needsKey: boolean;
+	/** False where the address is the model's own: the person tries it from the card. */
+	tried: boolean;
 };
 
 /** The account's connected services, for the tools. Never handed a key. */
@@ -30,8 +33,8 @@ export type ConnectorHost = {
 	list(): Connector[];
 	/** The row a search may use, once the person approved it. */
 	approved(id: string): ConnectorRow | undefined;
-	/** Tries a service once and keeps it waiting for the person's yes. */
-	propose(proposal: Proposal): Promise<Proposed>;
+	/** Keeps a service waiting for the person's yes, tried once first where `reachable`. */
+	propose(proposal: Proposal, reachable: boolean): Promise<Proposed>;
 };
 
 /** What the model is told a refused proposal means. */
@@ -80,7 +83,7 @@ export function connectorTools(fail: (message: string) => never): Tool[] {
 			name: 'connect_service',
 			title: 'Connect a service',
 			description:
-				'Prepares a connection to a public search API the person describes, so that a text field suggests from it as they type. Read the API’s docs with web_fetch first. url is its https search address with {{query}} where the typed words go, in the path or the query string. try is a word likely to have results: it is searched once. Nothing is connected until the person approves it on the card this leaves, where a key, if the service needs one, is typed by them: never ask for a key or put one in url. Then give the returned id to update_field as the field’s lookup provider, with fields mapping your values’ names to the table’s fields. id revises a proposal that still waits.',
+				'Prepares a connection to a public search API the person describes, so that a text field suggests from it as they type. Read the API’s docs with web_fetch first. url is its https search address with {{query}} where the typed words go, in the path or the query string. try is a word likely to have results: it is searched once when the person gave this address, else tried is false, results is empty and they try it themselves on the card. Nothing is connected until the person approves it on the card this leaves, where a key, if the service needs one, is typed by them: never ask for a key or put one in url. Then give the returned id to update_field as the field’s lookup provider, with fields mapping your values’ names to the table’s fields. id revises a proposal that still waits.',
 			input: z.strictObject({
 				id: z.string().optional(),
 				name: z.string().max(60).describe('the service’s name, as the person will read it'),
@@ -115,6 +118,7 @@ export function connectorTools(fail: (message: string) => never): Tool[] {
 				id: z.string(),
 				host: z.string(),
 				needs_key: z.boolean(),
+				tried: z.boolean(),
 				results: z.array(
 					z.strictObject({
 						title: z.string(),
@@ -131,19 +135,19 @@ export function connectorTools(fail: (message: string) => never): Tool[] {
 				const services = host(ctx, fail);
 				let made: Proposed;
 				try {
-					made = await services.propose(input);
+					made = await services.propose(input, mayTry(ctx, input.url, input.try));
 				} catch (error) {
 					if (error instanceof ConnectorFailure) fail(error.message);
 					throw error;
 				}
-				const { connector, results, needsKey } = made;
+				const { connector, results, needsKey, tried } = made;
 				ctx.commit({
 					summary: words.newConnection(connector.name),
 					changes: [],
 					applied: true,
 					connection: { id: connector.id, ask: 'approve' }
 				});
-				return { id: connector.id, host: connector.host, needs_key: needsKey, results };
+				return { id: connector.id, host: connector.host, needs_key: needsKey, tried, results };
 			}
 		},
 		{

@@ -352,6 +352,13 @@ function redone(action: ThreadAction): Change[] {
 	);
 }
 
+export async function approveReach(action: ThreadAction): Promise<void> {
+	await request(`/api/ai/threads/${assistant.id}/actions/${encodeURIComponent(action.id)}`, {
+		method: 'POST'
+	});
+	if (action.connection?.ask === 'reach') action.connection.approved = true;
+}
+
 export function undoChange(action: ThreadAction): void {
 	undoOne(action);
 }

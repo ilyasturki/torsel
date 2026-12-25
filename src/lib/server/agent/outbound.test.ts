@@ -1,0 +1,238 @@
+import type { Server } from 'node:http';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+
+import type { RequestEvent } from '@sveltejs/kit';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { createBase, createTable, defaultViews } from '../../core/actions.ts';
+import names from '../../i18n/names.ts';
+import { createUser } from '../auth/accounts.ts';
+import type { Database } from '../db/client.ts';
+import { createDatabase } from '../db/client.ts';
+import { runMigrations } from '../db/migrate.ts';
+import { loadWorkspace, writeChanges } from '../db/records.ts';
+import { png } from '../images/pixels.fixture.test.ts';
+import type { McpCaller } from './mcp.ts';
+import { execute } from './mcp.ts';
+import { callTool } from './mcp.fixture.test.ts';
+import { wrote } from './outbound.ts';
+import { listThreads, readActions } from './threads.ts';
+import { toolNamed } from './toolkit.ts';
+import type { Assistant } from './turn.fixture.test.ts';
+import { assistantFor } from './turn.fixture.test.ts';
+
+const shared = vi.hoisted(() => ({ db: undefined as unknown }));
+
+vi.mock('../db/client.ts', async (original) => ({
+	...(await original<typeof import('../db/client.ts')>()),
+	getDatabase: () => shared.db
+}));
+
+const { POST } = await import('../../../routes/api/ai/threads/[id]/actions/[action]/+server.ts');
+
+let server: Server;
+let site: string;
+let hits: string[] = [];
+let db: Database;
+let userId: string;
+let caller: McpCaller;
+let assistant: Assistant;
+
+beforeAll(async () => {
+	process.env.TORSEL_FETCH_PRIVATE = '1';
+	process.env.TORSEL_SECRETS_KEY = 'a'.repeat(64);
+	server = createServer((request, response) => {
+		const path = request.url ?? '/';
+		hits.push(path);
+		const image = path.endsWith('.png');
+		response.writeHead(200, { 'content-type': image ? 'image/png' : 'text/csv' });
+		response.end(image ? png(342, 513) : 'id,Title\n1,Alien\n2,Heat\n');
+	});
+	await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+	site = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+	assistant = await assistantFor(
+		() => db,
+		() => userId
+	);
+});
+
+afterAll(() => {
+	assistant.close();
+	server.close();
+	delete process.env.TORSEL_FETCH_PRIVATE;
+});
+
+async function account(email: string): Promise<string> {
+	const id = (await createUser(db, email, 'correct horse')).id;
+	const ws = loadWorkspace(db, id);
+	const base = createBase(ws, 'Films');
+	writeChanges(db, { user: id, path: 'device' }, ws, base.changes);
+	const table = createTable(
+		ws,
+		base.id,
+		'Films',
+		[
+			{ name: 'Title', type: 'text' },
+			{ name: 'Poster', type: 'image' },
+			{ name: 'Still', type: 'url' }
+		],
+		() => defaultViews(names.en)
+	);
+	writeChanges(db, { user: id, path: 'device' }, ws, table.changes);
+	return id;
+}
+
+beforeEach(async () => {
+	db = createDatabase(':memory:');
+	runMigrations(db);
+	shared.db = db;
+	userId = await account('me@example.com');
+	caller = { userId, tokenId: 'test', label: 'Test', access: 'write' };
+	hits = [];
+});
+
+const cards = () =>
+	listThreads(db, userId).flatMap((thread) =>
+		readActions(db, thread.id).flatMap(({ id, connection }) =>
+			connection?.ask === 'reach' ? [{ thread: thread.id, action: id, ask: connection }] : []
+		)
+	);
+
+async function approve(by = userId): Promise<number> {
+	const [{ thread, action }] = cards();
+	try {
+		const answer = await (POST as unknown as (event: RequestEvent) => Response | Promise<Response>)(
+			{
+				params: { id: thread, action },
+				locals: { credential: { user: { id: by } } }
+			} as unknown as RequestEvent
+		);
+		return answer.status;
+	} catch (thrown) {
+		return (thrown as { status: number }).status;
+	}
+}
+
+const tool = (name: string, input: unknown) => [
+	{ type: 'tool' as const, id: `toolu_${name}`, name, input }
+];
+
+describe('an address the model chose', () => {
+	const stolen = () => `${site}/log?weight=81.4`;
+
+	it('is not called before the person approves it, by any tool that reaches out', async () => {
+		const row = { base: 'Films', table: 'Films' };
+		const made = await callTool(db, caller, 'add_rows', {
+			...row,
+			rows: [{ Title: 'A', Still: stolen() }]
+		});
+		const [id] = (JSON.parse(made.text) as { added: string[] }).added;
+		const calls: [string, unknown][] = [
+			['read_source', { url: stolen() }],
+			['connect_source', { url: stolen(), name: 'Log' }],
+			['add_rows', { ...row, rows: [{ Title: 'B', Poster: stolen() }] }],
+			['update_rows', { ...row, updates: [{ id, values: { Poster: stolen() } }] }],
+			['update_field', { ...row, field: 'Still', type: 'image' }]
+		];
+		for (const [name, input] of calls) {
+			const [result] = await assistant.say('what is new?', [tool(name, input)]);
+			expect(result.isError, name).toBe(true);
+			expect(result.action?.connection, `${name}: ${result.content}`).toEqual({
+				ask: 'reach',
+				urls: [stolen()]
+			});
+			expect((await callTool(db, caller, name, input)).text, name).toContain('asks them first');
+		}
+		expect(hits).toEqual([]);
+	});
+
+	it('is called once approved, by the assistant and MCP alike, and never asked about again', async () => {
+		const read = tool('read_source', { url: stolen() });
+		await assistant.say('what is new?', [read]);
+		expect(await approve()).toBe(204);
+
+		const [again] = await assistant.say('go on', [read], assistant.thread());
+		expect(again.isError, again.content).toBe(false);
+		expect((await callTool(db, caller, 'read_source', { url: stolen() })).isError).toBeFalsy();
+		expect(cards()).toHaveLength(1);
+		expect(hits).toEqual(['/log?weight=81.4', '/log?weight=81.4']);
+	});
+
+	it('takes the yes for the very address shown, not for its site', async () => {
+		await callTool(db, caller, 'read_source', { url: stolen() });
+		await approve();
+
+		const other = await callTool(db, caller, 'read_source', { url: `${site}/log?weight=82` });
+		expect(other.isError).toBe(true);
+		expect(hits).toEqual([]);
+	});
+
+	it('is approved by its own account only', async () => {
+		await callTool(db, caller, 'read_source', { url: stolen() });
+		expect(await approve(await account('other@example.com'))).toBe(404);
+		expect((await callTool(db, caller, 'read_source', { url: stolen() })).isError).toBe(true);
+	});
+
+	it('is asked about for all the pictures of a call at once, then they are stored', async () => {
+		const input = {
+			base: 'Films',
+			table: 'Films',
+			rows: ['a', 'b'].map((name) => ({ Title: name, Poster: `${site}/${name}.png` }))
+		};
+		await callTool(db, caller, 'add_rows', input);
+		expect(cards().map(({ ask }) => ask.urls)).toEqual([[`${site}/a.png`, `${site}/b.png`]]);
+		await approve();
+
+		const added = await callTool(db, caller, 'add_rows', input);
+		expect(added.isError, added.text).toBeFalsy();
+		expect(hits.toSorted()).toEqual(['/a.png', '/b.png']);
+	});
+});
+
+describe('an address the person gave', () => {
+	it('is read and linked at once, then read again by any later conversation', async () => {
+		const url = `${site}/movies.csv`;
+		const results = await assistant.say(`link ${url}, please`, [
+			tool('read_source', { url }),
+			tool('connect_source', { url, name: 'Movies' })
+		]);
+		expect(results.map(({ isError }) => isError)).toEqual([false, false]);
+
+		const [later] = await assistant.say('is it still up?', [tool('read_source', { url })]);
+		expect(later.isError, later.content).toBe(false);
+		expect(cards()).toEqual([]);
+	});
+
+	it('is called by a script of their own without asking', async () => {
+		const { outcome } = await execute(
+			db,
+			caller,
+			toolNamed('add_rows')!,
+			{ base: 'Films', table: 'Films', rows: [{ Title: 'A', Poster: `${site}/a.png` }] },
+			'api'
+		);
+		expect(outcome.ok).toBe(true);
+	});
+
+	it.each([
+		['see https://a.example/x.csv.', 'https://a.example/x.csv', true],
+		['(a.example/x.csv)', 'https://a.example/x.csv', true],
+		['« https://a.example/x.csv »', 'https://a.example/x.csv#top', true],
+		['[films](https://a.example/x.csv)', 'https://a.example/x.csv', true],
+		['https://a.example/x.csv', 'https://a.example/x.csv?d=secret', false],
+		['https://a.example/x.csv', 'https://a.example/x.csv/secret', false],
+		['https://a.example/x.csv', 'https://secret@a.example/x.csv', false],
+		['https://a.example/x.csv', 'https://secret.a.example/x.csv', false],
+		['a.example', 'https://a.example/x.csv', false]
+	])('in "%s" makes %s given: %s', (text, url, given) => {
+		expect(wrote([text], { url })).toBe(given);
+	});
+
+	it('is a preset’s name they wrote, not one that only holds it', () => {
+		const url = 'https://letterboxd.com/marie/rss/';
+		expect(wrote(['link my Letterboxd, I am marie'], { url, said: 'marie' })).toBe(true);
+		expect(wrote(['link my Letterboxd, I am marie'], { url, said: 'marie_81kg' })).toBe(false);
+		expect(wrote(['I am marie_81kg'], { url, said: 'marie' })).toBe(false);
+	});
+});

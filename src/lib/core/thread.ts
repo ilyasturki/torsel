@@ -43,7 +43,10 @@ export type ConnectionAsk = { id: string; ask: 'approve' | 'remove' };
 export type SourceAsk =
 	{ id: string; ask: 'link'; url: string; was: string } | { id: string; ask: 'stop' };
 
-export type CardAsk = ConnectionAsk | SourceAsk;
+/** Addresses the model chose, which the server calls only once the person approved them. */
+export type ReachAsk = { ask: 'reach'; urls: string[]; approved?: true };
+
+export type CardAsk = ConnectionAsk | SourceAsk | ReachAsk;
 
 /** What the person sees, where the assistant can act from. */
 export type Screen = 'home' | 'settings' | 'table';

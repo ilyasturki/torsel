@@ -137,6 +137,8 @@ import { Unreadable, shownImage } from '../images/normalize.ts';
 import type { SqlResult, SqlTask } from '../sql/jobs.ts';
 import { SQL_LIMITS, SqlRefusal, sqlPool } from '../sql/pool.ts';
 import type { Sheet } from './files.ts';
+import type { Address } from './outbound.ts';
+import { askToReach } from './outbound.ts';
 import type { SourceHost } from './source-tools.ts';
 import { Hlc } from '../../core/clock.ts';
 import { sourceTools } from './source-tools.ts';
@@ -164,6 +166,8 @@ export type ToolContext = {
 	ws: Workspace;
 	actor: Actor;
 	commit(action: Action): void;
+	// Whether the server may call this address: a model can be talked into putting the person's data in one.
+	mayReach(address: Address): boolean;
 	// What the app shows for the person; absent where there is no screen, as over MCP.
 	show?(effect: Effect): void;
 	// Tables created through this context, so in this turn.
@@ -1417,6 +1421,10 @@ const FETCH_PROBLEMS: Record<IngestProblem, string> = {
 	busy: 'too many images were fetched this minute; try again in a minute'
 };
 
+function refuse(message: string): never {
+	throw new ToolError(message);
+}
+
 function imageHostOf(ctx: ToolContext): ImageHost {
 	if (ctx.images === undefined) {
 		throw new ToolError('images cannot be added from here');
@@ -1491,6 +1499,11 @@ async function storedImages(
 			`a call fetches up to ${MAX_FETCHES} image links; split the rest into further calls`
 		);
 	}
+	askToReach(
+		ctx,
+		links.map((url) => ({ url })),
+		refuse
+	);
 	const fetched =
 		links.length === 0
 			? new Map<string, ImageRef | IngestFailed>()
@@ -2290,6 +2303,11 @@ const ALL: Tool[] = [
 						);
 					}
 					const host = links.length === 0 ? null : imageHostOf(ctx);
+					askToReach(
+						ctx,
+						links.map((url) => ({ url })),
+						refuse
+					);
 					fetched = new Map();
 					if (host !== null) {
 						for (const [link, got] of await ingestAll(links, (url) =>
@@ -3058,17 +3076,10 @@ const ALL: Tool[] = [
 			};
 		}
 	},
-	...sourceTools(
-		(message) => {
-			throw new ToolError(message);
-		},
-		(what) => {
-			throw unchanged(what);
-		}
-	),
-	...connectorTools((message) => {
-		throw new ToolError(message);
-	})
+	...sourceTools(refuse, (what) => {
+		throw unchanged(what);
+	}),
+	...connectorTools(refuse)
 ];
 
 export const TOOLS: Tool[] = ALL.map((tool) =>

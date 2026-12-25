@@ -90,6 +90,7 @@ const en = {
 		if (selected === 0) return on;
 		return selected === 1 ? `${on}, 1 row selected` : `${on}, ${selected} rows selected`;
 	},
+	goOn: 'Approved, go on',
 	needsServer: 'The assistant needs a connection to the server.',
 	somethingWrong: 'Something went wrong. Try again.',
 	stopped: 'Stopped.',
@@ -141,6 +142,7 @@ const en = {
 	newTable: (name: string) => `New table "${name}"`,
 	newConnection: (name: string) => `Connect "${name}"`,
 	dropConnection: (name: string) => `Remove the connection "${name}"`,
+	reach: (host: string) => `Call ${host}`,
 	changeLink: (table: string) => `Change the link "${table}" reads`,
 	stopSource: (table: string) => `Stop syncing "${table}"`,
 	newTableFrom: (name: string, file: string) => `New table "${name}" from ${file}`,
@@ -256,6 +258,7 @@ const fr: typeof en = {
 			other: `${on}, # lignes sélectionnées`
 		});
 	},
+	goOn: 'C’est approuvé, continue',
 	needsServer: 'L’assistant a besoin d’une connexion au serveur.',
 	somethingWrong: 'Un problème est survenu. Réessaie.',
 	stopped: 'Arrêté.',
@@ -324,6 +327,7 @@ const fr: typeof en = {
 	newTable: (name) => `Nouvelle table ${q(name)}`,
 	newConnection: (name) => `Connexion à ${q(name)}`,
 	dropConnection: (name) => `Retirer la connexion ${q(name)}`,
+	reach: (host) => `Appeler ${host}`,
 	changeLink: (table) => `Changer le lien de ${q(table)}`,
 	stopSource: (table) => `Arrêter la synchro de ${q(table)}`,
 	newTableFrom: (name, file) => `Nouvelle table ${q(name)} depuis ${file}`,

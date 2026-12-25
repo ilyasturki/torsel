@@ -36,6 +36,7 @@ function session(sheets: Record<string, Sheet> = {}): {
 			}
 			actions.push(action);
 		},
+		mayReach: () => true,
 		show: (effect) => shown.push(effect),
 		sheet: (file) => sheets[file] ?? null
 	};

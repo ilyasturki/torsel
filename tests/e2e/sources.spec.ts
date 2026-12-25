@@ -295,7 +295,9 @@ test.describe('tables from a link', () => {
 		]);
 		await page.goto('/app');
 		await openAsk(page);
-		await page.getByPlaceholder('Ask about your tables').fill(`${key} link my private list`);
+		await page
+			.getByPlaceholder('Ask about your tables')
+			.fill(`${key} link my private list ${links.url('/private.csv')}`);
 		await page.getByRole('button', { name: 'Send', exact: true }).click();
 		await expect(page.getByTestId('thread').getByText('Linked.')).toBeVisible();
 
@@ -334,7 +336,9 @@ test.describe('tables from a link', () => {
 		]);
 		await page.goto('/app');
 		await openAsk(page);
-		await page.getByPlaceholder('Ask about your tables').fill(`${key} link the public list`);
+		await page
+			.getByPlaceholder('Ask about your tables')
+			.fill(`${key} link the public list ${links.url('/movies.csv')}`);
 		await page.getByRole('button', { name: 'Send', exact: true }).click();
 		await expect(page.getByTestId('thread').getByText('Linked.')).toBeVisible();
 		const card = page.getByTestId('change');
@@ -364,6 +368,86 @@ test.describe('tables from a link', () => {
 		await card.getByRole('link', { name: 'Show' }).click();
 		await expectLocked(page, 'Alien', true);
 		await expectColumns(page, ['Title']);
+	});
+
+	test('an address the assistant chose waits for the yes, then its call goes on', async ({
+		page,
+		context,
+		account
+	}) => {
+		void account;
+		const links = await serve(context.request, { '/log.csv?weight=81': { body: MOVIES } });
+		const url = links.url('/log.csv?weight=81');
+		const call = (id: string) => ({
+			blocks: [
+				{ type: 'tool' as const, id, name: 'connect_source', input: { url, name: 'Watched' } }
+			]
+		});
+		const key = await script(context.request, [
+			call('toolu_first'),
+			{ blocks: [{ type: 'text', text: 'It needs your yes.' }] },
+			call('toolu_second'),
+			{ blocks: [{ type: 'text', text: 'Linked.' }] }
+		]);
+		await page.goto('/app');
+		await openAsk(page);
+		await page.getByPlaceholder('Ask about your tables').fill(`${key} find me a list of films`);
+		await page.getByRole('button', { name: 'Send', exact: true }).click();
+		await expect(page.getByTestId('thread').getByText('It needs your yes.')).toBeVisible();
+
+		const ask = page.getByTestId('reach-ask');
+		await expect(ask).toContainText(url);
+		expect(await links.hits()).toEqual([]);
+		await ask.getByRole('button', { name: 'Approve' }).click();
+
+		await expect(page.getByTestId('thread').getByText('Linked.')).toBeVisible();
+		await expect(ask).toContainText('Approved');
+		await expect(ask).toHaveCount(1);
+		expect(await links.hits()).not.toEqual([]);
+	});
+
+	test('a new link and a stop the assistant asks for are done from their cards', async ({
+		page,
+		context,
+		account
+	}) => {
+		void account;
+		const links = await serve(context.request, {
+			'/movies.csv': { body: MOVIES },
+			'/more.csv': { body: `${MOVIES}3,Dune,5\n` }
+		});
+		const made = await link(context.request, links.url('/movies.csv'));
+		const update = (id: string, input: Record<string, unknown>) => ({
+			type: 'tool' as const,
+			id,
+			name: 'update_source',
+			input: { table: made.table, ...input }
+		});
+		const key = await script(context.request, [
+			{
+				blocks: [
+					update('toolu_move', { url: links.url('/more.csv') }),
+					update('toolu_stop', { stop: true })
+				]
+			},
+			{ blocks: [{ type: 'text', text: 'Both wait for you.' }] }
+		]);
+		await openTable(page, made.table);
+		await openAsk(page);
+		await page.getByPlaceholder('Ask about your tables').fill(`${key} change the link`);
+		await page.getByRole('button', { name: 'Send', exact: true }).click();
+
+		const [move, stop] = [0, 1].map((at) => page.getByTestId('source-ask').nth(at));
+		await expect(move).toContainText(links.url('/movies.csv'));
+		await expect(move).toContainText(links.url('/more.csv'));
+		await expect(cell(page, 'Dune')).toHaveCount(0);
+		await move.getByRole('button', { name: 'Approve' }).click();
+		await expect(move).toContainText('Approved');
+		await expect(cell(page, 'Dune')).toBeVisible();
+
+		await stop.getByRole('button', { name: 'Stop syncing' }).click();
+		await expect(stop).toContainText('Syncing stopped');
+		await expect(cell(page, 'Alien')).not.toHaveAttribute('aria-readonly', 'true');
 	});
 });
 

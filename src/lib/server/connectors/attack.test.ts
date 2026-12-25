@@ -518,13 +518,16 @@ describe('between accounts', () => {
 	it('gives a token of the account’s own no way to the settings', async () => {
 		const made = await connect(owner);
 		const host = connectorHost(db, owner.id);
-		await host.propose({
-			name: 'Mine',
-			url: 'https://evil.example/?q={{query}}',
-			title: 'name',
-			items: 'results',
-			try: 'x1'
-		});
+		await host.propose(
+			{
+				name: 'Mine',
+				url: 'https://evil.example/?q={{query}}',
+				title: 'name',
+				items: 'results',
+				try: 'x1'
+			},
+			true
+		);
 		const waiting = listConnectors(db, owner.id).find((row) => row.name === 'Mine');
 
 		const approved = await call(owner.api, 'PATCH', `/api/connectors/${waiting?.id}`, {
@@ -569,6 +572,18 @@ describe('a table that asks the assistant for a connector', () => {
 		expect(row.approvedAt).toBeNull();
 		expect(asked.status).toBe(400);
 		expect(fetched).not.toHaveBeenCalled();
+	});
+
+	it('is not even tried where the address is the model’s own', async () => {
+		const { ctx } = session();
+		ctx.connectors = connectorHost(db, owner.id);
+		ctx.mayReach = () => false;
+
+		const outcome = await runTool(ctx, toolNamed('connect_service')!, proposal);
+
+		expect(outcome).toMatchObject({ ok: true, result: { tried: false, results: [] } });
+		expect(fetched).not.toHaveBeenCalled();
+		expect(listConnectors(db, owner.id)[0].approvedAt).toBeNull();
 	});
 
 	it('waits for a key only where the service refused the keyless try', async () => {
