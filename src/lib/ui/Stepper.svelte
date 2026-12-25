@@ -40,9 +40,9 @@
 	<button type="button" class={side} aria-label={words.minus(label)} onclick={() => onstep(-1)}>
 		<Icon name="minus" />
 	</button>
-	<label class="flex min-w-0 flex-1 items-baseline justify-center gap-1 self-center">
+	<label class="flex min-w-0 flex-1 cursor-text items-baseline justify-center gap-1">
 		<input
-			class="field-sizing-content max-w-full min-w-8 bg-transparent text-right text-title font-semibold tight text-ink outline-none placeholder:font-normal placeholder:text-ink-3"
+			class="field-sizing-content h-full max-w-full min-w-8 bg-transparent text-right text-title font-semibold tight text-ink outline-none placeholder:font-normal placeholder:text-ink-3"
 			{id}
 			{inputmode}
 			{placeholder}

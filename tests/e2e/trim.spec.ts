@@ -73,10 +73,7 @@ function smallTargets(page: Page): Promise<string[]> {
 		for (const node of scope.querySelectorAll<HTMLElement>(
 			'a[href], button, input, textarea, [role="combobox"]'
 		)) {
-			const target =
-				node instanceof HTMLInputElement && node.type === 'checkbox'
-					? (node.closest('label') ?? node)
-					: node;
+			const target = node instanceof HTMLInputElement ? (node.closest('label') ?? node) : node;
 			const box = target.getBoundingClientRect();
 			const style = getComputedStyle(node);
 			// The grid's clipboard catcher lets a finger through: nothing to hit.
@@ -281,7 +278,7 @@ test('on a phone every control is a finger high, and fields are 16px', async ({ 
 	expect(await smallTargets(page), 'view settings').toEqual([]);
 
 	await page.goto(`${path}/entry`);
-	await expect(page.getByRole('main').getByRole('button', { name: 'Add' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Add', exact: true })).toBeVisible();
 	expect(await smallTargets(page), 'the entry view').toEqual([]);
 
 	await page.goto('/app');
