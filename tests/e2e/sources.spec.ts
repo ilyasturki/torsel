@@ -409,6 +409,46 @@ test.describe('tables from a link', () => {
 		await expect(ask.getByRole('button', { name: 'Approve' })).toBeVisible();
 	});
 
+	test('a card approved after the conversation went on still goes on', async ({
+		page,
+		context,
+		account
+	}) => {
+		void account;
+		const links = await serve(context.request, { '/log.csv?weight=82': { body: MOVIES } });
+		const url = links.url('/log.csv?weight=82');
+		const call = (id: string) => ({
+			blocks: [
+				{ type: 'tool' as const, id, name: 'connect_source', input: { url, name: 'Watched' } }
+			]
+		});
+		const key = await script(context.request, [
+			call('toolu_first'),
+			{ blocks: [{ type: 'text', text: 'It needs your yes.' }] },
+			call('toolu_second'),
+			{ blocks: [{ type: 'text', text: 'It still needs your yes.' }] },
+			call('toolu_third'),
+			{ blocks: [{ type: 'text', text: 'Linked.' }] }
+		]);
+		await page.goto('/app');
+		await openAsk(page);
+		const thread = page.getByTestId('thread');
+		for (const [text, reply] of [
+			[`${key} find me a list of films`, 'It needs your yes.'],
+			['so, that list?', 'It still needs your yes.']
+		]) {
+			await page.locator('#ask-input').fill(text);
+			await page.getByRole('button', { name: 'Send', exact: true }).click();
+			await expect(thread.getByText(reply)).toBeVisible();
+		}
+
+		const ask = page.getByTestId('reach-ask');
+		await expect(ask).toHaveCount(1);
+		await ask.getByRole('button', { name: 'Approve' }).click();
+		await expect(thread.getByText('Linked.')).toBeVisible();
+		expect(await links.hits()).not.toEqual([]);
+	});
+
 	test('a new link and a stop the assistant asks for are done from their cards', async ({
 		page,
 		context,
