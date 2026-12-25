@@ -87,9 +87,13 @@ export function dismissEarlierToast(): void {
 	}
 }
 
+let actedAt = 0;
+
 export function runToastAction(): void {
 	const action = toast.action;
-	if (action === null) return;
+	// The second of a double tap lands on the action that just took this one's place.
+	if (action === null || Date.now() - actedAt < 300) return;
+	actedAt = Date.now();
 	if ('run' in action) {
 		toast.text = '';
 		toast.action = null;

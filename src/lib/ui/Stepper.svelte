@@ -39,7 +39,13 @@
 </script>
 
 <div class="flex h-control w-full min-w-0 rounded-box {fieldFill} {fieldFocusWithin}" data-enters>
-	<button type="button" class={side} aria-label={words.minus(label)} onclick={() => onstep(-1)}>
+	<button
+		type="button"
+		data-repeats
+		class={side}
+		aria-label={words.minus(label)}
+		onclick={() => onstep(-1)}
+	>
 		<Icon name="minus" />
 	</button>
 	<label class="flex min-w-0 flex-1 cursor-text items-baseline justify-center gap-1">
@@ -62,7 +68,13 @@
 			<span class="shrink-0 text-ink-3" aria-hidden="true">{unit}</span>
 		{/if}
 	</label>
-	<button type="button" class={side} aria-label={words.plus(label)} onclick={() => onstep(1)}>
+	<button
+		type="button"
+		data-repeats
+		class={side}
+		aria-label={words.plus(label)}
+		onclick={() => onstep(1)}
+	>
 		<Icon name="plus" />
 	</button>
 </div>

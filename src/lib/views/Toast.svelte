@@ -168,6 +168,9 @@
 				type="button"
 				class="shrink-0 self-stretch rounded-box px-2 font-semibold {focus}"
 				onclick={act}
+				onkeydown={(event) => {
+					if (event.key === 'Enter' && event.repeat) event.preventDefault();
+				}}
 			>
 				{toast.action?.kind === 'redo' ? common.redo : common.undo}
 			</button>

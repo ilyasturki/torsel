@@ -416,3 +416,90 @@ test('a row logged with no network counts at once and reaches the server later',
 	await context.setOffline(false);
 	await expect.poll(async () => (await stored(context, seeded.table)).length).toBe(1);
 });
+
+/** Twice at the same place, as a finger that bounces: the screen is not looked at in between. */
+async function twice(page: Page, target: Locator): Promise<void> {
+	await target.scrollIntoViewIfNeeded();
+	const at = (await target.boundingBox())!;
+	const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
+	for (let tap = 0; tap < 2; tap += 1) {
+		if (onPhone()) await page.touchscreen.tap(x, y);
+		else await page.mouse.click(x, y);
+	}
+}
+
+test('after an undone new task, the next row does not link to the one undone', async ({
+	page,
+	context
+}) => {
+	const seeded = await seedProjects(context.request);
+	await page.goto(seeded.path);
+	await press(button(page, /^Garden/u));
+	await press(button(page, 'Another task'));
+	await page.getByRole('dialog').getByRole('textbox', { name: 'Task' }).fill('Prune');
+	await press(page.getByRole('dialog').getByRole('button', { name: 'Prune', exact: true }));
+	await box(page, 'Minutes').fill('15');
+	await press(add(page));
+	await expect.poll(async () => (await stored(context, seeded.table)).length).toBe(1);
+	await press(toastButton(page, 'Undo'));
+	await expect.poll(async () => (await stored(context, seeded.table)).length).toBe(0);
+	await addAgain(page, '1 of 2');
+
+	await expect.poll(async () => (await stored(context, seeded.table)).length).toBe(1);
+	const [row] = await stored(context, seeded.table);
+	const response = await context.request.post('/api/sync', { data: { watermark: 0, push: [] } });
+	const { records } = (await response.json()) as { records: Rec[] };
+	const linked = records.find((rec) => rec.id === row![seeded.what]);
+	expect(linked?.data[seeded.task]).toBe('Weed');
+	expect(linked?.data[DELETED]).toBeFalsy();
+});
+
+test('a double tap on « One more » adds one row; a tap elsewhere still counts', async ({
+	page,
+	context
+}) => {
+	const seeded = await seedProjects(context.request);
+	await page.goto(seeded.path);
+	await press(button(page, /^Garden/u));
+	await press(add(page));
+	await expect(progress(page, '1 of 2')).toBeVisible();
+	await addAgain(page, '2 of 2');
+	await press(form(page).getByRole('button', { name: /^Weed/u }));
+	const logged = (number: number): Locator =>
+		form(page).getByRole('button', { name: new RegExp(`^${number}\\b.*30`, 'u') });
+
+	await twice(page, button(page, 'One more'));
+	await expect(logged(3)).toBeVisible();
+	await expect(button(page, 'Delete')).toHaveCount(0);
+	await expect(logged(4)).toHaveCount(0);
+
+	// A held Enter is one add.
+	await button(page, 'One more').focus();
+	for (let held = 0; held < 3; held += 1) await page.keyboard.down('Enter');
+	await page.keyboard.up('Enter');
+	await expect(logged(4)).toBeVisible();
+	await expect(logged(5)).toHaveCount(0);
+
+	await press(button(page, 'One more'));
+	await press(logged(1));
+	await expect(button(page, 'Delete')).toBeVisible();
+	await expect.poll(async () => (await stored(context, seeded.table)).length).toBe(5);
+});
+
+test('a double tap on Undo does not redo', async ({ page, context }) => {
+	const seeded = await seedProjects(context.request);
+	await page.goto(seeded.path);
+	await press(button(page, /^Garden/u));
+	await press(add(page));
+	await expect(progress(page, '1 of 2')).toBeVisible();
+
+	await twice(page, toastButton(page, 'Undo'));
+	await expect(toastButton(page, 'Redo')).toBeVisible();
+	await expect(progress(page, '0 of 2')).toBeVisible();
+	await expect.poll(async () => (await stored(context, seeded.table)).length).toBe(0);
+	// A later tap redoes.
+	await expect(async () => {
+		if (await toastButton(page, 'Redo').isVisible()) await press(toastButton(page, 'Redo'));
+		await expect(progress(page, '1 of 2')).toBeVisible({ timeout: 1000 });
+	}).toPass();
+});

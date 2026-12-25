@@ -224,7 +224,17 @@
 	let opened = $state<string[]>([]);
 	let chosen = $state<string | null>(null);
 	// The keys of the row just added, for the next one: held while the screen lasts, never in a draft.
-	let sticky = $state<Record<string, Value>>({});
+	let added = $state<Record<string, Value>>({});
+	// An undo may since have taken away a row one of them links to.
+	const sticky = $derived.by((): Record<string, Value> => {
+		void app.version;
+		return Object.fromEntries(
+			Object.entries(added).filter(
+				([id, value]) =>
+					app.ws.field(id)?.type !== 'link' || app.ws.live(String(value)) !== undefined
+			)
+		);
+	});
 	let left = $state<Record<string, boolean>>({});
 	let showAll = $state(false);
 	let limit = $state(PAGE);
@@ -359,7 +369,7 @@
 	/** Drops what was open and filled for another day's session. */
 	function leaveDay(): void {
 		for (const field of [...keys, scopeField]) if (field !== undefined) delete edits[field.id];
-		sticky = {};
+		added = {};
 		chosen = null;
 		fresh = '';
 		dropNumbers();
@@ -1038,7 +1048,20 @@
 		settle();
 	}
 
-	function oneMore(): void {
+	// A second tap there this soon is the first one again: the row just added has slid under it.
+	let spent = { x: 0, y: 0, at: -DOUBLE_TAP };
+	const SAME_PLACE = 24;
+
+	function dropDoubleTap(event: MouseEvent): void {
+		// No count: a click made by a key.
+		if (event.detail === 0 || event.timeStamp - spent.at >= DOUBLE_TAP) return;
+		if (Math.hypot(event.clientX - spent.x, event.clientY - spent.y) >= SAME_PLACE) return;
+		event.preventDefault();
+		event.stopPropagation();
+	}
+
+	function oneMore(event: MouseEvent): void {
+		spent = { x: event.clientX, y: event.clientY, at: event.timeStamp };
 		finish();
 		settling = false;
 		commit();
@@ -1107,7 +1130,7 @@
 		}
 		picking = null;
 
-		sticky = sets ? Object.fromEntries(keys.map((field) => [field.id, row[field.id] ?? null])) : {};
+		added = sets ? Object.fromEntries(keys.map((field) => [field.id, row[field.id] ?? null])) : {};
 		const date = dateField === undefined ? undefined : edits[dateField.id];
 		// A day picked by hand stays for the next set of that session.
 		edits = sets && dateField !== undefined && date !== undefined ? { [dateField.id]: date } : {};
@@ -1146,6 +1169,11 @@
 			return;
 		}
 		if (event.key !== 'Enter' || event.defaultPrevented || event.isComposing) return;
+		// A held Enter would click again and again; a stepper's is meant to.
+		if (event.repeat && box instanceof HTMLButtonElement && !('repeats' in box.dataset)) {
+			event.preventDefault();
+			return;
+		}
 		// EntryKey's new choice has a form of its own to submit.
 		if (!(box instanceof HTMLInputElement) || box.closest('form') !== null) return;
 		event.preventDefault();
@@ -1169,7 +1197,7 @@
 		showAll = false;
 		if (field.id !== grouping?.id) return;
 		chosen = null;
-		sticky = {};
+		added = {};
 		picks = { day: '', values: {} };
 		kept = [];
 		for (const item of items) delete edits[item.id];
@@ -1210,7 +1238,7 @@
 		delete edits[scopeField.id];
 		delete edits[sourceField.id];
 		fresh = '';
-		sticky = {};
+		added = {};
 		dropNumbers();
 	}
 
@@ -1301,7 +1329,7 @@
 	function another(): void {
 		finish();
 		kept = [];
-		sticky = Object.fromEntries(items.map((field) => [field.id, keyValue(field)]));
+		added = Object.fromEntries(items.map((field) => [field.id, keyValue(field)]));
 		chosen = FREE;
 	}
 
@@ -1897,6 +1925,7 @@
 					aria-label={words.newRow}
 					{onkeydown}
 					{onbeforeinput}
+					onclickcapture={dropDoubleTap}
 				>
 					{#if source !== undefined && sourceField !== undefined}
 						<EntryOptions
