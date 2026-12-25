@@ -8,14 +8,23 @@ import { join } from 'node:path';
 import type { APIRequestContext, Page } from '@playwright/test';
 
 import {
+	createBase,
+	createTable,
+	createView,
+	insertRows,
+	type FieldSpec
+} from '../../src/lib/core/actions.ts';
+import {
 	expect,
 	freePort,
 	nameTable,
 	newAccount,
 	newRowButton,
 	passwordSignIn,
+	seed,
 	serveBuild,
 	tableMenu,
+	tablePath,
 	test
 } from './harness.ts';
 
@@ -318,6 +327,74 @@ moving(
 		await expect(page.getByText(offer, { exact: true })).toBeVisible();
 		await go.click();
 		await expect(page).toHaveURL(`${site.current}${table}/entry`);
+	}
+);
+
+moving(
+	'a shop only picked in a form does not hold Continue back',
+	async ({ page, site, playwright }) => {
+		const account = newAccount(site.database);
+		await site.move();
+		await page.goto(`${site.former}/app/login`);
+		await passwordSignIn(page, account);
+		await expect(page).toHaveURL(`${site.former}/app`);
+		const request = await playwright.request.newContext({
+			baseURL: site.former,
+			storageState: await page.context().storageState()
+		});
+		const path = await seed(request, (ws, commit) => {
+			const base = createBase(ws, 'Home');
+			commit(base.changes);
+			const shop: FieldSpec = {
+				name: 'Shop',
+				type: 'choice',
+				choices: ['Market', 'Bakery'].map((name) => ({ name, color: null }))
+			};
+			const items = createTable(
+				ws,
+				base.id,
+				'Items',
+				[{ name: 'Item', type: 'text' }, shop],
+				() => []
+			);
+			commit(items.changes);
+			const [named, at] = items.fieldIds;
+			commit(insertRows(ws, items.id, [{ [named]: 'Milk', [at]: 'Market' }]).changes);
+			const buys = createTable(
+				ws,
+				base.id,
+				'Buys',
+				[
+					{ name: 'Item', type: 'text' },
+					{ name: 'Date', type: 'date' },
+					shop,
+					{ name: 'Price', type: 'number' }
+				],
+				() => []
+			);
+			commit(buys.changes);
+			const [item, , where] = buys.fieldIds;
+			const source = {
+				field: item,
+				table: items.id,
+				name: named,
+				where: { field: at, equals: where }
+			};
+			const entry = createView(ws, buys.id, {
+				name: 'Shopping',
+				type: 'entry',
+				config: { source }
+			});
+			commit(entry.changes);
+			return tablePath(buys.id, entry.id);
+		});
+		await request.dispose();
+
+		await page.goto(`${site.former}${path}`);
+		await page.getByRole('button', { name: 'Market' }).click();
+		await expect(page.getByRole('button', { name: /^Milk/u })).toBeVisible();
+		await page.getByRole('button', { name: 'Continue', exact: true }).click();
+		await expect(page).toHaveURL(`${site.current}${path}`);
 	}
 );
 

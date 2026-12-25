@@ -3,7 +3,7 @@ import { common } from '../i18n/common.ts';
 import { shell as words } from '../i18n/shell.ts';
 import { request } from './api.ts';
 import { app } from './app.svelte.ts';
-import { draftKeys } from './drafts.ts';
+import { draftKeys, readDraft } from './drafts.ts';
 import { countOutbox, outbox } from './images.svelte.ts';
 import { holdsUnsent } from './local.ts';
 import { me } from './session.svelte.ts';
@@ -23,12 +23,22 @@ function draftedTables(keys: string[]): string[] {
 	return [...new Set(names.filter((name) => name !== undefined))];
 }
 
+type EntryDraft = { said?: boolean; edits?: object; texts?: object; filled?: object };
+
+/** A form's draft holding no more than the session or the lift picked in it. */
+function onlyPicks(key: string): boolean {
+	if (!key.startsWith('entry.')) return false;
+	const draft = readDraft<EntryDraft>(key);
+	if (draft?.said !== undefined) return !draft.said;
+	return Object.keys({ ...draft?.edits, ...draft?.texts, ...draft?.filled }).length === 0;
+}
+
 // What only this browser holds would stay behind at the address being left.
 async function leftHere(): Promise<string | null> {
 	const db = await app.store();
 	await countOutbox();
 	// An offer is a suggestion nobody typed.
-	const typed = draftKeys().filter((key) => !key.startsWith('offer.'));
+	const typed = draftKeys().filter((key) => !key.startsWith('offer.') && !onlyPicks(key));
 	const tables = draftedTables(typed);
 	if (tables.length > 0) return words.movedUnsaved(tables.join(', '));
 	if (
