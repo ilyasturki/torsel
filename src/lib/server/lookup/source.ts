@@ -54,6 +54,19 @@ export function urlWith(base: string, params: Record<string, string | string[]>)
 	return url;
 }
 
+/** `call`, given up on past `ms`: what another source found is not held back for it. */
+export async function within<T>(ms: number, call: Promise<T>): Promise<T> {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const late = new Promise<never>((_, fail) => {
+		timer = setTimeout(fail, ms, new Error(`no answer in ${ms} ms`));
+	});
+	try {
+		return await Promise.race([call, late]);
+	} finally {
+		clearTimeout(timer);
+	}
+}
+
 const MAX_WAIT_MS = 5000;
 
 /** Holds calls `ms` apart for the whole server; past five seconds of queue a call gives up. */

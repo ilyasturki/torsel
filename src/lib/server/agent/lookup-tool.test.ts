@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Hlc } from '../../core/clock.ts';
 import { diffOf } from '../../core/diff.ts';
+import type { Connector } from '../../core/connector.ts';
 import { Workspace } from '../../core/workspace.ts';
+import type { ConnectorRow } from '../db/schema.ts';
 import { resetLookups } from '../lookup/index.ts';
 import { recorded } from '../lookup/recorded.ts';
 import { guardedFetch } from '../net/guard.ts';
@@ -52,7 +54,7 @@ async function restaurants() {
 		ws
 			.fields(ws.tables(ws.bases()[0].id)[0].id)
 			.map((field) => [field.name, field.lookup] as const);
-	return { ws, call, at, lookups };
+	return { ws, ctx, call, at, lookups };
 }
 
 const SETTING = {
@@ -115,6 +117,55 @@ describe('the lookup setting', () => {
 
 		expect(toolNamed('describe_base')?.output.safeParse(described).error).toBeUndefined();
 		expect(JSON.stringify(described)).toContain('"provider":"c_drinks000000"');
+	});
+
+	it('takes a connected service’s date and keeps a number it cannot read as said', async () => {
+		const { ctx, call, at, lookups } = await restaurants();
+		const id = 'c_drinks000000';
+		const row = {
+			id,
+			userId: 'u_test',
+			version: 1,
+			name: 'Drinks',
+			url: 'https://api.example.com/?q={{query}}',
+			items: 'results',
+			title: 'name',
+			subtitle: null,
+			values: [
+				{ name: 'opened', path: 'opened', type: 'date' },
+				{ name: 'length', path: 'length', type: 'number' }
+			],
+			auth: 'none',
+			authName: null,
+			secret: null
+		} as unknown as ConnectorRow;
+		ctx.connectors = {
+			list: () => [{ ...row, host: 'api.example.com' } as unknown as Connector],
+			approved: () => row,
+			propose: () => Promise.reject(new Error('unused'))
+		};
+		vi.mocked(guardedFetch).mockResolvedValue({
+			url: 'https://api.example.com/',
+			status: 200,
+			headers: { 'content-type': 'application/json' },
+			body: Buffer.from(
+				JSON.stringify({ results: [{ name: 'Morgon', opened: '2024-03-05', length: '142 min' }] })
+			)
+		});
+
+		await call('add_field', { ...at, name: 'Ouvert', type: 'date' });
+		await call('update_field', {
+			...at,
+			field: 'Nom',
+			lookup: { provider: id, fields: { opened: 'Ouvert' } }
+		});
+		expect(Object.fromEntries(lookups()).Nom?.map.opened).toBeDefined();
+
+		const found = await call('lookup', { provider: id, query: 'morgon' });
+		expect(toolNamed('lookup')?.output.safeParse(found).error).toBeUndefined();
+		expect(found).toMatchObject({
+			items: [{ values: { opened: '2024-03-05', length: '142 min' } }]
+		});
 	});
 
 	it('survives a duplicated table, pointing at the copied fields', async () => {

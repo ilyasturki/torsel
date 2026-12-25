@@ -30,6 +30,7 @@ export const LOOKUP_OUTPUTS = {
 
 const ACCEPTS: Partial<Record<FieldType, readonly FieldType[]>> = {
 	text: ['text', 'longtext'],
+	date: ['date', 'datetime', 'text'],
 	number: ['number', 'text'],
 	choice: ['choice', 'choices', 'text'],
 	choices: ['choices', 'choice', 'text'],

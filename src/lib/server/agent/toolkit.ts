@@ -141,7 +141,7 @@ import { Hlc } from '../../core/clock.ts';
 import { sourceTools } from './source-tools.ts';
 import { connectorTools } from './connector-tools.ts';
 import type { ConnectorHost } from './connector-tools.ts';
-import { todayIso } from '../../core/values.ts';
+import { parseNumber, todayIso } from '../../core/values.ts';
 import { personNow } from '../zone.ts';
 import type { History } from './undo.ts';
 import { UNDONE, revert } from './undo.ts';
@@ -730,7 +730,7 @@ function typed(
 			const type = Object.hasOwn(outputs, output) ? outputs[output] : undefined;
 			// What no field takes by name, such as a whole address on one line.
 			if (type === undefined) return [];
-			if (type === 'number') return [[output, Number(text)]];
+			if (type === 'number') return [[output, parseNumber(text) ?? text]];
 			if (type === 'choices') return [[output, text.split(';').map((name) => name.trim())]];
 			return [[output, text]];
 		})

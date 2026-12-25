@@ -4,7 +4,7 @@ import { lookup as words } from '../../i18n/lookup.ts';
 import { communeOf } from './commune.ts';
 import { inFrance } from './france.ts';
 import type { Source } from './source.ts';
-import { getJson, list, record, str, urlWith, valuesOf } from './source.ts';
+import { getJson, list, record, str, urlWith, valuesOf, within } from './source.ts';
 import type { Street } from './street.ts';
 import { matching } from './street.ts';
 
@@ -20,6 +20,9 @@ type Hit = Street & { id: string };
 
 // In France OpenStreetMap only completes the French base: it never holds its answer back.
 const SECOND_MS = 3000;
+
+// Each question to the French base, so one that is slow leaves the other answers to show.
+const BASE_MS = 3000;
 
 // The French base loses a street as the first letters of its next word are typed.
 const unfinished = /^(.*\p{L}{2}.*?)\s+\p{L}{1,2}$/u;
@@ -149,8 +152,8 @@ export const address: Source = {
 				return answers.flat();
 			};
 			const [around, local, others] = await Promise.all([
-				orNone(french(q, point, 20)),
-				orNone(inCommune()),
+				orNone(within(BASE_MS, french(q, point, 20))),
+				orNone(within(BASE_MS, inCommune())),
 				orNone(world(q, point, language, 15, { timeoutMs: SECOND_MS, unsaid: 'FR' }))
 			]);
 			const answers = [...around, ...local];

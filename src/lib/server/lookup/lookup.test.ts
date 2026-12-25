@@ -596,3 +596,57 @@ describe('routes', () => {
 		expect((await search(event('provider=books&q=a', 'u_2'))).status).toBe(200);
 	});
 });
+
+describe('a source that is slow, empty or forgotten', () => {
+	const never = () => new Promise<never>(() => {});
+	const near = '48.877,2.337';
+
+	it('does not hide the places found while the company register is slow', async () => {
+		vi.useFakeTimers();
+		fetched.mockImplementation(async (url, options) =>
+			(url as URL).host === 'recherche-entreprises.api.gouv.fr' ? never() : recorded(url, options)
+		);
+		const asked = suggest('places', 'zzzz', { near });
+		await vi.advanceTimersByTimeAsync(5000);
+
+		expect(urls().some((url) => url.host === 'recherche-entreprises.api.gouv.fr')).toBe(true);
+		expect((await asked).items.length).toBeGreaterThan(0);
+	});
+
+	it('does not hide OpenStreetMap’s streets while the French base is slow', async () => {
+		vi.useFakeTimers();
+		fetched.mockImplementation(async (url, options) =>
+			(url as URL).host === 'data.geopf.fr' ? never() : recorded(url, options)
+		);
+		const asked = suggest('address', '33 ru', { near });
+		await vi.advanceTimersByTimeAsync(5000);
+
+		expect((await asked).items.length).toBeGreaterThan(0);
+	});
+
+	it('keeps what the search knew of a place Overpass says nothing about', async () => {
+		const [first] = (await suggest('places', 'chez', { near })).items;
+		fetched.mockImplementation(answers({ elements: [] }));
+
+		const held = await details('places', [first.id]);
+		expect(held.get(first.id)?.title).toBe(first.title);
+		expect(held.get(first.id)?.values.city).toBeTruthy();
+		const reads = fetched.mock.calls.length;
+		await details('places', [first.id]);
+		expect(fetched.mock.calls.length).toBeGreaterThan(reads);
+	});
+
+	it('still knows a street’s town after many other searches', async () => {
+		const [first] = (await suggest('address', '33 ru', { near })).items;
+		for (let other = 0; other < 80; other += 1) {
+			const features = Array.from({ length: 8 }, (_, at) => ({
+				properties: { id: `x${other}_${at}`, name: `Rue ${other} ${at}`, score: 0.9 }
+			}));
+			fetched.mockImplementation(answers({ features }));
+			await suggest('address', `rue ${other}`);
+		}
+
+		const held = await details('address', [first.id]);
+		expect(held.get(first.id)?.values.city).toBe('Paris');
+	});
+});

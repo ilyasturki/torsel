@@ -10,7 +10,7 @@ import { connectorSource } from './connector.ts';
 import { films } from './films.ts';
 import { foods } from './foods.ts';
 import { places } from './places.ts';
-import type { Query, Source } from './source.ts';
+import type { Query, Searched, Source } from './source.ts';
 
 const SOURCES: Record<LookupProvider, Source> = { places, address, foods, books, films };
 
@@ -36,6 +36,8 @@ const ITEMS_WAIT_MS = 12_000;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const CACHED = 500;
+// Eight results a search: its details last as long as it does.
+const CACHED_ITEMS = 8 * CACHED;
 
 // Per account, whoever asks: the screen, the assistant or a token.
 const asked = slidingWindow(60, 60 * 1000);
@@ -44,9 +46,12 @@ export function overLookupLimit(userId: string): boolean {
 	return asked.hit(userId);
 }
 
-const cache = new Map<string, { at: number; value: unknown }>();
+type Cache = Map<string, { at: number; value: unknown }>;
 
-function cached<T>(key: string): T | undefined {
+const searches: Cache = new Map();
+const picks: Cache = new Map();
+
+function cached<T>(cache: Cache, key: string): T | undefined {
 	const hit = cache.get(key);
 	if (hit === undefined) return undefined;
 	cache.delete(key);
@@ -55,9 +60,11 @@ function cached<T>(key: string): T | undefined {
 	return hit.value as T;
 }
 
-function keep(key: string, value: unknown): void {
+function keep(cache: Cache, key: string, value: unknown): void {
 	cache.delete(key);
-	if (cache.size >= CACHED) cache.delete(cache.keys().next().value as string);
+	if (cache.size >= (cache === picks ? CACHED_ITEMS : CACHED)) {
+		cache.delete(cache.keys().next().value as string);
+	}
 	cache.set(key, { at: Date.now(), value });
 }
 
@@ -87,7 +94,8 @@ async function answered<T>(
 }
 
 export function resetLookups(): void {
-	cache.clear();
+	searches.clear();
+	picks.clear();
 	running.clear();
 	asked.reset();
 }
@@ -127,20 +135,24 @@ async function search(
 	const typed = q.trim().replace(/\s+/gu, ' ');
 	if (typed.length < MIN_QUERY || typed.length > MAX_QUERY) return { items: [], attribution: [] };
 	const key = JSON.stringify(['search', name, typed.toLowerCase(), query]);
-	let found = cached<Found[]>(key);
-	found ??= await answered<Found[]>(key, SEARCH_WAIT_MS, [], async () => {
-		try {
-			const searched = await source.search(typed, query);
-			for (const [id, item] of searched.known ?? []) {
-				keep(JSON.stringify(['item', name, id, query.language]), item);
+	const none: Searched = { found: [] };
+	const searched =
+		cached<Searched>(searches, key) ??
+		(await answered(key, SEARCH_WAIT_MS, none, async () => {
+			try {
+				const answer = await source.search(typed, query);
+				if (answer.partial !== true) keep(searches, key, answer);
+				return answer;
+			} catch (error) {
+				warn(name, error);
+				return none;
 			}
-			if (searched.partial !== true) keep(key, searched.found);
-			return searched.found;
-		} catch (error) {
-			warn(name, error);
-			return [];
-		}
-	});
+		}));
+	// Again on each showing: what was just offered can be picked.
+	for (const [id, item] of searched.known ?? []) {
+		keep(picks, JSON.stringify(['item', name, id, query.language]), item);
+	}
+	const { found } = searched;
 	const ids = found.map((one) => one.id);
 	return { items: found, attribution: ids.length === 0 ? [] : source.credits(ids) };
 }
@@ -160,7 +172,7 @@ async function held(provider: Asked, ids: string[], language: Locale): Promise<M
 	const out = new Map<string, Item>();
 	const missing: string[] = [];
 	for (const id of ids.filter((one) => source.id.test(one))) {
-		const item = cached<Item>(keyOf(id));
+		const item = cached<Item>(picks, keyOf(id));
 		if (item === undefined) missing.push(id);
 		else out.set(id, item);
 	}
@@ -170,7 +182,9 @@ async function held(provider: Asked, ids: string[], language: Locale): Promise<M
 		const read = await answered<Read>(call, ITEMS_WAIT_MS, [], async () => {
 			try {
 				const items = await source.items(missing, language);
-				for (const [id, item, partial] of items) if (partial !== true) keep(keyOf(id), item);
+				for (const [id, item, partial] of items) {
+					if (partial !== true) keep(picks, keyOf(id), item);
+				}
 				return items;
 			} catch (error) {
 				warn(name, error);

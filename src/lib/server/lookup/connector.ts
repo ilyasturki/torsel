@@ -116,6 +116,7 @@ export function connectorSource(row: ConnectorRow): Source {
 
 		async search(q) {
 			const secret = row.secret === null ? null : open(row.secret, sealedFor(row.userId, row.id));
+			if (row.secret !== null && secret === null) throw new PullFailed('auth');
 			const { results } = await search(specOf(row), secret, q);
 			return {
 				found: results.map(({ id, title, subtitle }) => ({ id, title, subtitle })),

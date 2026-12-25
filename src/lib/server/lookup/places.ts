@@ -6,7 +6,17 @@ import { REACH_KM, inFrance, km } from './france.ts';
 import { register, registeredById } from './register.ts';
 import type { Registered } from './register.ts';
 import type { Source } from './source.ts';
-import { getJson, list, record, spaced, str, urlWith, valuesOf, wholeAddress } from './source.ts';
+import {
+	getJson,
+	list,
+	record,
+	spaced,
+	str,
+	urlWith,
+	valuesOf,
+	wholeAddress,
+	within
+} from './source.ts';
 
 const PHOTON = 'https://photon.komoot.io/api/';
 const OVERPASS = 'https://overpass-api.de/api/interpreter';
@@ -82,6 +92,8 @@ const KINDS = { N: 'node', W: 'way', R: 'relation' } as const;
 // The public instance is often slow or down, and a pick from a search only lacks the extras.
 const EXTRAS_WAIT_MS = 3000;
 
+const REGISTER_WAIT_MS = 2000;
+
 async function tagged(
 	ids: string[],
 	language: Locale
@@ -104,11 +116,16 @@ async function tagged(
 		console.warn('lookup overpass:', error instanceof Error ? error.message : error);
 		return known.map((id) => [id, itemOf(id, {}, language), true]);
 	}
-	return list(record(answer).elements).map((value) => {
+	const read = list(record(answer).elements).map((value): [string, Item, partial?: boolean] => {
 		const element = record(value);
 		const id = `${str(element.type).charAt(0).toUpperCase()}${String(element.id)}`;
 		return [id, itemOf(id, record(element.tags), language)];
 	});
+	const absent = known.filter((id) => read.every(([one]) => one !== id));
+	return [
+		...read,
+		...absent.map((id): [string, Item, true] => [id, itemOf(id, {}, language), true])
+	];
 }
 
 export const places: Source = {
@@ -166,11 +183,13 @@ export const places: Source = {
 			(centre === null ? language === 'fr' : inFrance(...centre));
 		let partial = false;
 		const registered = lacked
-			? await register(q, centre).catch((error: unknown): Registered[] => {
-					partial = true;
-					console.warn('lookup register:', error instanceof Error ? error.message : error);
-					return [];
-				})
+			? await within(REGISTER_WAIT_MS, register(q, centre)).catch(
+					(error: unknown): Registered[] => {
+						partial = true;
+						console.warn('lookup register:', error instanceof Error ? error.message : error);
+						return [];
+					}
+				)
 			: [];
 
 		// Photon repeats an object that carries two of the tags asked for.
