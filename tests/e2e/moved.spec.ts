@@ -313,7 +313,8 @@ moving(
 		await expect(page).toHaveURL(`${site.former}${table}/entry`);
 		await expect(name).toHaveValue('Half typed');
 
-		await page.getByRole('main').getByRole('button', { name: 'Add', exact: true }).click();
+		// In the form on a desktop, in the bottom bar on a phone.
+		await page.getByRole('button', { name: 'Add', exact: true }).click();
 		await expect(page.getByText(offer, { exact: true })).toBeVisible();
 		await go.click();
 		await expect(page).toHaveURL(`${site.current}${table}/entry`);

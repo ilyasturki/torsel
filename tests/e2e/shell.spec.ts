@@ -754,6 +754,8 @@ test('opening Ask puts the cursor in its field, and leaves a touch keyboard down
 }) => {
 	void account;
 	const { lifts } = await seedTwoTables(context.request);
+	// With motion off the panel is visible at once, which is when focusing its field cannot fail.
+	await page.emulateMedia({ reducedMotion: 'no-preference' });
 	await page.goto(tablePath(lifts));
 	const field = askPanel(page).getByRole('textbox', { name: 'Ask about your tables' });
 
@@ -782,7 +784,8 @@ test('a screen of a table is a link: a Ctrl click opens it in a new tab', async 
 	void account;
 	const { lifts } = await seedTwoTables(context.request);
 	await page.goto(tablePath(lifts));
-	await expect(page.getByRole('heading', { name: 'Lifts' })).toBeVisible();
+	// The address by id gives way to the one by name.
+	await expect(page).toHaveURL(/\/app\/t\/lifts$/u);
 	const here = page.url();
 	const banner = page.getByRole('banner');
 	await banner.getByRole('button', { name: 'More', exact: true }).click();
