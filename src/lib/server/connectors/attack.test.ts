@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import names from '#lib/i18n/names.ts';
 
 import { createBase, createTable, defaultViews } from '../../core/actions.ts';
+import { MAX_CONNECTORS } from '../../core/connector.ts';
 import type { ConnectorSpec } from '../../core/connector.ts';
 import type { Database } from '../db/client.ts';
 import { createDatabase } from '../db/client.ts';
@@ -291,6 +292,15 @@ describe('removing a connection', () => {
 		expect((await restore(owner, id)).status).toBe(404);
 		expect(keys()).toEqual([]);
 		vi.useRealTimers();
+	});
+
+	it('brings none back past the limit the account is allowed', async () => {
+		const { id } = await connect(owner);
+		await remove(owner, id);
+		for (let at = 0; at < MAX_CONNECTORS; at += 1) await connect(owner, { name: `Wines ${at}` });
+
+		expect((await restore(owner, id)).body).toMatchObject({ problem: 'count' });
+		expect(await listed()).toHaveLength(MAX_CONNECTORS);
 	});
 
 	it('lets no other account take back or see a removal', async () => {

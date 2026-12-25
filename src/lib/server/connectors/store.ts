@@ -178,6 +178,8 @@ export function removeConnector(db: Database, userId: string, id: string): boole
 
 export function restoreConnector(db: Database, userId: string, id: string): ConnectorRow {
 	purgeConnectors(db);
+	const full = listConnectors(db, userId).length >= MAX_CONNECTORS;
+	if (full && readConnector(db, userId, id) === undefined) throw new ConnectorRefused('count');
 	db.update(connectors).set({ removedAt: null }).where(stored(userId, id)).run();
 	const row = readConnector(db, userId, id);
 	if (row === undefined) throw new ConnectorRefused('gone');
