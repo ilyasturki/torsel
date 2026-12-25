@@ -279,7 +279,7 @@ export function narrowed(
 	const date = folds.find((fold) => fold.kind === 'date');
 	const dates = date === undefined ? [] : cells(byId.get(date.lead) as FieldDef);
 	const next = {
-		same: layout.same.filter((id) => holds(id, allSame)),
+		same: layout.same.filter((id) => holds(id, allSame) && !NEVER_SAID.has(byId.get(id)!.type)),
 		empty: layout.empty.filter((id) => holds(id, allEmpty)),
 		folds,
 		dated: layout.dated && dates.length > 0 && rowsADate(dates) >= ROWS_A_DATE,
