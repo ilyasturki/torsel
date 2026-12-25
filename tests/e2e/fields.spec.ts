@@ -12,7 +12,7 @@ import {
 } from '../../src/lib/core/actions.ts';
 import { toStored } from '../../src/lib/core/formula.ts';
 import type { Rec, Value } from '../../src/lib/core/model.ts';
-import { columnMenu, expect, openAsk, script, seed, tablePath, test } from './harness.ts';
+import { columnMenu, expect, openAsk, script, seed, showRows, tablePath, test } from './harness.ts';
 
 const FIELDS: FieldSpec[] = [
 	{ name: 'Title', type: 'text' },
@@ -534,6 +534,7 @@ test.describe('the assistant', () => {
 		// On a phone the panel gives way to the table the assistant opens.
 		if (!onPhone()) await expect(page.getByTestId('thread').getByText('Ready.')).toBeVisible();
 
+		await showRows(page);
 		await expect(page.getByRole('gridcell', { name: '10984', exact: true })).toBeVisible();
 		await expect(
 			page.getByRole('gridcell').getByRole('img', { name: '9 out of 10' })

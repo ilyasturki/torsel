@@ -15,6 +15,7 @@ import {
 	newRowButton,
 	seed,
 	seedLifts,
+	showRows,
 	tablePath,
 	test,
 	watchErrors,
@@ -271,6 +272,7 @@ test('a row sheet brought back keeps what it holds when its table is left', asyn
 	await jumpTo(next, 'Runs');
 	await expect(sheets(next)).toHaveCount(0);
 	await jumpTo(next, 'Lifts');
+	await showRows(next);
 	await expect(cell(next, 'Bench')).toBeVisible();
 	await expect(sheets(next)).toHaveCount(0);
 });
@@ -290,8 +292,10 @@ test('a new row brought back stays with its table', async ({ page, context, page
 	await dialog(next).getByRole('button', { name: 'Add', exact: true }).click();
 	await expect(dialog(next).getByLabel('Route')).toHaveValue('Hill');
 	await dialog(next).getByRole('button', { name: 'Add', exact: true }).click();
+	await showRows(next);
 	await expect(cell(next, 'Hill')).toBeVisible();
 	await jumpTo(next, 'Lifts');
+	await showRows(next);
 	await expect(cell(next, 'Deadlift')).toBeVisible();
 });
 

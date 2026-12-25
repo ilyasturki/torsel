@@ -1,5 +1,5 @@
 import names from '../../src/lib/i18n/names.ts';
-import type { APIRequestContext } from '@playwright/test';
+import type { APIRequestContext, Page } from '@playwright/test';
 
 import {
 	createBase,
@@ -12,6 +12,7 @@ import {
 	expect,
 	newView,
 	seed,
+	showRows,
 	switchView,
 	tableMenu,
 	tablePath,
@@ -35,6 +36,12 @@ function seedSeries(request: APIRequestContext) {
 		commit(watched.changes);
 		return { series: series.id, grid: series.viewIds[0], watched: watched.id };
 	});
+}
+
+async function expectTableNamed(page: Page, name: string): Promise<void> {
+	await expect(page).toHaveTitle(`${name} · Torsel`);
+	if (test.info().project.name === 'phone') return;
+	await expect(page.getByRole('banner').getByRole('link', { name })).toBeVisible();
 }
 
 test('a table and its views are addressed by their names', async ({ page, context, account }) => {
@@ -68,15 +75,15 @@ test('a rename moves the address, and the old one still leads there', async ({
 	await tableMenu(page, 'Rename table');
 	await page.getByRole('textbox', { name: 'Table name' }).fill('Shows to watch');
 	await page.keyboard.press('Enter');
-	await expect(page.getByRole('heading', { name: 'Shows to watch' })).toBeVisible();
+	await expectTableNamed(page, 'Shows to watch');
 	await expect(page).toHaveURL(at('/app/t/shows-to-watch/date-watched'));
 
 	await toastButton(page, 'Undo').click();
-	await expect(page.getByRole('heading', { name: 'Séries' })).toBeVisible();
+	await expectTableNamed(page, 'Séries');
 	await expect(page).toHaveURL(at('/app/t/series/date-watched'));
 
 	await page.reload();
-	await expect(page.getByRole('heading', { name: 'Séries' })).toBeVisible();
+	await expectTableNamed(page, 'Séries');
 });
 
 test('two tables with one name each get their own address', async ({ page, context, account }) => {
@@ -100,20 +107,25 @@ test('two tables with one name each get their own address', async ({ page, conte
 	const links = page.getByRole('main').getByRole('link', { name: /^Sets/u });
 	await expect(links).toHaveCount(2);
 	const hrefs = await links.evaluateAll((items) => items.map((item) => item.getAttribute('href')));
-	expect(hrefs).toContain('/app/t/sets');
-	expect(hrefs).toContainEqual(expect.stringMatching(/^\/app\/t\/sets-[0-9a-z]{4}$/u));
+	const form = test.info().project.name === 'phone' ? '/entry' : '';
+	const first = `/app/t/sets${form}`;
+	expect(hrefs).toContain(first);
+	expect(hrefs).toContainEqual(
+		expect.stringMatching(new RegExp(`^/app/t/sets-[0-9a-z]{4}${form}$`, 'u'))
+	);
 
 	const shown = [];
 	for (const href of hrefs) {
 		await page.goto(href ?? '');
 		await expect(page).toHaveURL(at(href ?? ''));
+		await showRows(page);
 		shown.push(
 			(await page.getByRole('gridcell', { name: /^(Squat|Boulder)$/u }).innerText()).trim()
 		);
 	}
 	expect(shown.toSorted()).toEqual(['Boulder', 'Squat']);
 
-	const twin = hrefs.find((href) => href !== '/app/t/sets') ?? '';
+	const twin = hrefs.find((href) => href !== first) ?? '';
 	await page.goto('/app/t/sets');
 	await tableMenu(page, 'Delete table');
 	await expect(page).toHaveURL(/\/app$/u);

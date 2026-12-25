@@ -77,7 +77,7 @@ test('the last field scrolls clear of the button under it', async ({ page, conte
 
 	await page.goto(tablePath(table));
 	await newView(page, 'Chart');
-	await expectView(page, 'Chart');
+	await expectView(page, 'Row count');
 	await chartSettings(page);
 	await page.getByRole('button', { name: 'Line', exact: true }).click();
 	await page.getByRole('button', { name: 'Rolling average: No average' }).click();

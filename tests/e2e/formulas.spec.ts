@@ -8,7 +8,7 @@ import {
 	defaultViews,
 	insertRows
 } from '../../src/lib/core/actions.ts';
-import { expect, openTable, seed, tablePath, test } from './harness.ts';
+import { expect, openTable, seed, showRows, tablePath, test } from './harness.ts';
 
 const isPhone = (): boolean => test.info().project.name === 'phone';
 
@@ -110,6 +110,7 @@ test.describe('formulas through links', () => {
 		await expect(at(page, 2, 2)).toHaveText('legs');
 
 		await openTable(page, 'Exercises');
+		await showRows(page);
 		const muscle = at(page, 0, 1);
 		await expect(muscle).toHaveText('chest');
 		await edit(muscle);
@@ -119,6 +120,7 @@ test.describe('formulas through links', () => {
 		await expect(muscle).toHaveText('pecs');
 
 		await openTable(page, 'Sets');
+		await showRows(page);
 		await expect(at(page, 0, 2)).toHaveText('pecs');
 		await expect(at(page, 1, 2)).toHaveText('pecs');
 		await expect(at(page, 2, 2)).toHaveText('legs');
