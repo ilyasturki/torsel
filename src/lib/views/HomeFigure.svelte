@@ -22,6 +22,15 @@
 		return `${formatNumber(value, { decimals: as.decimals, grouping: as.grouping !== false })} ${as.name}`;
 	}
 
+	/** The field's name, where nothing else says what the number counts. */
+	const name = $derived.by(() => {
+		if (figure?.kind !== 'value' && figure?.kind !== 'day') return '';
+		const as = shownAs(figure.field);
+		return as.type === 'number' && !as.unit && !UNIT.test(as.name) && affixes(as).suffix === ''
+			? as.name
+			: '';
+	});
+
 	const text = $derived.by(() => {
 		if (figure?.kind === 'value') return said(figure.field, figure.value);
 		if (figure?.kind === 'day') {
@@ -33,4 +42,7 @@
 	});
 </script>
 
-<span class="max-w-1/2 shrink-0 truncate text-ink-3 tabular-nums">{text}</span>
+<span class="flex max-w-1/2 shrink-0 gap-1 text-ink-3 tabular-nums">
+	{#if name}<span class="truncate">{name}</span>{/if}
+	<span class={name ? 'shrink-0' : 'truncate'}>{text}</span>
+</span>

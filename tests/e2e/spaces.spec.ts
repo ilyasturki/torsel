@@ -200,6 +200,37 @@ test('deleting a space says which fields elsewhere use its data', async ({
 	await expect(dialog(page)).not.toContainText('another space');
 });
 
+test('a home figure that is a bare number says its field', async ({ page, context, account }) => {
+	void account;
+	await seed(context.request, (ws, commit) => {
+		const base = createBase(ws, 'Sport');
+		commit(base.changes);
+		for (const [name, field] of [
+			['Pushups', 'Reps'],
+			['Weight', 'kg']
+		]) {
+			const table = createTable(
+				ws,
+				base.id,
+				name,
+				[
+					{ name: 'Day', type: 'date' },
+					{ name: field, type: 'number' }
+				],
+				() => defaultViews(names.en)
+			);
+			commit(table.changes);
+			const [day, amount] = table.fieldIds;
+			commit(insertRows(ws, table.id, [{ [day]: '2026-03-02', [amount]: 42 }]).changes);
+		}
+	});
+	await page.goto('/app');
+
+	await expect(row(page, 'Pushups')).toContainText(/Reps\s*42/);
+	await expect(row(page, 'Weight')).toContainText('42 kg');
+	await expect(row(page, 'Weight')).not.toContainText(/kg\s*42/);
+});
+
 test('a table is put higher in its space, and stays there', async ({ page, context, account }) => {
 	void account;
 	await seedSpaces(context.request);
