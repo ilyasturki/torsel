@@ -135,7 +135,7 @@ export const cell = (page: Page, name: string): Locator =>
 
 // What a table's "…" and a column's menu keep under their "More".
 const UNDER_MORE =
-	/^(Insert |Duplicate|Fill empty|Find and replace|Fit all|Edit formula|Publish|Import into|Export|New selection|New form|New cards|Rename table|Publier)/u;
+	/^(Insert |Duplicate|Fill empty|Find and replace|Fit all|Edit formula|Publish|Import into|Export|New selection|New form|New cards|Rename table|Move to|Publier)/u;
 
 export async function openMore(page: Page): Promise<void> {
 	await page
@@ -157,12 +157,23 @@ export async function tableMenu(page: Page, item: string): Promise<void> {
 		.click();
 }
 
-/** From the home: Settings, in its "…". */
+/** A settings row's sheet, by the name the row and the sheet share. */
+async function openSheet(page: Page, name: RegExp): Promise<Locator> {
+	await page.getByRole('main').getByRole('button', { name }).click();
+	const sheet = page.getByRole('dialog', { name });
+	await expect(sheet).toBeVisible();
+	return sheet;
+}
+
+export const openAccount = (page: Page): Promise<Locator> => openSheet(page, /^(Account|Compte)/u);
+
+export const openAgents = (page: Page): Promise<Locator> => openSheet(page, /^Agents \(MCP\)/u);
+
+/** From the home: Settings, its last row. */
 export async function openSettings(page: Page): Promise<void> {
 	await expect(page).toHaveURL(/\/app$/u);
-	await page.getByRole('banner').getByRole('button', { name: 'More' }).click();
-	await menuItem(page, 'Settings').click();
-	await expect(page.getByRole('heading', { name: 'Bases' })).toBeVisible();
+	await page.getByRole('main').getByRole('link', { name: 'Settings' }).click();
+	await expect(page.getByRole('heading', { name: 'Spaces' })).toBeVisible();
 }
 
 const SCREENS: Record<string, string> = { Grid: 'Rows', Entry: 'Form', List: 'Cards' };

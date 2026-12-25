@@ -131,23 +131,6 @@ test("a tool's deletion is undone from its conversation, itself deleted then res
 	await expectListed(page, 'Lifts');
 });
 
-test('the last base offers no Delete', async ({ page, context, account }) => {
-	void account;
-	await seedLifts(context.request);
-	await page.goto('/app/settings');
-	const gym = page.getByRole('group', { name: 'Gym', exact: true });
-	const remove = gym.getByRole('button', { name: 'Delete', exact: true });
-	await expect(gym.getByRole('button', { name: 'Rename', exact: true })).toBeVisible();
-	await expect(remove).toHaveCount(0);
-
-	await page.getByRole('button', { name: 'New base' }).click();
-	const dialog = page.getByRole('dialog', { name: 'New base' });
-	await dialog.getByRole('textbox').fill('Money');
-	await dialog.getByRole('textbox').press('Enter');
-	await expect(dialog).toBeHidden();
-	await expect(remove).toBeVisible();
-});
-
 test.describe('in fr-FR', () => {
 	test.use({ locale: 'fr-FR' });
 

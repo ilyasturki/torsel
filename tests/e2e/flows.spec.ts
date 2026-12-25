@@ -736,11 +736,11 @@ test.describe('fields and views', () => {
 
 		await allTables(page).click();
 		await openSettings(page);
-		await page.getByRole('button', { name: 'New base' }).click();
-		await dialog.getByRole('textbox', { name: 'New base' }).fill('Money');
-		await dialog.getByRole('textbox', { name: 'New base' }).press('Enter');
+		await page.getByRole('button', { name: 'New space' }).click();
+		await dialog.getByRole('textbox').fill('Money');
+		await dialog.getByRole('textbox').press('Enter');
 		await expect(dialog).toHaveCount(0);
-		await expect(page.getByRole('status')).toContainText('Base "Money" created');
+		await expect(page.getByRole('status')).toContainText('New space "Money"');
 	});
 });
 

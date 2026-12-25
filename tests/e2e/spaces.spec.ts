@@ -1,0 +1,348 @@
+import names from '../../src/lib/i18n/names.ts';
+import type { APIRequestContext, Locator, Page } from '@playwright/test';
+
+import { createBase, createTable, defaultViews, insertRows } from '../../src/lib/core/actions.ts';
+import {
+	expect,
+	menuItem,
+	mint,
+	rpc,
+	seed,
+	signIn,
+	tableList,
+	tableMenu,
+	tablePath,
+	test,
+	toastButton
+} from './harness.ts';
+
+const onPhone = (): boolean => test.info().project.name === 'phone';
+
+const rows = (page: Page): Locator => page.locator('main a[data-home-row]');
+const row = (page: Page, name: string): Locator => rows(page).filter({ hasText: name });
+const tab = (page: Page, name: string): Locator => page.getByRole('tab', { name, exact: true });
+const dialog = (page: Page): Locator => page.getByRole('dialog');
+
+const SPACES = { Sport: ['Lifts', 'Weigh-ins'], Perso: ['Films', 'Expenses'] };
+
+function seedSpaces(request: APIRequestContext, spaces: Record<string, string[]> = SPACES) {
+	return seed(request, (ws, commit) => {
+		const ids: Record<string, string> = {};
+		for (const [space, tables] of Object.entries(spaces)) {
+			const base = createBase(ws, space);
+			commit(base.changes);
+			ids[space] = base.id;
+			for (const name of tables) {
+				const table = createTable(ws, base.id, name, [{ name: 'Name', type: 'text' }], () =>
+					defaultViews(names.en)
+				);
+				commit(table.changes);
+				commit(insertRows(ws, table.id, [{ [table.fieldIds[0]]: `${name} one` }]).changes);
+				ids[name] = table.id;
+			}
+		}
+		return ids;
+	});
+}
+
+/** A long press where there is a finger, a right click where there is a mouse. */
+async function hold(page: Page, target: Locator): Promise<void> {
+	if (!onPhone()) return target.click({ button: 'right' });
+	const box = await target.boundingBox();
+	if (box === null) throw new Error('nothing to hold');
+	const touch = await page.context().newCDPSession(page);
+	await touch.send('Input.dispatchTouchEvent', {
+		type: 'touchStart',
+		touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }]
+	});
+	await expect(dialog(page).or(page.getByRole('menu'))).toBeVisible();
+	await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+	await touch.detach();
+}
+
+const synced = (page: Page) =>
+	page.waitForResponse((response) => response.url().endsWith('/api/sync') && response.ok());
+
+async function count(request: APIRequestContext, space: string, table: string): Promise<string> {
+	const answer = await rpc(request, await mint(request), 'query', {
+		base: space,
+		sql: `select count(*) as n from "${table}"`
+	});
+	return answer.content[0].text;
+}
+
+test('spaces are tabs over their own tables, and the last one is remembered', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const ids = await seedSpaces(context.request);
+	await page.goto('/app');
+
+	await expect(page.getByRole('tab')).toHaveText(['Sport', 'Perso']);
+	await expect(rows(page)).toContainText(['Lifts', 'Weigh-ins']);
+	await tab(page, 'Perso').click();
+	await expect(rows(page)).toContainText(['Films', 'Expenses']);
+
+	await page.reload();
+	await expect(tab(page, 'Perso')).toHaveAttribute('aria-selected', 'true');
+
+	await page.goto(tablePath(ids.Lifts));
+	await expect(page.getByRole('heading', { name: 'Lifts' })).toBeVisible();
+	await page.goto('/app');
+	await expect(tab(page, 'Sport')).toHaveAttribute('aria-selected', 'true');
+});
+
+test('one space shows no tabs, and many scroll sideways', async ({ page, context, account }) => {
+	void account;
+	await seedSpaces(context.request, { Sport: ['Lifts'] });
+	await page.goto('/app');
+	await expect(page.getByRole('heading', { name: 'Sport' })).toBeVisible();
+	await expect(page.getByRole('tablist')).toHaveCount(0);
+
+	const many = Array.from({ length: 12 }, (_, at) => `A rather long space ${at + 1}`);
+	await seedSpaces(context.request, Object.fromEntries(many.map((name) => [name, []])));
+	await page.reload();
+	await expect(page.getByRole('tab')).toHaveCount(13);
+	await tab(page, many[11]).click();
+	await expect(tab(page, many[11])).toBeInViewport();
+	expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('a space is made, renamed, moved and deleted, its tables with it until restored', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	await seedSpaces(context.request);
+	await page.goto('/app');
+
+	await hold(page, tab(page, 'Sport'));
+	await menuItem(page, 'New space').click();
+	await dialog(page).getByRole('textbox').fill('Work');
+	await dialog(page).getByRole('textbox').press('Enter');
+	await expect(tab(page, 'Work')).toHaveAttribute('aria-selected', 'true');
+	await expect(rows(page)).toHaveCount(0);
+
+	await hold(page, tab(page, 'Work'));
+	await menuItem(page, 'Rename').click();
+	await dialog(page).getByRole('textbox').fill('Office');
+	await dialog(page).getByRole('textbox').press('Enter');
+	await expect(tab(page, 'Office')).toBeVisible();
+
+	await hold(page, tab(page, 'Office'));
+	await menuItem(page, 'Move left').click();
+	await expect(page.getByRole('tab')).toHaveText(['Sport', 'Office', 'Perso']);
+
+	await hold(page, tab(page, 'Perso'));
+	await menuItem(page, 'Delete').click();
+	const asked = page.getByRole('dialog', { name: 'Delete “Perso”?' });
+	await expect(asked).toContainText('Its 2 tables go with it.');
+	await asked.getByRole('button', { name: 'Delete' }).click();
+	await expect(page.getByRole('tab')).toHaveText(['Sport', 'Office']);
+
+	await toastButton(page, 'Undo').click();
+	await tab(page, 'Perso').click();
+	await expect(rows(page)).toContainText(['Films', 'Expenses']);
+});
+
+test('a table is put higher in its space, and stays there', async ({ page, context, account }) => {
+	void account;
+	await seedSpaces(context.request);
+	await page.goto('/app');
+
+	if (onPhone()) {
+		await hold(page, row(page, 'Weigh-ins'));
+		await menuItem(page, 'Move up').click();
+	} else {
+		await row(page, 'Weigh-ins').dragTo(row(page, 'Lifts'));
+	}
+	await expect(rows(page)).toContainText(['Weigh-ins', 'Lifts']);
+	await page.reload();
+	await expect(rows(page)).toContainText(['Weigh-ins', 'Lifts']);
+});
+
+test('a table moves to another space by hand, with its rows', async ({
+	page,
+	context,
+	account
+}) => {
+	const ids = await seedSpaces(context.request);
+	await page.goto('/app');
+
+	await hold(page, row(page, 'Lifts'));
+	await menuItem(page, 'Move to…').click();
+	await dialog(page).getByRole('button', { name: 'Perso' }).click();
+	await expect(rows(page)).toHaveCount(1);
+	await tab(page, 'Perso').click();
+	await expect(rows(page)).toContainText(['Films', 'Expenses', 'Lifts']);
+
+	await page.goto(tablePath(ids.Lifts));
+	await tableMenu(page, 'Move to…');
+	await dialog(page).getByRole('button', { name: 'New space' }).click();
+	await dialog(page).getByRole('textbox').fill('Gym');
+	const sent = synced(page);
+	await dialog(page).getByRole('textbox').press('Enter');
+	await sent;
+
+	const other = await context.browser()!.newContext(test.info().project.use);
+	await signIn(other, account);
+	const elsewhere = await other.newPage();
+	await elsewhere.goto('/app');
+	await tab(elsewhere, 'Gym').click();
+	await expect(rows(elsewhere)).toContainText(['Lifts']);
+	expect(await count(context.request, 'Gym', 'Lifts')).toContain('"rows":[[1]]');
+	await other.close();
+});
+
+test('on a desk, a table dragged onto a space goes there', async ({ page, context, account }) => {
+	test.skip(onPhone(), 'a fine pointer');
+	void account;
+	await seedSpaces(context.request);
+	await page.goto('/app');
+
+	await row(page, 'Lifts').dragTo(tab(page, 'Perso'));
+	await expect(rows(page)).toHaveCount(1);
+	await tab(page, 'Perso').click();
+	await expect(row(page, 'Lifts')).toBeVisible();
+});
+
+test('a table an assistant moves shows in its new space', async ({ page, context, account }) => {
+	void account;
+	await seedSpaces(context.request);
+	await page.goto('/app');
+	await expect(rows(page)).toHaveCount(2);
+
+	const answer = await rpc(context.request, await mint(context.request), 'move', {
+		base: 'Sport',
+		table: 'Lifts',
+		to: 'Perso'
+	});
+	expect(answer.isError).not.toBe(true);
+	await page.reload();
+	await expect(rows(page)).toHaveCount(1);
+	await tab(page, 'Perso').click();
+	await expect(row(page, 'Lifts')).toBeVisible();
+});
+
+test('two spaces made offline reach another device with every row', async ({
+	page,
+	context,
+	account
+}) => {
+	const ids = await seedSpaces(context.request, {
+		Tables: ['Lifts', 'Weigh-ins', 'Films', 'Expenses']
+	});
+	await page.goto('/app');
+	await expect(rows(page)).toHaveCount(4);
+	await context.setOffline(true);
+
+	await hold(page, row(page, 'Films'));
+	await menuItem(page, 'Move to…').click();
+	await dialog(page).getByRole('button', { name: 'New space' }).click();
+	await dialog(page).getByRole('textbox').fill('Perso');
+	await dialog(page).getByRole('textbox').press('Enter');
+	await expect(tab(page, 'Perso')).toBeVisible();
+	await hold(page, row(page, 'Expenses'));
+	await menuItem(page, 'Move to…').click();
+	await dialog(page).getByRole('button', { name: 'Perso' }).click();
+	await hold(page, tab(page, 'Tables'));
+	await menuItem(page, 'Rename').click();
+	await dialog(page).getByRole('textbox').fill('Sport');
+	const sent = synced(page);
+	await dialog(page).getByRole('textbox').press('Enter');
+	await context.setOffline(false);
+	await sent;
+
+	const other = await context.browser()!.newContext(test.info().project.use);
+	await signIn(other, account);
+	const elsewhere = await other.newPage();
+	await elsewhere.goto('/app');
+	await expect(elsewhere.getByRole('tab')).toHaveText(['Sport', 'Perso']);
+	await expect(rows(elsewhere)).toContainText(['Lifts', 'Weigh-ins']);
+	await tab(elsewhere, 'Perso').click();
+	await expect(rows(elsewhere)).toContainText(['Films', 'Expenses']);
+	for (const table of ['Lifts', 'Weigh-ins']) {
+		expect(await count(context.request, 'Sport', table)).toContain('"rows":[[1]]');
+	}
+	for (const table of ['Films', 'Expenses']) {
+		expect(await count(context.request, 'Perso', table)).toContain('"rows":[[1]]');
+	}
+	await elsewhere.goto(tablePath(ids.Films));
+	await expect(elsewhere.getByRole('heading', { name: 'Films' })).toBeVisible();
+	await other.close();
+});
+
+test('the list of tables puts the current space first', async ({ page, context, account }) => {
+	void account;
+	const ids = await seedSpaces(context.request);
+	await page.goto(tablePath(ids.Films));
+
+	const list = await tableList(page);
+	await expect(list.getByRole('option')).toContainText(['Films', 'Expenses', 'Lifts', 'Weigh-ins']);
+});
+
+test('a name taken in the space is refused on the home too', async ({ page, context, account }) => {
+	void account;
+	await seedSpaces(context.request);
+	await page.goto('/app');
+
+	await hold(page, row(page, 'Weigh-ins'));
+	await menuItem(page, 'Rename table').click();
+	await dialog(page).getByRole('textbox').fill('lifts');
+	await dialog(page).getByRole('textbox').press('Enter');
+	await expect(page.getByText('A table named "Lifts" already exists.')).toBeVisible();
+	await expect(rows(page)).toContainText(['Lifts', 'Weigh-ins']);
+});
+
+test('a moved table keeps its address when its first space is deleted', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const ids = await seedSpaces(context.request);
+	await page.goto('/app');
+	await hold(page, row(page, 'Lifts'));
+	await menuItem(page, 'Move to…').click();
+	await dialog(page).getByRole('button', { name: 'Perso' }).click();
+	await hold(page, tab(page, 'Sport'));
+	await menuItem(page, 'Delete').click();
+	await page
+		.getByRole('dialog', { name: 'Delete “Sport”?' })
+		.getByRole('button', { name: 'Delete' })
+		.click();
+	const sent = synced(page);
+	await seedSpaces(context.request, { Work: ['Lifts'] });
+	await page.reload();
+	await sent;
+
+	await tab(page, 'Perso').click();
+	await row(page, 'Lifts').click();
+	await expect(page.getByRole('heading', { name: 'Lifts' })).toBeVisible();
+	const first = page.url();
+	await page.goto('/app');
+	await tab(page, 'Work').click();
+	await row(page, 'Lifts').click();
+	await expect(page.getByRole('heading', { name: 'Lifts' })).toBeVisible();
+	expect(page.url()).not.toBe(first);
+	expect(ids.Lifts).toBeTruthy();
+});
+
+test('on a wide touch screen, a long press opens a row’s actions rather than dragging it', async ({
+	page,
+	context,
+	account
+}) => {
+	test.skip(!onPhone(), 'a finger');
+	void account;
+	await page.setViewportSize({ width: 1024, height: 768 });
+	await seedSpaces(context.request);
+	await page.goto('/app');
+
+	await expect(row(page, 'Lifts')).toHaveAttribute('draggable', 'false');
+	await hold(page, row(page, 'Lifts'));
+	await expect(menuItem(page, 'Move to…')).toBeVisible();
+});

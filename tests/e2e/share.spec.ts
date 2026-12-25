@@ -1363,3 +1363,35 @@ test('an editor’s row is dated though the shared form leaves the date out', as
 	await expect.poll(stored).toBe(new Date().toISOString().slice(0, 10));
 	await guest.context.close();
 });
+
+test('a shared table moved to another space stays with its guest', async ({
+	page,
+	context,
+	browser,
+	account,
+	pageErrors
+}) => {
+	void account;
+	const path = await seedSets(context);
+	const guest = await join(browser, pageErrors);
+	await page.goto(path);
+	await invite(page, guest.account.email, 'Can edit rows');
+	await accept(guest.page);
+
+	await tableMenu(page, 'Move to…');
+	await dialog(page).getByRole('button', { name: 'New space' }).click();
+	await dialog(page).getByRole('textbox').fill('Perso');
+	const sent = synced(page);
+	await dialog(page).getByRole('textbox').press('Enter');
+	await sent;
+
+	await showRows(page);
+	const edited = synced(page);
+	await editCell(page, 'Squat', 'Front squat');
+	await edited;
+
+	await guest.page.goto(path);
+	await showRows(guest.page);
+	await expect(cell(guest.page, 'Front squat')).toBeVisible();
+	await guest.context.close();
+});

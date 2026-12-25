@@ -11,7 +11,7 @@ const edge = (locator: Locator): Promise<string> =>
 	locator.evaluate((element) => getComputedStyle(element).boxShadow);
 
 for (const scheme of SCHEMES) {
-	test(`in ${scheme}, the home's actions read as buttons and the table left is marked`, async ({
+	test(`in ${scheme}, the home's Ask reads as a button and the table left is marked`, async ({
 		page,
 		context,
 		account
@@ -23,12 +23,9 @@ for (const scheme of SCHEMES) {
 		await expect(page.getByRole('heading', { name: 'Lifts' })).toBeVisible();
 		await page.goto('/app');
 
-		const actions = test.info().project.name === 'phone' ? ['Ask'] : ['New table', 'Ask'];
-		for (const name of actions) {
-			expect(await fill(page.getByRole('button', { name, exact: true }))).not.toBe(
-				'rgba(0, 0, 0, 0)'
-			);
-		}
+		expect(await fill(page.getByRole('button', { name: 'Ask', exact: true }))).not.toBe(
+			'rgba(0, 0, 0, 0)'
+		);
 
 		const left = page.locator('main a[data-home-row][aria-current="true"]');
 		await expect(left).toContainText('Lifts');

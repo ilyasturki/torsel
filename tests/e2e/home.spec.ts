@@ -9,13 +9,12 @@ import {
 	insertRows
 } from '../../src/lib/core/actions.ts';
 import type { Value } from '../../src/lib/core/model.ts';
-import { expect, seed, tablePath, test, toastButton, nameTable, allTables } from './harness.ts';
+import { expect, seed, tablePath, test, nameTable, allTables } from './harness.ts';
 
 const onPhone = (): boolean => test.info().project.name === 'phone';
 
 const rows = (page: Page): Locator => page.locator('main a[data-home-row]');
 const row = (page: Page, name: string): Locator => rows(page).filter({ hasText: name });
-const banner = (page: Page): Locator => page.getByRole('banner');
 
 function daysAgo(count: number): string {
 	const day = new Date();
@@ -100,27 +99,10 @@ function seedHome(request: APIRequestContext) {
 	});
 }
 
-function seedTwoBases(request: APIRequestContext) {
-	return seed(request, (ws, commit) => {
-		for (const [baseName, tableName] of [
-			['Body', 'Weigh-ins'],
-			['Shopping', 'List']
-		]) {
-			const base = createBase(ws, baseName);
-			commit(base.changes);
-			commit(
-				createTable(ws, base.id, tableName, [{ name: 'Name', type: 'text' }], () =>
-					defaultViews(names.en)
-				).changes
-			);
-		}
-	});
-}
-
 const noSideScroll = (page: Page): Promise<boolean> =>
 	page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
-test('a line per table, the last logged first, with its own figure and no base named', async ({
+test('a line per table in their own order, with its last value or date and no space named', async ({
 	page,
 	context,
 	account
@@ -131,70 +113,25 @@ test('a line per table, the last logged first, with its own figure and no base n
 
 	await expect(rows(page)).toContainText(['Meals', 'Weigh-ins', 'Films', 'Blank']);
 	await expect(page.locator('main')).not.toContainText('Mine');
+	await expect(page.getByRole('tablist')).toHaveCount(0);
 
-	const meals = row(page, 'Meals');
-	await expect(meals).toContainText('today');
-	await expect(meals).toContainText('1200');
-	await expect(meals).toContainText('/ 2200 kcal');
-	await expect(meals.getByRole('img', { name: '1200 kcal of 2200 kcal' })).toBeVisible();
-
+	await expect(row(page, 'Meals')).toContainText('1200 kcal / 2200 kcal');
 	await expect(row(page, 'Weigh-ins')).toContainText('80.5');
-	await expect(row(page, 'Weigh-ins')).toContainText('−0.5 kg in 30 d');
-	await expect(row(page, 'Films')).toContainText('4/5');
-	await expect(row(page, 'Films')).toContainText('Dune');
 	await expect(row(page, 'Blank')).toHaveText('Blank');
-
-	const trend = meals.getByRole('img', { name: 'Last 7 days' });
-	if (onPhone()) {
-		await expect(trend).toBeHidden();
-	} else {
-		await expect(trend).toBeVisible();
-		await expect(row(page, 'Weigh-ins').getByRole('img', { name: /^Trend, /u })).toBeVisible();
-		await expect(row(page, 'Films').getByRole('img')).toHaveCount(0);
-		await expect(page.getByText('Latest figure', { exact: true })).toBeVisible();
-	}
 	expect(await noSideScroll(page)).toBe(true);
 });
 
-test('a line’s + opens the entry view, or a new row where the table has none', async ({
-	page,
-	context,
-	account
-}) => {
+test('a new table comes from the line under the last one', async ({ page, context, account }) => {
 	void account;
 	await seedHome(context.request);
 	await page.goto('/app');
+	// The empty home's button, on screen until the account arrives, names no space.
+	await expect(rows(page)).toHaveCount(4);
 
-	await page.getByRole('button', { name: 'Log to Weigh-ins' }).click();
-	await expect(page).toHaveURL(/\/weigh-ins\/entry$/u);
-
-	await page.goto('/app');
-	await page.getByRole('button', { name: 'Log to Films' }).click();
-	const dialog = page.getByRole('dialog');
-	await dialog.getByRole('textbox', { name: 'Title' }).fill('Arrival');
-	await dialog.getByRole('button', { name: 'Add', exact: true }).click();
-	await expect(row(page, 'Films')).toContainText('today');
-	await expect(page).toHaveURL(/\/app$/u);
-});
-
-test('a new table comes from "…" on a phone, from its button on a desk', async ({
-	page,
-	context,
-	account
-}) => {
-	void account;
-	await seedHome(context.request);
-	await page.goto('/app');
-
-	const button = banner(page).getByRole('button', { name: 'New table' });
-	if (onPhone()) {
-		await expect(button).toBeHidden();
-		await banner(page).getByRole('button', { name: 'More' }).click();
-		await page.getByRole('dialog').getByRole('button', { name: 'New table' }).click();
-	} else {
-		// The second click of a double-click must not dismiss what the first one opened.
-		await button.dblclick();
-	}
+	const button = page.getByRole('main').getByRole('button', { name: 'New table' });
+	// The second click of a double-click must not dismiss what the first one opened.
+	if (onPhone()) await button.click();
+	else await button.dblclick();
 	await nameTable(page, 'Drinks');
 	await allTables(page).click();
 	await expect(rows(page)).toHaveCount(5);
@@ -234,49 +171,6 @@ test('on a desk, the arrows walk the lines from the one left and Enter opens one
 	await expect(page.getByRole('heading', { name: 'Meals' })).toBeVisible();
 });
 
-test('several bases group the lines; they are managed in Settings, and deleting one asks', async ({
-	page,
-	context,
-	account
-}) => {
-	void account;
-	await seedTwoBases(context.request);
-	await page.goto('/app');
-	await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Body', 'Shopping']);
-
-	await banner(page).getByRole('button', { name: 'More' }).click();
-	await expect(page.getByText('New table in Shopping')).toBeVisible();
-	await expect(page.getByText('Delete', { exact: true })).toHaveCount(0);
-	await page.keyboard.press('Escape');
-
-	await page.goto('/app/settings');
-	const shopping = page.getByRole('group', { name: 'Shopping' });
-	await expect(shopping).toContainText('1 table');
-	await shopping.getByRole('button', { name: 'Delete' }).click();
-	const confirm = page.getByRole('dialog', { name: 'Delete “Shopping”?' });
-	await expect(confirm).toContainText('Its 1 table goes with it.');
-	await confirm.getByRole('button', { name: 'Cancel' }).click();
-	await expect(shopping).toBeVisible();
-
-	await shopping.getByRole('button', { name: 'Delete' }).click();
-	await confirm.getByRole('button', { name: 'Delete' }).click();
-	await expect(shopping).toHaveCount(0);
-	await toastButton(page, 'Undo').click();
-	await expect(shopping).toBeVisible();
-
-	await shopping.getByRole('button', { name: 'Rename' }).click();
-	const renaming = page.getByRole('dialog', { name: 'Rename base' });
-	await renaming.getByRole('textbox').fill('Groceries');
-	await renaming.getByRole('button', { name: 'Rename' }).click();
-	await expect(page.getByRole('group', { name: 'Groceries' })).toBeVisible();
-
-	await page.getByRole('button', { name: 'New base' }).click();
-	const creating = page.getByRole('dialog', { name: 'New base' });
-	await creating.getByRole('textbox').fill('Work');
-	await creating.getByRole('button', { name: 'Create' }).click();
-	await expect(page.getByRole('group', { name: 'Work' })).toContainText('0 tables');
-});
-
 test('an empty home offers a new table and an import', async ({ page, account }) => {
 	void account;
 	await page.goto('/app');
@@ -285,6 +179,7 @@ test('an empty home offers a new table and an import', async ({ page, account })
 	await expect(page.getByText(empty, { exact: true })).toBeVisible();
 	const main = page.locator('main');
 	await expect(main.getByRole('button')).toHaveText(['New table', 'Import']);
+	await expect(main.getByRole('link', { name: 'Settings' })).toBeVisible();
 	await expect(rows(page)).toHaveCount(0);
 
 	await main.getByRole('button', { name: 'Import' }).click();
@@ -297,17 +192,11 @@ test('an empty home offers a new table and an import', async ({ page, account })
 test.describe('in fr-FR', () => {
 	test.use({ locale: 'fr-FR' });
 
-	test("a figure and its last entry read in the locale's own form", async ({
-		page,
-		context,
-		account
-	}) => {
+	test("a figure reads in the locale's own form", async ({ page, context, account }) => {
 		void account;
 		await seedHome(context.request);
 		await page.goto('/app');
-		await expect(row(page, 'Meals')).toContainText('aujourd’hui');
 		await expect(row(page, 'Weigh-ins')).toContainText('80,5');
-		await expect(row(page, 'Weigh-ins')).toContainText('−0,5 kg en 30 j');
 	});
 });
 
@@ -369,12 +258,10 @@ test('a set logged through a form that hides fields counts on the home at once',
 	await expect(page.getByText('5 rows')).toBeVisible();
 
 	await page.goto('/app');
-	await expect(row(page, 'Sets')).toContainText('Push');
-	await expect(row(page, 'Sets')).toContainText('1 row');
 	await expect(row(page, 'Sets')).toContainText('today');
 });
 
-test('the home shows the last weigh-in, its unit, and no figure for an unrated row', async ({
+test('the home shows the last weigh-in and its unit, and a date where there is no figure', async ({
 	page,
 	context,
 	account
@@ -431,6 +318,6 @@ test('the home shows the last weigh-in, its unit, and no figure for an unrated r
 	await page.goto('/app');
 
 	await expect(row(page, 'Body')).toContainText('71 kg');
-	await expect(row(page, 'Places')).toContainText('New one');
+	await expect(row(page, 'Places')).toContainText('today');
 	await expect(row(page, 'Places')).not.toContainText('12');
 });

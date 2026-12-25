@@ -21,7 +21,8 @@ import {
 	test,
 	undo,
 	watchErrors,
-	newRowButton
+	newRowButton,
+	openAccount
 } from './harness.ts';
 
 /** The page stops dead right after the task that made the change: none of its callbacks ever run again. */
@@ -338,6 +339,7 @@ test('a decision one account still owes outlasts another signing in, and arrives
 	await undo(page);
 	await synced;
 	await page.goto('/app/settings');
+	await openAccount(page);
 	await page.getByRole('button', { name: 'Sign out' }).click();
 	await expect(page.getByText('Signed out')).toBeVisible();
 	await page.unroute('**/decisions');
@@ -350,6 +352,7 @@ test('a decision one account still owes outlasts another signing in, and arrives
 	await expect(page.getByRole('status')).toContainText('another account’s data');
 
 	await page.goto('/app/settings');
+	await openAccount(page);
 	await page.getByRole('button', { name: 'Sign out' }).click();
 	await expect(page.getByText('Signed out')).toBeVisible();
 	await page.goto('/app/login');

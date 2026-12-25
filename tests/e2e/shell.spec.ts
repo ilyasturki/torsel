@@ -134,30 +134,6 @@ test('the header list changes the table and its menu what is shown', async ({
 	await expect(page.getByText('0 rows')).toBeVisible();
 });
 
-test('bases group the home only once there is more than one', async ({
-	page,
-	context,
-	account
-}) => {
-	void account;
-	await seedTwoTables(context.request);
-	await page.goto('/app');
-	const lifts = page.locator('main a[data-home-row]').filter({ hasText: 'Lifts' });
-	await expect(lifts).toBeVisible();
-	const group = page.getByRole('heading', { level: 2 });
-	await expect(group).toHaveCount(0);
-
-	await openSettings(page);
-	await page.getByRole('button', { name: 'New base' }).click();
-	await page.getByRole('textbox', { name: 'New base' }).fill('Money');
-	await page.getByRole('dialog').getByRole('button', { name: 'Create' }).click();
-	await page.getByRole('banner').getByRole('link', { name: 'Back' }).click();
-	await expect(page.getByRole('dialog')).toHaveCount(0);
-
-	// A base with no table has no lines to head.
-	await expect(group).toHaveText(['Tables']);
-});
-
 test('the table list filters as it is typed in, and opens with Ctrl P', async ({
 	page,
 	context,

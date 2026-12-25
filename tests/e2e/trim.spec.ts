@@ -186,12 +186,7 @@ test('a new table is asked its name, and nothing is made without one', async ({ 
 	const rows = page.locator('main a[data-home-row]');
 	await expect(rows).toHaveCount(1);
 	const ask = async () => {
-		if (onPhone()) {
-			await banner(page).getByRole('button', { name: 'More' }).click();
-			await page.getByRole('dialog').getByRole('button', { name: 'New table' }).click();
-		} else {
-			await banner(page).getByRole('button', { name: 'New table' }).click();
-		}
+		await page.getByRole('main').getByRole('button', { name: 'New table' }).click();
 		const name = page.getByRole('dialog', { name: 'New table' }).getByRole('textbox');
 		await expect(name).toBeFocused();
 		return name;

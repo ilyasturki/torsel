@@ -14,7 +14,9 @@ import {
 	tablePath,
 	test,
 	untilReloaded,
-	showRows
+	showRows,
+	openAccount,
+	openAgents
 } from './harness.ts';
 
 function seedRow(request: APIRequestContext) {
@@ -45,8 +47,7 @@ test('holds the strict minimum, and says nothing about a sync that works', async
 	await page.goto('/app/settings');
 
 	await expect(page.getByText(account.email)).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
-	await expect(page.getByRole('heading', { name: 'Agents (MCP)' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Agents (MCP)' })).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeVisible();
 	await expect(page.getByText('Torsel 0.0.0')).toBeVisible();
 
@@ -54,6 +55,9 @@ test('holds the strict minimum, and says nothing about a sync that works', async
 	await expect(page.getByPlaceholder('Ask about your tables')).toBeHidden();
 	await expect(page.getByRole('status')).toHaveCount(0);
 	await expect(page.getByRole('button', { name: /sync/iu })).toHaveCount(0);
+
+	const sheet = await openAccount(page);
+	await expect(sheet.getByRole('button', { name: 'Sign out' })).toBeVisible();
 });
 
 test('mints a read-only token that expires, and lists what it may do and when it was used', async ({
@@ -62,9 +66,7 @@ test('mints a read-only token that expires, and lists what it may do and when it
 }) => {
 	void account;
 	await page.goto('/app/settings');
-	const agents = page
-		.locator('section')
-		.filter({ has: page.getByRole('heading', { name: 'Agents (MCP)' }) });
+	const agents = await openAgents(page);
 
 	await expect(
 		agents.locator('code', { hasText: /^claude mcp add --transport http torsel \S+\/api\/mcp$/u })
@@ -92,6 +94,7 @@ test('mints a read-only token that expires, and lists what it may do and when it
 	expect(tools).not.toContain('"add_rows"');
 
 	await page.reload();
+	await openAgents(page);
 	await expect(details).toHaveText(/, read only, last used \w+ \d+, \d{4}, expires /u);
 });
 
@@ -101,9 +104,7 @@ test.describe('in French', () => {
 	test('a token says what it may do and when it expires in French', async ({ page, account }) => {
 		void account;
 		await page.goto('/app/settings');
-		const agents = page
-			.locator('section')
-			.filter({ has: page.getByRole('heading', { name: 'Agents (MCP)' }) });
+		const agents = await openAgents(page);
 
 		await pick(agents.getByRole('combobox', { name: 'Accès' }), 'Lecture seule');
 		await pick(agents.getByRole('combobox', { name: 'Expiration' }), '90 jours');
@@ -233,7 +234,7 @@ test('another account’s unsynced data can be erased', async ({ page, context, 
 test('token errors are shown, and a token can be minted and revoked', async ({ page, account }) => {
 	void account;
 	await page.goto('/app/settings');
-	await expect(page.getByRole('button', { name: 'Create token' })).toBeVisible();
+	await openAgents(page);
 
 	await page.route('**/api/auth/tokens', (route) =>
 		route.request().method() === 'POST'
@@ -268,6 +269,7 @@ test('signing out and erasing name what was never sent', async ({ page, context,
 	await editCell(page, 'Squat', 'Bench');
 	await page.goto('/app/settings');
 
+	await openAccount(page);
 	await page.getByRole('button', { name: 'Sign out' }).click();
 	const leaving = page.getByRole('dialog', { name: 'Sign out?' });
 	await expect(leaving).toContainText('1 change not sent yet stays on this device.');
@@ -306,8 +308,9 @@ test('opens with the network gone, warns before leaving unsent changes, and fill
 	await openSettings(page);
 	await expect(page.getByText(account.email)).toBeVisible();
 	await expect(page.getByText('Offline', { exact: true }).first()).toBeVisible();
-	await expect(page.getByRole('heading', { name: 'Agents (MCP)' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Agents (MCP)' })).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeVisible();
+	await openAccount(page);
 	await page.getByRole('button', { name: 'Sign out' }).click();
 	const asked = page.getByRole('dialog', { name: 'Sign out?' });
 	await expect(asked).toContainText('1 change');

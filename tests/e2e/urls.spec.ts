@@ -105,20 +105,25 @@ test('two tables with one name each get their own address', async ({ page, conte
 	});
 
 	await page.goto('/app');
-	const links = page.getByRole('main').getByRole('link', { name: /^Sets/u });
-	await expect(links).toHaveCount(2);
-	const hrefs = await links.evaluateAll((items) => items.map((item) => item.getAttribute('href')));
+	const spaces = ['Gym', 'Climbing'];
+	const link = page.getByRole('main').getByRole('link', { name: /^Sets/u });
+	const hrefs: string[] = [];
+	for (const [at, space] of spaces.entries()) {
+		await page.getByRole('tab', { name: space }).click();
+		await expect(link).toHaveCount(1);
+		if (at > 0) await expect(link).not.toHaveAttribute('href', hrefs[0]);
+		hrefs.push((await link.getAttribute('href')) ?? '');
+	}
 	const form = test.info().project.name === 'phone' ? '/entry' : '';
-	const first = `/app/t/sets${form}`;
-	expect(hrefs).toContain(first);
+	expect(hrefs).toContain(`/app/t/sets${form}`);
 	expect(hrefs).toContainEqual(
 		expect.stringMatching(new RegExp(`^/app/t/sets-[0-9a-z]{4}${form}$`, 'u'))
 	);
 
 	const shown = [];
 	for (const href of hrefs) {
-		await page.goto(href ?? '');
-		await expect(page).toHaveURL(at(href ?? ''));
+		await page.goto(href);
+		await expect(page).toHaveURL(at(href));
 		await showRows(page);
 		shown.push(
 			(await page.getByRole('gridcell', { name: /^(Squat|Boulder)$/u }).innerText()).trim()
@@ -130,10 +135,9 @@ test('two tables with one name each get their own address', async ({ page, conte
 	await page.goto('/app/t/sets');
 	await tableMenu(page, 'Delete table');
 	await expect(page).toHaveURL(/\/app$/u);
-	await expect(page.getByRole('main').getByRole('link', { name: /^Sets/u })).toHaveAttribute(
-		'href',
-		twin
-	);
+	await expect(link).toHaveCount(0);
+	await page.getByRole('tab', { name: spaces[hrefs.indexOf(twin)] }).click();
+	await expect(link).toHaveAttribute('href', twin);
 	await page.goto(twin);
 	await expect(page.getByRole('heading', { name: 'Sets' })).toBeVisible();
 	await expect(page).toHaveURL(at(twin));

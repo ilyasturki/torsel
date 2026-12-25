@@ -1,12 +1,10 @@
-import { cell, expect, seedLifts, test } from './harness.ts';
+import { cell, expect, seedLifts, test, openAgents } from './harness.ts';
 
 test('a token from Settings reads and writes rows over the REST API', async ({ page, account }) => {
 	void account;
 	const path = await seedLifts(page.request);
 	await page.goto('/app/settings');
-	const agents = page
-		.locator('section')
-		.filter({ has: page.getByRole('heading', { name: 'Agents (MCP)' }) });
+	const agents = await openAgents(page);
 	await expect(agents.locator('code', { hasText: /^\S+\/api\/v1$/u })).toBeVisible();
 	await expect(agents.getByRole('link', { name: 'API docs' })).toHaveAttribute(
 		'href',

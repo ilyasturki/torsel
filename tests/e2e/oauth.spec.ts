@@ -7,7 +7,7 @@ import type { OAuthClientProvider, OAuthDiscoveryState } from '@modelcontextprot
 import { Client, StreamableHTTPClientTransport, auth } from '@modelcontextprotocol/client';
 import type { APIRequestContext, Page } from '@playwright/test';
 
-import { expect, newAccount, newAddress, passwordSignIn, test } from './harness.ts';
+import { expect, newAccount, newAddress, passwordSignIn, test, openAgents } from './harness.ts';
 
 // The client's loopback callback: nothing listens there, the page's route answers it. Chromium refuses low ports such as 9.
 const CALLBACK = 'http://127.0.0.1:41917/callback';
@@ -168,13 +168,11 @@ test('an agent connects by signing in, with no token to copy', async ({
 	expect(await tools(request, body.access_token ?? '')).toContain('add_rows');
 
 	await page.goto('/app/settings');
-	const connected = page.locator('section', {
-		has: page.getByRole('heading', { name: 'Connected apps' })
-	});
+	const connected = await openAgents(page);
 	await expect(connected.getByText('Stub agent')).toBeVisible();
 	await expect(connected.getByText(/^read and write, last used /u)).toBeVisible();
 	await connected.getByRole('button', { name: 'Revoke' }).click();
-	await expect(connected).toBeHidden();
+	await expect(connected.getByText('Stub agent')).toHaveCount(0);
 	expect(await tools(request, body.access_token ?? '')).toBe(401);
 });
 

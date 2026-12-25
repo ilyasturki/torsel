@@ -25,7 +25,8 @@ import {
 	RETRY_RESET,
 	test,
 	nameTable,
-	replayed
+	replayed,
+	openAccount
 } from './harness.ts';
 
 const SERVER = process.env.TORSEL_TEST_APP_SERVER ?? '';
@@ -36,7 +37,7 @@ async function connectAndSignIn(page: Page, account: Account): Promise<void> {
 	await page.getByRole('button', { name: 'Connect' }).click();
 	await page.getByRole('link', { name: 'Sign in', exact: true }).click();
 	await passwordSignIn(page, account);
-	await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+	await expect(page.getByRole('button', { name: /^Account/u })).toBeVisible();
 }
 
 function deviceHeaders(page: Page): Promise<{ authorization: string }> {
@@ -88,8 +89,8 @@ test('a phone with no server stays silent and keeps its data', async ({ page }) 
 		'home, coming from nowhere'
 	).toHaveAttribute('href', '/app');
 	await expect(page.getByText('Torsel 0.0.0')).toBeVisible();
-	await expect(page.getByRole('heading', { name: 'Account' })).toHaveCount(0);
-	await expect(page.getByRole('heading', { name: 'Agents (MCP)' })).toHaveCount(0);
+	await expect(page.getByRole('button', { name: /^Account/u })).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Agents (MCP)' })).toHaveCount(0);
 
 	await page.waitForTimeout(2000);
 	await expect(page.getByRole('status')).toHaveCount(0);
@@ -102,7 +103,7 @@ test('the assistant stays hidden until signed in, a server connected or not', as
 
 	await page.getByLabel('Server address').fill(SERVER);
 	await page.getByRole('button', { name: 'Connect' }).click();
-	await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible();
+	await expect(page.getByRole('button', { name: /^Account/u })).toBeVisible();
 	await expect(page.getByRole('button', { name: /^Ask/u })).toHaveCount(0);
 });
 
@@ -110,7 +111,7 @@ test('the first screen of a phone on a server offers to sign in', async ({ page 
 	await page.goto('/app/settings');
 	await page.getByLabel('Server address').fill(SERVER);
 	await page.getByRole('button', { name: 'Connect' }).click();
-	await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible();
+	await expect(page.getByRole('button', { name: /^Account/u })).toBeVisible();
 
 	await page.goto('/app');
 	await page.getByRole('link', { name: 'Sign in', exact: true }).click();
@@ -168,7 +169,7 @@ test('a revoked device asks to sign in again and shows no e-mail', async ({ page
 
 	await page.getByRole('link', { name: 'sign in again' }).click();
 	await passwordSignIn(page, account);
-	await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+	await expect(page.getByRole('button', { name: /^Account/u })).toBeVisible();
 	await expect(page.getByRole('status')).toHaveCount(0);
 });
 
@@ -177,6 +178,7 @@ test('signing out on a phone ends its session on the server', async ({ page, con
 	await connectAndSignIn(page, account);
 	const headers = await deviceHeaders(page);
 
+	await openAccount(page);
 	await page.getByRole('button', { name: 'Sign out' }).click();
 	await expect(page.getByText(account.email)).toHaveCount(0);
 
