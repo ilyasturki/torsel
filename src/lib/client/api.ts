@@ -1,5 +1,6 @@
 import { shell as words } from '../i18n/shell.ts';
 import { locale } from '../i18n/runtime.ts';
+import { FORMER_ORIGIN, SITE_ORIGIN } from '../site/site.ts';
 
 export class ApiError extends Error {
 	public readonly status: number;
@@ -37,8 +38,14 @@ let restored = false;
 function restore(): void {
 	if (import.meta.env.APP_BUILD && !restored) {
 		restored = true;
-		configured = localStorage.getItem(SERVER_KEY) ?? (DEFAULT_SERVER || null);
 		credential = localStorage.getItem(TOKEN_KEY);
+		let stored = localStorage.getItem(SERVER_KEY);
+		// Signed in by a build that started on the former address and never wrote it down.
+		if (stored === null && credential !== null && DEFAULT_SERVER === SITE_ORIGIN) {
+			stored = FORMER_ORIGIN;
+			localStorage.setItem(SERVER_KEY, stored);
+		}
+		configured = stored ?? (DEFAULT_SERVER || null);
 	}
 }
 
@@ -80,6 +87,10 @@ export function deviceToken(): string | null {
 export function setDeviceToken(token: string | null): void {
 	credential = token;
 	persist(TOKEN_KEY, token);
+	// A token belongs to its server, whatever a later build starts on.
+	if (token !== null) {
+		persist(SERVER_KEY, apiBase());
+	}
 }
 
 function appHeaders(): Record<string, string> {
@@ -87,6 +98,22 @@ function appHeaders(): Record<string, string> {
 		'accept-language': locale(),
 		'x-time-zone': Intl.DateTimeFormat().resolvedOptions().timeZone
 	};
+}
+
+/** Whose this token is at `base`; null when unanswered or unknown there, which signs nothing out. */
+export async function accountAt(base: string): Promise<string | null> {
+	const token = deviceToken();
+	if (token === null) {
+		return null;
+	}
+	const headers = new Headers({ authorization: `Bearer ${token}` });
+	try {
+		const response = await fetch(`${base}/api/auth/session`, { headers });
+		const { user } = (await response.json()) as { user: { id: string } | null };
+		return user?.id ?? null;
+	} catch {
+		return null;
+	}
 }
 
 export async function checkServer(base: string): Promise<void> {

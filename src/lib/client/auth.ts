@@ -1,5 +1,5 @@
 import { shell as words } from '../i18n/shell.ts';
-import { request, setDeviceToken } from './api.ts';
+import { DEFAULT_SERVER, accountAt, request, setApiBase, setDeviceToken } from './api.ts';
 
 export type Account = { id: string; email: string; createdAt: number; hasPassword: boolean };
 
@@ -53,7 +53,26 @@ export async function session(): Promise<{ user: Account | null; movedTo: string
 	if (user === null) {
 		setDeviceToken(null);
 	}
-	return { user, movedTo: import.meta.env.APP_BUILD ? null : movedTo };
+	if (!import.meta.env.APP_BUILD) {
+		return { user, movedTo };
+	}
+	if (user !== null && movedTo !== null) {
+		await followServer(movedTo, user.id);
+	}
+	return { user, movedTo: null };
+}
+
+/**
+ * The app moves only to the address it ships with, and once that one knows this token as the same
+ * account: the same server, so rows still waiting go up there.
+ */
+async function followServer(to: string, userId: string): Promise<void> {
+	if (to !== DEFAULT_SERVER) {
+		return;
+	}
+	if ((await accountAt(to)) === userId) {
+		setApiBase(to);
+	}
 }
 
 export async function authConfig(): Promise<AuthConfig> {
