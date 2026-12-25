@@ -25,6 +25,12 @@ const OVERPASS = 'https://overpass-api.de/api/interpreter';
 const VENUES = ['amenity', 'tourism', 'shop', 'leisure'];
 const AREAS = ['place', 'boundary:administrative'];
 
+function boxAround(lat: number, lon: number): string {
+	const up = REACH_KM / 111;
+	const across = up / Math.cos((lat * Math.PI) / 180);
+	return [lon - across, lat - up, lon + across, lat + up].map((n) => n.toFixed(5)).join(',');
+}
+
 // A public instance shared by everyone: one request a second is polite.
 const overpassTurn = spaced(1000);
 
@@ -133,14 +139,18 @@ export const places: Source = {
 
 	async search(q, { language, near, area }) {
 		const [lat, lon] = near === null ? [] : near.split(',');
-		const search = async (terms: string): Promise<Place[]> => {
+		const centre: [number, number] | null = near === null ? null : [Number(lat), Number(lon)];
+		// A town is looked up to set the point itself: only venues are held around it.
+		const around = area || centre === null ? null : boxAround(...centre);
+		const search = async (terms: string, box = around): Promise<Place[]> => {
 			const answer = await getJson(
 				urlWith(PHOTON, {
 					q: terms,
 					lang: language,
 					limit: '8',
 					osm_tag: area ? AREAS : VENUES,
-					...(near === null ? {} : { lat, lon })
+					...(near === null ? {} : { lat, lon }),
+					...(box === null ? {} : { bbox: box })
 				})
 			);
 			return list(record(answer).features).flatMap((feature) => {
@@ -164,7 +174,6 @@ export const places: Source = {
 		};
 
 		const all = await search(q);
-		const centre: [number, number] | null = near === null ? null : [Number(lat), Number(lon)];
 		const answers = (place: Place): boolean =>
 			fold(place.title).includes(fold(q)) &&
 			(centre === null || (place.at !== null && km(centre, place.at) <= REACH_KM));
@@ -192,9 +201,15 @@ export const places: Source = {
 				)
 			: [];
 
+		// Photon's bias alone lets namesakes across the world in: they show only when nothing is around.
+		const elsewhere =
+			around !== null && all.length + more.length + registered.length === 0
+				? await search(q, null)
+				: [];
+
 		// Photon repeats an object that carries two of the tags asked for.
 		const unique = new Map(
-			[...close, ...registered, ...more, ...all].map((place) => [place.id, place])
+			[...close, ...registered, ...more, ...all, ...elsewhere].map((place) => [place.id, place])
 		);
 		return {
 			found: [...unique.values()].slice(0, 8).map(({ id, title, subtitle, at }) => ({

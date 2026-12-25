@@ -453,6 +453,33 @@ describe('what the acceptance found', () => {
 		expect(items.map((one) => one.title)).toEqual(['Found', 'Pink Mama']);
 	});
 
+	it('keeps to the lands around the point, namesakes across the world left out', async () => {
+		fetched.mockImplementation((url, options) =>
+			answers(
+				(url as URL).searchParams.has('bbox')
+					? places([[1, 'Plomberie Claude', 48.85, 2.44]])
+					: places([[2, 'Plomberie', 35.7, 4.54]])
+			)(url, options)
+		);
+
+		const { items } = await suggest('places', 'plomberie', { near: '48.877,2.341' });
+
+		expect(items.map((one) => one.title)).toEqual(['Plomberie Claude']);
+		expect(urls()[0].searchParams.get('bbox')).toBe('1.65609,48.42655,3.02591,49.32745');
+	});
+
+	it('looks everywhere when nothing around the point answers', async () => {
+		fetched.mockImplementation((url, options) =>
+			answers(
+				(url as URL).searchParams.has('bbox') ? places([]) : places([[2, 'Noma', 55.68, 12.61]])
+			)(url, options)
+		);
+
+		const { items } = await suggest('places', 'noma', { near: '48.877,2.341' });
+
+		expect(items.map((one) => one.title)).toContain('Noma');
+	});
+
 	it('asks once when enough close names answer', async () => {
 		fetched.mockImplementation(answers(places([[1, 'Le Procope', 48.85, 2.33]])));
 
