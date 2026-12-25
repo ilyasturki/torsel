@@ -918,7 +918,7 @@
 		<Section name="Dialog" from="ui/Dialog.svelte">
 			<Specimen label="screen: the whole phone screen, closed from the top left">
 				<Button onclick={() => (screenOpen = true)}>Open a screen dialog</Button>
-				<Dialog bind:open={screenOpen} title="Dayz" screen>
+				<Dialog bind:open={screenOpen} title="Squat" screen>
 					<Button href="https://example.com">A link button</Button>
 				</Dialog>
 			</Specimen>
