@@ -51,8 +51,9 @@
 		reads to answer you or to suggest a request when you open it on a table, are sent to Anthropic,
 		which runs the model. A field you set to fill with AI sends, for each row it fills, the fields
 		its prompt names, also for new rows when you choose so. When a request or a fill needs the web,
-		it searches through Anthropic's web search, which receives the search words, and Torsel’s server
-		opens the pages it reads for you: the site sees the server, never your device. Under
+		it searches through Anthropic's web search, which receives the search words. For a request to
+		the assistant, Torsel’s server also opens the pages it reads for you: the site sees the server,
+		never your device. Under
 		<a class={link} href="https://www.anthropic.com/legal/commercial-terms">
 			Anthropic's commercial terms
 		</a>
