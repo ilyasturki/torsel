@@ -21,8 +21,8 @@
 <LegalSection title="Your data">
 	<p>
 		What you enter stays yours. Running the service means storing and syncing it, and sending it to
-		the providers listed on the <a class={link} href="/privacy">privacy page</a> when you use the features
-		that need them. Torsel takes no other right over it.
+		the companies and sites the <a class={link} href="/privacy">privacy page</a> tells of, when you use
+		the features that need them. Torsel takes no other right over it.
 	</p>
 	<p>
 		Keep your own copy of anything you care about. Settings exports all the data on your device as

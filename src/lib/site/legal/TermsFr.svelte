@@ -21,7 +21,7 @@
 <LegalSection title="Tes données">
 	<p>
 		Ce que tu saisis t’appartient. Faire tourner le service, c’est le stocker, le synchroniser et
-		l’envoyer aux prestataires listés sur la page
+		l’envoyer aux entreprises et aux sites dont parle la page
 		<a class={link} href="/fr/privacy">confidentialité</a> quand tu utilises les fonctions qui en ont
 		besoin. Torsel ne prend aucun autre droit dessus.
 	</p>
