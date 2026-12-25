@@ -153,8 +153,7 @@ function putBack(batch: ClientEvent[]): void {
 	}
 }
 
-// Since a form opened, a screen changed or the last row was added: the pause up to the first
-// tap or key that enters something, then the time from it.
+// `since` a form opened, a screen changed or a row was added; `first` the first tap or key entering.
 let taps = 0;
 let since = 0;
 let first = 0;
