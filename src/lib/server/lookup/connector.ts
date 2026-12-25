@@ -36,28 +36,36 @@ const httpsOnly: typeof guardedFetch = async (url, request) => {
 	return guardedFetch(url, { ...request, allowPrivate: false });
 };
 
-/** The text at a dotted path; a list on the way gives each of its entries, or the one numbered. */
-function textAt(entry: unknown, path: string): string {
+/** The texts at a dotted path; a list on the way gives each of its entries, or the one numbered. */
+function textsAt(entry: unknown, path: string): { texts: string[]; listed: boolean } {
 	let at: unknown[] = [entry];
+	let listed = false;
 	for (const key of path.split('.')) {
 		at = at.flatMap((value) => {
 			if (!Array.isArray(value)) return [record(value)[key]];
 			if (/^\d+$/u.test(key)) return [value[Number(key)]];
+			listed = true;
 			return value.map((each) => record(each)[key]);
 		});
 	}
-	return at
+	const texts = at
 		.flat()
 		.filter((one) => ['string', 'number', 'boolean'].includes(typeof one))
 		.map((one) => String(one).trim())
-		.filter((one) => one !== '')
-		.join(', ')
-		.slice(0, MAX_TEXT);
+		.filter((one) => one !== '');
+	return { texts, listed: listed || at.some(Array.isArray) };
+}
+
+function textAt(entry: unknown, path: string): string {
+	return textsAt(entry, path).texts.join(', ').slice(0, MAX_TEXT);
 }
 
 function valueOf(entry: unknown, { path, type }: ConnectorValue): string {
-	const text = textAt(entry, path);
-	return type === 'choices' ? text.replaceAll(', ', '; ') : text;
+	if (type !== 'choices') return textAt(entry, path);
+	const { texts, listed } = textsAt(entry, path);
+	// A list's entry is one choice whatever it holds; a lone "Drama, Comedy" is two.
+	const text = listed ? texts.join('; ') : (texts[0] ?? '').replaceAll(', ', '; ');
+	return text.slice(0, MAX_TEXT);
 }
 
 export async function search(spec: ConnectorSpec, secret: string | null, q: string): Promise<Read> {

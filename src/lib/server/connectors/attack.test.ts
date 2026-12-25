@@ -302,6 +302,31 @@ describe('removing a connection', () => {
 	});
 });
 
+describe('answers that trip the form', () => {
+	it('offers a result the service repeats only once', async () => {
+		const made = await connect(owner);
+		fetched.mockImplementation(async () =>
+			json({ results: [{ name: 'Morgon' }, { name: 'Morgon' }] })
+		);
+
+		const answer = await lookup(owner, made.id);
+
+		expect(answer.body.items).toHaveLength(1);
+	});
+
+	it('keeps a listed choice whole and still splits a lone text of several', async () => {
+		const genres = async (tags: unknown) => {
+			fetched.mockImplementation(async () => json({ results: [{ name: 'Kind', tags }] }));
+			const over = { values: [{ name: 'genres', path: 'tags', type: 'choices' as const }] };
+			return (await search(spec(over), KEY, 'kind')).results[0].values.genres;
+		};
+
+		expect(await genres(['Rock, Pop', 'Jazz'])).toBe('Rock, Pop; Jazz');
+		expect(await genres(['Rock, Pop'])).toBe('Rock, Pop');
+		expect(await genres('Drama, Comedy')).toBe('Drama; Comedy');
+	});
+});
+
 describe('words no URL can carry', () => {
 	it('sends half of a surrogate pair as a replacement character', async () => {
 		const answer = await call(owner.token, 'POST', '/api/connectors/try', {

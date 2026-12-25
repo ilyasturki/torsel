@@ -152,7 +152,8 @@ async function search(
 	for (const [id, item] of searched.known ?? []) {
 		keep(picks, JSON.stringify(['item', name, id, query.language]), item);
 	}
-	const { found } = searched;
+	// The list on screen is keyed by id: a source that repeats one would break it.
+	const found = [...new Map(searched.found.map((one) => [one.id, one])).values()];
 	const ids = found.map((one) => one.id);
 	return { items: found, attribution: ids.length === 0 ? [] : source.credits(ids) };
 }
