@@ -312,6 +312,9 @@
 	const readCell = (row: Rec, field: FieldDef): Value | undefined =>
 		cellValue(row, field, computed);
 
+	let entered = $state.raw<string[]>([]);
+	const entering = $derived(head !== null && (head.row === BLANK || entered.includes(head.row)));
+
 	// Worked out when the grid opens; from then on an edit only brings columns back.
 	let known = { place: '', rows: 0, worked: false, layout: noLayout };
 	const wideness = $derived.by((): WideLayout => {
@@ -322,7 +325,14 @@
 		const opening = known.place !== place || known.rows === 0 || (worked && !known.worked);
 		const layout = opening
 			? wideLayout(seen, all, readCell, worked)
-			: narrowed(known.layout, seen, all, readCell, worked);
+			: narrowed(
+					known.layout,
+					seen,
+					// A row still being typed has not said its values yet.
+					entering ? all.filter((row) => !entered.includes(row.id)) : all,
+					readCell,
+					worked
+				);
 		known = { place, rows: all.length, worked, layout };
 		return layout;
 	});
@@ -1170,6 +1180,7 @@
 			]);
 			const group = applyCell([...extra, ...made.changes], words.rowAdded);
 			addedRow('grid', made.ids[0], group?.id);
+			entered = [...entered, made.ids[0]];
 			unfoldFor(made.ids[0]);
 			return made.ids[0];
 		}

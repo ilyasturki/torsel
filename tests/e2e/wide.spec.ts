@@ -122,6 +122,20 @@ test.describe('a wide table on a desktop', () => {
 		expect(await columns(page)).toEqual(['Item', 'Units × Price', 'Batch']);
 	});
 
+	test('keeps what it says once while a new row is typed', async ({ page, context, account }) => {
+		void account;
+		await page.goto(await seedStock(context.request, 1));
+		await expect(header(page, 'Depot')).toHaveCount(0);
+		await page.getByRole('button').filter({ hasText: 'New row' }).last().click();
+		await page.keyboard.type('Salt');
+		await page.keyboard.press('Tab');
+		await expect(page.getByText('7 rows')).toBeVisible();
+		await expect(header(page, 'Depot')).toHaveCount(0);
+
+		await page.locator('#grid-cell-0-0').click();
+		await expect(header(page, 'Depot')).toBeVisible();
+	});
+
 	test('keeps its columns through a search and a filter, and brings one back when a row breaks its rule', async ({
 		page,
 		context,
