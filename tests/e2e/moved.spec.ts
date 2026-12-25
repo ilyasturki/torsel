@@ -847,7 +847,7 @@ moving('Continue waits for what was typed in the blank row of a table', async ({
 
 async function typeRow(page: Page, name: string): Promise<void> {
 	await newRowButton(page).click();
-	await page.getByRole('dialog').getByLabel('Name').fill(name);
+	await newRowFields(page).getByLabel('Name').fill(name);
 }
 
 moving(
@@ -872,7 +872,7 @@ moving(
 		await page.getByRole('button', { name: 'Stay', exact: true }).click();
 		await expect(page).toHaveURL(`${site.current}/app`);
 		await page.goto(`${site.current}${their}`);
-		await expect(page.getByRole('dialog').getByLabel('Name')).toHaveValue('Theirs, half typed');
+		await expect(newRowFields(page).getByLabel('Name')).toHaveValue('Theirs, half typed');
 
 		const link = await context.request.post(`${site.former}/api/auth/move`, {
 			data: { to: '/app' }
@@ -1048,7 +1048,7 @@ moving(
 		await redrawn;
 
 		await page.goto(`${site.current}${table}`);
-		const name = page.getByRole('dialog').getByLabel('Name');
+		const name = newRowFields(page).getByLabel('Name');
 		await expect(name).toHaveValue('Half typed');
 		await name.fill('Typed signed out');
 		await page.reload();

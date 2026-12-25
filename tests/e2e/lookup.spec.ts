@@ -472,7 +472,11 @@ test('turned on for an arrival, address suggestions fill its town and leave the 
 	await expect(settings.getByRole('combobox', { name: 'City' })).toHaveValue('Ville d’arrivée');
 	await press(page.getByRole('dialog').getByRole('button', { name: 'Close' }));
 
-	await press(page.getByRole('button', { name: 'Open row' }).first());
+	await press(
+		test.info().project.name === 'phone'
+			? page.locator('[data-row]').first().getByRole('button')
+			: page.getByRole('button', { name: 'Open row' }).first()
+	);
 	const dialog = page.getByRole('dialog');
 	await dialog.getByRole('combobox', { name: 'Arrivée' }).fill('33 ru');
 	await press(street(page));

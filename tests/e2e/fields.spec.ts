@@ -555,8 +555,11 @@ test.describe('the assistant', () => {
 
 		await showRows(page);
 		await expect(cell(page, '10984')).toBeVisible();
+		// A phone's row says a rating as a figure, the grid draws it.
 		await expect(
-			page.locator('[data-row], [role="gridcell"]').getByRole('img', { name: '9 out of 10' })
+			onPhone()
+				? page.locator('[data-row]').getByText('9/10')
+				: page.getByRole('gridcell').getByRole('img', { name: '9 out of 10' })
 		).toBeVisible();
 
 		await expect

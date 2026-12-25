@@ -218,8 +218,10 @@ test('a field whose connection was removed says so and offers to choose again', 
 	});
 
 	await page.goto(tablePath(table));
-	const emma = page.getByRole('gridcell', { name: 'Emma', exact: true });
-	await (test.info().project.name === 'phone' ? emma.tap() : emma.dblclick());
+	// A phone edits in the row's sheet, a desk in the cell.
+	if (test.info().project.name === 'phone')
+		await page.locator('[data-row]').getByRole('button').tap();
+	else await page.getByRole('gridcell', { name: 'Emma', exact: true }).dblclick();
 	await page.getByRole('combobox', { name: 'Title' }).fill('Dune');
 	const list = page.getByRole('listbox', { name: 'Title' });
 	await expect(list.getByRole('group', { name: 'This connection is gone' })).toBeVisible();
