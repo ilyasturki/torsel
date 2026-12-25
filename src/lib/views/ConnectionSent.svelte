@@ -11,7 +11,7 @@
 </script>
 
 <p class="font-medium break-all">{connector.host}</p>
-<p class="text-sm break-all text-ink-2">
+<p class="text-sm break-all text-ink-3">
 	{words.sends}
 	<span class="font-mono">{sent}</span>
 	{#if connector.auth.kind !== 'none'}

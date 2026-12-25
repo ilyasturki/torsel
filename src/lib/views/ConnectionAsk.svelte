@@ -80,7 +80,7 @@
 				{words.remove}
 			</Button>
 		{:else if connector.approved}
-			<p class="text-sm text-ink-2">{words.approved}</p>
+			<p class="text-sm text-ink-3">{words.approved}</p>
 		{:else}
 			<ConnectionSent {connector} {results} />
 			<form
@@ -109,7 +109,7 @@
 			</form>
 		{/if}
 		{#if problem}
-			<p class="text-sm text-ink-2" role="alert">{problem}</p>
+			<p class="text-sm text-ink-3" role="alert">{problem}</p>
 		{/if}
 	</div>
 {/if}

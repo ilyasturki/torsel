@@ -10,6 +10,7 @@
 	import IconButton from '#lib/ui/IconButton.svelte';
 	import Input from '#lib/ui/Input.svelte';
 	import Select from '#lib/ui/Select.svelte';
+	import { legend as legendClass } from '#lib/ui/styles.ts';
 
 	import ConnectionResults from './ConnectionResults.svelte';
 
@@ -111,7 +112,7 @@
 	</div>
 
 	<fieldset class="flex flex-col gap-2">
-		<legend class="mb-1 text-sm font-medium text-ink-2">{words.values}</legend>
+		<legend class="mb-1 text-sm font-medium text-ink-3">{words.values}</legend>
 		{#each values as value, index (index)}
 			<div class="flex flex-wrap items-center gap-2">
 				<Input
@@ -183,12 +184,12 @@
 	</div>
 	{#if results !== null}
 		{#if results.length === 0}
-			<p class="text-sm text-ink-2" role="status">{words.nothing}</p>
+			<p class="text-sm text-ink-3" role="status">{words.nothing}</p>
 		{:else}
 			<ConnectionResults {results} />
 		{/if}
 	{/if}
-	{#if problem}<p class="text-sm text-ink-2" role="alert">{problem}</p>{/if}
+	{#if problem}<p class="text-sm text-ink-3" role="alert">{problem}</p>{/if}
 
 	<div class="flex justify-end gap-2">
 		<Button variant="ghost" onclick={ondone}>{common.cancel}</Button>
