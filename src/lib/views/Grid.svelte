@@ -390,7 +390,7 @@
 
 	const rowIndex = $derived(new Map(rows.map((row, index) => [row.id, index])));
 
-	// A phone reads the rows as a list, searched as it is typed, newest first unless the view sorts.
+	// A published view's sort is not sent: its rows arrive already in order.
 	const sections = $derived.by((): Section[] => {
 		if (wide.current) return [];
 		void app.version;
@@ -406,7 +406,9 @@
 									.includes(text)
 							)
 						);
-			return sortsOf(view.config).length > 0 ? kept : newestFirst(kept, fields, computed);
+			return readOnly || sortsOf(view.config).length > 0
+				? kept
+				: newestFirst(kept, fields, computed);
 		};
 		if (groups === null) return [{ group: null, folded: false, rows: found(rows) }];
 		return groups.map((group) => ({
