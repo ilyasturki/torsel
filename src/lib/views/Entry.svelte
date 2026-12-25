@@ -1881,7 +1881,7 @@
 					template={listed}
 					wrap={roomy.current}
 					lit={(row) => row.id === flashed || row.id === editing}
-					onpick={revise}
+					onpick={adds ? revise : open}
 				>
 					{#snippet head(at)}
 						{@const field = at === 0 ? readDay : dated[at]}
