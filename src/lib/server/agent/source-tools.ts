@@ -472,16 +472,22 @@ export function sourceTools(
 					return { updated: table.id, asked: 'stop', no_button: IN_ITS_PANEL };
 				}
 				const { every, missing, url } = input;
-				const same = <T>(work: () => Promise<T>): Promise<T> =>
-					hosted(work, (message) =>
-						message === 'unchanged' ? unchanged(`"${table.name}"`) : fail(message)
-					);
+				const unlessSame = <T>(work: () => Promise<T>): Promise<T | null> =>
+					hosted(async () => {
+						try {
+							return await work();
+						} catch (error) {
+							if (error instanceof SourceFailure && error.code === 'unchanged') return null;
+							throw error;
+						}
+					}, fail);
 				const link =
-					url === undefined ? null : await same(async () => sources.relink(table.id, url));
+					url === undefined ? null : await unlessSame(async () => sources.relink(table.id, url));
 				const was =
-					link !== null && every === undefined && missing === undefined
+					every === undefined && missing === undefined
 						? null
-						: await same(() => sources.update(table.id, { every, missing }));
+						: await unlessSame(() => sources.update(table.id, { every, missing }));
+				if (link === null && was === null) unchanged(`"${table.name}"`);
 				if (link !== null) {
 					ctx.commit({
 						summary: assistant.changeLink(table.name),

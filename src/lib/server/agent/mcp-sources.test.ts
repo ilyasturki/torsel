@@ -217,6 +217,25 @@ describe('update_source', () => {
 		expect(asked()).toEqual([]);
 	});
 
+	it('changes what differs when the rest of the call repeats what the table has', async () => {
+		await linked();
+		const moved = await within(
+			tool('update_source', { table: 'Movies', url: `${link}?v=2`, every: 'hour' })
+		);
+		expect(moved.isError, moved.text).toBeFalsy();
+		expect(asked()).toMatchObject([{ ask: 'link', url: `${link}?v=2` }]);
+
+		const slower = await within(
+			tool('update_source', { table: 'Movies', url: link, every: 'day' })
+		);
+		expect(slower.isError, slower.text).toBeFalsy();
+		expect(readSource(db, userId, movieTable())?.every).toBe('day');
+		expect(asked()).toHaveLength(1);
+
+		const same = await within(tool('update_source', { table: 'Movies', url: link, every: 'day' }));
+		expect(same.isError).toBe(true);
+	});
+
 	it('leaves undo on the last write, never on the card', async () => {
 		await linked();
 		await laterWriteLands();
