@@ -19,9 +19,9 @@ const { values } = parseArgs({
 
 // Before anything loads `.env`: only a DATABASE_PATH given to this command counts.
 const own = (process.env.DATABASE_PATH ?? '') !== '';
+const work = own ? '' : mkdtempSync(join(tmpdir(), 'torsel-dev-'));
 
 if (!own) {
-	const work = mkdtempSync(join(tmpdir(), 'torsel-dev-'));
 	process.env.DATABASE_PATH = join(work, 'torsel.db');
 	process.on('exit', () => rmSync(work, { recursive: true, force: true }));
 	process.on('SIGINT', () => process.exit(130));
@@ -55,7 +55,9 @@ if (!own) {
 		label: 'Discover'
 	});
 	const { token: device } = (await login.json()) as { token: string };
-	const { waiting, problems } = await make(mcp(origin, device), 'en');
+	const { waiting, problems } = await make(mcp(origin, device), 'en', {
+		record: join(work, 'discover.json')
+	});
 	if (waiting !== null) {
 		await fetch(`${origin}/api/connectors/${waiting}`, {
 			method: 'PATCH',

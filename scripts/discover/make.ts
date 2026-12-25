@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import type { Call } from './client.ts';
 import type { Lang, Table } from './data.ts';
 import { SPACE, discover } from './data.ts';
+import type { Described, Entry, Ledger } from './ledger.ts';
+import { describeTables, readLedger, stateOf, writeLedger } from './ledger.ts';
 
 type ListedTable = {
 	id: string;
@@ -23,8 +25,7 @@ export type Made = {
 
 const listBases = async (call: Call) => (await call('list_bases', {})).bases as ListedBase[];
 
-const spaceIn = (bases: ListedBase[]) =>
-	bases.find((base) => base.shared === undefined && Object.values(SPACE).includes(base.name));
+const ownOf = (bases: ListedBase[]) => bases.filter((base) => base.shared === undefined);
 
 async function upload(call: Call, base: string, file: string): Promise<string> {
 	const bytes = readFileSync(new URL(`pictures/${file}.webp`, import.meta.url));
@@ -38,24 +39,96 @@ async function upload(call: Call, base: string, file: string): Promise<string> {
 	return ((await answer.json()) as { id: string }).id;
 }
 
-/** What it reads outside the server, which a test stands in for. */
-export type Outside = { holidays?: string; species?: boolean };
+export type Options = {
+	/** The file that remembers what was made, for `remove`. */
+	record: string;
+	/** What it reads outside the server, which a test stands in for. */
+	holidays?: string;
+	species?: boolean;
+};
 
-export async function make(call: Call, lang: Lang, outside: Outside = {}): Promise<Made> {
+/** Makes the space, or nothing: it only ever writes into one it created itself. */
+export async function make(call: Call, lang: Lang, options: Options): Promise<Made> {
 	const spec = discover(lang);
-	const problems: string[] = [];
-	let found = spaceIn(await listBases(call));
-	if (found !== undefined && found.name !== spec.space) {
-		throw new Error(`"${found.name}" is already there in the other language: remove it first`);
+	const ledger = readLedger(options.record);
+	const own = ownOf(await listBases(call));
+
+	const there = new Set(own.flatMap((base) => base.tables.map((table) => table.id)));
+	const earlier = Object.values(ledger).find((entry) =>
+		Object.keys(entry.tables).some((id) => there.has(id))
+	);
+	if (earlier !== undefined) {
+		if (earlier.lang !== lang) {
+			throw new Error('it is already there in the other language: remove it first');
+		}
+		if (!earlier.done) {
+			throw new Error(
+				`"${spec.space}" was left half made by a run that stopped: delete that space in Torsel, then run again`
+			);
+		}
+		return { already: true, waiting: null, problems: [] };
 	}
-	if (found?.tables.some((table) => table.name === spec.source.name)) {
-		return { already: true, waiting: null, problems };
+
+	const empty = own.find(
+		(base) => ledger[base.id] !== undefined && base.name === spec.space && base.tables.length === 0
+	);
+	const taken = own.find((base) => base !== empty && Object.values(SPACE).includes(base.name));
+	if (taken !== undefined) {
+		throw new Error(
+			`a space named "${taken.name}" is already there, which this script did not make as it is now: rename it, then run again. Nothing was changed.`
+		);
 	}
 	const base =
-		found?.id ?? ((await call('create_base', { name: spec.space })) as { id: string }).id;
+		empty?.id ?? ((await call('create_base', { name: spec.space })) as { id: string }).id;
+	const entry: Entry = { lang, done: false, tables: {} };
+	ledger[base] = entry;
+	const save = () => writeLedger(options.record, ledger);
+	save();
+
+	try {
+		const made = await build(call, spec, base, entry, save, options);
+		for (const table of await describeTables(call, base)) {
+			if (table.id in entry.tables) entry.tables[table.id] = await stateOf(call, base, table);
+		}
+		entry.done = true;
+		save();
+		return made;
+	} catch (error) {
+		await undo(call, base, ledger, empty === undefined && own.length > 0);
+		save();
+		throw error;
+	}
+}
+
+/** Takes back a making that failed. */
+async function undo(call: Call, base: string, ledger: Ledger, dropSpace: boolean) {
+	const entry = ledger[base]!;
+	const tables = (await listBases(call)).find((item) => item.id === base)?.tables ?? [];
+	for (const table of tables) {
+		if (table.id in entry.tables) await call('delete', { base, id: table.id });
+	}
+	if (dropSpace && tables.every((table) => table.id in entry.tables)) {
+		await call('delete', { id: base });
+		delete ledger[base];
+	} else entry.tables = {};
+}
+
+async function build(
+	call: Call,
+	spec: ReturnType<typeof discover>,
+	base: string,
+	entry: Entry,
+	save: () => void,
+	outside: Options
+): Promise<Made> {
+	const problems: string[] = [];
+	const mine = (id: string) => {
+		entry.tables[id] = null;
+		save();
+	};
 
 	const tables = async (): Promise<Map<string, ListedTable>> => {
-		found = (await listBases(call)).find((item) => item.id === base);
+		const found = (await listBases(call)).find((item) => item.id === base);
 		return new Map(found!.tables.map((table) => [table.name, table]));
 	};
 
@@ -79,19 +152,14 @@ export async function make(call: Call, lang: Lang, outside: Outside = {}): Promi
 		await call('update_rows', { base, table: table.name, updates });
 	};
 
-	const before = await tables();
 	for (const { name, fields } of spec.tables) {
-		if (!before.has(name)) await call('create_table', { base, name, fields });
+		mine(((await call('create_table', { base, name, fields })) as { id: string }).id);
 	}
 	// Linked rows are named by title: the tables a link points to are filled first.
-	for (const table of spec.tables) {
-		if (!before.get(table.name)?.rows) await fill(table);
-	}
+	for (const table of spec.tables) await fill(table);
 
-	const filled = await tables();
 	for (const table of spec.tables) {
 		for (const field of table.computed ?? []) {
-			if (filled.get(table.name)!.fields.some((made) => made.name === field.name)) continue;
 			await call('add_field', { base, table: table.name, ...field });
 		}
 	}
@@ -165,6 +233,7 @@ export async function make(call: Call, lang: Lang, outside: Outside = {}): Promi
 				...((await call('connect_service', suggestions.service)) as { id: string }),
 				approved: false
 			};
+			entry.service ??= service.id;
 			await call('update_field', {
 				base,
 				table: suggestions.table,
@@ -177,9 +246,8 @@ export async function make(call: Call, lang: Lang, outside: Outside = {}): Promi
 		}
 
 	try {
-		if (!(await tables()).has(source.name)) {
-			await call('connect_source', { base, ...source, url: outside.holidays ?? source.url });
-		}
+		await call('connect_source', { base, ...source, url: outside.holidays ?? source.url });
+		mine((await tables()).get(source.name)!.id);
 	} catch (error) {
 		problems.push(String(error));
 	}
@@ -191,29 +259,81 @@ function unlessUnchanged(error: Error): void {
 	if (!error.message.includes('nothing was changed')) throw error;
 }
 
-/** Takes out what `make` made. A table the person added to the space stays, and the space with it. */
-export async function remove(
-	call: Call
-): Promise<{ removed: string[]; kept: string[]; connected: string | null }> {
-	const space = spaceIn(await listBases(call));
-	const specs = (['en', 'fr'] as const).map((lang) => discover(lang));
-	const made = specs.flatMap((spec) => [...spec.tables.map((t) => t.name), spec.source.name]);
-	const removed: string[] = [];
-	const kept: string[] = [];
-	for (const table of space?.tables ?? []) {
-		if (!made.includes(table.name)) {
-			kept.push(table.name);
+export type Removed = {
+	removed: string[];
+	/** Left as it is: the person's, or ours that they added to or changed, or that one of those reads. */
+	kept: string[];
+	/** The space stays, empty, as an account keeps at least one. */
+	emptied: boolean;
+	connected: string | null;
+};
+
+/** Takes out what `make` made and the person has left as it was, deciding it all before writing. */
+export async function remove(call: Call, { record }: Pick<Options, 'record'>): Promise<Removed> {
+	const ledger = readLedger(record);
+	const own = ownOf(await listBases(call));
+	const states = new Map(Object.values(ledger).flatMap((entry) => Object.entries(entry.tables)));
+	const spaces = own.filter(
+		(base) => ledger[base.id] !== undefined || base.tables.some((table) => states.has(table.id))
+	);
+
+	const found: { base: string; table: Described; keep: boolean }[] = [];
+	for (const base of spaces) {
+		for (const table of await describeTables(call, base.id)) {
+			// A table moved to another space is one the person put to use.
+			const asMade =
+				ledger[base.id] !== undefined &&
+				states.get(table.id) === (await stateOf(call, base.id, table));
+			found.push({ base: base.id, table, keep: !asMade });
+		}
+	}
+	// What a kept table links to or computes from stays with it.
+	const reads = ({ fields }: Described, name: string) =>
+		fields.some((field) => field.target === name || field.formula?.includes(`"${name}"`));
+	for (let grew = true; grew;) {
+		grew = false;
+		for (const item of found) {
+			if (item.keep || !found.some((one) => one.keep && reads(one.table, item.table.name))) {
+				continue;
+			}
+			item.keep = grew = true;
+		}
+	}
+
+	const gone = found.filter((item) => !item.keep);
+	const kept = found.filter(
+		(item) => item.keep && (ledger[item.base] !== undefined || states.has(item.table.id))
+	);
+	const services = Object.values(ledger).map((entry) => entry.service);
+	let emptied = false;
+	let count = own.length;
+
+	for (const { base, table } of gone) {
+		await call('delete', { base, id: table.id });
+		for (const entry of Object.values(ledger)) delete entry.tables[table.id];
+	}
+	for (const base of spaces) {
+		if (ledger[base.id] === undefined || found.some((item) => item.base === base.id && item.keep)) {
 			continue;
 		}
-		await call('delete', { base: space!.id, id: table.id });
-		removed.push(table.name);
+		if (count === 1) {
+			emptied = true;
+			continue;
+		}
+		await call('delete', { id: base.id });
+		delete ledger[base.id];
+		count -= 1;
 	}
-	if (space !== undefined && kept.length === 0) await call('delete', { id: space.id });
+	writeLedger(record, ledger);
 
 	// A token can't remove a connected service, only ask: the person does it in Settings.
-	const { services } = (await call('list_services', {})) as { services: Service[] };
-	const connected = services.find((one) =>
-		specs.some((spec) => spec.suggestions.service.name === one.name)
+	const connected = ((await call('list_services', {})) as { services: Service[] }).services.find(
+		(one) => services.includes(one.id)
 	);
-	return { removed, kept, connected: connected?.name ?? null };
+	return {
+		removed: gone.map((item) => item.table.name),
+		kept: kept.map((item) => item.table.name),
+		emptied,
+		connected: connected?.name ?? null
+	};
 }

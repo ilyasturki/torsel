@@ -1,3 +1,5 @@
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { mcp } from './discover/client.ts';
@@ -5,7 +7,8 @@ import { make, remove } from './discover/make.ts';
 
 const USAGE = `TORSEL_TOKEN=ts_… bun run discover <server address> [--lang fr] [--remove]
 
-The token is a read and write one, from Settings, Agents (MCP).`;
+The token is a read and write one, from Settings, Agents (MCP). What it makes is remembered
+in the record file: --remove needs it.`;
 
 const { values, positionals } = parseArgs({
 	allowPositionals: true,
@@ -21,16 +24,27 @@ if (server === undefined || !token || (lang !== 'en' && lang !== 'fr')) {
 }
 
 const call = mcp(server.replace(/\/$/u, ''), token);
+const state = process.env.XDG_STATE_HOME || join(homedir(), '.local/state');
+const record = join(state, 'torsel/discover.json');
 
 if (values.remove) {
-	const { removed, kept, connected } = await remove(call);
-	console.log(removed.length === 0 ? 'Nothing to remove.' : `Removed: ${removed.join(', ')}`);
-	if (kept.length > 0) console.log(`Kept, with their space: ${kept.join(', ')}`);
+	const { removed, kept, emptied, connected } = await remove(call, { record });
+	if (removed.length > 0) console.log(`Removed: ${removed.join(', ')}`);
+	else if (kept.length === 0) console.log(`Nothing to remove, going by ${record}.`);
+	if (kept.length > 0) {
+		console.log(`Left, as yours or changed by you, or read by one that is: ${kept.join(', ')}`);
+	}
+	if (emptied) console.log('The space stays, empty: it is your only one.');
 	if (connected !== null) console.log(`Remove the ${connected} connection in Torsel, Settings.`);
 } else {
-	const { already, waiting, problems } = await make(call, lang);
-	console.log(already ? 'Already there, nothing changed.' : 'Made.');
-	if (waiting !== null) console.log('Approve the connected service in Torsel, Settings.');
-	for (const problem of problems) console.error(problem);
-	if (problems.length > 0) process.exitCode = 1;
+	try {
+		const { already, waiting, problems } = await make(call, lang, { record });
+		console.log(already ? 'Already there, nothing changed.' : 'Made.');
+		if (waiting !== null) console.log('Approve the connected service in Torsel, Settings.');
+		for (const problem of problems) console.error(problem);
+		if (problems.length > 0) process.exitCode = 1;
+	} catch (error) {
+		console.error((error as Error).message);
+		process.exitCode = 1;
+	}
 }
