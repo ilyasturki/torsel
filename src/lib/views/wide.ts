@@ -49,7 +49,7 @@ const REPEATS = 3;
 const REPEATS_FOR_FIGURES = 10;
 const ROWS_A_DATE = 5;
 
-const NEVER_SAID: ReadonlySet<FieldType> = new Set(['longtext', 'image', 'formula']);
+const NEVER_SAID: ReadonlySet<FieldType> = new Set(['longtext', 'image', 'formula', 'check']);
 const KEYS: ReadonlySet<FieldType> = new Set(['text', 'choice', 'link']);
 const FOLLOWERS: ReadonlySet<FieldType> = new Set([
 	'text',
@@ -198,8 +198,7 @@ export function wideLayout(
 	for (const field of others) {
 		if (field.type === 'formula' && !worked) continue;
 		if (allEmpty(cells(field))) layout.empty.push(field.id);
-		else if (!NEVER_SAID.has(field.type) && cells(field)[0] !== false && allSame(cells(field)))
-			layout.same.push(field.id);
+		else if (!NEVER_SAID.has(field.type) && allSame(cells(field))) layout.same.push(field.id);
 		else continue;
 		used.add(field.id);
 	}

@@ -94,13 +94,13 @@ describe('said once above the table', () => {
 		expect(said(stock(5))).toMatchObject({ same: ['Shelf'], empty: ['Batch'] });
 	});
 
-	it('keeps boxes nobody has ticked yet, and says those all ticked', () => {
+	it('keeps boxes on their rows, ticked or not', () => {
 		expect(shown(stock(5))).toEqual(['Item', 'Checked']);
 		const ticked = table(
 			[TEXT('Item'), { name: 'Checked', type: 'check' }],
 			times(5, (at) => [`Item ${at}`, true])
 		);
-		expect(said(ticked).same).toEqual(['Checked']);
+		expect(shown(ticked)).toEqual(['Item', 'Checked']);
 	});
 
 	it('keeps the first column, a long text and a formula that say the same everywhere', () => {
