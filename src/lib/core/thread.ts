@@ -44,8 +44,7 @@ export type SourceAsk =
 	| { id: string; ask: 'link'; url: string; was: string; losesKey?: true }
 	| { id: string; ask: 'stop' };
 
-/** Addresses the model chose, which the server calls only once the person approved them. */
-/** `withdrawn` once its yes was taken back: it no longer waits, so asking again leaves a new card. */
+/** Addresses the model chose; `withdrawn` once its yes was taken back, so asking again leaves a new card. */
 export type ReachAsk = { ask: 'reach'; urls: string[]; approved?: true; withdrawn?: true };
 
 export type CardAsk = ConnectionAsk | SourceAsk | ReachAsk;

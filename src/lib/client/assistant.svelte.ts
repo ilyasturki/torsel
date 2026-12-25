@@ -363,7 +363,14 @@ export async function withdrawReach(action: ThreadAction): Promise<void> {
 	await request(`/api/ai/threads/${assistant.id}/actions/${encodeURIComponent(action.id)}`, {
 		method: 'DELETE'
 	});
-	if (action.connection?.ask === 'reach') delete action.connection.approved;
+	if (action.connection?.ask !== 'reach') return;
+	const { urls } = action.connection;
+	// The server took back every card covering one of these addresses.
+	for (const { connection } of assistant.actions) {
+		if (connection?.ask === 'reach' && connection.urls.some((url) => urls.includes(url))) {
+			delete connection.approved;
+		}
+	}
 }
 
 export function undoChange(action: ThreadAction): void {

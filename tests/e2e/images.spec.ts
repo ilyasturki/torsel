@@ -879,6 +879,56 @@ test.describe('image links', () => {
 		for (const link of links) await expect(ask.getByText(link, { exact: true })).toBeVisible();
 	});
 
+	test('a yes taken back shows so on every card it covered', async ({ page, context, account }) => {
+		void account;
+		const url = await servePosters(context.request);
+		await seedMovies(context.request);
+		const add = (id: string, links: string[]) => ({
+			blocks: [
+				{
+					type: 'tool' as const,
+					id,
+					name: 'add_rows',
+					input: {
+						base: 'Films',
+						table: 'Movies',
+						rows: links.map((Poster, at) => ({ Title: `Film ${at}`, Poster }))
+					}
+				}
+			]
+		});
+		const says = (text: string) => ({ blocks: [{ type: 'text' as const, text }] });
+		const key = await script(context.request, [
+			add('toolu_one', [url('/dune.jpg')]),
+			says('One waits.'),
+			add('toolu_two', [url('/dune.jpg'), url('/still.jpg')]),
+			says('Both wait.'),
+			says('Noted.'),
+			says('Noted again.')
+		]);
+		await page.goto('/app');
+		await openAsk(page);
+		const thread = page.getByTestId('thread');
+		for (const [text, reply] of [
+			[`${key} add one film`, 'One waits.'],
+			['and two more', 'Both wait.']
+		]) {
+			await page.locator('#ask-input').fill(text);
+			await page.getByRole('button', { name: 'Send', exact: true }).click();
+			await expect(thread.getByText(reply)).toBeVisible();
+		}
+
+		const [one, two] = [0, 1].map((at) => page.getByTestId('reach-ask').nth(at));
+		await one.getByRole('button', { name: 'Approve' }).click();
+		await expect(thread.getByText('Noted.')).toBeVisible();
+		await two.getByRole('button', { name: 'Approve' }).click();
+		await expect(thread.getByText('Noted again.')).toBeVisible();
+
+		await two.getByRole('button', { name: 'Remove' }).click();
+		await expect(two.getByRole('button', { name: 'Approve' })).toBeVisible();
+		await expect(one.getByRole('button', { name: 'Approve' })).toBeVisible();
+	});
+
 	test('a connected tool adds a poster to a row by its link', async ({
 		context,
 		account,
