@@ -16,7 +16,6 @@ import {
 	columnMenu,
 	editCell,
 	expect,
-	expectListed,
 	expectView,
 	expectViewListed,
 	menuItem,
@@ -232,38 +231,39 @@ test('a view added, then deleted', async ({ page }) => {
 });
 
 test('a table deleted, and a base deleted', async ({ page }) => {
+	const home = page.getByRole('main');
+	const lifts = home.getByRole('link', { name: /^Lifts/u });
+	const money = page.getByRole('tab', { name: 'Money' });
+
 	await tableMenu(page, 'Delete table');
 	await expect(page).toHaveURL(/\/app$/u);
-	await expectListed(page, 'Lifts', 0);
+	await expect(lifts).toHaveCount(0);
 	await toastButton(page, 'Undo').click();
-	await expectListed(page, 'Lifts');
-	await page
-		.getByRole('main')
-		.getByRole('link', { name: /^Lifts/u })
-		.click();
+	await expect(lifts).toBeVisible();
+	await lifts.click();
 	await tableMenu(page, 'Delete table');
-	await expectListed(page, 'Lifts', 0);
+	await expect(page).toHaveURL(/\/app$/u);
+	await expect(lifts).toHaveCount(0);
 	await undo(page);
-	await expectListed(page, 'Lifts');
+	await expect(lifts).toBeVisible();
 
 	await openSettings(page);
-	await page
-		.getByRole('main')
-		.getByRole('button', { name: /^Money/u })
-		.click();
+	await home.getByRole('button', { name: /^Money/u }).click();
 	await menuItem(page, 'Delete').click();
 	await page
 		.getByRole('dialog', { name: 'Delete “Money”?' })
 		.getByRole('button', { name: 'Delete' })
 		.click();
 	await page.getByRole('banner').getByRole('link', { name: 'Back' }).click();
-	await expectListed(page, 'Expenses', 0);
+	await expect(lifts).toBeVisible();
+	await expect(money).toHaveCount(0);
 	await toastButton(page, 'Undo').click();
-	await expectListed(page, 'Expenses');
+	await money.click();
+	await expect(home.getByRole('link', { name: /^Expenses/u })).toBeVisible();
 	await toastButton(page, 'Redo').click();
-	await expectListed(page, 'Expenses', 0);
+	await expect(money).toHaveCount(0);
 	await undo(page);
-	await expectListed(page, 'Expenses');
+	await expect(money).toBeVisible();
 });
 
 test('a fresh change clears redo, and the keyboard reaches both', async ({ page }) => {
