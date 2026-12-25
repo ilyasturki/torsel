@@ -539,9 +539,10 @@ test('a form counts as left only when something typed in it was never added', as
 	await page.reload();
 	await expect(note).toBeVisible();
 
+	// Leaving the reloaded form is what tells it was left.
+	await page.goto(paths.rows);
 	// A phone's new rows go to the form: only a desk has the sheet to leave.
 	if (!touch) {
-		await page.goto(paths.rows);
 		const sheet = page.getByRole('dialog', { name: 'New row' });
 		await newRowButton(page).click();
 		await expect(sheet).toBeVisible();
@@ -555,9 +556,11 @@ test('a form counts as left only when something typed in it was never added', as
 		await expect.poll(() => replayed(request, id)).toContain('form_left sheet');
 	}
 
-	expect(
-		(await replayed(request, id)).filter((told) => /^(form_left|row_added)/u.test(told))
-	).toEqual(['row_added form', 'form_left form', ...(touch ? [] : ['form_left sheet'])]);
+	await expect
+		.poll(async () =>
+			(await replayed(request, id)).filter((told) => /^(form_left|row_added)/u.test(told))
+		)
+		.toEqual(['row_added form', 'form_left form', ...(touch ? [] : ['form_left sheet'])]);
 });
 
 test('every script our build ships can be named as the place of an error', () => {

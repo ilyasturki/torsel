@@ -45,6 +45,11 @@ function freezeAfterChange(page: Page): Promise<void> {
 
 const onPhone = (): boolean => test.info().project.name === 'phone';
 
+const editorOf = (page: Page) =>
+	onPhone()
+		? page.getByRole('dialog').getByLabel('Exercise')
+		: page.getByRole('gridcell').getByRole('textbox');
+
 type Kind = {
 	name: string;
 	serverHolds: string;
@@ -59,19 +64,12 @@ const KINDS: Kind[] = [
 		name: 'a cell edit',
 		serverHolds: 'Bench',
 		async prepare(page) {
-			if (onPhone()) {
-				await openRowButtons(page).click();
-				await expect(page.getByRole('dialog').getByLabel('Exercise')).toHaveValue('Squat');
-			} else {
-				await cell(page, 'Squat').dblclick();
-				await page.getByRole('gridcell').getByRole('textbox').fill('Bench');
-			}
+			if (onPhone()) await openRowButtons(page).click();
+			else await cell(page, 'Squat').dblclick();
+			await editorOf(page).fill('Bench');
 		},
-		// A row sheet writes as it is typed.
-		change: (page) =>
-			onPhone()
-				? page.getByRole('dialog').getByLabel('Exercise').fill('Bench')
-				: page.getByRole('gridcell').getByRole('textbox').press('Enter'),
+		// A row sheet writes a box when it is left, as a cell editor does.
+		change: (page) => editorOf(page).press('Enter'),
 		reopened: (page) => expect(cell(page, 'Bench')).toBeVisible(),
 		undone: (page) => expect(cell(page, 'Squat')).toBeVisible()
 	},

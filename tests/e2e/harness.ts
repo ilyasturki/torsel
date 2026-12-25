@@ -161,12 +161,12 @@ export async function openMore(page: Page): Promise<void> {
 }
 
 /** Picks from the table's "…": an anchored menu from `sm` up, a sheet on a phone. */
-export async function tableMenu(page: Page, item: string): Promise<void> {
+export async function tableMenu(page: Page, item: string | RegExp): Promise<void> {
 	await page
 		.getByRole('banner')
 		.getByRole('button', { name: /^(More|Plus)$/u })
 		.click();
-	if (UNDER_MORE.test(item)) await openMore(page);
+	if (typeof item === 'string' && UNDER_MORE.test(item)) await openMore(page);
 	await page
 		.getByRole('menuitem', { name: item })
 		.or(page.getByRole('dialog').getByRole('button', { name: item }))
@@ -267,7 +267,7 @@ export async function expectViews(page: Page, names: string[]): Promise<void> {
 
 /** Opens how the screen on show displays the table, from its "…". */
 export async function viewSettings(page: Page): Promise<void> {
-	await tableMenu(page, 'Display');
+	await tableMenu(page, /^(Display|Affichage)$/u);
 }
 
 /** Adds a view of a type from the table's "…"; all but the chart sit under its "More". */

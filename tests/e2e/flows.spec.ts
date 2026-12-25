@@ -186,6 +186,8 @@ test.describe('the first table', () => {
 
 		await newRowButton(page).click();
 		const sheet = newRowFields(page);
+		// A form asks for the name before it adds.
+		if (test.info().project.name === 'phone') await sheet.getByLabel('Name').fill('Monday');
 		await sheet.getByLabel('Day').fill('30/10/2026');
 		await sheet.getByLabel('Kg', { exact: true }).fill('81,5');
 		if (test.info().project.name === 'phone') {
@@ -254,6 +256,7 @@ test.describe('the first table', () => {
 
 		await newRowButton(page).click();
 		const row = newRowFields(page);
+		if (test.info().project.name === 'phone') await row.getByLabel('Name').fill('Dune');
 		await row.getByLabel('Code').fill('0612');
 		await row.getByRole('button', { name: 'Novel', exact: true }).click();
 		if (test.info().project.name === 'phone') {
