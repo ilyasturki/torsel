@@ -22,7 +22,7 @@ export type MetaTag = { name: string; content: string } | { property: string; co
 
 /** The page's own name first, then the site's, except on the home page, which is the site. */
 export function fullTitle(title: string): string {
-	return title === SITE_NAME ? SITE_NAME : `${title} · ${SITE_NAME}`;
+	return title.startsWith(SITE_NAME) ? title : `${title} · ${SITE_NAME}`;
 }
 
 /** Every language's version of a page, and the English one again for browsers in neither. */
@@ -160,5 +160,6 @@ Common uses are budgets, clients, projects, job searches, trips and reading list
 - [Source code and self-hosting guide](${REPOSITORY}): README, NixOS module, MCP setup
 - [Privacy](${canonical('/privacy')}): what stays on the device and what leaves it
 - [Terms](${canonical('/terms')})
+- [Legal notice](${canonical('/legal')}): who publishes and hosts the site
 `;
 }

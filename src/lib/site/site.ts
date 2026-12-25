@@ -7,18 +7,26 @@ export const FORMER_ORIGIN = 'https://torsel.ilyasturki.com';
 export const UMAMI_WEBSITE_ID = '5835393c-f7c8-4233-9adc-7a69a5205b2a';
 export const SITE_NAME = 'Torsel';
 export const REPOSITORY = 'https://github.com/ilyasturki/torsel';
+export const STUDIO = 'https://t2d.studio';
 export const LEGAL_NAME = 'Ilyas Turki EI';
 export const LEGAL_REGISTRATION = 'SIREN 939 590 527';
+/** `publisher.test.ts` fails while one is empty: the law asks for each on the legal notice. */
+export const PUBLISHER = {
+	address: '',
+	phone: '',
+	register: '',
+	vat: ''
+};
 export const CONTACT = 'me@ilyasturki.com';
 export const LEGAL_UPDATED = '2026-12-25';
 
 export const SITE_DESCRIPTION =
-	'One place for everything you keep track of. Tell Torsel what you spent, ran or read and it keeps the tables, draws the charts and answers your questions. It works offline, on Android too, and its code is open.';
+	'Say what you want to keep track of: Torsel makes it an app of your own, with its photos, its sums and its charts. It works offline, on Android too, and its code is open.';
 
 /** What robots.txt keeps crawlers off and the sitemap leaves out. `/app$`: robots rules match by prefix. */
 export const PRIVATE_ROBOTS_RULES = ['/app$', '/app/', '/api/'];
 
-export const PUBLIC_PAGES = ['/', '/privacy', '/terms', '/docs/api'];
+export const PUBLIC_PAGES = ['/', '/privacy', '/terms', '/legal', '/docs/api'];
 
 export const SITE_LOCALES = LOCALES;
 

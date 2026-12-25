@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
 	alternates,
+	fullTitle,
 	jsonLd,
 	llmsTxt,
 	metaTags,
@@ -56,6 +57,7 @@ describe('page meta', () => {
 	it('names the page before the site', () => {
 		expect(metaFor('og:title')).toBe('Privacy · Torsel');
 		expect(metaFor('twitter:card')).toBe('summary_large_image');
+		expect(fullTitle('Torsel, the app you’re missing')).toBe('Torsel, the app you’re missing');
 	});
 });
 
