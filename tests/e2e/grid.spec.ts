@@ -14,6 +14,7 @@ import {
 	gridOnly,
 	columnMenu,
 	expect,
+	expectColumns,
 	seed,
 	tableMenu,
 	tablePath,
@@ -196,7 +197,8 @@ const press = (cell: Locator): Promise<void> => (isPhone() ? cell.tap() : cell.c
 
 async function open(page: Page, path: string): Promise<void> {
 	await page.goto(path);
-	await expect(grid(page)).toBeVisible();
+	// A phone lists the rows the desk lays out as a grid.
+	await expect(isPhone() ? lines(page).first() : grid(page)).toBeVisible();
 	await page.evaluate(() => document.fonts.ready);
 }
 
@@ -356,8 +358,8 @@ test.describe('cells', () => {
 		// A phone has no formula cell: the field's menu opens the editor, the line shows the result.
 		const cell = isPhone() ? line(page, 'Exercise 1') : at(page, 0, 4);
 		const third = isPhone() ? line(page, 'Exercise 3') : at(page, 2, 4);
-		const value = (figure: number): RegExp =>
-			new RegExp(isPhone() ? `Volume\\s*${figure}` : `^${figure}$`, 'u');
+		const value = (figure: number): RegExp | string =>
+			isPhone() ? new RegExp(`Volume\\s*${figure}`, 'u') : String(figure);
 		await expect(cell).toHaveText(value(20));
 		if (isPhone()) await columnMenu(page, 'Volume', 'Edit formula');
 		else await cell.dblclick();
@@ -914,6 +916,8 @@ test.describe('scale', () => {
 			await lines(page).last().scrollIntoViewIfNeeded();
 			await expect(lines(page)).toHaveCount(count, { timeout: 200 });
 		}).toPass({ timeout: 90_000 });
+		// The count can arrive after the last scroll.
+		await lines(page).last().scrollIntoViewIfNeeded();
 	};
 
 	const scroller = (page: Page): Locator =>
@@ -1350,9 +1354,9 @@ test.describe('filling', () => {
 		test.skip(!isPhone(), 'the handle needs a mouse');
 		void account;
 		await open(page, (await seedSeries(context.request)).path);
-		await at(page, 0, 1).tap();
-		await page.getByRole('gridcell').getByRole('textbox').press('Escape');
-		await expect(at(page, 0, 1).locator('.cursor-crosshair')).toBeHidden();
+		await lines(page).first().getByRole('button').tap();
+		await expect(page.getByRole('dialog')).toBeVisible();
+		await expect(page.locator('.cursor-crosshair')).toHaveCount(0);
 	});
 });
 
@@ -1416,7 +1420,7 @@ test.describe('columns, by hand', () => {
 		await expect(page.getByRole('tooltip')).toHaveText(/Alt\+Shift\+← Alt\+Shift\+→/u);
 	});
 
-	test('a saved width gives way to the fit on a phone too', async ({ page, context, account }) => {
+	test('a saved width leaves a phone’s rows whole', async ({ page, context, account }) => {
 		test.skip(!isPhone(), 'the desktop resizes by hand above');
 		void account;
 		const { path } = await seed(context.request, (ws, commit) => {
@@ -1449,11 +1453,8 @@ test.describe('columns, by hand', () => {
 			return { path: tablePath(table.id) };
 		});
 		await open(page, path);
-		await expect.poll(async () => (await header(page, 'Reps').boundingBox())?.width).toBe(400);
-		await tableMenu(page, 'Fit all columns');
-		await expect
-			.poll(async () => (await header(page, 'Reps').boundingBox())?.width ?? 0)
-			.toBeLessThan(200);
+		await expect(line(page, 'Squat')).toContainText(/Reps\s*5/u);
+		await expect(line(page, 'Squat')).toBeInViewport({ ratio: 1 });
 	});
 
 	test('a column menu renames in place, inserts, hides and deletes', async ({
@@ -1461,6 +1462,7 @@ test.describe('columns, by hand', () => {
 		context,
 		account
 	}) => {
+		gridOnly();
 		void account;
 		await open(page, (await seedLifts(context.request)).path);
 		const names = page.locator('thead th[scope="col"]');
@@ -1510,6 +1512,41 @@ test.describe('columns, by hand', () => {
 		await newRowButton(page).click();
 		const sheet = page.getByRole('dialog', { name: 'New row' });
 		await expect(sheet.getByRole('textbox', { name: 'Kg', exact: true })).toHaveValue('');
+	});
+});
+
+test.describe('columns, from a phone', () => {
+	test('a field is renamed, inserted, hidden and deleted from the view’s settings', async ({
+		page,
+		context,
+		account
+	}) => {
+		test.skip(!isPhone(), 'the desktop does it from the column head above');
+		void account;
+		await open(page, (await seedLifts(context.request)).path);
+
+		await columnMenu(page, 'Exercise', 'Edit field');
+		const name = page.getByRole('dialog').getByLabel('Name', { exact: true });
+		await name.fill('Lift');
+		await name.press('Enter');
+		await expect(lines(page).first()).toBeVisible();
+		await expectColumns(page, ['Lift'], ['Exercise']);
+
+		await columnMenu(page, 'Kg', 'Insert left');
+		const adding = page.getByRole('dialog', { name: 'Add a field' });
+		await adding.getByRole('textbox', { name: 'Field name' }).fill('Sets');
+		await adding.getByRole('textbox', { name: 'Field name' }).press('Enter');
+		await expect(adding).toHaveCount(0);
+		await expectColumns(page, ['Lift', 'Sets', 'Kg']);
+
+		await expect(line(page, 'Exercise 1')).toContainText('Strict');
+		await columnMenu(page, 'Style', 'Hide');
+		await expect(line(page, 'Exercise 1')).not.toContainText('Strict');
+		await toastButton(page, 'Undo').tap();
+		await expect(line(page, 'Exercise 1')).toContainText('Strict');
+
+		await columnMenu(page, 'Done', 'Delete');
+		await expectColumns(page, ['Lift', 'Style'], ['Done']);
 	});
 });
 
@@ -1614,17 +1651,20 @@ test.describe('rows, by hand', () => {
 		test.skip(!isPhone(), 'the desktop right-clicks above');
 		void account;
 		await open(page, (await seedLifts(context.request)).path);
-		await at(page, 1, 0).dispatchEvent('contextmenu', { bubbles: true, cancelable: true });
+		const longPress = (name: string): Promise<void> =>
+			line(page, name)
+				.getByRole('button')
+				.dispatchEvent('contextmenu', { bubbles: true, cancelable: true });
 		const sheet = page.getByRole('dialog', { name: 'Row' });
-		await sheet.getByRole('button', { name: 'Insert row above' }).click();
-		await expect
-			.poll(() => column(page, 0, 4))
-			.toEqual(['Exercise 1', '', 'Exercise 2', 'Exercise 3']);
-		await at(page, 2, 0).dispatchEvent('contextmenu', { bubbles: true, cancelable: true });
-		await page
-			.getByRole('dialog', { name: 'Row' })
-			.getByRole('button', { name: 'Delete row' })
-			.click();
-		await expect.poll(() => column(page, 0, 3)).toEqual(['Exercise 1', '', 'Exercise 3']);
+		// Newest first: the row above Exercise 2 is the one listed before it.
+		await longPress('Exercise 2');
+		await sheet.getByRole('button', { name: 'Insert row above' }).tap();
+		await expect(lines(page)).toHaveCount(4);
+		await expect(lines(page).nth(0)).toContainText('Exercise 3');
+		await expect(lines(page).nth(2)).toContainText('Exercise 2');
+		await longPress('Exercise 2');
+		await sheet.getByRole('button', { name: 'Delete row' }).tap();
+		await expect(lines(page)).toHaveCount(3);
+		await expect(line(page, 'Exercise 2')).toHaveCount(0);
 	});
 });

@@ -766,6 +766,8 @@ test.describe('fields and views', () => {
 		await expect(dialog).toHaveCount(0);
 		await expectView(page, 'Sheet');
 
+		// A phone's rows are a page under the table's own.
+		if (onPhone()) await page.getByRole('banner').getByRole('link', { name: 'Lifts' }).click();
 		await allTables(page).click();
 		await openSettings(page);
 		await page.getByRole('button', { name: 'New space' }).click();
@@ -1046,13 +1048,16 @@ test.describe('the audit’s core jobs, at or below their old count, two dearer 
 		await newRowButton(page).click();
 		// A phone's Add opens the form, which takes a value before it adds.
 		if (onPhone()) {
-			const kg = newRowFields(page).getByLabel('Kg', { exact: true });
-			await kg.click();
-			await kg.fill('60');
-			await kg.press('Enter');
+			// The form's last box is the one whose Enter adds.
+			const reps = newRowFields(page).getByLabel('Reps', { exact: true });
+			await reps.click();
+			await reps.fill('6');
+			await reps.press('Enter');
 		} else await page.keyboard.press('Enter');
-		await expect(page.getByText('3 rows')).toBeVisible();
+		if (!onPhone()) await expect(page.getByText('3 rows')).toBeVisible();
 		expect(await taps()).toBe(onPhone() ? 2 : 1);
+		await showRows(page);
+		await expect(page.getByText('3 rows')).toBeVisible();
 
 		await page.goto(tablePath(table, entry));
 		await expect(page.getByRole('button', { name: 'Add', exact: true })).toBeVisible();

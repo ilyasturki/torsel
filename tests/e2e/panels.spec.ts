@@ -322,7 +322,7 @@ test.describe('with motion', () => {
 			}).observe(document.documentElement, { attributeFilter: ['data-move'] });
 		});
 		await rows.click();
-		await expect(page.getByRole('grid')).toBeVisible();
+		await expect(page.locator('[data-row]').first()).toBeVisible();
 		await expect
 			.poll(() => page.evaluate(() => (window as unknown as { moves: string[] }).moves))
 			.toContain('screen-in');
