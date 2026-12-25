@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import email from '../../src/lib/i18n/email.ts';
 import errors from '../../src/lib/i18n/errors.ts';
 import common from '../../src/lib/i18n/common.ts';
+import fields from '../../src/lib/i18n/fields.ts';
 import home from '../../src/lib/i18n/home.ts';
 import importing from '../../src/lib/i18n/importing.ts';
 import login from '../../src/lib/i18n/login.ts';
@@ -36,6 +37,20 @@ function loggedSubject(to: string): string | undefined {
 
 test.describe('in fr-FR', () => {
 	test.use({ locale: 'fr-FR' });
+
+	test('an import’s column types are read in full', async ({ page, account }) => {
+		void account;
+		await page.goto('/app');
+		await expect(page.getByRole('banner')).toBeVisible();
+		await page.evaluate(pasteText, 'Payé\tMontant\noui\t3.5\nnon\t1.2');
+		const sheet = page.getByRole('dialog', { name: importing.fr.title });
+		const types = sheet.getByRole('combobox', { name: /Payé|Montant/u });
+		await expect(types).toHaveCount(2);
+		await expect(types.first()).toHaveValue(fields.fr.types.check);
+		for (const type of await types.all()) {
+			expect(await type.evaluate((input) => input.scrollWidth - input.clientWidth)).toBe(0);
+		}
+	});
 
 	test('the app speaks French, counts in French and sends its language', async ({
 		page,

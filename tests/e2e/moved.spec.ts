@@ -289,6 +289,68 @@ moving(
 	}
 );
 
+moving(
+	'Continue waits for what is typed and not saved, and says where it is',
+	async ({ page, site }) => {
+		const account = newAccount(site.database);
+		const offer = `Torsel is now at ${new URL(site.current).host}`;
+		await site.move();
+		await page.goto(`${site.former}/app/login`);
+		await passwordSignIn(page, account);
+		await page.getByRole('button', { name: 'New table' }).first().click();
+		await nameTable(page);
+		await addRow(page, 'Already there');
+		const table = new URL(page.url()).pathname;
+		await page.goto(`${site.former}${table}/entry`);
+		await expect(page.getByText(offer, { exact: true })).toBeVisible();
+		const name = page.getByRole('main').getByLabel('Name');
+		await name.fill('Half typed');
+
+		const go = page.getByRole('button', { name: 'Continue', exact: true });
+		await go.click();
+
+		await expect(page.getByText(`${offer}. Not saved yet: Table 1`)).toBeVisible();
+		await expect(page).toHaveURL(`${site.former}${table}/entry`);
+		await expect(name).toHaveValue('Half typed');
+
+		await page.getByRole('main').getByRole('button', { name: 'Add', exact: true }).click();
+		await expect(page.getByText(offer, { exact: true })).toBeVisible();
+		await go.click();
+		await expect(page).toHaveURL(`${site.current}${table}/entry`);
+	}
+);
+
+moving(
+	'with no sign-in link, the new address asks to sign in and then shows the same screen',
+	async ({ page, site }) => {
+		const account = newAccount(site.database);
+		await site.move();
+		await page.goto(`${site.former}/app/login`);
+		await passwordSignIn(page, account);
+		await page.getByRole('button', { name: 'New table' }).first().click();
+		await nameTable(page);
+		const table = new URL(page.url()).pathname;
+		await page.route('**/api/auth/move', (route) => route.fulfill({ status: 404, body: '' }));
+
+		await page.getByRole('button', { name: 'Continue', exact: true }).click();
+		await expect(page).toHaveURL(new RegExp(`^${site.current}/app/login`, 'u'));
+		await passwordSignIn(page, account);
+		await expect(page).toHaveURL(`${site.current}${table}`);
+	}
+);
+
+moving('the former address’s settings name the new one to agents', async ({ page, site }) => {
+	const account = newAccount(site.database);
+	await site.move();
+	await page.goto(`${site.former}/app/login`);
+	await passwordSignIn(page, account);
+	await expect(page.getByRole('button', { name: 'New table' }).first()).toBeVisible();
+
+	await page.goto(`${site.former}/app/settings`);
+	await expect(page.getByRole('main')).toContainText(`${site.current}/api/mcp`);
+	await expect(page.getByRole('main')).not.toContainText(`${site.former}/api/`);
+});
+
 moving('the offer, once closed, stays closed', async ({ page, site }) => {
 	const account = newAccount(site.database);
 	const offer = page.getByText(`Torsel is now at ${new URL(site.current).host}`);

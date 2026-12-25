@@ -170,7 +170,11 @@ export const onScreen = (name: string): string =>
 
 /** What the "…" of the table lists first: its rows, form, charts and cards, by name. */
 export function screens(page: Page, name?: string): Locator {
-	const items = page.getByRole('menuitem').or(page.getByRole('dialog').getByRole('button'));
+	const sheet = page.getByRole('dialog');
+	const items = page
+		.getByRole('menuitem')
+		.or(sheet.getByRole('button'))
+		.or(sheet.getByRole('link'));
 	return name === undefined
 		? items
 		: items.filter({ hasText: new RegExp(`^\\s*${onScreen(name)}\\s*(Alt\\+\\d)?\\s*$`, 'u') });

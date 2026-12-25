@@ -17,6 +17,7 @@ import {
 	newView,
 	openAsk,
 	openTable,
+	askPanel,
 	RETRY_RESET,
 	seed,
 	seedLifts,
@@ -716,4 +717,100 @@ test('the header keeps Ask’s place: held while the answer is unknown, drawn at
 	await settled();
 	await expect(page.getByText('Ask', { exact: true })).toHaveCount(0);
 	release();
+});
+
+test('the assistant laid over the page takes the toast inside, clear of its field', async ({
+	page,
+	context,
+	account
+}) => {
+	test.skip(test.info().project.name === 'phone', 'a phone has no header beside the panel');
+	void account;
+	const { lifts } = await seedTwoTables(context.request);
+	await page.setViewportSize({ width: 1024, height: 800 });
+	await page.goto(tablePath(lifts));
+	await openAsk(page);
+	const panel = askPanel(page);
+	const field = panel.getByRole('textbox', { name: 'Ask about your tables' });
+	await expect(field).toBeFocused();
+
+	await tableMenu(page, 'New cards');
+
+	const toast = panel
+		.getByRole('status')
+		.filter({ has: page.getByRole('button', { name: 'Undo' }) });
+	await expect(toast).toBeVisible();
+	await expect(page.getByRole('status').getByRole('button', { name: 'Undo' })).toHaveCount(1);
+	const over = (await toast.boundingBox())!;
+	for (const covered of [field, panel.getByRole('button', { name: 'Send', exact: true })]) {
+		expect((await covered.boundingBox())!.y).toBeGreaterThanOrEqual(over.y + over.height);
+	}
+});
+
+test('opening Ask puts the cursor in its field, and leaves a touch keyboard down', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const { lifts } = await seedTwoTables(context.request);
+	await page.goto(tablePath(lifts));
+	const field = askPanel(page).getByRole('textbox', { name: 'Ask about your tables' });
+
+	await openAsk(page);
+	await expect(field).toBeVisible();
+	if (test.info().project.name === 'phone') {
+		// Two frames, past any focus asked for after the panel opened.
+		await page.evaluate(
+			() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+		);
+		await expect(field).not.toBeFocused();
+		return;
+	}
+	await expect(field).toBeFocused();
+	await page.keyboard.press('Escape');
+	await expect(field).toBeHidden();
+	await page.keyboard.press('Control+k');
+	await expect(field).toBeFocused();
+});
+
+test('a screen of a table is a link: a Ctrl click opens it in a new tab', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const { lifts } = await seedTwoTables(context.request);
+	await page.goto(tablePath(lifts));
+	await expect(page.getByRole('heading', { name: 'Lifts' })).toBeVisible();
+	const here = page.url();
+	const banner = page.getByRole('banner');
+	await banner.getByRole('button', { name: 'More', exact: true }).click();
+	const form = page
+		.getByRole('menu')
+		.or(page.getByRole('dialog'))
+		.getByRole(test.info().project.name === 'phone' ? 'link' : 'menuitem', { name: /^Form/u });
+	await expect(form).toHaveAttribute('href', /\/app\/t\/lifts\/entry$/u);
+
+	const opened = context.waitForEvent('page');
+	await form.click({ modifiers: ['Control'] });
+	await expect(await opened).toHaveURL(/\/app\/t\/lifts\/entry$/u);
+	await expect(page).toHaveURL(here);
+});
+
+test('a chart has one way back, to the screen that opened it', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const { lifts } = await seedTwoTables(context.request);
+	await page.goto(`${tablePath(lifts)}/entry`);
+	await page.locator('[data-chart-mini]').click();
+	await expect(page).toHaveURL(/\/app\/t\/lifts\/volume$/u);
+
+	const back = page.getByRole('banner').getByRole('link', { name: 'Lifts', exact: true });
+	await expect(back).toHaveCount(1);
+	await back.click();
+	await expect(page).toHaveURL(/\/app\/t\/lifts\/entry$/u);
 });
