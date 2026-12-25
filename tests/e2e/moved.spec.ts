@@ -813,7 +813,7 @@ moving(
 );
 
 moving(
-	'a new row closed without adding it is named by the offer, which shows it',
+	'a new row left open when the page goes is named by the offer, which shows it',
 	async ({ page, site }) => {
 		moving.slow();
 		const account = newAccount(site.database);
@@ -822,7 +822,6 @@ moving(
 		await withTable(page, site.former, account);
 		await expect.poll(() => held(page.context().request, site.former)).toContain('Already there');
 		await typeRow(page, 'Half typed');
-		await page.keyboard.press('Escape');
 		await page.goto(`${site.former}/app`);
 
 		await expect(page.getByText(`${offer}. Not saved yet: Table 1`)).toBeVisible();
@@ -833,6 +832,23 @@ moving(
 		await expect(page.getByText(offer, { exact: true })).toBeVisible();
 	}
 );
+
+moving('discarding the row the offer showed brings the offer back', async ({ page, site }) => {
+	moving.slow();
+	const account = newAccount(site.database);
+	const offer = `Torsel is now at ${new URL(site.current).host}`;
+	await site.move();
+	await withTable(page, site.former, account);
+	await expect.poll(() => held(page.context().request, site.former)).toContain('Already there');
+	await typeRow(page, 'Half typed');
+	await page.goto(`${site.former}/app`);
+
+	await page.getByRole('button', { name: 'Show', exact: true }).click();
+	await expect(page.getByRole('dialog').getByLabel('Name')).toHaveValue('Half typed');
+	await page.keyboard.press('Escape');
+	await page.getByRole('button', { name: 'Discard', exact: true }).click();
+	await expect(page.getByText(offer, { exact: true })).toBeVisible();
+});
 
 moving('Continue waits for what was typed in the blank row of a table', async ({ page, site }) => {
 	moving.slow();
