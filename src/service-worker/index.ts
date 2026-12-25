@@ -4,10 +4,10 @@ import { self } from '$app/service-worker';
 
 const CACHE = `shell-${version}`;
 const SHELL = '/app';
-// The landing's photographs stay out: the app never shows them.
+// The landing's photographs and share images stay out: the app never shows them.
 const PRECACHED = new Set(
 	[...immutable, ...assets]
-		.filter((asset) => !asset.path.includes('/fridge-'))
+		.filter((asset) => !/(\/fridge-|^og[-.])/u.test(asset.path))
 		.map((asset) => `/${asset.path}`)
 );
 
