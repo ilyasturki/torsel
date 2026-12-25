@@ -14,9 +14,13 @@ import { columnMenu, expect, pick, seed, tablePath, test, toastButton, undo } fr
 
 const onPhone = (): boolean => test.info().project.name === 'phone';
 const press = (target: Locator): Promise<void> => (onPhone() ? target.tap() : target.click());
-// The view is named "Add" too, and so is its button in the header.
+// The view is named "Add" too, and so is its button in the header; a phone's button is in the foot.
 const addButton = (page: Page): Locator =>
-	page.getByRole('group', { name: 'New row' }).getByRole('button', { name: 'Add', exact: true });
+	onPhone()
+		? page.getByRole('button', { name: 'Add', exact: true }).last()
+		: page
+				.getByRole('group', { name: 'New row' })
+				.getByRole('button', { name: 'Add', exact: true });
 
 const CREDIT = '© OpenStreetMap contributors';
 

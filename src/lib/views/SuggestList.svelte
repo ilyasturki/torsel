@@ -42,9 +42,20 @@
 		void flat;
 		if (!panel || !box) return;
 		const height = panel.offsetHeight - box.clientHeight + box.scrollHeight;
-		const { top, bottom } = anchor.getBoundingClientRect();
-		const below = (window.visualViewport?.height ?? window.innerHeight) - bottom;
-		side = height > below && top > below ? 'top' : 'bottom';
+		const room = (): { above: number; below: number } => {
+			const { top, bottom } = anchor.getBoundingClientRect();
+			const view = window.visualViewport?.height ?? window.innerHeight;
+			// The popover's offset and collision padding.
+			return { above: top - 12, below: view - bottom - 12 };
+		};
+		let { above, below } = room();
+		// A phone keyboard centers the box, which can leave neither half of the screen tall enough.
+		if (height > above && height > below && matchMedia('(pointer: coarse)').matches) {
+			anchor.scrollIntoView({ block: 'end' });
+			if (height > room().above) anchor.scrollIntoView({ block: 'start' });
+			({ above, below } = room());
+		}
+		side = height > below && above > below ? 'top' : 'bottom';
 	});
 
 	$effect(() => {
