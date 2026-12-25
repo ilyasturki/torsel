@@ -490,6 +490,40 @@ test.describe('local data at sign-in', () => {
 		expect(await serverRecords(page)).not.toContain('Table 1');
 	});
 
+	test('another account is shown none of the unsent tables, which go out when theirs returns', async ({
+		page
+	}) => {
+		const first = newAccount();
+		await signIn(page.context(), first);
+		await page.goto('/app/settings');
+		await openAccount(page);
+		await page.getByRole('button', { name: 'Sign out' }).click();
+		await expect(page.getByText('Signed out')).toBeVisible();
+		await page.goto('/app');
+		await makeTable(page, 'Table 1');
+		const table = new URL(page.url()).pathname;
+		await page.goto('/app/login');
+		await passwordSignIn(page, newAccount());
+		await expect(page.getByRole('status')).toContainText('another account’s data');
+
+		for (const path of ['/app', table, '/app/settings']) {
+			await page.goto(path);
+			await expect(page.getByRole('status')).toContainText('another account’s data');
+			await expect(page.getByText('Table 1')).toHaveCount(0);
+			await expect(page).toHaveTitle('Torsel');
+		}
+		await page.getByRole('button', { name: 'erase it' }).click();
+		const confirm = page.getByRole('dialog', { name: 'Erase the other account’s data?' });
+		await expect(confirm.getByRole('button', { name: 'Erase for good' })).toBeVisible();
+		await expect(confirm.getByRole('button', { name: 'Export' })).toHaveCount(0);
+		await page.keyboard.press('Escape');
+
+		await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+		await page.waitForURL('**/app/login');
+		await passwordSignIn(page, first);
+		await expect.poll(() => serverRecords(page)).toContain('Table 1');
+	});
+
 	test('signing out stays in the app, keeps the data and asks nothing', async ({
 		page,
 		account

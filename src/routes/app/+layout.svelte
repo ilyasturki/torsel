@@ -9,7 +9,7 @@
 	import { app } from '#lib/client/app.svelte.ts';
 	import { assistant, checkAvailability, resumeThread } from '#lib/client/assistant.svelte.ts';
 	import { watchNewRows } from '#lib/client/autofill.svelte.ts';
-	import { draftKeys, dropDraft, readDraft } from '#lib/client/drafts.ts';
+	import { anothersHere, draftKeys, dropDraft, readDraft } from '#lib/client/drafts.ts';
 	import { openedScreen, record, took, watchEvents } from '#lib/client/events.ts';
 	import { openingView, tableBySlug, viewBySlug } from '#lib/client/directory.svelte.ts';
 	import { gridJump } from '#lib/client/grid.svelte.ts';
@@ -51,6 +51,7 @@
 	import ChartMini from '#lib/views/ChartMini.svelte';
 	import SpaceActions from '#lib/views/SpaceActions.svelte';
 	import NameSheet from '#lib/views/NameSheet.svelte';
+	import OtherAccount from '#lib/views/OtherAccount.svelte';
 	import ImportSheet from '#lib/views/ImportSheet.svelte';
 	import { shownView } from '#lib/views/pin.svelte.ts';
 	import Reconnect from '#lib/views/Reconnect.svelte';
@@ -158,6 +159,13 @@
 			page.url.pathname === AUTHORIZE
 	);
 	const onSettings = $derived(page.url.pathname === SETTINGS);
+	// The store is another account's: nothing of it is drawn, and nothing is written to it.
+	const sealed = $derived(
+		!app.saveFailed &&
+			(me.account === undefined
+				? anothersHere()
+				: me.account !== null && sync.status === 'other-account')
+	);
 
 	let beforeSettings = $state(HOME);
 
@@ -168,7 +176,7 @@
 		}
 	});
 	const tableId = $derived(
-		page.params.table === undefined ? null : (tableBySlug(page.params.table) ?? null)
+		sealed || page.params.table === undefined ? null : (tableBySlug(page.params.table) ?? null)
 	);
 
 	const table = $derived.by(() => {
@@ -212,6 +220,7 @@
 
 	$effect(() => {
 		const id = shownTable;
+		void shell.reopen;
 		if (id === undefined || !askable) return;
 		waiting = untrack(() =>
 			draftKeys(`row.${id}.`).filter((key) => !shell.rowSheets.includes(key))
@@ -220,7 +229,6 @@
 
 	// One sheet at a time: the next comes back once the one on screen has closed.
 	$effect(() => {
-		void shell.reopen;
 		if (shownTable === undefined || waiting.length === 0) return;
 		if (shell.rowSheets.length > 0 || shell.newRow || resuming) return;
 		const [key, ...rest] = waiting;
@@ -265,7 +273,7 @@
 	const askHeld = $derived(!askShown && me.account !== null && assistant.available !== false);
 
 	$effect(() => {
-		if (assistant.available === true && me.account) {
+		if (assistant.available === true && me.account && !sealed) {
 			void resumeThread();
 		}
 	});
@@ -404,7 +412,7 @@
 	}
 
 	function ondragover(event: DragEvent): void {
-		if (!bare && hasFiles(event)) {
+		if (!bare && !sealed && hasFiles(event)) {
 			event.preventDefault();
 			dropping = true;
 		}
@@ -413,7 +421,7 @@
 	function ondrop(event: DragEvent): void {
 		dropping = false;
 		const file = event.dataTransfer?.files[0];
-		if (!bare && file !== undefined) {
+		if (!bare && !sealed && file !== undefined) {
 			event.preventDefault();
 			shell.importing = { file, into: table?.id ?? null };
 		}
@@ -422,6 +430,7 @@
 	/** Cells pasted where no grid cell took them start a table, or fill an empty one. */
 	function onpaste(event: ClipboardEvent): void {
 		if (
+			sealed ||
 			event.defaultPrevented ||
 			isTyping(event.target) ||
 			document.querySelector('[role=dialog]')
@@ -438,6 +447,7 @@
 	}
 
 	function onkeydown(event: KeyboardEvent): void {
+		if (sealed) return;
 		const typing = isTyping(event.target);
 		const command = event.metaKey || event.ctrlKey;
 
@@ -469,7 +479,7 @@
 </script>
 
 <svelte:head>
-	<title>{table === undefined && !onSettings ? 'Torsel' : `${heading} · Torsel`}</title>
+	<title>{sealed || (table === undefined && !onSettings) ? 'Torsel' : `${heading} · Torsel`}</title>
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
@@ -511,6 +521,8 @@
 
 {#if bare}
 	{@render children()}
+{:else if sealed}
+	<OtherAccount />
 {:else}
 	<div class="relative flex h-dvh flex-col overflow-clip pt-safe">
 		<header class="flex shrink-0 flex-col px-gutter">

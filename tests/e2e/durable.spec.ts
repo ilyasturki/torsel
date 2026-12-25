@@ -351,11 +351,8 @@ test('a decision one account still owes outlasts another signing in, and arrives
 	await page.reload();
 	await expect(page.getByRole('status')).toContainText('another account’s data');
 
-	await page.goto('/app/settings');
-	await openAccount(page);
-	await page.getByRole('button', { name: 'Sign out' }).click();
-	await expect(page.getByText('Signed out')).toBeVisible();
-	await page.goto('/app/login');
+	await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+	await page.waitForURL('**/app/login');
 	await passwordSignIn(page, account);
 	await page.waitForURL((url) => !url.pathname.endsWith('/login'));
 	await expect.poll(() => serverStatus(context.request)).toBe('undone');

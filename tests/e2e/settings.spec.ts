@@ -222,9 +222,8 @@ test('another account’s unsynced data can be erased', async ({ page, context, 
 	await page.getByRole('button', { name: 'erase it' }).click();
 	const confirm = page.getByRole('dialog', { name: 'Erase the other account’s data?' });
 	await expect(confirm).toContainText('1 change never sent will be lost.');
-	const download = page.waitForEvent('download');
-	await confirm.getByRole('button', { name: 'Export' }).click();
-	expect((await download).suggestedFilename()).toMatch(/^torsel-.*\.json$/u);
+	// Exporting would hand the other account’s rows to whoever is signed in.
+	await expect(confirm.getByRole('button', { name: 'Export' })).toHaveCount(0);
 	await untilReloaded(page, () => confirm.getByRole('button', { name: 'Erase for good' }).click());
 	await expect(page.getByRole('status')).toHaveCount(0);
 	await page.goto('/app');

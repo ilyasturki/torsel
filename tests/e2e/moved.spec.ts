@@ -28,8 +28,7 @@ import {
 	serveBuild,
 	tableMenu,
 	tablePath,
-	test,
-	openAccount
+	test
 } from './harness.ts';
 import type { Account } from './harness.ts';
 
@@ -812,6 +811,7 @@ moving(
 		expect(new URL(page.url()).origin).toBe(site.former);
 	}
 );
+
 moving(
 	'a new row closed without adding it is named by the offer, which shows it',
 	async ({ page, site }) => {
@@ -833,7 +833,6 @@ moving(
 		await expect(page.getByText(offer, { exact: true })).toBeVisible();
 	}
 );
-
 
 moving('Continue waits for what was typed in the blank row of a table', async ({ page, site }) => {
 	moving.slow();
@@ -1054,13 +1053,8 @@ moving(
 		await apiSignIn(context.request, site.current, theirs);
 		await page.evaluate(() => window.dispatchEvent(new Event('online')));
 		await expect(page.getByText('This device holds another account’s data')).toBeVisible();
-		await page.goto(`${site.current}/app/settings`);
-		await openAccount(page);
 		await page.getByRole('button', { name: 'Sign out', exact: true }).click();
-		const warned = page.getByRole('dialog', { name: 'Sign out?' });
-		const redrawn = page.waitForEvent('load');
-		await warned.getByRole('button', { name: 'Sign out', exact: true }).click();
-		await redrawn;
+		await page.waitForURL(`${site.current}/app/login`);
 
 		await page.goto(`${site.current}${table}`);
 		const name = page.getByRole('dialog').getByLabel('Name');
