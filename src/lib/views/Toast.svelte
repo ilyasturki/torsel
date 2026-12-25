@@ -44,9 +44,10 @@
 			-1
 		);
 		const focused = document.activeElement;
+		// A closing sheet still holds the focus.
 		const filling = sheet
 			? [...sheet.querySelectorAll(FIELDS)]
-			: focused?.matches(FIELDS)
+			: focused?.matches(FIELDS) && focused.closest('[role="dialog"]') === null
 				? [focused]
 				: [];
 		return filling.some((field) => {

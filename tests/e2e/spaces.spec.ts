@@ -231,6 +231,28 @@ test('a home figure that is a bare number says its field', async ({ page, contex
 	await expect(row(page, 'Weight')).not.toContainText(/kg\s*42/);
 });
 
+test('renaming a space leaves the tabs in sight', async ({ page, context, account }) => {
+	test.skip(!onPhone(), 'only a phone’s sheet closes over the toast’s place');
+	void account;
+	await seedSpaces(context.request);
+	await page.goto('/app');
+
+	await hold(page, tab(page, 'Sport'));
+	await menuItem(page, 'Rename').click();
+	const name = dialog(page).getByRole('textbox');
+	await name.fill('Training');
+	// Slowed so that the closing sheet, its field still focused, is where the toast lands.
+	await page.addStyleTag({ content: ':root { --slow: 10s }' });
+	await name.press('Enter');
+	const toast = page.getByRole('status').filter({ hasText: 'Training' });
+	await expect(toast).toBeVisible();
+	await page.evaluate(
+		() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+	);
+	const under = (await tab(page, 'Training').boundingBox())!;
+	expect((await toast.boundingBox())!.y).toBeGreaterThan(under.y + under.height);
+});
+
 test('a table is put higher in its space, and stays there', async ({ page, context, account }) => {
 	void account;
 	await seedSpaces(context.request);
