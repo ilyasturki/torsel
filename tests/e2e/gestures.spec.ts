@@ -112,6 +112,31 @@ test('a sheet follows a finger pulled down and closes past its threshold or on a
 	await expect(sheet).toHaveCount(0);
 });
 
+test('pulling a sheet again while it asks about typed text throws nothing away', async ({
+	page,
+	context,
+	account
+}) => {
+	onlyPhone();
+	void account;
+	await page.goto(await seedScores(context.request));
+	await page.goto('/app');
+	await page.getByRole('button', { name: 'New table' }).first().click();
+	const sheet = page.getByRole('dialog');
+	const name = sheet.getByRole('textbox').first();
+	await name.fill('Half typed');
+	const title = sheet.getByRole('heading').first();
+	const question = sheet.getByText('Discard your changes?');
+
+	await drag(page, title, 0, 300, 1500);
+	await expect(question).toBeVisible();
+	await drag(page, title, 0, 300, 1500);
+	await expect(question).toBeVisible();
+
+	await sheet.getByRole('button', { name: 'Keep editing' }).click();
+	await expect(name).toHaveValue('Half typed');
+});
+
 test('a finger in a scrolled sheet scrolls it and leaves it open', async ({
 	page,
 	context,

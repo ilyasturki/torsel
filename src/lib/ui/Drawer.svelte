@@ -4,6 +4,7 @@
 	import { Dialog } from 'bits-ui';
 	import type { Snippet } from 'svelte';
 
+	import { wide } from './media.svelte.ts';
 	import { pulled } from './pull.ts';
 
 	let {
@@ -43,8 +44,8 @@
 	}
 
 	function ondown(event: PointerEvent): void {
-		// A finger is `pulled`'s, which takes the whole sheet.
-		if (event.button !== 0 || event.pointerType === 'touch') return;
+		// On a phone a finger is `pulled`'s, which takes the whole sheet.
+		if (event.button !== 0 || (event.pointerType === 'touch' && !wide.current)) return;
 		(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
 		start = { y: event.clientY, at: event.timeStamp };
 		dragging = true;
