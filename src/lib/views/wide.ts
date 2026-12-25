@@ -167,11 +167,13 @@ function sums(
 		const product = formulas
 			.map((field) => ({ field, factors: PRODUCT.exec(field.expr ?? '')?.slice(1) ?? [] }))
 			.find(({ factors: [a, b] }) => a !== b && ids.includes(a) && ids.includes(b));
+		// Only a product can be read in one cell: any other formula would hide the figures it starts from.
+		if (product === undefined) continue;
 		folds.push({
 			kind: 'sum',
-			lead: (product?.field ?? formulas[formulas.length - 1]).id,
+			lead: product.field.id,
 			members: ids,
-			...(product && { pair: ids.filter((id) => product.factors.includes(id)) as [string, string] })
+			pair: ids.filter((id) => product.factors.includes(id)) as [string, string]
 		});
 	}
 	return { folds, inputs };
@@ -240,7 +242,7 @@ export function wideLayout(
 			});
 			if (dated) {
 				dates = true;
-				layout.dated = key !== first && rowsADate(cells(key)) >= ROWS_A_DATE;
+				layout.dated = rowsADate(cells(key)) >= ROWS_A_DATE;
 				layout.ordered = inDateOrder(cells(key));
 			}
 		}

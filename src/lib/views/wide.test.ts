@@ -225,11 +225,10 @@ describe('a computed column', () => {
 		expect(shown(made)).toEqual(['Order', 'Total +2']);
 	});
 
-	it('stands for what it reads when it is no product', () => {
+	it('leaves the figures it reads in sight when it is no product', () => {
 		const made = orders('Pieces + Price');
-		const [fold] = wideLayout(made.fields, made.rows, read).folds;
-		expect(fold.pair).toBeUndefined();
-		expect(shown(made)).toEqual(['Order', 'Total +2']);
+		expect(wideLayout(made.fields, made.rows, read).folds).toEqual([]);
+		expect(shown(made)).toEqual(['Order', 'Pieces', 'Price', 'Total']);
 	});
 
 	it('leaves the first column in its place when it reads it', () => {
@@ -259,6 +258,15 @@ describe('a line per date', () => {
 		expect(lined(log(times(6, day), 5))).toBe(true);
 		expect(shown(log(times(8, day), 4))).toEqual(['What', 'Day +1']);
 		expect(shown(log(times(6, day), 5))).toEqual(['What']);
+	});
+
+	it('gets its lines when it is the first column too', () => {
+		const made = table(
+			[DATE('Day'), TEXT('What'), TEXT('Weather')],
+			times(30, (at) => [day(Math.floor(at / 5)), `Thing ${at % 5}`, at % 10 < 5 ? 'Sun' : 'Rain'])
+		);
+		expect(lined(made)).toBe(true);
+		expect(shown(made)).toEqual(['What']);
 	});
 
 	it('takes rows in date order, either way, or sorted by that date', () => {
