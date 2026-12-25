@@ -2255,6 +2255,7 @@
 		aria-colindex={c + 2}
 		aria-selected={inRange}
 		aria-readonly={locked.has(field.id) || undefined}
+		data-enters={row === null || undefined}
 		class="h-cell border-r border-b border-b-rule p-0 {c === 0
 			? 'sticky left-11 z-10 border-r-rule-strong bg-raised'
 			: 'relative border-r-rule-col'}"
@@ -2740,6 +2741,7 @@
 									type="button"
 									class="sticky left-11 flex h-line items-center px-3 text-ink-3 transition-colors motion group-hover:text-ink hover:text-ink {focus}"
 									onclick={openBlank}
+									data-enters
 								>
 									{words.newRow}
 								</button>

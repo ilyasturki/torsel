@@ -411,6 +411,28 @@ test('the entry clock waits for a field, and a deletion taken back is counted', 
 	expect(added?.data.session).toMatch(/^[a-z0-9]{8}$/u);
 });
 
+test('in the grid the entry clock starts on the draft row', async ({ page, context, account }) => {
+	void account;
+	test.skip(test.info().project.name === 'phone', 'typed at the desk');
+	const { request } = context;
+	const { rows } = await seedPlaces(request);
+	const id = await accountId(request);
+	await page.clock.install();
+	await page.goto(rows);
+	await expect(page.getByRole('grid')).toBeVisible();
+
+	await page.clock.fastForward('01:30');
+	await page.getByRole('button', { name: 'New row' }).last().click();
+	await page.clock.fastForward('00:40');
+	await page.keyboard.type('Chez Gaston');
+	await page.keyboard.press('Enter');
+	await page.clock.fastForward(10_000);
+
+	await expect.poll(() => toldOf(request, id)).toEqual(expect.arrayContaining(['row_added grid']));
+	const added = (await counted(request, id)).find(({ name }) => name === 'row_added');
+	expect(added?.data.seconds).toBeGreaterThanOrEqual(40);
+});
+
 test('a picker counts as closed only when nothing was picked in it', async ({
 	page,
 	context,
