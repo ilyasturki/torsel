@@ -1016,3 +1016,33 @@ moving.describe('in French, with another account open', () => {
 		expect(await signedInAs(context.request, site.current)).toBe(theirs.email);
 	});
 });
+
+moving(
+	'what is typed is kept again once the other account signs out',
+	async ({ page, context, site }) => {
+		moving.slow();
+		const mine = newAccount(site.database);
+		const theirs = newAccount(site.database);
+		await site.move();
+		const table = await withTable(page, site.current, mine);
+		await expect.poll(() => held(context.request, site.current)).toContain('Already there');
+		await typeRow(page, 'Half typed');
+
+		await apiSignIn(context.request, site.current, theirs);
+		await page.evaluate(() => window.dispatchEvent(new Event('online')));
+		await expect(page.getByText('This device holds another account’s data')).toBeVisible();
+		await page.goto(`${site.current}/app/settings`);
+		await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+		const warned = page.getByRole('dialog', { name: 'Sign out?' });
+		const redrawn = page.waitForEvent('load');
+		await warned.getByRole('button', { name: 'Sign out', exact: true }).click();
+		await redrawn;
+
+		await page.goto(`${site.current}${table}`);
+		const name = page.getByRole('dialog').getByLabel('Name');
+		await expect(name).toHaveValue('Half typed');
+		await name.fill('Typed signed out');
+		await page.reload();
+		await expect(name).toHaveValue('Typed signed out');
+	}
+);

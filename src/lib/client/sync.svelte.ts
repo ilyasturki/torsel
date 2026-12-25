@@ -5,7 +5,7 @@ import { OTHER_OWNER, pushBatch } from '../core/protocol.ts';
 import type { Cursor, SyncAnswer } from '../core/protocol.ts';
 import { refused } from './events.ts';
 import { ApiError, NO_SERVER, OFFLINE, deviceToken, holdFor, request } from './api.ts';
-import { hideDrafts } from './drafts.ts';
+import { hideDrafts, storedKeys } from './drafts.ts';
 import type { TakenBack, Unsent } from './app.svelte.ts';
 import { app } from './app.svelte.ts';
 import { countOutbox, flushOutbox, retryMissing } from './images.svelte.ts';
@@ -342,6 +342,15 @@ export function sendOnLeaving(): void {
 	);
 }
 
+// A sign-in screen draws no draft, and a reload there could spend its link unanswered.
+function redraw(): void {
+	if (!app.saveFailed && !location.pathname.startsWith('/app/login')) window.location.reload();
+}
+
+function setDraftsHidden(hide: boolean): void {
+	if (hideDrafts(hide)) redraw();
+}
+
 /** A store filled under another account never syncs into this one; a store with no owner joins it. */
 export async function claimOwner(userId: string): Promise<boolean> {
 	blocked = true;
@@ -352,7 +361,7 @@ export async function claimOwner(userId: string): Promise<boolean> {
 		sync.owned = true;
 		app.actor = { user: userId, path: 'device' };
 		blocked = false;
-		if (hideDrafts(false)) window.location.reload();
+		setDraftsHidden(false);
 		return true;
 	}
 
@@ -361,7 +370,7 @@ export async function claimOwner(userId: string): Promise<boolean> {
 	}
 
 	sync.status = 'other-account';
-	if (hideDrafts(true)) window.location.reload();
+	setDraftsHidden(true);
 	return false;
 }
 
@@ -462,6 +471,7 @@ async function settleSession(): Promise<void> {
 		if (await app.meta<boolean>(SIGNED_IN)) {
 			sync.status = 'signed-out';
 		}
+		setDraftsHidden(false);
 		return;
 	}
 
@@ -525,8 +535,11 @@ function watchSignOuts(): void {
 export function followOtherTabs(): () => void {
 	const listener = ({ data }: MessageEvent<'signed-in' | 'signed-out'>): void => {
 		if (data === 'signed-out') {
+			// Drawn while the drafts were hidden, this tab would write over them.
+			const stale = sync.status === 'other-account' && storedKeys().length > 0;
 			me.account = null;
 			sync.status = 'idle';
+			if (stale) redraw();
 		} else {
 			// This tab's memory may hold another account's records, which a sync would push into this one.
 			window.location.reload();
@@ -561,6 +574,7 @@ export async function signOut(): Promise<boolean> {
 	me.account = null;
 	sync.status = 'idle';
 	tabs().postMessage('signed-out');
+	setDraftsHidden(false);
 	return true;
 }
 
