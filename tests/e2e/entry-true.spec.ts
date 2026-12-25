@@ -664,8 +664,8 @@ test('a double tap on the last set, then on the next lift, does one thing each',
 	await expect(progress(page, '1 of 2')).toBeVisible();
 	await expect(box(page, 'Kg')).toHaveValue('40');
 	const main = (await add(page).boundingBox())!;
-	const twice = async (): Promise<void> => {
-		const [x, y] = [main.x + main.width / 2, main.y + main.height / 2];
+	const twice = async (on = main): Promise<void> => {
+		const [x, y] = [on.x + on.width / 2, on.y + on.height / 2];
 		for (let at = 0; at < 2; at++) {
 			await (onPhone() ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
 		}
@@ -677,10 +677,8 @@ test('a double tap on the last set, then on the next lift, does one thing each',
 
 	await pause(page);
 	const onward = button(page, 'Curl').last();
-	if (onPhone()) {
-		await onward.tap();
-		await add(page).tap();
-	} else await onward.dblclick();
+	await expect(onward).toBeEnabled();
+	await twice((await onward.boundingBox())!);
 	await expect(option(page, /^Curl/u)).toHaveAttribute('aria-expanded', 'true');
 	await expect.poll(async () => (await stored(context, seeded.table)).length).toBe(2);
 });
@@ -1136,4 +1134,31 @@ test('a plan turned to another day shows that day’s session', async ({ page, c
 	await expect(
 		page.getByRole('group', { name: 'Last time' }).getByRole('button', { name: /25\s*30/u })
 	).toBeVisible();
+});
+
+test('the button naming the next lift shows when it takes a tap, and then takes it', async ({
+	page,
+	context
+}) => {
+	const seeded = await seedSets(context.request);
+	await startPull(page, seeded.path);
+	await press(add(page));
+	await expect(progress(page, '1 of 2')).toBeVisible();
+	await pause(page);
+	// From here time moves only when told to.
+	await page.clock.pauseAt(Date.now() + 60_000);
+	await press(add(page));
+	const onward = button(page, 'Curl').last();
+	await expect(onward).toBeDisabled();
+	await page.clock.runFor(350);
+	await expect(onward).toBeEnabled();
+	await press(onward);
+	await expect(option(page, /^Curl/u)).toHaveAttribute('aria-expanded', 'true');
+
+	await expect(add(page)).toBeDisabled();
+	await page.clock.runFor(350);
+	await expect(add(page)).toBeEnabled();
+	await press(add(page));
+	await page.clock.resume();
+	await expect.poll(async () => (await stored(context, seeded.table)).length).toBe(3);
 });

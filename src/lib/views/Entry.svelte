@@ -970,14 +970,20 @@
 
 	onMount(() => openedForm('form'));
 
-	const DOUBLE_TAP = 500;
-	let lastAdded = { at: 0, row: '', key: '' };
-	let leftAt = 0;
-	// Whether the form was touched since the last row it added.
-	let touched = false;
+	// The platform's double-tap timeout: a second tap sooner than this is the first one's double.
+	const DOUBLE_TAP = 300;
+	// Just after the button did something, unless the form was touched since: it shows it takes no tap.
+	let settling = $state(false);
+	let settled: ReturnType<typeof setTimeout> | undefined;
+
+	function settle(): void {
+		settling = true;
+		clearTimeout(settled);
+		settled = setTimeout(() => (settling = false), DOUBLE_TAP);
+	}
 
 	function touch(): void {
-		touched = true;
+		settling = false;
 		typedIn('form');
 	}
 
@@ -990,56 +996,56 @@
 			shell.form = { ready: true, hint: '', label: common.done, add: leave, remove: removeRow };
 		} else if (name !== undefined) {
 			shell.form = {
-				ready: true,
+				ready: !settling,
 				hint: '',
 				label: name,
 				onward: true,
 				add: onward
 			};
 		} else {
-			shell.form = { ready, hint: asked && !ready ? why : '', add: commit, hidden: unscopedYet };
+			shell.form = {
+				ready: ready && !settling,
+				hint: asked && !ready ? why : '',
+				add: commit,
+				hidden: unscopedYet
+			};
 		}
 		return () => {
 			shell.form = null;
 		};
 	});
 
-	const recent = (at: number): boolean => Date.now() - at < DOUBLE_TAP;
-
 	function leave(): void {
 		finish();
-		leftAt = Date.now();
+		settle();
 	}
 
 	function onward(): void {
-		if (next === undefined || recent(lastAdded.at)) return;
+		if (next === undefined || settling) return;
 		pickOption(next.name);
-		leftAt = Date.now();
-		touched = false;
+		settle();
 	}
 
 	function oneMore(): void {
 		finish();
-		touched = true;
+		settling = false;
 		commit();
 	}
 
 	/** What the button at the foot of the form does. */
 	async function act(): Promise<void> {
 		if (edited) return leave();
-		const before = lastAdded.at + leftAt;
+		const was = settling;
 		if (next === undefined) commit();
 		else onward();
-		if (lastAdded.at + leftAt === before || !wideScreen.current) return;
+		if (was || !settling || !wideScreen.current) return;
 		await tick();
 		form?.querySelector<HTMLElement>(BOXES)?.focus();
 	}
 
 	function commit(): void {
-		// The second tap of a double tap finds another form under the finger.
-		if (!touched && recent(leftAt)) return;
+		if (settling) return;
 		if (!ready) {
-			if (recent(lastAdded.at)) return;
 			asked = true;
 			refused('add', invalid.length > 0 ? 'unreadable' : 'incomplete');
 			for (const field of invalid) left[field.id] = true;
@@ -1059,14 +1065,6 @@
 			put(field.id, carried(field));
 		}
 		if (counter !== undefined) put(counter.id, count);
-
-		// A double tap logs one row; quick taps through a plan log a new set of the same thing each.
-		const same = JSON.stringify(Object.entries(row).filter(([id]) => id !== counter?.id));
-		const key = JSON.stringify(items.map((field) => row[field.id] ?? null));
-		const through = line !== undefined && key === lastAdded.key && same !== lastAdded.row;
-		if (!touched && recent(lastAdded.at) && !through) return;
-		lastAdded = { at: Date.now(), row: same, key };
-		touched = false;
 
 		if (dateField !== undefined) {
 			put(
@@ -1116,6 +1114,7 @@
 		fading = setTimeout(() => (flashed = null), 2000);
 		if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
 		showToast(tableWords.rowAdded, group?.id ?? null);
+		settle();
 	}
 
 	function onkeydown(event: KeyboardEvent): void {
@@ -1765,6 +1764,7 @@
 		<Button
 			variant="primary"
 			class="min-w-0 shrink-0 self-end {docked ? 'max-sm:hidden' : ''}"
+			aria-disabled={settling}
 			onclick={onward}
 		>
 			<span class="truncate">{next.name}</span>
@@ -1777,7 +1777,7 @@
 					{...props}
 					variant="primary"
 					class="min-w-0 shrink-0 self-end {docked ? 'max-sm:hidden' : ''}"
-					aria-disabled={!ready}
+					aria-disabled={!ready || settling}
 					onclick={commit}
 				>
 					<span class="truncate" aria-live="polite">
