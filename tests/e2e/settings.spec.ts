@@ -4,6 +4,7 @@ import type { APIRequestContext, Page } from '@playwright/test';
 import { createBase, createTable, defaultViews, insertRows } from '../../src/lib/core/actions.ts';
 import {
 	expect,
+	mailedLink,
 	newAccount,
 	openSettings,
 	passwordSignIn,
@@ -320,6 +321,41 @@ test('opens with the network gone, warns before leaving unsent changes, and fill
 	await expect(page.getByText('Offline', { exact: true })).toHaveCount(0);
 	await expect(page.getByRole('button', { name: 'Change password' })).toBeVisible();
 	expect(pageErrors).toEqual([]);
+});
+
+test('a sign-in link whose answer is lost signs that browser in on the next try', async ({
+	page,
+	context,
+	browser
+}) => {
+	const account = newAccount();
+	await page.request.post('/api/auth/login-link', {
+		data: { email: account.email, client: 'web' }
+	});
+	const link = await mailedLink(account.email);
+	// The server takes the link and its answer never arrives.
+	await page.route(
+		'**/api/auth/verify-link',
+		async (route) => {
+			await route.fetch();
+			await context.clearCookies();
+			await route.abort('internetdisconnected');
+		},
+		{ times: 1 }
+	);
+	page.removeAllListeners('console');
+
+	await page.goto(link);
+	await expect(page.getByText('Offline', { exact: true })).toBeVisible();
+
+	const other = await browser.newContext();
+	const stranger = await other.newPage();
+	await stranger.goto(link);
+	await expect(stranger.getByText('This link has expired or was already used.')).toBeVisible();
+	await other.close();
+
+	await page.evaluate(() => window.dispatchEvent(new Event('online')));
+	await page.waitForURL('**/app');
 });
 
 test('a sign-in link opened with the network gone is not called expired', async ({ page }) => {
