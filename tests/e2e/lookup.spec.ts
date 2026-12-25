@@ -567,3 +567,52 @@ for (const surface of ['grid', 'row sheet', 'form'] as const) {
 		await expect.poll(towns).toEqual([`Copied: ${STREET} / Lille`, `Typed: ${STREET} / Paris`]);
 	});
 }
+
+/** Two streets in two towns, neither address saying its own. */
+async function fakeTwoStreets(page: Page): Promise<void> {
+	const towns = [
+		{ id: 's1', title: STREET, city: 'Lille' },
+		{ id: 's2', title: '8 Rue Haute', city: 'Nantes' }
+	];
+	await page.route('**/api/lookup**', (route) => {
+		const url = new URL(route.request().url());
+		const id = url.searchParams.get('id');
+		const picked = towns.find((town) => town.id === id);
+		return route.fulfill({
+			json: url.pathname.endsWith('/item')
+				? { item: { title: picked!.title, values: { city: picked!.city } }, attribution: [] }
+				: { items: towns.map(({ id, title }) => ({ id, title })), attribution: [] }
+		});
+	});
+}
+
+for (const surface of ['new row sheet', 'form', 'correction'] as const) {
+	test(`in the ${surface}, a second picked address takes the first one’s town with it`, async ({
+		page,
+		context,
+		account
+	}) => {
+		void account;
+		const seeded = await seedTowns(context.request);
+		await fakeTwoStreets(page);
+		await page.goto(surface === 'new row sheet' ? seeded.path : seeded.entry);
+		if (surface === 'new row sheet') {
+			await press(page.getByRole('rowheader').getByRole('button', { name: 'New row' }));
+		}
+		if (surface === 'correction') await press(page.getByRole('button', { name: /Copied/u }));
+
+		for (const [at, town] of [
+			[/^33 Rue Neuve/u, 'Lille'],
+			[/^8 Rue Haute/u, 'Nantes']
+		] as const) {
+			await page.getByRole('combobox', { name: 'Address' }).fill('rue');
+			await press(page.getByRole('option', { name: at }));
+			await expect(
+				page
+					.getByRole('textbox', { name: 'City' })
+					.or(page.getByRole('combobox', { name: 'City' }))
+					.first()
+			).toHaveValue(town);
+		}
+	});
+}
