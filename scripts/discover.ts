@@ -44,12 +44,12 @@ if (values.remove) {
 	if (connected !== null) console.log(`Remove the ${connected} connection in Torsel, Settings.`);
 } else {
 	try {
-		const { already, waiting, approve, problems } = await make(call, lang, { record });
+		const { already, waiting, held, problems } = await make(call, lang, { record });
 		console.log(already ? 'Already there, nothing changed.' : 'Made.');
-		if (approve.length > 0) {
+		if (held.length > 0) {
 			const service = waiting === null ? '' : ', and the connected service in Settings';
 			console.log(
-				`Approve ${approve.join(' and ')} in Torsel, in the assistant conversation named after your token${service}, then run this again.`
+				`Approve ${held.join(' and ')} in Torsel, in the assistant conversation named after your token${service}, then run this again.`
 			);
 		} else if (waiting !== null) console.log('Approve the connected service in Torsel, Settings.');
 		for (const problem of problems) console.error(problem);

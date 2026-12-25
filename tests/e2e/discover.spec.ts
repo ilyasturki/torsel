@@ -133,7 +133,7 @@ test('a token alone is told what to approve, can’t approve it, and run again f
 
 	// Refused before anything is called, so no real site hears of this run.
 	expect(await make(call, 'fr', { ...mine, species: true })).toMatchObject({
-		approve: hosts,
+		held: hosts,
 		problems: []
 	});
 	const left = ALL.filter((name) => name !== 'Jours fériés');
@@ -158,10 +158,10 @@ test('a token alone is told what to approve, can’t approve it, and run again f
 		}
 	}
 	expect(cards).toBe(2);
-	expect(await make(call, 'fr', mine)).toMatchObject({ approve: [hosts[1]] });
+	expect(await make(call, 'fr', mine)).toMatchObject({ held: [hosts[1]] });
 
 	await approve();
-	expect(await make(call, 'fr', mine)).toMatchObject({ approve: [], problems: [] });
+	expect(await make(call, 'fr', mine)).toMatchObject({ held: [], problems: [] });
 	expect((await named(call, 'Découvrir')).tables.map((table) => table.name)).toEqual(ALL);
 });
 

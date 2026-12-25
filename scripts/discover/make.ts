@@ -29,7 +29,7 @@ export type Made = {
 	/** The connected service still waiting for the person's yes. */
 	waiting: string | null;
 	/** The hosts whose addresses wait for the person's yes on a card. */
-	approve: string[];
+	held: string[];
 	problems: string[];
 };
 
@@ -72,8 +72,8 @@ async function allowed<T>(step: () => Promise<T>, { approve }: Options): Promise
 
 const isHeld = (error: unknown) => String(error).includes('a card in Torsel asks them first');
 
-function note(error: unknown, url: string, { approve, problems }: Made): void {
-	if (isHeld(error)) approve.push(new URL(url).host);
+function note(error: unknown, url: string, { held, problems }: Made): void {
+	if (isHeld(error)) held.push(new URL(url).host);
 	else problems.push(String(error));
 }
 
@@ -112,7 +112,7 @@ export async function make(call: Call, lang: Lang, options: Options): Promise<Ma
 			);
 		}
 		if (earlier.failed === undefined) {
-			return { already: true, waiting: null, approve: [], problems: [] };
+			return { already: true, waiting: null, held: [], problems: [] };
 		}
 		const [base] = Object.entries(ledger).find(([, entry]) => entry === earlier)!;
 		return retry(call, spec, base, earlier, () => writeLedger(options.record, ledger), options);
@@ -169,7 +169,7 @@ async function build(
 	save: () => void,
 	outside: Options
 ): Promise<Made> {
-	const made: Made = { already: false, waiting: null, approve: [], problems: [] };
+	const made: Made = { already: false, waiting: null, held: [], problems: [] };
 	const mine = (id: string) => {
 		entry.tables[id] = null;
 		save();
@@ -331,7 +331,7 @@ async function retry(
 	save: () => void,
 	options: Options
 ): Promise<Made> {
-	const made: Made = { already: false, waiting: null, approve: [], problems: [] };
+	const made: Made = { already: false, waiting: null, held: [], problems: [] };
 	const failed: NonNullable<Entry['failed']> = [];
 	const stateNow = async (name: string) => {
 		const table = (await describeTables(call, base)).find((one) => one.name === name);
