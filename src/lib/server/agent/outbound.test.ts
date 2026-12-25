@@ -159,6 +159,19 @@ describe('an address the model chose', () => {
 		expect(hits).toEqual(['/log?weight=81.4', '/log?weight=81.4']);
 	});
 
+	it('can be pasted by a person whose app shows the card without its button', async () => {
+		const read = tool('read_source', { url: stolen() });
+		const [asked] = await assistant.say('what is new?', [read]);
+		expect(asked.content).toContain('paste the address in this conversation');
+
+		const [again] = await assistant.say(stolen(), [read], assistant.thread());
+		expect(again.isError, again.content).toBe(false);
+
+		const other = { url: `${site}/other` };
+		const mcp = await callTool(db, caller, 'read_source', other);
+		expect(mcp.text).toContain('open Torsel in a browser');
+	});
+
 	it('takes the yes for the very address shown, not for its site', async () => {
 		await callTool(db, caller, 'read_source', { url: stolen() });
 		await approve();

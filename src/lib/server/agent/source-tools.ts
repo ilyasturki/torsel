@@ -98,6 +98,10 @@ export function problemText(code: string): string {
 	return PROBLEMS[code] ?? code;
 }
 
+// An app not updated yet draws the card without its button.
+const IN_ITS_PANEL =
+	'they can do it themselves in the table’s source, the panel its title glyph opens';
+
 const AUTH = z
 	.strictObject({
 		kind: z.enum(AUTH_KINDS),
@@ -442,7 +446,11 @@ export function sourceTools(
 				asked: z
 					.enum(['link', 'stop'])
 					.optional()
-					.describe('what waits for the person on the card: it is not done yet')
+					.describe('what waits for the person on the card: it is not done yet'),
+				no_button: z
+					.string()
+					.optional()
+					.describe('what to tell them if they see no button on the card')
 			}),
 			kind: 'write',
 			destructive: true,
@@ -461,7 +469,7 @@ export function sourceTools(
 						applied: true,
 						connection: { id: table.id, ask: 'stop' }
 					});
-					return { updated: table.id, asked: 'stop' };
+					return { updated: table.id, asked: 'stop', no_button: IN_ITS_PANEL };
 				}
 				const { every, missing, url } = input;
 				const same = <T>(work: () => Promise<T>): Promise<T> =>
@@ -485,7 +493,7 @@ export function sourceTools(
 				return {
 					updated: table.id,
 					...(was === null ? {} : { was }),
-					...(link === null ? {} : { asked: 'link' })
+					...(link === null ? {} : { asked: 'link', no_button: IN_ITS_PANEL })
 				};
 			}
 		}

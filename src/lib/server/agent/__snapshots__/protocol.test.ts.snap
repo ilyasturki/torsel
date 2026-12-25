@@ -5427,6 +5427,10 @@ exports[`lists the same tools in every era 1`] = `
           ],
           "type": "string",
         },
+        "no_button": {
+          "description": "what to tell them if they see no button on the card",
+          "type": "string",
+        },
         "omitted": {
           "description": "rows written but not repeated here",
           "type": "number",

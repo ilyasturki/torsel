@@ -101,8 +101,13 @@ export function askToReach(
 		applied: true,
 		connection: { ask: 'reach', urls }
 	});
+	// An app not updated yet draws the card without its button.
+	const buttonless =
+		ctx.actor.path === 'mcp'
+			? 'open Torsel in a browser, where the card has it'
+			: 'paste the address in this conversation, which counts as their yes: give it to them in full';
 	fail(
-		`not called yet, and nothing was written: the person did not give ${urls.length === 1 ? 'this address' : 'these addresses'}, so a card in Torsel asks them first. Tell them so in a line and stop there; once they approve, make this same call again`
+		`not called yet, and nothing was written: the person did not give ${urls.length === 1 ? 'this address' : 'these addresses'}, so a card in Torsel asks them first. Tell them so in a line and stop there; once they approve, make this same call again. If they see no button on the card, they can ${buttonless}`
 	);
 }
 

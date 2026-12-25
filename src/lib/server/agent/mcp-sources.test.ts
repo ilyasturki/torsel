@@ -184,7 +184,10 @@ describe('update_source', () => {
 		await linked();
 		const answer = await within(tool('update_source', { table: 'Movies', url: `${link}?v=2` }));
 		expect(answer.isError, answer.text).toBeFalsy();
-		expect(JSON.parse(answer.text)).toMatchObject({ asked: 'link' });
+		expect(JSON.parse(answer.text)).toMatchObject({
+			asked: 'link',
+			no_button: expect.stringContaining('the table’s source')
+		});
 		expect(asked()).toEqual([{ ask: 'link', id: movieTable(), url: `${link}?v=2`, was: link }]);
 		expect(readSource(db, userId, movieTable())?.url).toBe(link);
 	});
@@ -193,6 +196,7 @@ describe('update_source', () => {
 		await linked();
 		const answer = await within(tool('update_source', { table: 'Movies', stop: true }));
 		expect(answer.isError, answer.text).toBeFalsy();
+		expect(JSON.parse(answer.text).no_button).toContain('the table’s source');
 		expect(asked()).toEqual([{ ask: 'stop', id: movieTable() }]);
 		expect(readSource(db, userId, movieTable())?.url).toBe(link);
 	});
