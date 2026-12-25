@@ -24,9 +24,9 @@ vi.mock('./moves.ts', () => ({ skipMove: { next: false } }));
 afterEach(() => {
 	vi.useRealTimers();
 	vi.unstubAllGlobals();
+	navigating.to = null;
 });
 
-/** A committed Back gesture, up to the moment history.back() is called. */
 async function swipeBack(): Promise<Record<string, unknown>> {
 	const style: Record<string, unknown> = {
 		removeProperty(name: string) {
@@ -61,6 +61,17 @@ it('leaves the screen out of sight while a slow navigation is under way', async 
 	navigating.to = {};
 	const style = await swipeBack();
 	await vi.advanceTimersByTimeAsync(3000);
+	expect(style.transform).toBe('translateX(100%)');
+	screenLanded();
+	expect(style.transform).toBeUndefined();
+});
+
+it('leaves a screen on its way out alone when a second gesture starts', async () => {
+	navigating.to = {};
+	const style = await swipeBack();
+	const gesture = listeners.get('edgeGesture')!;
+	gesture({ phase: 'start', swipeEdge: 'left' } as EdgeGestureListenerEvent);
+	gesture({ phase: 'progress', progress: 0.5 } as EdgeGestureListenerEvent);
 	expect(style.transform).toBe('translateX(100%)');
 	screenLanded();
 	expect(style.transform).toBeUndefined();

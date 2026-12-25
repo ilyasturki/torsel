@@ -15,6 +15,7 @@ const EASED =
 
 let held: Held | null = null;
 let landing: (() => void) | null = null;
+let leaving = false;
 
 const screen = (): HTMLElement | null => document.querySelector<HTMLElement>('[data-screen]');
 
@@ -106,7 +107,9 @@ function release(was: Held): void {
 function leave(was: Held, back: () => void): void {
 	was.node.style.transition = EASED;
 	was.node.style.transform = 'translateX(100%)';
+	leaving = true;
 	const done = (): void => {
+		leaving = false;
 		landing = null;
 		skipMove.next = false;
 		reset(was);
@@ -135,9 +138,10 @@ export function followAppBack(): () => void {
 		const gesture = ({ phase, progress = 0, swipeEdge }: EdgeGestureListenerEvent): void => {
 			if (phase === 'start') {
 				if (held !== null) reset(held);
-				held = matchMedia('(prefers-reduced-motion: reduce)').matches
-					? null
-					: hold(swipeEdge === 'right' ? -1 : 1);
+				held =
+					leaving || matchMedia('(prefers-reduced-motion: reduce)').matches
+						? null
+						: hold(swipeEdge === 'right' ? -1 : 1);
 			} else if (phase === 'progress') {
 				if (held !== null) follow(held, progress);
 			} else {
