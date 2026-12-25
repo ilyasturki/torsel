@@ -316,6 +316,18 @@ test('a logging session is counted by kind, sent late when offline, and names no
 	await press(page.getByRole('link', { name: 'All tables' }));
 	await expect.poll(() => toldOf(request, id)).toContain('form_left form');
 
+	// A page closing never hears the answer to what it sent: the next launch must not send it again.
+	const launches = async (): Promise<number> =>
+		new Set((await counted(request, id)).map(({ data }) => data.session)).size;
+	await page.goto(path);
+	await expect(address).toBeVisible();
+	await page.reload();
+	await expect(address).toBeVisible();
+	await page.reload();
+	await expect.poll(launches).toBe(5);
+	const sent = (await counted(request, id)).map(({ data }) => `${data.session} ${data.seq}`);
+	expect(sent).toHaveLength(new Set(sent).size);
+
 	const response = await request.get(`${UMAMI}/__hits?account=${id}`);
 	const hits = (await response.json()) as UmamiHit[];
 	const all = hits.map(({ body }) => body).join('\n');

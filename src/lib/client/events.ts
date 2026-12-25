@@ -87,6 +87,7 @@ export async function flush(leaving = false): Promise<void> {
 	timer = undefined;
 	if (sending) return;
 	sending = true;
+	let batch: ClientEvent[] = [];
 	try {
 		const base = apiBase();
 		const queue = read();
@@ -95,9 +96,10 @@ export async function flush(leaving = false): Promise<void> {
 		// A request that cannot leave only adds an error to the console.
 		if (me.account === undefined || !navigator.onLine) return;
 		if (queue.owner !== undefined && queue.owner !== me.account.id) return write({ events: [] });
-		const batch = queue.events
-			.filter((event) => Date.now() - event.at < MAX_AGE_MS)
-			.slice(0, MAX_BATCH);
+		const fresh = queue.events.filter((event) => Date.now() - event.at < MAX_AGE_MS);
+		batch = fresh.slice(0, MAX_BATCH);
+		// Out of the queue before they leave: a page closing never hears the answer, and would send them again.
+		write({ owner: queue.owner, events: fresh.slice(MAX_BATCH) });
 		const headers: Record<string, string> = { 'content-type': 'application/json' };
 		const token = deviceToken();
 		if (token !== null) headers.authorization = `Bearer ${token}`;
@@ -113,23 +115,29 @@ export async function flush(leaving = false): Promise<void> {
 			signal: AbortSignal.timeout(10_000)
 		});
 		// The server's trouble: the batch waits for another try.
-		if (response.status >= 500 || response.status === 429) return;
+		if (response.status >= 500 || response.status === 429) return putBack(batch);
 		const answer = (await response.json().catch(() => null)) as { on?: boolean } | null;
 		if (answer?.on === false) {
 			off = true;
 			return write({ events: [] });
 		}
-		const sent = new Set(batch.map((event) => `${event.session} ${event.seq}`));
-		const held = read();
-		held.events = held.events.filter(
-			(event) => !sent.has(`${event.session} ${event.seq}`) && Date.now() - event.at < MAX_AGE_MS
-		);
-		write(held);
-		if (held.events.length > 0) timer ??= setTimeout(() => void flush(), SEND_AFTER_MS);
+		if (read().events.length > 0) timer ??= setTimeout(() => void flush(), SEND_AFTER_MS);
 	} catch {
 		// Offline: kept for later.
+		putBack(batch);
 	} finally {
 		sending = false;
+	}
+}
+
+function putBack(batch: ClientEvent[]): void {
+	try {
+		const queue = read();
+		queue.owner ??= me.account?.id;
+		queue.events = [...batch, ...queue.events].slice(-MAX_KEPT);
+		write(queue);
+	} catch {
+		// Storage full or refused: the batch is dropped.
 	}
 }
 
