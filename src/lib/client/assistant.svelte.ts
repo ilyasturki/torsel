@@ -288,7 +288,7 @@ function settle(): void {
 
 /** Undoes one change: by its step while this device holds it, else by its stored before-values. */
 function undoOne(action: ThreadAction): void {
-	if (action.status !== 'applied') return;
+	if (action.status !== 'applied' || action.connection) return;
 	const group = app.history.find((item) => item.action === action.id);
 	if (group !== undefined) {
 		const step = app.undo(group.id);
@@ -351,8 +351,9 @@ export function redoChange(action: ThreadAction): void {
 	redoOne(action);
 }
 
+/** The writes of a turn, which it can undo together; a question about a service is none. */
 export function turnActions(turn: number): ThreadAction[] {
-	return assistant.actions.filter((action) => action.turn === turn);
+	return assistant.actions.filter((action) => action.turn === turn && !action.connection);
 }
 
 /** The last change first, so each one finds the records the next undo restores as it left them. */

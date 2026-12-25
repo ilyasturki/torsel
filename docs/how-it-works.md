@@ -19,7 +19,11 @@ SQLite runs as WebAssembly on every device and on the server, so a formula gives
 
 ## Name suggestions
 
-A text field can suggest real things as you type a name, the pick filling other fields: places from OpenStreetMap, foods from Ciqual and Open Food Facts, books from Open Library, films from Wikidata.
+A text field can suggest real things as you type a name, the pick filling other fields: places from OpenStreetMap and the French company register, foods from Ciqual and Open Food Facts, books from Open Library, films from Wikidata. A field used as an address suggests streets from the Base Adresse Nationale, from OpenStreetMap outside France, and its rows open in Maps.
+
+### Connected services
+
+A field can also suggest from a service you connect: an https API that answers JSON, described by its link with `{{query}}` where the typed words go, the paths to read and the fields they fill, with a key in a header, the query or a Bearer token if it needs one. Write it in Settings, or say what you want to the assistant or an MCP client, which tries it once and proposes it: you see the host, what is sent and an example result, then approve and type the key. A key is stored encrypted, sent only to that host, and never shown again. A connected service suggests only on your own tables.
 
 ## Sharing a table
 

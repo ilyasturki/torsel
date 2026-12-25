@@ -567,7 +567,8 @@ describe('mcp', () => {
 			'list_bases',
 			'describe_base',
 			'query',
-			'get_photo'
+			'get_photo',
+			'list_services'
 		]);
 
 		const refused = await serveMcp(

@@ -1,9 +1,9 @@
 import { error, json } from '@sveltejs/kit';
 
-import { isLookupProvider } from '#lib/core/lookup.ts';
 import { errors } from '#lib/i18n/errors.ts';
 import { isLocale } from '#lib/i18n/locale.ts';
 import { lookup as words } from '#lib/i18n/lookup.ts';
+import { askedProvider } from '#lib/server/connectors/http.ts';
 import { requireCredential } from '#lib/server/http/guards.ts';
 import { credits, details, lookupId, overLookupLimit } from '#lib/server/lookup/index.ts';
 
@@ -12,10 +12,10 @@ import type { RequestHandler } from './$types';
 /** `?provider=&id=&language=` of a suggestion; `item` is null when the provider has nothing to give. */
 export const GET: RequestHandler = async ({ locals, url }) => {
 	const { user } = requireCredential(locals);
-	const provider = url.searchParams.get('provider');
+	const provider = askedProvider(user.id, url.searchParams.get('provider'));
 	const id = url.searchParams.get('id') ?? '';
 	const language = url.searchParams.get('language');
-	if (!isLookupProvider(provider) || !lookupId(provider, id)) {
+	if (provider === undefined || !lookupId(provider, id)) {
 		error(400, words.badRequest);
 	}
 	if (overLookupLimit(user.id)) {

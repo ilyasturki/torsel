@@ -6,6 +6,9 @@ import type { Change } from '../../core/model.ts';
 import { markValue } from '../../core/source.ts';
 import type { Effect } from '../../core/thread.ts';
 import { Workspace } from '../../core/workspace.ts';
+import type { Connector } from '../../core/connector.ts';
+import type { ConnectorHost } from './connector-tools.ts';
+import { ConnectorFailure } from './connector-tools.ts';
 import type { Sheet } from './files.ts';
 import type { SourceHost, SourcePreview } from './source-tools.ts';
 import { SourceFailure } from './source-tools.ts';
@@ -114,6 +117,40 @@ function fakeSources(ws: Workspace, linked: Set<string>): SourceHost {
 	};
 }
 
+export const DRINKS: Connector = {
+	id: 'c_drinks000000',
+	name: 'Cocktails',
+	url: 'https://example.com/search?s={{query}}',
+	host: 'example.com',
+	items: null,
+	title: 'strDrink',
+	subtitle: null,
+	values: [{ name: 'Glass', path: 'strGlass', type: 'text' }],
+	auth: { kind: 'none', name: null },
+	hint: null,
+	hasKey: false,
+	approved: true,
+	example: 'mojito',
+	sample: [],
+	version: 1
+};
+
+/** Stands in for the server: one connected service, and a docs link that reads as no API. */
+function fakeConnectors(): ConnectorHost {
+	return {
+		list: () => [DRINKS],
+		approved: () => undefined,
+		propose: ({ url, name }) =>
+			url.includes('docs')
+				? Promise.reject(new ConnectorFailure('the link is a web page, not data'))
+				: Promise.resolve({
+						connector: { ...DRINKS, name, approved: false },
+						results: [{ title: 'Mojito', subtitle: '', values: { Glass: 'Highball' } }],
+						needsKey: false
+					})
+	};
+}
+
 export function session(sheets: Record<string, Sheet> = {}): Session {
 	const ws = new Workspace();
 	const hlc = new Hlc('ai');
@@ -142,7 +179,8 @@ export function session(sheets: Record<string, Sheet> = {}): Session {
 		},
 		show: (effect) => shown.push(effect),
 		sheet: (file) => sheets[file] ?? null,
-		sources: fakeSources(ws, linked)
+		sources: fakeSources(ws, linked),
+		connectors: fakeConnectors()
 	};
 
 	// Straight into the workspace, as a sync would bring it: no action of the session's.

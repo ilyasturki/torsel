@@ -5,10 +5,7 @@
 			"type": "Feature",
 			"geometry": {
 				"type": "Point",
-				"coordinates": [
-					2.336693,
-					48.875995
-				]
+				"coordinates": [2.336693, 48.875995]
 			},
 			"properties": {
 				"label": "33 Rue de Châteaudun 75009 Paris",
@@ -36,10 +33,7 @@
 			"type": "Feature",
 			"geometry": {
 				"type": "Point",
-				"coordinates": [
-					2.334758,
-					48.879413
-				]
+				"coordinates": [2.334758, 48.879413]
 			},
 			"properties": {
 				"label": "33 Rue Catherine de la Rochefoucauld 75009 Paris",
@@ -67,10 +61,7 @@
 			"type": "Feature",
 			"geometry": {
 				"type": "Point",
-				"coordinates": [
-					2.336657,
-					48.879037
-				]
+				"coordinates": [2.336657, 48.879037]
 			},
 			"properties": {
 				"label": "33 Rue Notre-Dame de Lorette 75009 Paris",

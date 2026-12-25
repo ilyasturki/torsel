@@ -1,0 +1,180 @@
+import { and, asc, eq } from 'drizzle-orm';
+
+import { MAX_CONNECTORS } from '../../core/connector.ts';
+import type { Connector, ConnectorSpec, Sample } from '../../core/connector.ts';
+import { newId } from '../../core/ids.ts';
+import type { Database } from '../db/client.ts';
+import { WRITER } from '../db/client.ts';
+import { connectors } from '../db/schema.ts';
+import type { ConnectorRow } from '../db/schema.ts';
+import { search, sealedFor, specOf } from '../lookup/connector.ts';
+import { hintOf, open, seal } from '../sources/secrets.ts';
+import { ConnectorRefused } from './spec.ts';
+
+const own = (userId: string, id: string) =>
+	and(eq(connectors.userId, userId), eq(connectors.id, id));
+
+export function readConnector(db: Database, userId: string, id: string): ConnectorRow | undefined {
+	return db.select().from(connectors).where(own(userId, id)).get();
+}
+
+/** The one a search may use: the account's own, approved by the person. */
+export function approvedConnector(
+	db: Database,
+	userId: string,
+	id: string
+): ConnectorRow | undefined {
+	const row = readConnector(db, userId, id);
+	return row === undefined || row.approvedAt === null ? undefined : row;
+}
+
+export function listConnectors(db: Database, userId: string): ConnectorRow[] {
+	return db
+		.select()
+		.from(connectors)
+		.where(eq(connectors.userId, userId))
+		.orderBy(asc(connectors.createdAt))
+		.all();
+}
+
+/** As the person, the assistant and a token may see it: never the key. */
+export function publicConnector(row: ConnectorRow): Connector {
+	return {
+		id: row.id,
+		...specOf(row),
+		host: new URL(row.url).host,
+		hint: row.hint,
+		hasKey: row.secret !== null,
+		approved: row.approvedAt !== null,
+		example: row.example,
+		sample: row.sample,
+		version: row.version
+	};
+}
+
+// A key is only good where the person first sent it.
+function sameDoor(row: ConnectorRow, spec: ConnectorSpec): boolean {
+	return (
+		new URL(row.url).origin === new URL(spec.url).origin &&
+		row.auth === spec.auth.kind &&
+		row.authName === spec.auth.name
+	);
+}
+
+function sealed(userId: string, id: string, secret: string) {
+	return { secret: seal(secret, sealedFor(userId, id)), hint: hintOf(secret) };
+}
+
+export type Saved = {
+	/** Absent for a new one. */
+	id?: string;
+	spec: ConnectorSpec;
+	/** A key the person typed; absent keeps the stored one where it still goes to the same place. */
+	secret?: string | null;
+	/** True only for the person's own hand: what anyone else proposes waits for them. */
+	approved: boolean;
+	example: string | null;
+	sample: Sample[];
+};
+
+export function saveConnector(db: Database, userId: string, saved: Saved): ConnectorRow {
+	const { spec, approved } = saved;
+	return db.transaction((tx) => {
+		const old =
+			saved.id === undefined
+				? undefined
+				: tx.select().from(connectors).where(own(userId, saved.id)).get();
+		if (saved.id !== undefined && old === undefined) throw new ConnectorRefused('gone');
+		if (old === undefined && listConnectors(db, userId).length >= MAX_CONNECTORS) {
+			throw new ConnectorRefused('count');
+		}
+		const id = old?.id ?? newId('c');
+		const typed = saved.secret ?? '';
+		const kept = old !== undefined && sameDoor(old, spec) && spec.auth.kind !== 'none';
+		const key =
+			typed !== '' && spec.auth.kind !== 'none'
+				? sealed(userId, id, typed)
+				: kept
+					? { secret: old.secret, hint: old.hint }
+					: { secret: null, hint: null };
+		if (approved && spec.auth.kind !== 'none' && key.secret === null) {
+			throw new ConnectorRefused('key');
+		}
+		const values = {
+			name: spec.name,
+			url: spec.url,
+			items: spec.items,
+			title: spec.title,
+			subtitle: spec.subtitle,
+			values: spec.values,
+			auth: spec.auth.kind,
+			authName: spec.auth.name,
+			...key,
+			example: saved.example,
+			sample: saved.sample,
+			approvedAt: approved ? new Date() : null,
+			version: (old?.version ?? 0) + 1
+		};
+		if (old === undefined) {
+			tx.insert(connectors)
+				.values({ id, userId, createdAt: new Date(), ...values })
+				.run();
+		} else {
+			tx.update(connectors).set(values).where(own(userId, id)).run();
+		}
+		return tx.select().from(connectors).where(own(userId, id)).get() as ConnectorRow;
+	}, WRITER);
+}
+
+/** The person's yes to the version they were shown, with the key they typed if it takes one. */
+export function approveConnector(
+	db: Database,
+	userId: string,
+	id: string,
+	version: number,
+	secret: string | null
+): ConnectorRow {
+	return db.transaction((tx) => {
+		const row = tx.select().from(connectors).where(own(userId, id)).get();
+		if (row === undefined) throw new ConnectorRefused('gone');
+		if (row.version !== version) throw new ConnectorRefused('changed');
+		const key =
+			secret !== null && secret !== '' && row.auth !== 'none'
+				? sealed(userId, id, secret)
+				: { secret: row.secret, hint: row.hint };
+		if (row.auth !== 'none' && key.secret === null) throw new ConnectorRefused('key');
+		tx.update(connectors)
+			.set({ ...key, approvedAt: new Date(), version: row.version + 1 })
+			.where(own(userId, id))
+			.run();
+		return tx.select().from(connectors).where(own(userId, id)).get() as ConnectorRow;
+	}, WRITER);
+}
+
+export function removeConnector(db: Database, userId: string, id: string): boolean {
+	return db.delete(connectors).where(own(userId, id)).run().changes > 0;
+}
+
+/**
+ * Tries a connector before it is kept. The stored key goes along only when `spec` would send it
+ * where the person already did.
+ */
+export async function tryConnector(
+	db: Database,
+	userId: string,
+	spec: ConnectorSpec,
+	q: string,
+	given: { id?: string; secret?: string | null } = {}
+) {
+	const row = given.id === undefined ? undefined : readConnector(db, userId, given.id);
+	let secret = given.secret ?? null;
+	if (
+		(secret === null || secret === '') &&
+		row?.secret != null &&
+		row.approvedAt !== null &&
+		sameDoor(row, spec)
+	) {
+		secret = open(row.secret, sealedFor(userId, row.id));
+	}
+	return search(spec, secret, q);
+}

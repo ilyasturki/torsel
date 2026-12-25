@@ -110,7 +110,8 @@ describe.each(MODES)('the official client, as %s', (_, mode, version) => {
 			'list_bases',
 			'describe_base',
 			'query',
-			'get_photo'
+			'get_photo',
+			'list_services'
 		]);
 		expect(client.getInstructions()).toMatch(/This token reads only/u);
 		await expect(
@@ -175,7 +176,10 @@ it('marks each tool for what it does to the data', async () => {
 		connect_source: [false, false, false, true],
 		refresh_source: [false, true, true, true],
 		update_source: [false, true, true, true],
-		lookup: [true, false, true, true]
+		lookup: [true, false, true, true],
+		list_services: [true, false, true, false],
+		connect_service: [false, false, false, true],
+		remove_service: [false, true, false, false]
 	});
 	expect(
 		tools.filter((tool) => tool._meta?.['anthropic/alwaysLoad']).map((tool) => tool.name)

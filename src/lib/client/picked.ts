@@ -1,6 +1,6 @@
 import { updateRecord } from '../core/actions.ts';
 import { fillValue } from '../core/autofill.ts';
-import { outputFits } from '../core/lookup.ts';
+import { isConnector, outputFits } from '../core/lookup.ts';
 import type { Item } from '../core/lookup.ts';
 import type { Change, FieldDef, Value } from '../core/model.ts';
 import { hasChoices } from '../core/model.ts';
@@ -32,7 +32,8 @@ export function pickedValues(ws: Workspace, field: FieldDef, item: Item): Picked
 		if (!raw || target === undefined || target.id === field.id || target.table !== field.table) {
 			continue;
 		}
-		if (!outputFits(spec.provider, output, target.type)) continue;
+		// A connected service's own types live on the server: what fits the field is what gets in.
+		if (!isConnector(spec.provider) && !outputFits(spec.provider, output, target.type)) continue;
 		if (!hasChoices(target.type)) {
 			const value = fillValue(target, raw);
 			if (value !== undefined) values[target.id] = value;

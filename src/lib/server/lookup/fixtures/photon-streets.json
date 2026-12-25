@@ -19,19 +19,11 @@
 				"country": "United Kingdom",
 				"postcode": "SW1A 2AA",
 				"countrycode": "GB",
-				"extent": [
-					-0.1277991,
-					51.5036913,
-					-0.1273088,
-					51.5033074
-				]
+				"extent": [-0.1277991, 51.5036913, -0.1273088, 51.5033074]
 			},
 			"geometry": {
 				"type": "Point",
-				"coordinates": [
-					-0.1276965,
-					51.5034878
-				]
+				"coordinates": [-0.1276965, 51.5034878]
 			}
 		},
 		{
@@ -54,10 +46,7 @@
 			},
 			"geometry": {
 				"type": "Point",
-				"coordinates": [
-					78.3632696,
-					17.4526995
-				]
+				"coordinates": [78.3632696, 17.4526995]
 			}
 		},
 		{
@@ -79,10 +68,7 @@
 			},
 			"geometry": {
 				"type": "Point",
-				"coordinates": [
-					81.6842484,
-					21.2413091
-				]
+				"coordinates": [81.6842484, 21.2413091]
 			}
 		}
 	]

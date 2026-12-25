@@ -1,18 +1,20 @@
 <script lang="ts">
 	import { app } from '#lib/client/app.svelte.ts';
+	import { connectors } from '#lib/client/connectors.svelte.ts';
 	import { applyWithUndo } from '#lib/client/toast.svelte.ts';
 	import { addField, updateRecord } from '#lib/core/actions.ts';
 	import {
 		LOOKUP_OUTPUTS,
 		LOOKUP_PROVIDERS,
 		NO_LOOKUP,
+		fits,
 		guessTargets,
+		isConnector,
 		isLookupProvider,
-		outputFits,
 		outputType
 	} from '#lib/core/lookup.ts';
 	import type { LookupSpec } from '#lib/core/lookup.ts';
-	import type { Change, FieldDef, Value } from '#lib/core/model.ts';
+	import type { Change, FieldDef, FieldType, Value } from '#lib/core/model.ts';
 	import { numberedName } from '#lib/core/names.ts';
 	import { nearby } from '#lib/core/implied.ts';
 	import { fields as fieldWords } from '#lib/i18n/fields.ts';
@@ -34,11 +36,33 @@
 			.fields(field.table)
 			.filter((other) => other.id !== field.id && !locked.has(other.id));
 	});
-	const outputs = $derived(
-		spec === null
-			? []
-			: (Object.keys(LOOKUP_OUTPUTS[spec.provider]) as (keyof typeof words.outputs)[])
+	$effect(() => void connectors.load());
+
+	// A connected service answers its owner alone, so only they may set a field to it.
+	const services = $derived(
+		app.guest(field.table) === null
+			? (connectors.list ?? []).filter((one) => one.approved || one.id === spec?.provider)
+			: []
 	);
+
+	type Output = { key: string; label: string; type: FieldType };
+
+	const outputs = $derived.by((): Output[] => {
+		const provider = spec?.provider;
+		if (provider === undefined) return [];
+		if (isConnector(provider)) {
+			return (connectors.find(provider)?.values ?? []).map(({ name, type }) => ({
+				key: name,
+				label: name,
+				type
+			}));
+		}
+		return Object.keys(LOOKUP_OUTPUTS[provider]).map((key) => ({
+			key,
+			label: words.outputs[key as keyof typeof words.outputs],
+			type: outputType(provider, key) as FieldType
+		}));
+	});
 
 	// What is being typed for "near"; null shows what is stored.
 	let typed = $state<string | null>(null);
@@ -53,7 +77,23 @@
 		);
 	}
 
+	/** Each value of a service goes to the field of the same name that can hold it. */
+	function namesakes(id: string): Record<string, string> {
+		return Object.fromEntries(
+			(connectors.find(id)?.values ?? []).flatMap(({ name, type }) => {
+				const found = others.find(
+					(other) => other.name.toLowerCase() === name.toLowerCase() && fits(type, other.type)
+				);
+				return found === undefined ? [] : [[name, found.id]];
+			})
+		);
+	}
+
 	function choose(provider: string): void {
+		if (isConnector(provider)) {
+			apply({ provider, near: null, map: namesakes(provider) });
+			return;
+		}
 		if (!isLookupProvider(provider)) {
 			apply(null);
 			return;
@@ -62,23 +102,22 @@
 		apply({ provider, ...around, map: guessTargets(provider, others, field.id) });
 	}
 
-	function aim(output: keyof typeof words.outputs, target: string): void {
+	function aim(output: Output, target: string): void {
 		if (spec === null) return;
 		const map = { ...spec.map };
 		let changes: Change[] = [];
 		if (target === NEW) {
-			const type = outputType(spec.provider, output) ?? 'text';
 			const name = numberedName(
 				app.ws.fields(field.table).map((other) => other.name),
-				words.outputs[output]
+				output.label
 			);
-			const made = addField(app.ws, field.table, { name, type });
+			const made = addField(app.ws, field.table, { name, type: output.type });
 			changes = made.changes;
-			map[output] = made.id;
+			map[output.key] = made.id;
 		} else if (target === '') {
-			delete map[output];
+			delete map[output.key];
 		} else {
-			map[output] = target;
+			map[output.key] = target;
 		}
 		apply({ ...spec, map }, changes);
 	}
@@ -96,7 +135,8 @@
 		<Select
 			options={[
 				{ value: '', label: words.none },
-				...LOOKUP_PROVIDERS.map((value) => ({ value, label: words.providers[value] }))
+				...LOOKUP_PROVIDERS.map((value) => ({ value, label: words.providers[value] })),
+				...services.map((one) => ({ value: one.id, label: one.name }))
 			]}
 			value={spec?.provider ?? ''}
 			onchange={choose}
@@ -104,17 +144,17 @@
 	</Field>
 	{#if spec !== null}
 		<div class="grid grid-cols-2 gap-2">
-			{#each outputs as output (output)}
-				<Field label={words.outputs[output]}>
+			{#each outputs as output (output.key)}
+				<Field label={output.label}>
 					<Select
 						options={[
 							{ value: '', label: words.notFilled },
 							...others
-								.filter((other) => outputFits(spec.provider, output, other.type))
+								.filter((other) => fits(output.type, other.type))
 								.map((other) => ({ value: other.id, label: other.name })),
 							{ value: NEW, label: words.newField, icon: 'plus' as const }
 						]}
-						value={spec.map[output] ?? ''}
+						value={spec.map[output.key] ?? ''}
 						onchange={(target) => aim(output, target)}
 					/>
 				</Field>

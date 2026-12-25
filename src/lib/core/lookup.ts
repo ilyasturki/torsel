@@ -10,6 +10,15 @@ export const LOOKUP_PROVIDERS = ['places', 'address', 'foods', 'books', 'films']
 
 export type LookupProvider = (typeof LOOKUP_PROVIDERS)[number];
 
+/** A service the account connected itself: its outputs and their types live with it on the server. */
+export type ConnectorId = `c_${string}`;
+
+export type ProviderId = LookupProvider | ConnectorId;
+
+export function isConnector(value: unknown): value is ConnectorId {
+	return typeof value === 'string' && /^c_[a-z0-9]{8,32}$/u.test(value);
+}
+
 /** What each provider can fill, with the type of field that fits it. Food values are per 100 g. */
 export const LOOKUP_OUTPUTS = {
 	places: { address: 'text', city: 'text', cuisine: 'choice', website: 'url' },
@@ -31,13 +40,17 @@ export function outputType(provider: LookupProvider, output: string): FieldType 
 	return (LOOKUP_OUTPUTS[provider] as Record<string, FieldType>)[output];
 }
 
-export function outputFits(provider: LookupProvider, output: string, type: FieldType): boolean {
-	const wanted = outputType(provider, output);
+/** Whether a field of `type` can take a value that is a `wanted`. */
+export function fits(wanted: FieldType | undefined, type: FieldType): boolean {
 	return wanted !== undefined && (ACCEPTS[wanted]?.includes(type) ?? false);
 }
 
+export function outputFits(provider: LookupProvider, output: string, type: FieldType): boolean {
+	return fits(outputType(provider, output), type);
+}
+
 export type LookupSpec = {
-	provider: LookupProvider;
+	provider: ProviderId;
 	// Places and addresses only: "lat,lon" the suggestions are preferred around.
 	near: string | null;
 	/** The place `near` is, as a person reads it: screens show this, never the coordinates. */
@@ -58,11 +71,12 @@ export function isLookupProvider(value: unknown): value is LookupProvider {
 export function lookupOf(value: Value | undefined): LookupSpec | null {
 	if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
 	const { provider, near, nearName, map } = value;
-	if (!isLookupProvider(provider)) return null;
+	if (!isLookupProvider(provider) && !isConnector(provider)) return null;
 	const targets: Record<string, string> = {};
 	if (typeof map === 'object' && map !== null && !Array.isArray(map)) {
 		for (const [output, field] of Object.entries(map)) {
-			if (outputType(provider, output) !== undefined && typeof field === 'string') {
+			const known = isConnector(provider) || outputType(provider, output) !== undefined;
+			if (known && typeof field === 'string') {
 				targets[output] = field;
 			}
 		}

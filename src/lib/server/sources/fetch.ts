@@ -72,7 +72,7 @@ export function redact(url: string, auth: Auth): string {
 	}
 }
 
-function signed(
+export function signed(
 	url: URL,
 	origin: string,
 	request: PullRequest
@@ -96,7 +96,7 @@ function signed(
 }
 
 /** The URL with the query key taken out, so only `signed` puts it back, and only for its origin. */
-function unkeyed(url: URL, auth: Auth): URL {
+export function unkeyed(url: URL, auth: Auth): URL {
 	if (auth.kind !== 'query' || auth.name === null || !url.searchParams.has(auth.name)) return url;
 	const bare = new URL(url);
 	bare.searchParams.delete(auth.name);
@@ -120,7 +120,7 @@ function retryAfter(answer: Fetched): number | null {
 }
 
 /** One page: redirects followed by hand, each hop through the guard, the key kept to its origin. */
-async function page(
+export async function page(
 	get: Get,
 	start: URL,
 	origin: string,

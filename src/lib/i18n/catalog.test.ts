@@ -32,6 +32,7 @@ const SAME = new Set([
 	'changes.labels.type',
 	'changes.labels.description',
 	'changes.labels.lookup',
+	'connections.types.date',
 	'lookup.providers.films',
 	'lookup.perHundred',
 	'lookup.suggestions',

@@ -11,6 +11,8 @@
 	import { common } from '#lib/i18n/common.ts';
 	import { defaultViewName } from '#lib/i18n/names.ts';
 	import { lookup as lookupWords } from '#lib/i18n/lookup.ts';
+	import { connectors } from '#lib/client/connectors.svelte.ts';
+	import { isConnector } from '#lib/core/lookup.ts';
 	import { rules as ruleWords } from '#lib/i18n/rules.ts';
 	import { inLocale } from '#lib/client/summaries.ts';
 	import { isDataColor } from '#lib/ui/colors.ts';
@@ -18,6 +20,7 @@
 
 	import CellValue from './CellValue.svelte';
 	import { phraseText } from './rules.ts';
+	import ConnectionAsk from './ConnectionAsk.svelte';
 	import SourceKey from './SourceKey.svelte';
 
 	// `onshow` stands in for the table link where the table lives only in this page (the landing).
@@ -101,7 +104,9 @@
 			return value.sort.map((key) => words.sorted(key.field, key.ascending)).join(', ');
 		if ('conditions' in value) return value.conditions.map(phraseText).join(', ');
 		if ('lookup' in value) {
-			const name = lookupWords.providers[value.lookup];
+			const name = isConnector(value.lookup)
+				? (connectors.find(value.lookup)?.name ?? '')
+				: lookupWords.providers[value.lookup];
 			const source =
 				value.near === null ? name : `${name} (${value.near || lookupWords.somewhere})`;
 			return value.fields.length === 0 ? source : `${source} → ${value.fields.join(', ')}`;
@@ -250,7 +255,9 @@
 				{words.show}
 			</a>
 		{/if}
-		{#if action.status === 'applied'}
+		{#if action.connection}
+			<!-- A question about a service: nothing was written that could be undone. -->
+		{:else if action.status === 'applied'}
 			<button
 				type="button"
 				class="inline-flex h-control items-center px-1 text-sm text-ink-3 underline hover:text-ink"
@@ -376,4 +383,7 @@
 	{/if}
 
 	<SourceKey {action} />
+	{#if action.connection}
+		<ConnectionAsk ask={action.connection} />
+	{/if}
 </div>

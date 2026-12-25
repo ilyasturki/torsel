@@ -2,7 +2,7 @@ import type { Hlc } from './clock.ts';
 import type { ColorRule, Condition, Op, Total } from './conditions.ts';
 import { promptToDisplay } from './autofill.ts';
 import { namesIn, toDisplay } from './formula.ts';
-import type { LookupProvider } from './lookup.ts';
+import type { ProviderId } from './lookup.ts';
 import { lookupOf } from './lookup.ts';
 import { latestClock } from './merge.ts';
 import type {
@@ -49,7 +49,7 @@ export type Shown =
 	  }
 	| { totals: { field: string; total: Total }[] }
 	// `near` is the place's name, empty where only its coordinates are known.
-	| { lookup: LookupProvider; near: string | null; fields: string[] }
+	| { lookup: ProviderId; near: string | null; fields: string[] }
 	// A setting's own word (a type, a bucket, an aggregate): the card words it.
 	| { word: string }
 	| { flag: boolean }

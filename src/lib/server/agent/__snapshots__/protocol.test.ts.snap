@@ -1897,14 +1897,22 @@ exports[`lists the same tools in every era 1`] = `
                   "type": "string",
                 },
                 "provider": {
-                  "enum": [
-                    "places",
-                    "address",
-                    "foods",
-                    "books",
-                    "films",
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "places",
+                        "address",
+                        "foods",
+                        "books",
+                        "films",
+                      ],
+                      "type": "string",
+                    },
+                    {
+                      "pattern": "^c_[a-z0-9]{8,32}$",
+                      "type": "string",
+                    },
                   ],
-                  "type": "string",
                 },
               },
               "required": [
@@ -1916,7 +1924,7 @@ exports[`lists the same tools in every era 1`] = `
               "type": "null",
             },
           ],
-          "description": "for a text field holding a name or a street address (address: a field named as one has it already): suggest real things as it is typed, the pick filling other fields. Outputs by provider, food values per 100 g: places: address, city, cuisine, website; address: postcode, city; foods: kcal, protein, serving, brand, barcode; books: author, year, pages, isbn; films: year, director, genres, minutes. It replaces the whole setting, so give near and fields again to keep them. null turns it off",
+          "description": "for a text field holding a name or a street address (address: a field named as one has it already): suggest real things as it is typed, the pick filling other fields. Outputs by provider, food values per 100 g: places: address, city, cuisine, website; address: postcode, city; foods: kcal, protein, serving, brand, barcode; books: author, year, pages, isbn; films: year, director, genres, minutes. A connected service (list_services, connect_service) is a provider too, by its id, its outputs by their names. It replaces the whole setting, so give near and fields again to keep them. null turns it off",
         },
         "max": {
           "description": "rating: the highest score, 5 when left out",
@@ -2239,14 +2247,22 @@ exports[`lists the same tools in every era 1`] = `
                   "type": "string",
                 },
                 "provider": {
-                  "enum": [
-                    "places",
-                    "address",
-                    "foods",
-                    "books",
-                    "films",
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "places",
+                        "address",
+                        "foods",
+                        "books",
+                        "films",
+                      ],
+                      "type": "string",
+                    },
+                    {
+                      "pattern": "^c_[a-z0-9]{8,32}$",
+                      "type": "string",
+                    },
                   ],
-                  "type": "string",
                 },
               },
               "required": [
@@ -2258,7 +2274,7 @@ exports[`lists the same tools in every era 1`] = `
               "type": "null",
             },
           ],
-          "description": "for a text field holding a name or a street address (address: a field named as one has it already): suggest real things as it is typed, the pick filling other fields. Outputs by provider, food values per 100 g: places: address, city, cuisine, website; address: postcode, city; foods: kcal, protein, serving, brand, barcode; books: author, year, pages, isbn; films: year, director, genres, minutes. It replaces the whole setting, so give near and fields again to keep them. null turns it off",
+          "description": "for a text field holding a name or a street address (address: a field named as one has it already): suggest real things as it is typed, the pick filling other fields. Outputs by provider, food values per 100 g: places: address, city, cuisine, website; address: postcode, city; foods: kcal, protein, serving, brand, barcode; books: author, year, pages, isbn; films: year, director, genres, minutes. A connected service (list_services, connect_service) is a provider too, by its id, its outputs by their names. It replaces the whole setting, so give near and fields again to keep them. null turns it off",
         },
         "max": {
           "description": "rating: the highest score, 5 when left out",
@@ -4039,14 +4055,22 @@ exports[`lists the same tools in every era 1`] = `
           "type": "string",
         },
         "provider": {
-          "enum": [
-            "places",
-            "address",
-            "foods",
-            "books",
-            "films",
+          "anyOf": [
+            {
+              "enum": [
+                "places",
+                "address",
+                "foods",
+                "books",
+                "films",
+              ],
+              "type": "string",
+            },
+            {
+              "pattern": "^c_[a-z0-9]{8,32}$",
+              "type": "string",
+            },
           ],
-          "type": "string",
         },
         "query": {
           "description": "the name, or a barcode for a food",
@@ -5006,6 +5030,399 @@ exports[`lists the same tools in every era 1`] = `
       "type": "object",
     },
     "title": "Change a linked table’s source",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+    },
+    "description": "The services the account connected, each an id a text field can suggest from (update_field lookup provider, or lookup). approved false: it waits for the person and answers nothing yet.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object",
+    },
+    "name": "list_services",
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "services": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "approved": {
+                "type": "boolean",
+              },
+              "host": {
+                "type": "string",
+              },
+              "id": {
+                "type": "string",
+              },
+              "name": {
+                "type": "string",
+              },
+              "outputs": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                    },
+                    "type": {
+                      "enum": [
+                        "text",
+                        "number",
+                        "date",
+                        "url",
+                        "choice",
+                        "choices",
+                      ],
+                      "type": "string",
+                    },
+                  },
+                  "required": [
+                    "name",
+                    "type",
+                  ],
+                  "type": "object",
+                },
+                "type": "array",
+              },
+              "url": {
+                "type": "string",
+              },
+            },
+            "required": [
+              "id",
+              "name",
+              "host",
+              "url",
+              "approved",
+              "outputs",
+            ],
+            "type": "object",
+          },
+          "type": "array",
+        },
+      },
+      "required": [
+        "services",
+      ],
+      "type": "object",
+    },
+    "title": "List connected services",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false,
+    },
+    "description": "Prepares a connection to a public search API the person describes, so that a text field suggests from it as they type. Read the API’s docs with web_fetch first. url is its https search address with {{query}} where the typed words go, in the path or the query string. try is a word likely to have results: it is searched once. Nothing is connected until the person approves it on the card this leaves, where a key, if the service needs one, is typed by them: never ask for a key or put one in url. Then give the returned id to update_field as the field’s lookup provider, with fields mapping your values’ names to the table’s fields. id revises a proposal that still waits.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "auth": {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "none",
+                "header",
+                "query",
+                "bearer",
+              ],
+              "type": "string",
+            },
+            "name": {
+              "description": "the header or query parameter that carries the key",
+              "type": "string",
+            },
+          },
+          "required": [
+            "kind",
+          ],
+          "type": "object",
+        },
+        "id": {
+          "type": "string",
+        },
+        "items": {
+          "description": "the dotted path to the list of results in the JSON answer; the longest list is the default",
+          "type": "string",
+        },
+        "name": {
+          "description": "the service’s name, as the person will read it",
+          "maxLength": 60,
+          "type": "string",
+        },
+        "subtitle": {
+          "description": "the path of the line that tells results apart",
+          "type": "string",
+        },
+        "title": {
+          "description": "the path of the name each result fills the field with",
+          "type": "string",
+        },
+        "try": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string",
+        },
+        "url": {
+          "maxLength": 2000,
+          "type": "string",
+        },
+        "values": {
+          "description": "what else a pick can fill, each with a name in the table’s language; a list in the answer comes joined, and fills choices",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+              },
+              "path": {
+                "description": "a dotted path inside one result, such as name or address.city",
+                "type": "string",
+              },
+              "type": {
+                "enum": [
+                  "text",
+                  "number",
+                  "date",
+                  "url",
+                  "choice",
+                  "choices",
+                ],
+                "type": "string",
+              },
+            },
+            "required": [
+              "name",
+              "path",
+              "type",
+            ],
+            "type": "object",
+          },
+          "maxItems": 12,
+          "type": "array",
+        },
+      },
+      "required": [
+        "name",
+        "url",
+        "title",
+        "try",
+      ],
+      "type": "object",
+    },
+    "name": "connect_service",
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "host": {
+          "type": "string",
+        },
+        "id": {
+          "type": "string",
+        },
+        "needs_key": {
+          "type": "boolean",
+        },
+        "omitted": {
+          "description": "rows written but not repeated here",
+          "type": "number",
+        },
+        "results": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "subtitle": {
+                "type": "string",
+              },
+              "title": {
+                "type": "string",
+              },
+              "values": {
+                "additionalProperties": {
+                  "type": "string",
+                },
+                "propertyNames": {
+                  "type": "string",
+                },
+                "type": "object",
+              },
+            },
+            "required": [
+              "title",
+              "subtitle",
+              "values",
+            ],
+            "type": "object",
+          },
+          "type": "array",
+        },
+        "url": {
+          "description": "opens the table or view written to in the app: give it to the person",
+          "type": "string",
+        },
+        "written": {
+          "description": "the rows as stored, by field name with "_id": formulas computed, a link as the text of the linked row, empty cells left out",
+          "items": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                },
+                {
+                  "type": "number",
+                },
+                {
+                  "type": "boolean",
+                },
+                {
+                  "items": {
+                    "type": "string",
+                  },
+                  "type": "array",
+                },
+                {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                      },
+                      "name": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "id",
+                    ],
+                    "type": "object",
+                  },
+                  "type": "array",
+                },
+              ],
+            },
+            "propertyNames": {
+              "type": "string",
+            },
+            "type": "object",
+          },
+          "type": "array",
+        },
+      },
+      "required": [
+        "id",
+        "host",
+        "needs_key",
+        "results",
+      ],
+      "type": "object",
+    },
+    "title": "Connect a service",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Asks the person to remove a connected service: it leaves a card they confirm on. Nothing is removed until they do.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "id",
+      ],
+      "type": "object",
+    },
+    "name": "remove_service",
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "asked": {
+          "type": "string",
+        },
+        "omitted": {
+          "description": "rows written but not repeated here",
+          "type": "number",
+        },
+        "url": {
+          "description": "opens the table or view written to in the app: give it to the person",
+          "type": "string",
+        },
+        "written": {
+          "description": "the rows as stored, by field name with "_id": formulas computed, a link as the text of the linked row, empty cells left out",
+          "items": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                },
+                {
+                  "type": "number",
+                },
+                {
+                  "type": "boolean",
+                },
+                {
+                  "items": {
+                    "type": "string",
+                  },
+                  "type": "array",
+                },
+                {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                      },
+                      "name": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "id",
+                    ],
+                    "type": "object",
+                  },
+                  "type": "array",
+                },
+              ],
+            },
+            "propertyNames": {
+              "type": "string",
+            },
+            "type": "object",
+          },
+          "type": "array",
+        },
+      },
+      "required": [
+        "asked",
+      ],
+      "type": "object",
+    },
+    "title": "Remove a connected service",
   },
 ]
 `;

@@ -1,6 +1,6 @@
 import { updateRow } from '../core/actions.ts';
 import { suggest } from '../core/form.ts';
-import { tableLanguage } from '../core/lookup.ts';
+import { isConnector, tableLanguage } from '../core/lookup.ts';
 import type { Found, Item } from '../core/lookup.ts';
 import type { FieldDef } from '../core/model.ts';
 import { createdAt } from '../core/workspace.ts';
@@ -48,7 +48,7 @@ export class Outside {
 				: spec.near === null
 					? {}
 					: { near: spec.near };
-			const answer = await request<{ items: Found[]; attribution: string[] }>(
+			const answer = await request<{ items: Found[]; attribution: string[]; name?: string }>(
 				`/api/lookup?${query(field, area ? 'places' : spec.provider, { q, ...near })}`
 			).catch(() => null);
 			if (asked !== this.asked) return;
@@ -57,7 +57,9 @@ export class Outside {
 				answer === null || answer.items.length === 0
 					? null
 					: {
-							name: words.providers[spec.provider],
+							name: isConnector(spec.provider)
+								? (answer.name ?? '')
+								: words.providers[spec.provider],
 							options: answer.items.map((found) => ({
 								key: found.id,
 								label: found.title,

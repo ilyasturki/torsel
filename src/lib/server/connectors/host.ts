@@ -1,0 +1,90 @@
+import { ConnectorFailure } from '../agent/connector-tools.ts';
+import type { ConnectorHost, Proposal } from '../agent/connector-tools.ts';
+import { problemText } from '../agent/source-tools.ts';
+import type { Database } from '../db/client.ts';
+import { overLookupLimit } from '../lookup/index.ts';
+import { search } from '../lookup/connector.ts';
+import type { Read } from '../lookup/connector.ts';
+import { PullFailed } from '../sources/fetch.ts';
+import { ConnectorRefused, SPEC, checkedSpec } from './spec.ts';
+import type { Refusal } from './spec.ts';
+import { approvedConnector, listConnectors, publicConnector, saveConnector } from './store.ts';
+
+const REFUSALS: Record<Refusal, string> = {
+	url: 'url must be an https link with {{query}} in its path or query string, after the host',
+	inline: 'the link carries a key: leave it out, the person types it on the card',
+	auth: 'give the header or query parameter that carries the key, a plain name',
+	names: 'two values share a name',
+	key: 'the service needs its key, which only the person types',
+	count: 'the account has as many connected services as it may keep',
+	gone: 'no such service',
+	changed: 'the service changed meanwhile'
+};
+
+async function tried(proposal: Proposal) {
+	const { id: _, try: word, ...input } = proposal;
+	const spec = checkedSpec(SPEC.parse(input));
+	let read: Read;
+	try {
+		// Never with a stored key: a conversation must not choose where one is used.
+		read = await search(spec, null, word.trim());
+	} catch (error) {
+		if (!(error instanceof PullFailed)) throw error;
+		if (spec.auth.kind !== 'none') return { spec, results: [], needsKey: true };
+		throw new ConnectorFailure(problemText(error.problem));
+	}
+	const results = read.results.slice(0, 3).map(({ title, subtitle, values }) => ({
+		title,
+		subtitle,
+		values
+	}));
+	if (results.length === 0) {
+		throw new ConnectorFailure(
+			`no result read for "${word}": try another word, or fix items and title; the answer holds ${read.paths.slice(0, 40).join(', ') || 'no list'}`
+		);
+	}
+	const unread = spec.values.filter((value) => results.every((one) => !one.values[value.name]));
+	if (unread.length > 0) {
+		throw new ConnectorFailure(
+			`nothing at ${unread.map((value) => value.path).join(', ')}; the results hold ${read.paths.slice(0, 40).join(', ')}`
+		);
+	}
+	return { spec, results, needsKey: false };
+}
+
+/** The assistant's and MCP's way to connect services, as the account. */
+export function connectorHost(db: Database, userId: string): ConnectorHost {
+	return {
+		list: () => listConnectors(db, userId).map(publicConnector),
+		approved: (id) => approvedConnector(db, userId, id),
+		propose: async (proposal) => {
+			if (overLookupLimit(userId)) {
+				throw new ConnectorFailure('too many lookups in the last minute; wait and call again');
+			}
+			try {
+				const { spec, results, needsKey } = await tried(proposal);
+				const waiting = listConnectors(db, userId).find(
+					(row) =>
+						row.approvedAt === null &&
+						(proposal.id === undefined ? row.name === spec.name : row.id === proposal.id)
+				);
+				if (proposal.id !== undefined && waiting === undefined) {
+					throw new ConnectorFailure(
+						'only a proposal that still waits can be revised: leave id out to propose a new one'
+					);
+				}
+				const row = saveConnector(db, userId, {
+					id: waiting?.id,
+					spec,
+					approved: false,
+					example: proposal.try.trim(),
+					sample: results
+				});
+				return { connector: publicConnector(row), results, needsKey };
+			} catch (error) {
+				if (error instanceof ConnectorRefused) throw new ConnectorFailure(REFUSALS[error.reason]);
+				throw error;
+			}
+		}
+	};
+}

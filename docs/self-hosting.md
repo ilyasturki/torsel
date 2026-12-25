@@ -44,7 +44,7 @@ Each account keeps up to 1 GB of images, in the database: `storageMB` (0 lifts i
 
 ## Tables filled from a link
 
-20 sources per account and 5,000 rows each: `sourceLimit` and `sourceRowLimit`. The keys those links need are encrypted with `TORSEL_SECRETS_KEY` from the environment file, or with `/var/lib/torsel/secrets.key`, which the server makes on first start: back it up with the database.
+20 sources per account and 5,000 rows each: `sourceLimit` and `sourceRowLimit`. The keys those links and connected services need are encrypted with `TORSEL_SECRETS_KEY` from the environment file, or with `/var/lib/torsel/secrets.key`, which the server makes on first start: back it up with the database.
 
 Every option is documented in [`nix/module.nix`](../nix/module.nix).
 

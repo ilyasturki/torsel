@@ -1,6 +1,6 @@
 const ALPHABET = '0123456789abcdefghijklmnopqrstuvwxyz';
 
-export type IdPrefix = 'b' | 't' | 'f' | 'v' | 'r';
+export type IdPrefix = 'b' | 't' | 'f' | 'v' | 'r' | 'c';
 
 // Ids double as SQL identifiers (a table is named by its id, a column by its field's), so
 // they stay within [a-z0-9_] and always start with a letter.

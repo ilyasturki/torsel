@@ -81,7 +81,12 @@ export function recordToolChange(
 	userId: string,
 	source: { id: string; label: string },
 	use: { name: string; input: unknown },
-	change: { summary: string; changes: Change[]; before: Change[] }
+	change: {
+		summary: string;
+		changes: Change[];
+		before: Change[];
+		connection?: ThreadAction['connection'];
+	}
 ): void {
 	db.transaction((tx) => {
 		let threadId = tx
@@ -162,7 +167,9 @@ export function lastToolChange(
 			and(
 				eq(threads.userId, userId),
 				eq(threads.source, source),
-				eq(threadActions.status, 'applied')
+				eq(threadActions.status, 'applied'),
+				// A question asked about a service is no write to take back.
+				isNull(threadActions.connection)
 			)
 		)
 		// `seq` starts over in each thread, and a deleted thread leaves the tool with a second one.
@@ -291,7 +298,8 @@ const ACTION_COLUMNS = {
 	summary: threadActions.summary,
 	changes: threadActions.changes,
 	before: threadActions.before,
-	status: threadActions.status
+	status: threadActions.status,
+	connection: threadActions.connection
 };
 
 export function readActions(db: Database, threadId: string): ThreadAction[] {

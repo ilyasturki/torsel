@@ -21,6 +21,7 @@
 	import { showToast } from '#lib/client/toast.svelte.ts';
 	import { signInPath } from '#lib/core/return-path.ts';
 	import { common } from '#lib/i18n/common.ts';
+	import { connections as connectionWords } from '#lib/i18n/connections.ts';
 	import { home as homeWords } from '#lib/i18n/home.ts';
 	import { settings as words } from '#lib/i18n/settings.ts';
 	import { shell as shellWords } from '#lib/i18n/shell.ts';
@@ -31,6 +32,7 @@
 	import type { Option } from '#lib/ui/Select.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import BaseSettings from '#lib/views/BaseSettings.svelte';
+	import Connections from '#lib/views/Connections.svelte';
 	import LeaveDialog from '#lib/views/LeaveDialog.svelte';
 	import SignOutButton from '#lib/views/SignOutButton.svelte';
 	import RecentlyDeleted from '#lib/views/RecentlyDeleted.svelte';
@@ -351,6 +353,15 @@
 						</div>
 					{/if}
 				{/if}
+			</div>
+		</section>
+	{/if}
+
+	{#if me.account}
+		<section class={row}>
+			<h2 class={rowName}>{connectionWords.title}</h2>
+			<div class={rowBody}>
+				<Connections />
 			</div>
 		</section>
 	{/if}

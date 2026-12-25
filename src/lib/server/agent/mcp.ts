@@ -28,6 +28,7 @@ import type { ImageHost } from '../images/host.ts';
 import { TICKET_SECONDS, issueTicket } from '../images/tickets.ts';
 import { imageHost } from '../images/host.ts';
 import { IngestFailed, ingestAll } from '../images/ingest.ts';
+import { connectorHost } from '../connectors/host.ts';
 import { sourceHost } from '../sources/host.ts';
 import { perMinute } from '../auth/rate-limit.ts';
 import type { Credential } from '../auth/session.ts';
@@ -209,7 +210,12 @@ export async function execute(
 						caller.userId,
 						{ id: caller.tokenId, label: caller.label },
 						{ name: tool.name, input },
-						{ summary: action.summary, changes: action.changes, before }
+						{
+							summary: action.summary,
+							changes: action.changes,
+							before,
+							connection: action.connection ?? null
+						}
 					);
 				} catch (thrown) {
 					// The write stands; only its card in the app is missing.
@@ -219,6 +225,7 @@ export async function execute(
 			upload: uploadFrom(caller),
 			attach: (image) => attached?.push(image),
 			sources: sourceHost(db, caller.userId),
+			connectors: connectorHost(db, caller.userId),
 			images: inTurn ? images.host : host,
 			link: linkFrom(caller.origin),
 			history: { last: () => (last = lastToolChange(db, caller.userId, caller.tokenId)) }

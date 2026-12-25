@@ -33,6 +33,8 @@ const NAMED = [
 	'moveField',
 	'moveView',
 	'connected',
+	'newConnection',
+	'dropConnection',
 	'restore'
 ] as const;
 

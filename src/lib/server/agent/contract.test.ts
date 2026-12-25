@@ -443,6 +443,38 @@ const CONTRACTS: Record<string, Contract> = {
 		],
 		actions: 0
 	},
+	list_services: {
+		valid: () => ({}),
+		check: (_, result) =>
+			expect(result).toMatchObject({
+				services: [{ name: 'Cocktails', outputs: [{ name: 'Glass', type: 'text' }] }]
+			}),
+		refused: []
+	},
+	connect_service: {
+		valid: () => ({
+			name: 'Cocktails',
+			url: 'https://example.com/search?s={{query}}',
+			title: 'strDrink',
+			try: 'mojito'
+		}),
+		check: (g, result) => {
+			expect(result).toMatchObject({ needs_key: false, results: [{ title: 'Mojito' }] });
+			expect(g.actions.at(-1)).toMatchObject({ changes: [], connection: { ask: 'approve' } });
+		},
+		refused: [
+			[
+				() => ({ name: 'X', url: 'https://example.com/docs', title: 't', try: 'a' }),
+				/web page, not data/u
+			]
+		]
+	},
+	remove_service: {
+		valid: () => ({ id: 'c_drinks000000' }),
+		check: (g) =>
+			expect(g.actions.at(-1)).toMatchObject({ changes: [], connection: { ask: 'remove' } }),
+		refused: [[() => ({ id: 'c_nothere00000' }), /^no connected service/u]]
+	},
 	add_photo: {
 		valid: (g) => {
 			g.ctx.upload = () => ({ url: 'https://torsel.example/api/upload?ticket=t', seconds: 300 });

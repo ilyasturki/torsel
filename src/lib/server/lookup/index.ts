@@ -4,13 +4,28 @@ import { locale } from '../../i18n/runtime.ts';
 import { slidingWindow } from '../auth/rate-limit.ts';
 import { inLocale } from '../http/locale-store.ts';
 import { address } from './address.ts';
+import type { ConnectorRow } from '../db/schema.ts';
 import { books } from './books.ts';
+import { connectorSource } from './connector.ts';
 import { films } from './films.ts';
 import { foods } from './foods.ts';
 import { places } from './places.ts';
 import type { Query, Source } from './source.ts';
 
 const SOURCES: Record<LookupProvider, Source> = { places, address, foods, books, films };
+
+/** A built-in source by name, or an account's own connector as its row. */
+export type Asked = LookupProvider | ConnectorRow;
+
+// `name` keys the cache: an account's connector as it now stands, never shared with another's.
+function sourceOf(asked: Asked): { name: string; source: Source } {
+	return typeof asked === 'string'
+		? { name: asked, source: SOURCES[asked] }
+		: {
+				name: JSON.stringify([asked.userId, asked.id, asked.version]),
+				source: connectorSource(asked)
+			};
+}
 
 export const MIN_QUERY = 2;
 export const MAX_QUERY = 200;
@@ -77,19 +92,19 @@ export function resetLookups(): void {
 	asked.reset();
 }
 
-export function lookupId(provider: LookupProvider, id: string): boolean {
-	return SOURCES[provider].id.test(id);
+export function lookupId(asked: Asked, id: string): boolean {
+	return sourceOf(asked).source.id.test(id);
 }
 
 export type Results = { items: Found[]; attribution: string[] };
 
-function warn(provider: LookupProvider, error: unknown): void {
+function warn(provider: string, error: unknown): void {
 	console.warn(`lookup ${provider}:`, error instanceof Error ? error.message : error);
 }
 
 /** Suggestions for what was typed; a provider that fails or is slow has none. */
 export async function suggest(
-	provider: LookupProvider,
+	provider: Asked,
 	q: string,
 	options: { near?: string | null; area?: boolean; language?: Locale | null } = {}
 ): Promise<Results> {
@@ -98,12 +113,12 @@ export async function suggest(
 }
 
 async function search(
-	provider: LookupProvider,
+	provider: Asked,
 	q: string,
 	language: Locale,
 	options: { near?: string | null; area?: boolean }
 ): Promise<Results> {
-	const source = SOURCES[provider];
+	const { name, source } = sourceOf(provider);
 	const query: Query = {
 		language,
 		near: options.near ?? null,
@@ -111,18 +126,18 @@ async function search(
 	};
 	const typed = q.trim().replace(/\s+/gu, ' ');
 	if (typed.length < MIN_QUERY || typed.length > MAX_QUERY) return { items: [], attribution: [] };
-	const key = JSON.stringify(['search', provider, typed.toLowerCase(), query]);
+	const key = JSON.stringify(['search', name, typed.toLowerCase(), query]);
 	let found = cached<Found[]>(key);
 	found ??= await answered<Found[]>(key, SEARCH_WAIT_MS, [], async () => {
 		try {
 			const searched = await source.search(typed, query);
 			for (const [id, item] of searched.known ?? []) {
-				keep(JSON.stringify(['item', provider, id, query.language]), item);
+				keep(JSON.stringify(['item', name, id, query.language]), item);
 			}
 			if (searched.partial !== true) keep(key, searched.found);
 			return searched.found;
 		} catch (error) {
-			warn(provider, error);
+			warn(name, error);
 			return [];
 		}
 	});
@@ -131,7 +146,7 @@ async function search(
 }
 
 export async function details(
-	provider: LookupProvider,
+	provider: Asked,
 	ids: string[],
 	asked?: Locale | null
 ): Promise<Map<string, Item>> {
@@ -139,13 +154,9 @@ export async function details(
 	return inLocale(language, () => held(provider, ids, language));
 }
 
-async function held(
-	provider: LookupProvider,
-	ids: string[],
-	language: Locale
-): Promise<Map<string, Item>> {
-	const source = SOURCES[provider];
-	const keyOf = (id: string) => JSON.stringify(['item', provider, id, language]);
+async function held(provider: Asked, ids: string[], language: Locale): Promise<Map<string, Item>> {
+	const { name, source } = sourceOf(provider);
+	const keyOf = (id: string) => JSON.stringify(['item', name, id, language]);
 	const out = new Map<string, Item>();
 	const missing: string[] = [];
 	for (const id of ids.filter((one) => source.id.test(one))) {
@@ -154,7 +165,7 @@ async function held(
 		else out.set(id, item);
 	}
 	if (missing.length > 0) {
-		const call = JSON.stringify(['items', provider, missing, language]);
+		const call = JSON.stringify(['items', name, missing, language]);
 		type Read = Awaited<ReturnType<Source['items']>>;
 		const read = await answered<Read>(call, ITEMS_WAIT_MS, [], async () => {
 			try {
@@ -162,7 +173,7 @@ async function held(
 				for (const [id, item, partial] of items) if (partial !== true) keep(keyOf(id), item);
 				return items;
 			} catch (error) {
-				warn(provider, error);
+				warn(name, error);
 				return [];
 			}
 		});
@@ -171,6 +182,6 @@ async function held(
 	return out;
 }
 
-export function credits(provider: LookupProvider, ids: string[]): string[] {
-	return SOURCES[provider].credits(ids);
+export function credits(asked: Asked, ids: string[]): string[] {
+	return sourceOf(asked).source.credits(ids);
 }

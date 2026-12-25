@@ -5,10 +5,7 @@
 			"type": "Feature",
 			"geometry": {
 				"type": "Point",
-				"coordinates": [
-					2.337074,
-					48.877001
-				]
+				"coordinates": [2.337074, 48.877001]
 			},
 			"properties": {
 				"type": "housenumber",

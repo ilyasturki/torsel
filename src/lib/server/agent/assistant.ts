@@ -27,6 +27,7 @@ import { anthropicKey } from '../config.ts';
 import type { Database } from '../db/client.ts';
 import { openWorkspace } from '../db/records.ts';
 import { imageHost } from '../images/host.ts';
+import { connectorHost } from '../connectors/host.ts';
 import { sourceHost } from '../sources/host.ts';
 import { readSource } from '../sources/store.ts';
 import { problemText } from './source-tools.ts';
@@ -78,7 +79,7 @@ A new tracker (calories, weight, restaurants) is ready to log at once. Give it o
 Working with the data
 The open table's schema is in the note: write to it without reading it first. Reuse its names and choices ("bench press", not "Bench Press", if that is what the table holds). Read values with query, a read-only SQLite SELECT over views named like the tables and fields, and other bases with describe_base. "3x8 at 80 on bench" means three rows of 8 reps at 80 kg on the matching exercise, dated today; "same as last time" is read from the history with query.
 
-You can do what the person can do by hand from the app: change data, fields, views, tables and bases, show them a table, view or page (open), import an attached file (import_file), download a table as CSV (export_table), download a backup (export), and make a table that fills itself from a link or an API (read_source, then connect_source; web_fetch reads an API's docs). A key a link needs is never asked for or typed in the conversation: a new link's key goes in the field on its change card, an already linked table's key in that table's source, the panel its title glyph opens. Their account stays theirs: password, sign-in, tokens and erasing the device are not yours to touch.
+You can do what the person can do by hand from the app: change data, fields, views, tables and bases, show them a table, view or page (open), import an attached file (import_file), download a table as CSV (export_table), download a backup (export), and make a table that fills itself from a link or an API (read_source, then connect_source; web_fetch reads an API's docs). A key a link needs is never asked for or typed in the conversation: a new link's key goes in the field on its change card, an already linked table's key in that table's source, the panel its title glyph opens. A field can also suggest from any public search API they describe: connect_service tries it once and leaves a card they approve, then update_field gives the field that service; list_services and remove_service manage them, as Settings does. Connecting one asks for no new table, and the card waits in this conversation: do not open another screen over it. Their account stays theirs: password, sign-in, tokens and erasing the device are not yours to touch.
 
 Files they attach come with their message: images and PDFs as themselves, tables and text as text. Follow what they say to do with them; import_file brings a table in whole, and an image field takes an attached image by its id. An image field also takes a link to an image, which the server fetches once and keeps.
 
@@ -527,6 +528,7 @@ export async function runTurn(turn: Turn): Promise<void> {
 		ws,
 		actor: { user: userId, path: 'assistant' },
 		sources: sourceHost(db, userId),
+		connectors: connectorHost(db, userId),
 		images: imageHost(db, userId, () => (files ??= readFiles(db, threadId))),
 		commit(action: Action) {
 			committed = {
@@ -535,7 +537,8 @@ export async function runTurn(turn: Turn): Promise<void> {
 				summary: action.summary,
 				changes: action.changes,
 				before: stampAll(ws, hlc, action.changes),
-				status: action.applied === true ? 'applied' : 'pending'
+				status: action.applied === true ? 'applied' : 'pending',
+				connection: action.connection ?? null
 			};
 		},
 		show(effect) {

@@ -3,14 +3,14 @@ import { isDeepStrictEqual } from 'node:util';
 import { canFill, promptToStored } from '../../core/autofill.ts';
 import { changedParts, compositeOf } from '../../core/parts.ts';
 import { nearby } from '../../core/implied.ts';
-import type { LookupProvider, LookupSpec } from '../../core/lookup.ts';
+import type { ProviderId, LookupSpec } from '../../core/lookup.ts';
 import {
 	LOOKUP_OUTPUTS,
 	LOOKUP_PROVIDERS,
 	NO_LOOKUP,
 	NEAR,
-	outputFits,
-	outputType,
+	fits,
+	isConnector,
 	tableLanguage
 } from '../../core/lookup.ts';
 import { z } from 'zod';
@@ -54,6 +54,7 @@ import {
 	duplicateView
 } from '../../core/duplicate.ts';
 import type { ColorRule, Condition, Total } from '../../core/conditions.ts';
+import type { ConnectionAsk } from '../../core/thread.ts';
 import {
 	OPS,
 	RELATIVE_DAYS,
@@ -136,6 +137,8 @@ import type { Sheet } from './files.ts';
 import type { SourceHost } from './source-tools.ts';
 import { Hlc } from '../../core/clock.ts';
 import { sourceTools } from './source-tools.ts';
+import { connectorTools } from './connector-tools.ts';
+import type { ConnectorHost } from './connector-tools.ts';
 import { todayIso } from '../../core/values.ts';
 import { personNow } from '../zone.ts';
 import type { History } from './undo.ts';
@@ -150,6 +153,8 @@ export type Action = {
 	applied?: boolean;
 	// The change this one takes back.
 	undoes?: string;
+	// What the person is asked about a connected service, on the card.
+	connection?: ConnectionAsk;
 };
 
 export type ToolContext = {
@@ -162,6 +167,7 @@ export type ToolContext = {
 	made?: Set<string>;
 	sheet?(file: string): Sheet | null;
 	sources?: SourceHost;
+	connectors?: ConnectorHost;
 	images?: ImageHost;
 	// Given to a client outside the app: every write then answers with a link and the rows.
 	link?: Link;
@@ -657,9 +663,11 @@ const OUTPUTS = LOOKUP_PROVIDERS.map(
 	(provider) => `${provider}: ${Object.keys(LOOKUP_OUTPUTS[provider]).join(', ')}`
 ).join('; ');
 
+const PROVIDER = z.union([z.enum(LOOKUP_PROVIDERS), z.string().regex(/^c_[a-z0-9]{8,32}$/u)]);
+
 const LOOKUP_SET = z
 	.strictObject({
-		provider: z.enum(LOOKUP_PROVIDERS),
+		provider: PROVIDER,
 		near: z
 			.string()
 			.optional()
@@ -679,11 +687,11 @@ const LOOKUP_SET = z
 	})
 	.nullable()
 	.describe(
-		`for a text field holding a name or a street address (address: a field named as one has it already): suggest real things as it is typed, the pick filling other fields. Outputs by provider, food values per 100 g: ${OUTPUTS}. It replaces the whole setting, so give near and fields again to keep them. null turns it off`
+		`for a text field holding a name or a street address (address: a field named as one has it already): suggest real things as it is typed, the pick filling other fields. Outputs by provider, food values per 100 g: ${OUTPUTS}. A connected service (list_services, connect_service) is a provider too, by its id, its outputs by their names. It replaces the whole setting, so give near and fields again to keep them. null turns it off`
 	);
 
 type LookupInput = {
-	provider: LookupProvider;
+	provider: ProviderId;
 	near?: string;
 	nearName?: string;
 	fields?: Record<string, string>;
@@ -699,13 +707,25 @@ function nearOf(near: string | undefined): string | null {
 
 const LOOKED_UP = 5;
 
+type Outputs = Record<string, FieldDef['type']>;
+
+/** What a provider can fill; `provider` is a built-in one or a service the account connected. */
+function outputsOf(ctx: ToolContext, provider: ProviderId): Outputs {
+	if (!isConnector(provider)) return LOOKUP_OUTPUTS[provider];
+	const made = ctx.connectors?.list().find((one) => one.id === provider);
+	if (made === undefined) {
+		throw new ToolError(`no connected service ${provider}: list_services gives them`);
+	}
+	return Object.fromEntries(made.values.map((value) => [value.name, value.type]));
+}
+
 function typed(
-	provider: LookupProvider,
+	outputs: Outputs,
 	values: Record<string, string>
 ): Record<string, string | number | string[]> {
 	return Object.fromEntries(
 		Object.entries(values).flatMap(([output, text]): [string, string | number | string[]][] => {
-			const type = outputType(provider, output);
+			const type = Object.hasOwn(outputs, output) ? outputs[output] : undefined;
 			// What no field takes by name, such as a whole address on one line.
 			if (type === undefined) return [];
 			if (type === 'number') return [[output, Number(text)]];
@@ -717,7 +737,7 @@ function typed(
 
 /** `self` is the field that suggests, absent while it is being added. */
 function lookupSpec(
-	ws: Workspace,
+	ctx: ToolContext,
 	tableId: string,
 	type: FieldDef['type'],
 	input: LookupInput,
@@ -729,19 +749,21 @@ function lookupSpec(
 	const { provider } = input;
 	if (input.near !== undefined && provider !== 'places' && provider !== 'address')
 		throw new ToolError('only places and address take near');
+	const { ws } = ctx;
+	const outputs = outputsOf(ctx, provider);
 	const map: Record<string, string> = {};
 	for (const [output, ref] of Object.entries(input.fields ?? {})) {
-		if (outputType(provider, output) === undefined) {
+		if (!Object.hasOwn(outputs, output)) {
 			throw new ToolError(
-				`${provider} has no "${output}"; it has ${Object.keys(LOOKUP_OUTPUTS[provider]).join(', ')}`
+				`${provider} has no "${output}"; it has ${Object.keys(outputs).join(', ')}`
 			);
 		}
 		const target = findField(ws, tableId, ref);
 		if (target.id === self)
 			throw new ToolError(`"${target.name}" already takes the name itself; leave it out of fields`);
-		if (!outputFits(provider, output, target.type)) {
+		if (!fits(outputs[output], target.type)) {
 			throw new ToolError(
-				`"${target.name}" is a ${target.type} field: ${output} needs a ${outputType(provider, output)} field`
+				`"${target.name}" is a ${target.type} field: ${output} needs a ${outputs[output]} field`
 			);
 		}
 		map[output] = target.id;
@@ -1935,7 +1957,7 @@ const ALL: Tool[] = [
 			const near = alike(ctx.ws.fields(table.id), name);
 			const { position, lookup, ...field } = input;
 			const spec = fieldSpec(ctx.ws, base.id, { ...field, name }, table.id);
-			if (lookup !== undefined) spec.lookup = lookupSpec(ctx.ws, table.id, spec.type, lookup);
+			if (lookup !== undefined) spec.lookup = lookupSpec(ctx, table.id, spec.type, lookup);
 			if (spec.expr != null) {
 				await validateFormula(ctx.ws, table.id, spec.expr);
 			}
@@ -2030,7 +2052,7 @@ const ALL: Tool[] = [
 			if (input.fill !== undefined) set.fill = fillSet(ctx.ws, field, type, input.fill);
 			if (input.lookup !== undefined)
 				set.lookup =
-					lookupSpec(ctx.ws, table.id, type, input.lookup, field.id, field.lookup) ?? NO_LOOKUP;
+					lookupSpec(ctx, table.id, type, input.lookup, field.id, field.lookup) ?? NO_LOOKUP;
 			let expr: string | null = null;
 			if (input.formula !== undefined) {
 				if (type !== 'formula') throw new ToolError(`"${field.name}" is not a computed field`);
@@ -2599,7 +2621,7 @@ const ALL: Tool[] = [
 		title: TITLES.lookup,
 		description: `Real things matching a name, from open data: places (OpenStreetMap), address (street addresses: the French national base, OpenStreetMap elsewhere), foods (the French Ciqual table and packaged products, per 100 g), books (Open Library), films (Wikidata). Each comes with what it holds (${OUTPUTS}). Use it to add one by name: write the values of the right one, in the fields the table's lookup names. Give table, so that they come in the language it is written in. An empty list means nothing was found or the provider did not answer.`,
 		input: z.strictObject({
-			provider: z.enum(LOOKUP_PROVIDERS),
+			provider: PROVIDER,
 			query: z.string().min(2).max(MAX_QUERY).describe('the name, or a barcode for a food'),
 			near: z
 				.string()
@@ -2627,7 +2649,7 @@ const ALL: Tool[] = [
 		run: async (
 			ctx,
 			input: {
-				provider: LookupProvider;
+				provider: ProviderId;
 				query: string;
 				near?: string;
 				base?: string;
@@ -2642,13 +2664,18 @@ const ALL: Tool[] = [
 			const language = tableLanguage(ctx.ws, table?.id);
 			if (overLookupLimit(ctx.actor.user))
 				throw new ToolError('too many lookups in the last minute; wait and call again');
-			const { items, attribution } = await suggest(provider, input.query, {
+			const asked = isConnector(provider) ? ctx.connectors?.approved(provider) : provider;
+			if (asked === undefined) {
+				throw new ToolError('that service is not connected: the person has not approved it');
+			}
+			const outputs = outputsOf(ctx, provider);
+			const { items, attribution } = await suggest(asked, input.query, {
 				near: nearOf(input.near),
 				language
 			});
 			const first = items.slice(0, LOOKED_UP);
 			const held = await details(
-				provider,
+				asked,
 				first.map((found) => found.id),
 				language
 			);
@@ -2656,7 +2683,7 @@ const ALL: Tool[] = [
 				items: first.map((found) => ({
 					name: held.get(found.id)?.title ?? found.title,
 					about: found.subtitle,
-					values: typed(provider, held.get(found.id)?.values ?? {})
+					values: typed(outputs, held.get(found.id)?.values ?? {})
 				})),
 				attribution
 			};
@@ -2802,7 +2829,10 @@ const ALL: Tool[] = [
 		(what) => {
 			throw unchanged(what);
 		}
-	)
+	),
+	...connectorTools((message) => {
+		throw new ToolError(message);
+	})
 ];
 
 export const TOOLS: Tool[] = ALL.map((tool) =>

@@ -9,7 +9,8 @@ import {
 } from 'drizzle-orm/sqlite-core';
 
 import type { Change, Rec } from '../../core/model.ts';
-import type { ActionStatus, RowMeta } from '../../core/thread.ts';
+import type { ConnectorAuth, ConnectorValue, Sample } from '../../core/connector.ts';
+import type { ActionStatus, ConnectionAsk, RowMeta } from '../../core/thread.ts';
 
 export const users = sqliteTable(
 	'users',
@@ -286,6 +287,8 @@ export const threadActions = sqliteTable(
 		changes: text('changes', { mode: 'json' }).notNull().$type<Change[]>(),
 		before: text('before', { mode: 'json' }).notNull().$type<Change[]>(),
 		status: text('status').notNull().$type<ActionStatus>(),
+		// A connected service the card asks the person about.
+		connection: text('connection', { mode: 'json' }).$type<ConnectionAsk>(),
 		reported: integer('reported', { mode: 'boolean' }).notNull().default(false)
 	},
 	(table) => [primaryKey({ columns: [table.threadId, table.id] })]
@@ -432,3 +435,34 @@ export const publications = sqliteTable(
 );
 
 export type Publication = typeof publications.$inferSelect;
+
+export const connectors = sqliteTable(
+	'connectors',
+	{
+		id: text('id').notNull(),
+		userId: text('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		url: text('url').notNull(),
+		items: text('items'),
+		title: text('title').notNull(),
+		subtitle: text('subtitle'),
+		values: text('result_values', { mode: 'json' }).notNull().$type<ConnectorValue[]>(),
+		auth: text('auth', { enum: ['none', 'header', 'query', 'bearer'] })
+			.notNull()
+			.$type<ConnectorAuth['kind']>(),
+		authName: text('auth_name'),
+		secret: text('secret'),
+		hint: text('hint'),
+		example: text('example'),
+		sample: text('sample', { mode: 'json' }).notNull().$type<Sample[]>(),
+		// Null until the person approved it: nothing is searched on it before.
+		approvedAt: integer('approved_at', { mode: 'timestamp_ms' }),
+		version: integer('version').notNull().default(1),
+		createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull()
+	},
+	(table) => [primaryKey({ columns: [table.userId, table.id] })]
+);
+
+export type ConnectorRow = typeof connectors.$inferSelect;
