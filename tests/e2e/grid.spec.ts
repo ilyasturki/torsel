@@ -1238,7 +1238,8 @@ test.describe('phone', () => {
 		await newRowButton(page).tap();
 		const fields = newRowFields(page);
 		await fields.getByLabel('Exercise', { exact: true }).fill('Row four');
-		await fields.getByRole('button', { name: 'Add', exact: true }).tap();
+		// The form's Add sits under the thumb, outside its fields.
+		await page.getByRole('button', { name: 'Add', exact: true }).tap();
 		await showRows(page);
 		await expect(line(page, 'Row four')).toBeVisible();
 		await expect(lines(page)).toHaveCount(4);
