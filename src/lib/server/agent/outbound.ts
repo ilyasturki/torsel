@@ -2,25 +2,52 @@ import type Anthropic from '@anthropic-ai/sdk';
 import { and, eq, sql } from 'drizzle-orm';
 
 import { sentUrl } from '../../core/connector.ts';
+import type { ConnectorSpec } from '../../core/connector.ts';
 import { assistant as words } from '../../i18n/assistant.ts';
 import { listConnectors } from '../connectors/store.ts';
 import type { Database } from '../db/client.ts';
 import { sources, threadActions, threads } from '../db/schema.ts';
 import type { ToolContext } from './toolkit.ts';
 
-/** An address a tool would call; `said` is what stands for it in the person's words, such as a member name. */
-export type Address = { url: string; said?: string };
+/** An address a tool would call. */
+export type Address = {
+	url: string;
+	/** What stands for it in the person's words, such as a member name. */
+	said?: string;
+	/** The query parameter said to carry a key: they may have pasted the link with it, and the call leaves it out. */
+	key?: string | null;
+};
+
+function parsed(text: string): URL | null {
+	return URL.parse(/^https?:\/\//iu.test(text) ? text : `https://${text}`);
+}
 
 /** What reaches the site, whichever way the address was typed; null for what is no web address. */
 function addressKey(text: string): string | null {
-	try {
-		const url = new URL(/^https?:\/\//iu.test(text) ? text : `https://${text}`);
-		const signIn =
-			url.username === '' && url.password === '' ? '' : `${url.username}:${url.password}@`;
-		return `${signIn}${url.host}${url.pathname.replace(/\/$/u, '')}${url.search}`;
-	} catch {
-		return null;
-	}
+	const url = parsed(text);
+	if (url === null) return null;
+	const signIn =
+		url.username === '' && url.password === '' ? '' : `${url.username}:${url.password}@`;
+	return `${signIn}${url.host}${url.pathname.replace(/\/$/u, '')}${url.search}`;
+}
+
+/** The address with a query parameter taken out; null when it has none. */
+function without(text: string, name: string): string | null {
+	const url = parsed(text);
+	if (url === null || !url.searchParams.has(name)) return null;
+	// By hand: URLSearchParams would write the others its own way, and the address would read as another.
+	const kept = url.search
+		.slice(1)
+		.split('&')
+		.filter((pair) => !new URLSearchParams(pair).has(name));
+	url.search = kept.join('&');
+	return url.href;
+}
+
+/** Whether the call is the link they typed less its key; a key the call carries itself is never theirs. */
+function keyless(typed: string, url: string, name: string): boolean {
+	const bare = without(typed, name);
+	return bare !== null && without(url, name) === null && addressKey(bare) === addressKey(url);
 }
 
 /** The addresses written in what a person typed, without the punctuation around them. */
@@ -41,13 +68,15 @@ function says(text: string, value: string): boolean {
 }
 
 /** Whether the person wrote this very address: one that only starts alike can carry their data. */
-export function wrote(prompts: string[], { url, said }: Address): boolean {
+export function wrote(prompts: string[], { url, said, key: name }: Address): boolean {
 	const key = addressKey(url);
 	if (key === null) return false;
 	const value = said?.trim() ?? '';
 	return prompts.some(
 		(text) =>
-			addressesIn(text).some((address) => addressKey(address) === key) ||
+			addressesIn(text).some(
+				(address) => addressKey(address) === key || (name != null && keyless(address, url, name))
+			) ||
 			(value !== '' && says(text, value))
 	);
 }
@@ -132,8 +161,9 @@ export function askToReach(
 }
 
 /** Whether a service may be tried: its address as given, or as filled with the word to try. */
-export function mayTry(ctx: ToolContext, url: string, word: string): boolean {
-	return ctx.mayReach({ url }) || ctx.mayReach({ url: sentUrl(url, word) });
+export function mayTry(ctx: ToolContext, { url, auth }: ConnectorSpec, word: string): boolean {
+	const key = auth.kind === 'query' ? auth.name : null;
+	return ctx.mayReach({ url, key }) || ctx.mayReach({ url: sentUrl(url, word), key });
 }
 
 /** The person's yes to the addresses a card showed them; whether there was such a card. */

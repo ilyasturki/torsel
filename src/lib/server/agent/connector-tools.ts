@@ -135,11 +135,12 @@ export function connectorTools(fail: (message: string) => never): Tool[] {
 				const services = host(ctx, fail);
 				let made: Proposed;
 				try {
-					made = await services.propose(input, ({ url, auth }) => {
+					made = await services.propose(input, (spec) => {
 						const word = input.try.trim();
-						if (mayTry(ctx, url, word)) return true;
+						if (mayTry(ctx, spec, word)) return true;
 						// Only a try can tell a keyless service's paths are wrong: it is asked for first.
-						if (auth.kind === 'none') askToReach(ctx, [{ url: sentUrl(url, word) }], fail);
+						if (spec.auth.kind === 'none')
+							askToReach(ctx, [{ url: sentUrl(spec.url, word) }], fail);
 						return false;
 					});
 				} catch (error) {

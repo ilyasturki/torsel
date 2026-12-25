@@ -151,6 +151,10 @@ function authOf(input: { kind: AuthKind; name?: string } | undefined): Auth {
 		: { kind: input.kind, name: input.name ?? null };
 }
 
+function keyName(auth: { kind: AuthKind; name?: string } | undefined): string | null {
+	return auth?.kind === 'query' ? (auth.name ?? null) : null;
+}
+
 function sourceTable(ws: Workspace, ref: string, fail: (message: string) => never): TableDef {
 	const tables = ws.bases().flatMap((base) => ws.tables(base.id));
 	const found = tables.filter(
@@ -229,7 +233,7 @@ export function sourceTools(
 			) => {
 				const sources = host(ctx, fail);
 				const link = linkOf(input, fail);
-				askToReach(ctx, [link], fail);
+				askToReach(ctx, [{ ...link, key: keyName(input.auth) }], fail);
 				try {
 					const preview = await sources.preview({
 						url: link.url,
@@ -330,7 +334,7 @@ export function sourceTools(
 					if (found === undefined) fail(`no base "${input.base}"`);
 					base = found.id;
 				}
-				askToReach(ctx, [link], fail);
+				askToReach(ctx, [{ ...link, key: keyName(input.auth) }], fail);
 				let columns: Column[] | undefined =
 					input.fields?.map((field) => ({
 						path: field.from,

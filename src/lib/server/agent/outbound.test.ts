@@ -368,6 +368,27 @@ describe('an address the person gave', () => {
 		expect(wrote([text], { url })).toBe(given);
 	});
 
+	it.each([
+		['https://a.example/d?q=a%20b&api_key=K', 'https://a.example/d?q=a%20b', true],
+		['https://a.example/d?api_key=K', 'https://a.example/d', true],
+		['https://a.example/d?api_key=K', 'https://a.example/d?api_key=secret', false],
+		['https://a.example/d?api_key=K', 'https://a.example/d?q=secret', false],
+		['https://a.example/d?q=a&api_key=K', 'https://a.example/d', false]
+	])('pasted with its key, "%s", makes %s given: %s', (text, url, given) => {
+		expect(wrote([text], { url, key: 'api_key' })).toBe(given);
+		expect(wrote([text], { url })).toBe(false);
+	});
+
+	it('is read without asking when the call leaves out the key they pasted in it', async () => {
+		const url = `${site}/movies.csv`;
+		const [read] = await assistant.say(`read ${url}?api_key=K123`, [
+			tool('read_source', { url, auth: { kind: 'query', name: 'api_key' } })
+		]);
+		expect(read.isError, read.content).toBe(false);
+		expect(cards()).toEqual([]);
+		expect(hits).toEqual(['/movies.csv']);
+	});
+
 	it('is a preset’s name they wrote, not one that only holds it', () => {
 		const url = 'https://letterboxd.com/marie/rss/';
 		expect(wrote(['link my Letterboxd, I am marie'], { url, said: 'marie' })).toBe(true);
