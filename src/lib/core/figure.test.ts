@@ -398,6 +398,26 @@ describe('table figure', () => {
 		expect(await figureOf(at.ws, spent.id)).toMatchObject({ total: 812.5 });
 	});
 
+	it('reads no last number on a table that names each row: the rows are things, not readings', async () => {
+		const at = workspace();
+		const plants = table(
+			at,
+			'Plantes',
+			[
+				{ name: 'Nom', type: 'text' },
+				{ name: 'Arroser tous les (jours)', type: 'number' },
+				{ name: 'Arrosée le', type: 'date' }
+			],
+			[
+				['Monstera', 7, '2026-10-20'],
+				['Basilic', 2, '2026-10-24']
+			]
+		);
+
+		expect(await figureOf(at.ws, plants.id)).toBeNull();
+		expect(lastEntry(at.ws, plants.id)).toBe('2026-10-24');
+	});
+
 	it('has none rather than a figure without meaning', async () => {
 		const at = workspace();
 		const shops = table(at, 'Magasins', [{ name: 'Nom', type: 'text' }], [['Biocoop']]);

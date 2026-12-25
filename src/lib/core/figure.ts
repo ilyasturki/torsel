@@ -243,6 +243,13 @@ export function tableFigure(ws: Workspace, tableId: string, read: Read): Figure 
 	if (adds && set === 'sum' && daily) return dayFigure(null);
 	if (several) return null;
 
+	// Rows each under a name of their own are things, and the last one's number says nothing.
+	const [lead] = fields;
+	const names = rows.map((row) => row.data[lead.id]);
+	if (lead.type === 'text' && !names.some(blank) && new Set(names).size === rows.length) {
+		return null;
+	}
+
 	const history = readings();
 	const last = history.at(-1);
 	if (y === undefined || last === undefined) return null;
