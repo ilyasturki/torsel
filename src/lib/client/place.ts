@@ -54,11 +54,5 @@ export function viewToOpen(views: ViewDef[], adds: boolean): ViewDef | undefined
 	if (form !== undefined && adds && phone) return form;
 	const last = phone ? undefined : place().views?.[views[0]?.table ?? ''];
 	const of = (type: ViewDef['type']) => views.find((view) => view.type === type);
-	return (
-		views.find((view) => view.id === last) ??
-		of('grid') ??
-		of('list') ??
-		of('chart') ??
-		form
-	);
+	return views.find((view) => view.id === last) ?? of('grid') ?? of('list') ?? of('chart') ?? form;
 }

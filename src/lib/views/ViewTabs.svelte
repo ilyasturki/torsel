@@ -22,11 +22,8 @@
 
 	import { viewNames } from './views.ts';
 
-	let {
-		tabs,
-		current,
-		owned
-	}: { tabs: ViewDef[]; current: string | undefined; owned: boolean } = $props();
+	let { tabs, current, owned }: { tabs: ViewDef[]; current: string | undefined; owned: boolean } =
+		$props();
 
 	let strip = $state<HTMLElement>();
 	let mark = $state({ at: 0, width: 0 });
@@ -78,7 +75,11 @@
 		if (renaming !== view.id) return;
 		renaming = undefined;
 		const label = draft.trim();
-		if (label !== nameOf(view.id) && label !== viewName(view) && (label !== '' || !isUnnamed(view))) {
+		if (
+			label !== nameOf(view.id) &&
+			label !== viewName(view) &&
+			(label !== '' || !isUnnamed(view))
+		) {
 			const name = label === '' ? names.views[view.type] : label;
 			applyWithUndo(updateRecord(app.ws, view.id, { name }), words.changed(name));
 		}
@@ -127,7 +128,7 @@
 			<Input
 				bare
 				{@attach select}
-				class="field-sizing-content max-w-60 shrink-0 self-center rounded-box px-1.5 h-control font-medium {fieldFill} {fieldFocus}"
+				class="field-sizing-content h-control max-w-60 shrink-0 self-center rounded-box px-1.5 font-medium {fieldFill} {fieldFocus}"
 				aria-label={words.name}
 				bind:value={draft}
 				onblur={() => void commit(view)}
