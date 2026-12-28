@@ -775,11 +775,12 @@ moving.describe('with the examples', () => {
 
 	moving('untouched examples are not told as tables only there', async ({ page, site }) => {
 		await site.move();
+		// The session's answer is what tells the page the address was left.
+		const told = page.waitForResponse((response) => response.url().endsWith('/api/auth/session'));
 		await page.goto(`${site.former}/app`);
-		await expect(page.getByRole('tab', { name: 'Discover' })).toBeVisible();
-		// The notice comes with the launch's own store checks, which a reload runs again.
-		await page.reload();
-		await expect(page.getByRole('tab', { name: 'Discover' })).toBeVisible();
+		await told;
+		await page.getByRole('main').getByRole('link', { name: /^Rooms/u }).click();
+		await expect(cell(page, 'Living room')).toBeVisible();
 		await expect(page.getByText('Your tables are only here')).toHaveCount(0);
 	});
 });
