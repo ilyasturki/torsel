@@ -1,4 +1,4 @@
-import { expect, menuItem, openAsk, script, seedLifts, test } from './harness.ts';
+import { onPhone, expect, menuItem, openAsk, script, seedLifts, test } from './harness.ts';
 
 test('a sent message saves under a name, comes back behind /, and goes with an undo', async ({
 	page,
@@ -18,7 +18,8 @@ test('a sent message saves under a name, comes back behind /, and goes with an u
 	const thread = page.getByTestId('thread');
 	await expect(thread.getByText('Two sessions.')).toBeVisible();
 
-	await thread.getByRole('button', { name: 'More' }).click();
+	if (onPhone()) await thread.getByText(text).dispatchEvent('contextmenu');
+	else await thread.getByRole('button', { name: 'More' }).click();
 	await menuItem(page, 'Save as a prompt').click();
 	const name = thread.getByRole('textbox', { name: 'Prompt name' });
 	await expect(name).toBeFocused();
@@ -65,7 +66,9 @@ test.describe('fr-FR', () => {
 		await asker.fill(`${key} bilan`);
 		await asker.press('Enter');
 		await expect(page.getByTestId('thread').getByText('Fait.')).toBeVisible();
-		await page.getByTestId('thread').getByRole('button', { name: 'Plus' }).click();
+		const thread = page.getByTestId('thread');
+		if (onPhone()) await thread.getByText(`${key} bilan`).dispatchEvent('contextmenu');
+		else await thread.getByRole('button', { name: 'Plus' }).click();
 		await menuItem(page, 'Enregistrer la demande').click();
 		await page.getByRole('textbox', { name: 'Nom de la demande' }).press('Enter');
 		await expect(page.getByText('Demande enregistrée')).toBeVisible();

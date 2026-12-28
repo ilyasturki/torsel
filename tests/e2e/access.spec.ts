@@ -332,7 +332,7 @@ test.describe('agents', () => {
 		]);
 		await page.goto(tablePath(movies.table));
 		await openAsk(page);
-		await page.getByPlaceholder('Ask about your tables').fill(`${key} rename Alien`);
+		await page.getByPlaceholder('Ask, log, fix').fill(`${key} rename Alien`);
 		await page.getByRole('button', { name: 'Send', exact: true }).click();
 		await expect(
 			page.getByTestId('thread').getByText('Title comes from the source.')

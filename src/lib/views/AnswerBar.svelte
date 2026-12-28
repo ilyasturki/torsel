@@ -11,7 +11,10 @@
 	const said = $derived.by(() => {
 		const items = toItems(assistant.rows, assistant.actions);
 		const turn = items.slice(items.findLastIndex((item) => item.kind === 'user') + 1);
-		const last = turn.findLast((item) => item.kind === 'text' || item.kind === 'event');
+		const last = turn.findLast(
+			(item) => item.kind === 'text' || item.kind === 'event' || item.kind === 'question'
+		);
+		if (last?.kind === 'question') return last.question;
 		if (last?.kind === 'text') return lastSentence(last.text);
 		if (last?.kind === 'event') return last.message;
 		return '';

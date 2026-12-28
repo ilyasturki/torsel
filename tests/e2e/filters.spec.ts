@@ -103,7 +103,7 @@ const isPhone = (): boolean => test.info().project.name === 'phone';
 
 async function ask(page: Page, text: string): Promise<void> {
 	if (!(await panel(page).isVisible())) await tapAsk(page);
-	await page.getByPlaceholder('Ask about your tables').fill(text);
+	await page.getByPlaceholder('Ask, log, fix').fill(text);
 	await panel(page).getByRole('button', { name: 'Send', exact: true }).click();
 }
 

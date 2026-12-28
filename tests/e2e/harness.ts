@@ -130,7 +130,7 @@ export async function passwordSignIn(page: Page, account: Account): Promise<void
 	await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 }
 
-const onPhone = (): boolean => base.info().project.name === 'phone';
+export const onPhone = (): boolean => base.info().project.name === 'phone';
 
 /** A value a table shows: a grid cell from `sm` up, a word of the list's line on a phone. */
 export const cell = (page: Page, name: string | RegExp): Locator =>
@@ -609,6 +609,18 @@ export async function openAsk(page: Page, label = 'Ask'): Promise<void> {
 
 export const askPanel = (page: Page): Locator => page.locator('aside[aria-label="Ask"]');
 
+export async function newConversation(scope: Page | Locator): Promise<void> {
+	await scope.getByTestId('thread-title').click();
+	await scope.getByRole('button', { name: 'New conversation' }).click();
+}
+
+/** An action on a message or a listed conversation: a button under the pointer, a hold on a phone. */
+export async function act(page: Page, held: Locator, button: Locator, item: string): Promise<void> {
+	if (!onPhone()) return button.click();
+	await held.dispatchEvent('contextmenu');
+	await menuItem(page, item).click();
+}
+
 /** On the page of `seedLifts`: the assistant adds a Deadlift by itself, and the panel stays open. */
 export async function askAddsDeadlift(page: Page, request: APIRequestContext): Promise<void> {
 	const key = await script(request, [
@@ -625,7 +637,7 @@ export async function askAddsDeadlift(page: Page, request: APIRequestContext): P
 		{ blocks: [{ type: 'text', text: 'Logged.' }] }
 	]);
 	await openAsk(page);
-	await page.getByPlaceholder('Ask about your tables').fill(`${key} log a deadlift`);
+	await page.getByPlaceholder('Ask, log, fix').fill(`${key} log a deadlift`);
 	await page.getByRole('button', { name: 'Send', exact: true }).click();
 	await expect(page.getByTestId('thread').getByText('Logged.')).toBeVisible();
 	await expect(page.getByText('2 rows')).toBeVisible();

@@ -47,7 +47,7 @@ test('holds the strict minimum, and says nothing about a sync that works', async
 	await expect(page.getByText('Torsel 0.0.0')).toBeVisible();
 
 	await expect(page.getByLabel('Server address')).toHaveCount(0);
-	await expect(page.getByPlaceholder('Ask about your tables')).toBeHidden();
+	await expect(page.getByPlaceholder('Ask, log, fix')).toBeHidden();
 	await expect(page.getByRole('status')).toHaveCount(0);
 	await expect(page.getByRole('button', { name: /sync/iu })).toHaveCount(0);
 

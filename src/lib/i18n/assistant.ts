@@ -1,11 +1,9 @@
 import { plural } from './locale.ts';
-import { defaultViewName } from './names.ts';
 import { area } from './runtime.ts';
 
 const en = {
 	ask: 'Ask',
-	history: 'History',
-	newThread: 'New',
+	newThread: 'New conversation',
 	threads: 'Threads',
 	threadName: 'Thread name',
 	renameThread: (title: string) => `Rename ${title}`,
@@ -57,7 +55,10 @@ const en = {
 	editingLast: 'Editing your last message',
 	attachedFiles: 'Attached files',
 	removeFile: (name: string) => `Remove ${name}`,
-	prompt: 'Ask about your tables',
+	prompt: 'Ask, log, fix',
+	orElse: 'Or answer something else',
+	selectedRows: (count: number) => (count === 1 ? '1 row' : `${count} rows`),
+	alsoIn: 'Torsel also works in',
 	suggestions: 'Suggestions',
 	mentionable: 'Tables and fields',
 	sources: 'Sources',
@@ -171,8 +172,7 @@ const q = (text: string): string => `« ${text} »`;
 
 const fr: typeof en = {
 	ask: 'Demander',
-	history: 'Historique',
-	newThread: 'Nouvelle',
+	newThread: 'Nouvelle conversation',
 	threads: 'Conversations',
 	threadName: 'Nom de la conversation',
 	renameThread: (title) => `Renommer ${title}`,
@@ -223,7 +223,10 @@ const fr: typeof en = {
 	editingLast: 'Tu modifies ton dernier message',
 	attachedFiles: 'Fichiers joints',
 	removeFile: (name) => `Retirer ${name}`,
-	prompt: 'Pose une question sur tes tables',
+	prompt: 'Demande, note, corrige',
+	orElse: 'Ou réponds autre chose',
+	selectedRows: (count) => (count === 1 ? '1 ligne' : `${count} lignes`),
+	alsoIn: 'Torsel marche aussi dans',
 	suggestions: 'Suggestions',
 	mentionable: 'Tables et champs',
 	sources: 'Sources',
@@ -383,28 +386,3 @@ export default { en, fr };
 /** The assistant's panel, its events and the change summaries the server writes. */
 export const assistantCatalogs = { en, fr };
 export const assistant = area(assistantCatalogs);
-
-const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
-
-/** A context line was stored as it read when sent: said again in the current language. */
-export function whereNow(where: string): string {
-	for (const set of Object.values(assistantCatalogs)) {
-		if (where === set.onSettings) return assistant.onSettings;
-		if (where === set.onHome) return assistant.onHome;
-		// Selected first: the plain shape matches those lines too.
-		for (const selected of [2, 1, 0]) {
-			const shape = escaped(set.onTable('\0', null, selected))
-				.replace('\0', '(?<place>.+?)')
-				.replace(String(selected || '\0'), '(?<count>\\d+)');
-			const found = new RegExp(`^${shape}$`, 'u').exec(where)?.groups;
-			if (found === undefined) continue;
-			const comma = found.place.lastIndexOf(', ');
-			const place =
-				comma === -1
-					? found.place
-					: `${found.place.slice(0, comma)}, ${defaultViewName(found.place.slice(comma + 2))}`;
-			return assistant.onTable(place, null, Number(found.count ?? 0));
-		}
-	}
-	return where;
-}

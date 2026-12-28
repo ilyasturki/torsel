@@ -309,7 +309,7 @@ test('what the assistant applied undoes after a reload, and the model hears', as
 	const thread = page.getByTestId('thread');
 
 	await ask.click();
-	await page.getByPlaceholder('Ask about your tables').fill(`${key} log a deadlift`);
+	await page.getByPlaceholder('Ask, log, fix').fill(`${key} log a deadlift`);
 	await page.getByRole('button', { name: 'Send', exact: true }).click();
 	await expect(thread.getByText('Logged.')).toBeVisible();
 	await close.click();
@@ -324,7 +324,7 @@ test('what the assistant applied undoes after a reload, and the model hears', as
 	await ask.click();
 	await expect(thread.locator('[data-status="undone"]')).toBeVisible();
 
-	await page.getByPlaceholder('Ask about your tables').fill(`${key} what is left`);
+	await page.getByPlaceholder('Ask, log, fix').fill(`${key} what is left`);
 	await page.getByRole('button', { name: 'Send', exact: true }).click();
 	await expect(thread.getByText('Understood.')).toBeVisible();
 	const seen = await context.request.get(`${process.env.TORSEL_TEST_FAKE}/__seen?key=${key}`);
@@ -443,7 +443,7 @@ test('undoing a change card puts back a cell the change wrote twice', async ({
 		{ blocks: [{ type: 'text', text: 'Changed.' }] }
 	]);
 	await openAsk(page);
-	await page.getByPlaceholder('Ask about your tables').fill(`${key} raise the squat`);
+	await page.getByPlaceholder('Ask, log, fix').fill(`${key} raise the squat`);
 	await page.getByRole('button', { name: 'Send', exact: true }).click();
 	await expect(page.getByTestId('thread').getByText('Changed.')).toBeVisible();
 	await expect(cell(page, '120')).toBeVisible();

@@ -204,7 +204,7 @@ const fr: typeof en = {
 	no: 'non',
 	filled: (prompt, web, auto) =>
 		`« ${prompt} »${web ? ', avec une recherche web' : ''}${auto ? ', sur les nouvelles lignes' : ''}`,
-	show: 'Afficher',
+	show: 'Voir',
 	undoChange: (summary) => `Annuler ${summary}`,
 	redoChange: (summary) => `Rétablir ${summary}`,
 	row: 'Ligne',

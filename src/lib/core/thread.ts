@@ -168,10 +168,14 @@ export type Item =
 	| { kind: 'user'; key: string; seq: number; text: string; where: string; files: Attachment[] }
 	| { kind: 'text'; key: string; text: string }
 	| { kind: 'change'; key: string; action: ThreadAction }
+	| ({ kind: 'question'; key: string } & Question)
 	| { kind: 'event'; key: string; event: EventKind; message: string }
 	| { kind: 'sources'; key: string; sources: Source[] };
 
 export type Source = { url: string; title: string };
+
+/** What `ask` puts to the person; `many` is the label of the button that sends several answers. */
+export type Question = { question: string; options: string[]; many?: string };
 
 // Hosts the sources line shows; past them it is a list nobody reads.
 export const MAX_SOURCES = 4;
@@ -213,6 +217,16 @@ export function toItems(rows: ThreadRow[], actions: ThreadAction[]): Item[] {
 	const items: Item[] = [];
 	const dropped = droppedSeqs(rows);
 	const byId = new Map(actions.map((action) => [action.id, action]));
+	// A question shows once the server took it: a refused call asked nothing.
+	const taken = new Set(
+		rows.flatMap((row) =>
+			row.role === 'user'
+				? blocks(row.content).flatMap((block) =>
+						block?.type === 'tool_result' && block.is_error !== true ? [block.tool_use_id] : []
+					)
+				: []
+		)
+	);
 	// What the turn's searches turned up, shown once its reply is in.
 	let found: Source[] = [];
 
@@ -265,6 +279,8 @@ export function toItems(rows: ThreadRow[], actions: ThreadAction[]): Item[] {
 					const action = byId.get(block.id);
 					if (action !== undefined) {
 						items.push({ kind: 'change', key: block.id, action });
+					} else if (block.name === 'ask' && taken.has(block.id)) {
+						items.push({ kind: 'question', key: block.id, ...(block.input as Question) });
 					}
 				}
 			});

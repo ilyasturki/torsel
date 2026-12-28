@@ -3,6 +3,8 @@
 	import { backLayer } from '#lib/client/back.ts';
 	import { tick, untrack } from 'svelte';
 
+	import { ContextMenu } from 'bits-ui';
+
 	import { page } from '$app/state';
 
 	import { shrinkImage } from '#lib/client/attach.ts';
@@ -31,6 +33,7 @@
 		undoTurn,
 		upload
 	} from '#lib/client/assistant.svelte.ts';
+	import { DEFAULT_SERVER, apiBase } from '#lib/client/api.ts';
 	import { app } from '#lib/client/app.svelte.ts';
 	import { reach } from '#lib/client/reach.ts';
 	import { formatDate, formatNumber } from '#lib/client/format.ts';
@@ -59,12 +62,15 @@
 		toItems
 	} from '#lib/core/thread.ts';
 	import { todayIso } from '#lib/core/values.ts';
-	import { assistant as words, whereNow } from '#lib/i18n/assistant.ts';
+	import { assistant as words } from '#lib/i18n/assistant.ts';
 	import { common } from '#lib/i18n/common.ts';
 	import { viewName } from '#lib/i18n/names.ts';
 	import { shell } from '#lib/client/shell.svelte.ts';
 	import { shell as shellWords } from '#lib/i18n/shell.ts';
 	import { formatLocale } from '#lib/i18n/runtime.ts';
+	import Brand from '#lib/ui/Brand.svelte';
+	import Checkbox from '#lib/ui/Checkbox.svelte';
+	import ContextRows from '#lib/ui/ContextMenu.svelte';
 	import Input from '#lib/ui/Input.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import { fieldIcon } from '#lib/ui/field-icons.ts';
@@ -75,9 +81,9 @@
 	import Menu from '#lib/ui/Menu.svelte';
 	import MenuItem from '#lib/ui/MenuItem.svelte';
 	import Markdown from '#lib/ui/Markdown.svelte';
-	import { fieldFill, fieldFocusWithin, focus, secondary } from '#lib/ui/styles.ts';
+	import { fieldFill, fieldFocusWithin, focus, menuItem, secondary } from '#lib/ui/styles.ts';
 	import Textarea from '#lib/ui/Textarea.svelte';
-	import { spacious } from '#lib/ui/media.svelte.ts';
+	import { roomy, spacious } from '#lib/ui/media.svelte.ts';
 	import Tooltip from '#lib/ui/Tooltip.svelte';
 
 	import ChangeCard from './ChangeCard.svelte';
@@ -89,6 +95,10 @@
 		table,
 		view
 	}: { open?: boolean; docked: boolean; table: TableDef | null; view: ViewDef | null } = $props();
+
+	const BRANDS = ['claude', 'chatgpt', 'gemini'] as const;
+	const BRAND_NAMES = { claude: 'Claude', chatgpt: 'ChatGPT', gemini: 'Gemini' };
+	const choice = `flex min-h-10 w-full items-center gap-2.5 rounded-box px-3 py-2 text-left pointer-coarse:min-h-control ${secondary} ${focus} transition-colors motion`;
 
 	type Pending = {
 		key: string;
@@ -106,6 +116,7 @@
 	let picker: HTMLInputElement | undefined = $state();
 	let scroller: HTMLDivElement | undefined = $state();
 	let pinned = $state(true);
+	let panel: HTMLElement | undefined = $state();
 	let renaming = $state<string | null>(null);
 	let title = $state('');
 
@@ -115,6 +126,7 @@
 		page.url.pathname === SETTINGS ? 'settings' : table !== null ? 'table' : 'home'
 	);
 
+	// Kept with the message, where its title is made from.
 	const where = $derived.by(() => {
 		if (screen === 'settings') return words.onSettings;
 		if (table === null) return words.onHome;
@@ -134,19 +146,47 @@
 
 	const lastItem = $derived(items.at(-1));
 
-	const offering = $derived(
-		items.length === 0 &&
-			!assistant.busy &&
-			!editing &&
-			screen === 'table' &&
-			assistant.kind !== 'tool'
+	const empty = $derived(
+		items.length === 0 && !assistant.busy && !editing && assistant.kind !== 'tool'
 	);
 
 	$effect(() => {
-		if (open && offering && me.account && table !== null) {
-			void loadSuggestions(table.id, view?.id ?? null, todayIso());
+		if (open && empty && me.account) {
+			void loadSuggestions(table?.id ?? null, view?.id ?? null, todayIso());
 		}
 	});
+
+	// Another app reaches this server only at a public address over https.
+	const reachable = $derived((sync.movedTo ?? apiBase() ?? DEFAULT_SERVER).startsWith('https:'));
+
+	// The assistant's last question, while it waits for its answer.
+	const asking = $derived(
+		lastItem?.kind === 'question' && !assistant.busy && !editing && assistant.kind !== 'tool'
+			? lastItem
+			: null
+	);
+	let ticked = $state<string[]>([]);
+	$effect(() => {
+		void asking?.key;
+		ticked = [];
+	});
+
+	function answer(text: string): void {
+		if (assistant.busy || offline) return;
+		pinned = true;
+		void send({ prompt: text, context: context(), where, files: [] });
+	}
+
+	/** A digit answers only from the panel or from nowhere: in a grid it types in the cell. */
+	function picks(event: KeyboardEvent): string | undefined {
+		if (asking === null || asking.many !== undefined || prompt !== '') return undefined;
+		if (event.ctrlKey || event.metaKey || event.altKey) return undefined;
+		const target = event.target as HTMLElement;
+		if (target !== document.body && (panel?.contains(target) !== true || target === picker)) {
+			return undefined;
+		}
+		return /^[1-4]$/u.test(event.key) ? asking.options[Number(event.key) - 1] : undefined;
+	}
 
 	// The sent message being saved under a name, by its item key.
 	let saving = $state<string | null>(null);
@@ -436,6 +476,12 @@
 
 	function onkeydown(event: KeyboardEvent): void {
 		if (!open) return;
+		const option = picks(event);
+		if (option !== undefined) {
+			event.preventDefault();
+			answer(option);
+			return;
+		}
 		if (mentionable.length > 0 && event.target === field) {
 			if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
 				event.preventDefault();
@@ -505,13 +551,6 @@
 		}
 	}
 
-	function whereChanged(at: number): boolean {
-		const item = items[at];
-		if (item.kind !== 'user') return false;
-		const before = items.slice(0, at).findLast((other: Item) => other.kind === 'user');
-		return before?.kind !== 'user' || before.where !== item.where;
-	}
-
 	/** The turn bar goes under the last change of a turn that made several. */
 	function turnEnd(at: number): number | null {
 		const item = items[at];
@@ -527,6 +566,12 @@
 		return today
 			? date.toLocaleTimeString(formatLocale(), { timeStyle: 'short' })
 			: date.toLocaleDateString(formatLocale(), { dateStyle: 'medium' });
+	}
+
+	function startRenaming(id: string, name: string): void {
+		title = name;
+		// After the menu has handed the focus back.
+		setTimeout(() => (renaming = id));
 	}
 
 	async function saveTitle(id: string): Promise<void> {
@@ -557,6 +602,7 @@
 		? 'ring-2 ring-ink ring-inset'
 		: ''}"
 	aria-label={words.ask}
+	bind:this={panel}
 	ondragover={(event) => {
 		if (hasFiles(event)) {
 			event.preventDefault();
@@ -576,22 +622,24 @@
 		}
 	}}
 >
-	<div class="flex min-h-16 shrink-0 items-center gap-1 pr-2 pl-4 sm:min-h-14">
-		<span class="min-w-0 flex-1 truncate text-title font-semibold" data-testid="thread-title">
-			{#if !assistant.title}
-				<Icon name="spark" class="mr-1 inline size-4" />
-			{/if}
-			{assistant.title || words.ask}
-		</span>
-		<Button
-			variant="ghost"
-			class={assistant.listing ? 'bg-tint-2 text-ink' : ''}
-			aria-pressed={assistant.listing}
+	<div class="flex min-h-16 shrink-0 items-center justify-between gap-1 pr-2 pl-2 sm:min-h-14">
+		<button
+			type="button"
+			class="flex h-control min-w-0 items-center gap-1.5 rounded-box px-2 text-title font-semibold transition-colors motion hover:bg-tint-2 {focus}"
+			aria-expanded={assistant.listing}
 			onclick={showThreads}
 		>
-			{words.history}
-		</Button>
-		<IconButton icon="plus" label={words.newThread} onclick={newThread} />
+			<span class="truncate" data-testid="thread-title">
+				{#if !assistant.listing && !assistant.title}
+					<Icon name="spark" class="mr-1 inline size-4" />
+				{/if}
+				{assistant.listing ? words.threads : assistant.title || words.ask}
+			</span>
+			<Icon
+				name={assistant.listing ? 'chevron-up' : 'chevron-down'}
+				class="size-4 shrink-0 text-ink-3"
+			/>
+		</button>
 		<Tooltip text={common.close} shortcut={keys('mod', 'k')}>
 			{#snippet children(props)}
 				<IconButton
@@ -606,79 +654,98 @@
 	</div>
 
 	{#if assistant.listing}
-		<ul class="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pb-2" aria-label={words.threads}>
-			{#each assistant.threads as thread (thread.id)}
-				<li
-					class="group flex min-h-row items-center gap-1 rounded-box pr-1 transition-colors motion hover:bg-tint {thread.id ===
-					assistant.id
-						? 'bg-tint'
-						: ''}"
-				>
-					{#if renaming === thread.id}
-						<!-- svelte-ignore a11y_autofocus -->
-						<Input
-							bare
-							class="h-control min-w-0 flex-1 rounded-box bg-tint-2 px-2 outline-none"
-							aria-label={words.threadName}
-							bind:value={title}
-							autofocus
-							onkeydown={(event) => {
-								if (event.key === 'Enter') void saveTitle(thread.id);
-								if (event.key === 'Escape') {
-									event.stopPropagation();
-									renaming = null;
-								}
-							}}
-							onblur={() => void saveTitle(thread.id)}
-						/>
-					{:else}
-						<button
-							type="button"
-							class="flex min-w-0 flex-1 items-baseline gap-2 px-2 py-1.5 text-left"
-							onclick={() =>
-								void openThread(thread.id).catch((error: unknown) => toastProblem(error))}
+		<div class="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pb-2">
+			<button
+				type="button"
+				class="flex min-h-row w-full shrink-0 items-center gap-2 rounded-box px-2 text-left transition-colors motion hover:bg-tint {focus}"
+				onclick={newThread}
+			>
+				<Icon name="plus" class="size-4 shrink-0 text-ink-3" />{words.newThread}
+			</button>
+			<ul class="flex flex-col" aria-label={words.threads}>
+				{#each assistant.threads as thread (thread.id)}
+					<ContextRows label={thread.title}>
+						{#snippet target(props)}
+							<li
+								{...props}
+								class="group flex min-h-row items-center gap-1 rounded-box pr-1 transition-colors motion hover:bg-tint pointer-coarse:select-none {thread.id ===
+								assistant.id
+									? 'bg-tint'
+									: ''}"
+							>
+								{#if renaming === thread.id}
+									<!-- svelte-ignore a11y_autofocus -->
+									<Input
+										bare
+										class="h-control min-w-0 flex-1 rounded-box bg-tint-2 px-2 outline-none"
+										aria-label={words.threadName}
+										bind:value={title}
+										autofocus
+										onkeydown={(event) => {
+											if (event.key === 'Enter') void saveTitle(thread.id);
+											if (event.key === 'Escape') {
+												event.stopPropagation();
+												renaming = null;
+											}
+										}}
+										onblur={() => void saveTitle(thread.id)}
+									/>
+								{:else}
+									<button
+										type="button"
+										class="flex min-w-0 flex-1 items-baseline gap-2 px-2 py-1.5 text-left"
+										onclick={() =>
+											void openThread(thread.id).catch((error: unknown) => toastProblem(error))}
+									>
+										<span class="min-w-0 flex-1 truncate">{thread.title}</span>
+										<span class="shrink-0 text-sm text-ink-3">{when(thread.updatedAt)}</span>
+									</button>
+									<IconButton
+										icon="pencil"
+										label={words.renameThread(thread.title)}
+										class="opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:hidden"
+										onclick={() => startRenaming(thread.id, thread.title)}
+									/>
+									<IconButton
+										icon="x"
+										label={words.deleteThread(thread.title)}
+										class="opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:hidden"
+										onclick={() => deleteThread(thread.id)}
+									/>
+								{/if}
+							</li>
+						{/snippet}
+						<ContextMenu.Item
+							class={menuItem}
+							onSelect={() => startRenaming(thread.id, thread.title)}
 						>
-							<span class="min-w-0 flex-1 truncate">{thread.title}</span>
-							<span class="shrink-0 text-sm text-ink-3">{when(thread.updatedAt)}</span>
-						</button>
-						<IconButton
-							icon="pencil"
-							label={words.renameThread(thread.title)}
-							class="opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 max-lg:opacity-100"
-							onclick={() => {
-								title = thread.title;
-								renaming = thread.id;
-							}}
-						/>
-						<IconButton
-							icon="x"
-							label={words.deleteThread(thread.title)}
-							class="opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 max-lg:opacity-100"
-							onclick={() => deleteThread(thread.id)}
-						/>
-					{/if}
-				</li>
-			{:else}
-				<li class="px-2 text-ink-3">{unlisted ? common.offline : words.noThreads}</li>
-			{/each}
-		</ul>
+							<Icon name="pencil" class="size-4 text-ink-3" />{common.rename}
+						</ContextMenu.Item>
+						<ContextMenu.Item class={menuItem} onSelect={() => deleteThread(thread.id)}>
+							<Icon name="x" class="size-4 text-ink-3" />{common.delete}
+						</ContextMenu.Item>
+					</ContextRows>
+				{:else}
+					<li class="px-2 text-ink-3">{unlisted ? common.offline : words.noThreads}</li>
+				{/each}
+			</ul>
+		</div>
 		{#if docked}<Toast docked />{/if}
 	{:else}
 		<div
 			bind:this={scroller}
 			{onscroll}
 			{@attach keepEnd}
-			class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 pb-3"
+			class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pt-2 pb-3 before:mt-auto before:content-['']"
 			data-testid="thread"
 		>
 			{#each items as item, at (item.key)}
 				{#if item.kind === 'user'}
-					<div class="group mt-2 flex flex-col items-end gap-1 first:mt-0">
-						{#if whereChanged(at)}
-							<p class="self-start text-sm text-ink-3">{whereNow(item.where)}</p>
-						{/if}
-						<div class="flex max-w-full items-start gap-1">
-							{#if item.seq !== 0 && assistant.kind !== 'tool'}
+					{@const editable = !assistant.busy && asked?.seq === item.seq && item.seq !== 0}
+					{@const savable = item.seq !== 0 && assistant.kind !== 'tool'}
+					<div class="group flex flex-col items-end gap-1">
+						<div class="flex max-w-[90%] items-start gap-1">
+							{#if savable}
 								<Menu
 									align="end"
 									onCloseAutoFocus={(event) => {
@@ -692,7 +759,7 @@
 											{...props}
 											icon="more"
 											label={common.more}
-											class="opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 max-lg:opacity-100"
+											class="opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 pointer-coarse:hidden"
 										/>
 									{/snippet}
 									<MenuItem icon="bookmark" onSelect={() => startSaving(item.key, item.text)}>
@@ -700,26 +767,46 @@
 									</MenuItem>
 								</Menu>
 							{/if}
-							{#if !assistant.busy && asked?.seq === item.seq && item.seq !== 0}
+							{#if editable}
 								<IconButton
 									icon="pencil"
 									label={words.edit}
-									class="opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 max-lg:opacity-100"
+									class="opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:hidden"
 									onclick={() => startEdit(item.text)}
 								/>
 							{/if}
-							<div class="flex min-w-0 flex-col gap-1 rounded-box bg-tint-2 px-3 py-2">
-								{#if item.files.length > 0}
-									<div class="flex flex-wrap gap-1">
-										{#each item.files as file (file.id)}
-											<span class="flex items-center gap-1 text-sm text-ink-3">
-												<Icon name="attach" class="size-3" />{file.name}
-											</span>
-										{/each}
+							<ContextRows disabled={!editable && !savable}>
+								{#snippet target(props)}
+									<div
+										{...props}
+										class="flex min-w-0 flex-col gap-1 rounded-box bg-tint-2 px-3 py-2 pointer-coarse:select-none"
+									>
+										{#if item.files.length > 0}
+											<div class="flex flex-wrap gap-1">
+												{#each item.files as file (file.id)}
+													<span class="flex items-center gap-1 text-sm text-ink-3">
+														<Icon name="attach" class="size-3" />{file.name}
+													</span>
+												{/each}
+											</div>
+										{/if}
+										<p class="font-medium break-words whitespace-pre-wrap">{item.text}</p>
 									</div>
+								{/snippet}
+								{#if editable}
+									<ContextMenu.Item class={menuItem} onSelect={() => startEdit(item.text)}>
+										<Icon name="pencil" class="size-4 text-ink-3" />{words.edit}
+									</ContextMenu.Item>
 								{/if}
-								<p class="font-medium break-words whitespace-pre-wrap">{item.text}</p>
-							</div>
+								{#if savable}
+									<ContextMenu.Item
+										class={menuItem}
+										onSelect={() => startSaving(item.key, item.text)}
+									>
+										<Icon name="bookmark" class="size-4 text-ink-3" />{words.savePrompt}
+									</ContextMenu.Item>
+								{/if}
+							</ContextRows>
 						</div>
 						{#if saving === item.key}
 							<form
@@ -746,6 +833,51 @@
 					</div>
 				{:else if item.kind === 'text'}
 					<Markdown text={item.text} />
+				{:else if item.kind === 'question'}
+					{#if item === asking}
+						<div class="flex flex-col gap-1.5" role="group" aria-label={item.question}>
+							<p class="mb-1 font-semibold">{item.question}</p>
+							{#each item.options as option, place (place)}
+								{#if item.many === undefined}
+									<button
+										type="button"
+										class={choice}
+										disabled={offline}
+										onclick={() => answer(option)}
+									>
+										{#if roomy.current}
+											<kbd class="w-3 shrink-0 font-sans text-sm text-ink-3">{place + 1}</kbd>
+										{/if}
+										<span class="min-w-0 flex-1">{option}</span>
+									</button>
+								{:else}
+									<Checkbox
+										class={choice}
+										checked={ticked.includes(option)}
+										onchange={() =>
+											(ticked = ticked.includes(option)
+												? ticked.filter((other) => other !== option)
+												: [...ticked, option])}
+									>
+										<span class="min-w-0 flex-1">{option}</span>
+									</Checkbox>
+								{/if}
+							{/each}
+							{#if item.many !== undefined}
+								<Button
+									variant="primary"
+									class="mt-1.5"
+									disabled={ticked.length === 0 || offline}
+									onclick={() =>
+										answer(item.options.filter((option) => ticked.includes(option)).join(', '))}
+								>
+									{item.many}
+								</Button>
+							{/if}
+						</div>
+					{:else}
+						<p>{item.question}</p>
+					{/if}
 				{:else if item.kind === 'sources'}
 					<p class="flex flex-wrap items-center gap-x-3 text-sm text-ink-3" data-testid="sources">
 						<Icon name="search" class="size-3 shrink-0" /><span class="sr-only">
@@ -797,23 +929,36 @@
 					</div>
 				{/if}
 			{/each}
-			{#if offering && offer.list.length > 0 && prompt === ''}
-				<ul class="mt-auto flex flex-col gap-1" aria-label={words.suggestions}>
-					{#each offer.list as suggestion, place (place)}
-						<li>
-							<button
-								type="button"
-								class="flex min-h-control w-full items-center gap-2 rounded-box px-2.5 py-1 text-left {secondary} {focus} transition-colors motion"
-								onclick={() => take(suggestion)}
-							>
-								<Icon
-									name={suggestion.complete ? 'send' : 'pencil'}
-									class="size-4 shrink-0 text-ink-3"
-								/><span class="min-w-0 flex-1">{suggestion.text}</span>
-							</button>
-						</li>
-					{/each}
-				</ul>
+			{#if empty}
+				<div class="flex flex-col gap-6">
+					{#if offer.list.length > 0 && prompt === ''}
+						<ul class="flex flex-col gap-1.5" aria-label={words.suggestions}>
+							{#each offer.list as suggestion, place (place)}
+								<li>
+									<button type="button" class={choice} onclick={() => take(suggestion)}>
+										{suggestion.text}
+									</button>
+								</li>
+							{/each}
+						</ul>
+					{/if}
+					{#if reachable}
+						<div class="flex flex-col gap-2">
+							<p class="text-ink-3">{words.alsoIn}</p>
+							<div class="flex flex-wrap gap-2">
+								{#each BRANDS as brand (brand)}
+									<a
+										href={SETTINGS}
+										class="flex h-control items-center gap-2 rounded-box px-3 {secondary} {focus} transition-colors motion"
+										onclick={closeOnPhone}
+									>
+										<Brand name={brand} />{BRAND_NAMES[brand]}
+									</a>
+								{/each}
+							</div>
+						</div>
+					{/if}
+				</div>
 			{/if}
 			{#if assistant.busy}
 				<p class="text-ink-3" role="status" data-testid="step">
@@ -825,24 +970,21 @@
 		{#if docked}<Toast docked />{/if}
 
 		{#if assistant.kind !== 'tool'}
-			<div class="flex shrink-0 items-center gap-2 px-4 pb-1 text-sm text-ink-3">
-				{#if editing}
+			{#if editing}
+				<div class="flex shrink-0 items-center gap-2 px-4 pb-1 text-sm text-ink-3">
 					<span class="min-w-0 flex-1 truncate">{words.editingLast}</span>
 					<button type="button" class="shrink-0 underline" onclick={cancelEdit}>
 						{common.cancel}
 					</button>
-				{:else}
-					<span class="min-w-0 truncate" data-testid="context">{where}</span>
-					{#if selected.length > 0}
-						<button type="button" class="shrink-0 underline" onclick={clearSelection}>
-							{common.clear}
-						</button>
-					{/if}
-				{/if}
-			</div>
-
+				</div>
+			{:else if selected.length > 0}
+				<div class="flex shrink-0 items-center px-4 text-sm text-ink-3">
+					<span data-testid="context">{words.selectedRows(selected.length)}</span>
+					<IconButton icon="x" label={common.clear} onclick={clearSelection} />
+				</div>
+			{/if}
 			<form
-				class="relative m-2 mt-0 flex shrink-0 flex-col gap-1 rounded-box p-2 {fieldFill} {fieldFocusWithin}"
+				class="relative m-2 mt-0 flex shrink-0 flex-col gap-1 rounded-box p-1.5 {fieldFill} {fieldFocusWithin}"
 				onsubmit={(event) => {
 					event.preventDefault();
 					submit();
@@ -942,8 +1084,13 @@
 						rows={1}
 						maxlength={MAX_PROMPT}
 						enterkeyhint="send"
-						class="flex-1 px-1 py-1.5"
-						placeholder={offline ? shellWords.askOffline : words.prompt}
+						class="flex-1 px-1.5 py-1.5 pointer-coarse:py-2.5"
+						disabled={offline}
+						placeholder={offline
+							? shellWords.askOffline
+							: asking !== null
+								? words.orElse
+								: words.prompt}
 						{onpaste}
 						oninput={readCaret}
 						onkeyup={readCaret}
@@ -977,12 +1124,13 @@
 					{:else}
 						<Button
 							variant="primary"
-							class="shrink-0"
+							class="w-control shrink-0 px-0"
 							type="submit"
-							title={offline ? shellWords.askOffline : uploading ? words.waitingUploads : undefined}
+							aria-label={editing ? common.save : words.send}
+							title={uploading ? words.waitingUploads : undefined}
 							disabled={prompt.trim() === '' || uploading || offline}
 						>
-							{editing ? common.save : words.send}
+							<Icon name="send" />
 						</Button>
 					{/if}
 				</div>

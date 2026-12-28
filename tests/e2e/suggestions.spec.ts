@@ -2,7 +2,15 @@ import names from '../../src/lib/i18n/names.ts';
 import type { APIRequestContext, Page } from '@playwright/test';
 
 import { createBase, createTable, defaultViews, insertRows } from '../../src/lib/core/actions.ts';
-import { expect, openAsk as tapAsk, script, seed, tablePath, test } from './harness.ts';
+import {
+	newConversation,
+	expect,
+	openAsk as tapAsk,
+	script,
+	seed,
+	tablePath,
+	test
+} from './harness.ts';
 
 const FAKE = process.env.TORSEL_TEST_FAKE ?? '';
 
@@ -96,7 +104,7 @@ test('a screen with nothing to offer leaves the thread blank, and a new thread a
 	await answered;
 	await expect(page.locator('#ask-input')).toBeVisible();
 	await expect(page.getByRole('list', { name: 'Suggestions' })).toHaveCount(0);
-	await page.getByRole('button', { name: 'New', exact: true }).click();
+	await newConversation(page);
 	const { suggests } = (await (await context.request.get(`${FAKE}/__seen?key=${key}`)).json()) as {
 		suggests: unknown[];
 	};

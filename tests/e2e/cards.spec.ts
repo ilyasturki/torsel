@@ -38,7 +38,7 @@ test('a change card words its settings, and follows the language of the screen',
 	]);
 	await page.goto(path);
 	await openAsk(page);
-	await page.getByPlaceholder('Ask about your tables').fill(`${key} fill the loads`);
+	await page.getByPlaceholder('Ask, log, fix').fill(`${key} fill the loads`);
 	await page.getByRole('button', { name: 'Send' }).click();
 
 	const cards = page.getByTestId('thread').getByTestId('change');
@@ -58,7 +58,7 @@ test('a change card words its settings, and follows the language of the screen',
 	const other = await french.newPage();
 	await other.goto(page.url());
 	await openAsk(other, 'Demander');
-	await other.getByRole('button', { name: 'Historique' }).click();
+	await other.getByTestId('thread-title').click();
 	await other.getByRole('button', { name: /^fill the loads/u }).click();
 	const shown = other.getByTestId('thread').getByTestId('change');
 	await expect(shown.first()).toContainText(assistant.fr.changeField('Kg', 'Lifts'));
@@ -107,7 +107,7 @@ test('the change cards a connected tool wrote read in the language of the screen
 	const page = await french.newPage();
 	await page.goto(added.url as string);
 	await openAsk(page, 'Demander');
-	await page.getByRole('button', { name: 'Historique' }).click();
+	await page.getByTestId('thread-title').click();
 	await page.getByRole('button', { name: /^TEST tool/u }).click();
 
 	const cards = page.getByTestId('thread').getByTestId('change');

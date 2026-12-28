@@ -134,7 +134,7 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
 	await shoot(page, `chart-${scheme}`);
 	await open('Expenses');
 	await page.getByRole('button', { name: /^Ask/ }).first().click();
-	await page.getByRole('button', { name: 'History' }).click();
+	await page.getByTestId('thread-title').click();
 	await page.getByText('Claude', { exact: false }).first().click();
 	await shoot(page, `claude-${scheme}`);
 	await desktop.close();
@@ -165,7 +165,7 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
 	await shoot(small, `chart-narrow-${scheme}`);
 	await visit('Expenses');
 	await small.getByRole('button', { name: 'Ask', exact: true }).click();
-	await small.getByRole('button', { name: 'History' }).click();
+	await small.getByTestId('thread-title').click();
 	await small.getByText('Claude', { exact: false }).first().click();
 	await small.setViewportSize({ width: 390, height: 340 });
 	await shoot(small, `claude-narrow-${scheme}`);

@@ -545,7 +545,7 @@ test.describe('the assistant', () => {
 		]);
 		await page.goto('/app');
 		await openAsk(page);
-		await page.getByPlaceholder('Ask about your tables').fill(`${key} my films`);
+		await page.getByPlaceholder('Ask, log, fix').fill(`${key} my films`);
 		await page
 			.locator('aside[aria-label="Ask"]')
 			.getByRole('button', { name: 'Send', exact: true })

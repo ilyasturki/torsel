@@ -3,6 +3,8 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test';
 
 import { createBase, createTable, defaultViews, insertRows } from '../../src/lib/core/actions.ts';
 import {
+	act,
+	newConversation,
 	expect,
 	mint,
 	openAsk as tapAsk,
@@ -64,7 +66,7 @@ const panel = (page: Page): Locator => page.locator('aside[aria-label="Ask"]');
 
 const thread = (page: Page): Locator => page.getByTestId('thread');
 
-const composer = (page: Page): Locator => page.getByPlaceholder('Ask about your tables');
+const composer = (page: Page): Locator => page.getByPlaceholder('Ask, log, fix');
 
 const cards = (page: Page): Locator => thread(page).getByTestId('change');
 
@@ -274,7 +276,7 @@ test('the request says what is on screen, and the assistant can open what it mad
 	await page.getByRole('gridcell', { name: 'Bench' }).click();
 	await page.getByRole('gridcell', { name: '5', exact: true }).click({ modifiers: ['Shift'] });
 	await openAsk(page);
-	await expect(page.getByTestId('context')).toHaveText('On Lifts, Rows, 2 rows selected');
+	await expect(page.getByTestId('context')).toHaveText('2 rows');
 
 	await ask(page, `${key} a table for movies`);
 	await expect(thread(page).getByText('Ready.')).toBeVisible();
@@ -428,26 +430,28 @@ test('past conversations list by title and date, rename, delete, and reopen wher
 	await ask(page, `${key} first question`);
 	await expect(thread(page).getByText('First answer.')).toBeVisible();
 
-	await panel(page).getByRole('button', { name: 'New', exact: true }).click();
+	await newConversation(panel(page));
 	await expect(thread(page).getByText('First answer.')).toHaveCount(0);
 	await ask(page, `${key} second question`);
 	await expect(thread(page).getByText('Second answer.')).toBeVisible();
 
-	await panel(page).getByRole('button', { name: 'History' }).click();
+	await panel(page).getByTestId('thread-title').click();
 	const list = panel(page).getByRole('list', { name: 'Threads' });
 	await expect(list.getByRole('listitem')).toHaveCount(2);
 	await expect(list.getByRole('listitem').first()).toContainText('second question');
 
-	await list.getByRole('button', { name: /^Rename .*first question/u }).click();
+	const first = list.getByRole('listitem').filter({ hasText: 'first question' });
+	const second = list.getByRole('listitem').filter({ hasText: 'second question' });
+	await act(page, first, first.getByRole('button', { name: /^Rename/u }), 'Rename');
 	await panel(page).getByLabel('Thread name').fill('Squat plan');
 	await panel(page).getByLabel('Thread name').press('Enter');
 	await expect(list.getByText('Squat plan')).toBeVisible();
 
-	await list.getByRole('button', { name: /^Delete .*second question/u }).click();
+	await act(page, second, second.getByRole('button', { name: /^Delete/u }), 'Delete');
 	await expect(list.getByRole('listitem')).toHaveCount(1);
 	await page.getByRole('status').getByRole('button', { name: 'Undo' }).click();
 	await expect(list.getByRole('listitem')).toHaveCount(2);
-	await list.getByRole('button', { name: /^Delete .*second question/u }).click();
+	await act(page, second, second.getByRole('button', { name: /^Delete/u }), 'Delete');
 	await expect(list.getByRole('listitem')).toHaveCount(1);
 
 	await page.reload();
@@ -455,7 +459,7 @@ test('past conversations list by title and date, rename, delete, and reopen wher
 		.poll(async () => (await (await context.request.get('/api/ai/threads')).json()).length)
 		.toBe(1);
 	await openAsk(page);
-	await panel(page).getByRole('button', { name: 'History' }).click();
+	await panel(page).getByTestId('thread-title').click();
 	await list.getByRole('button', { name: /^Squat plan/u }).click();
 	await expect(thread(page).getByText('First answer.')).toBeVisible();
 	await expect(panel(page).getByText('Squat plan')).toBeVisible();
@@ -493,7 +497,7 @@ test('a new conversation gets a short title beside its first reply, never holdin
 	await ask(page, `${key} again`);
 	await expect(thread(page).getByText('Again.')).toBeVisible();
 	expect((await seen(context.request, key)).titles).toHaveLength(1);
-	await panel(page).getByRole('button', { name: 'History' }).click();
+	await panel(page).getByTestId('thread-title').click();
 	await expect(
 		panel(page).getByRole('list', { name: 'Threads' }).getByText('Bench press sets')
 	).toBeVisible();
@@ -514,9 +518,10 @@ test('a conversation the person renamed keeps their name when the title lands af
 	await ask(page, `${key} plan my squats`);
 	await expect(thread(page).getByText('Done.')).toBeVisible();
 
-	await panel(page).getByRole('button', { name: 'History' }).click();
+	await panel(page).getByTestId('thread-title').click();
 	const list = panel(page).getByRole('list', { name: 'Threads' });
-	await list.getByRole('button', { name: /^Rename/u }).click();
+	const listed = list.getByRole('listitem');
+	await act(page, listed, listed.getByRole('button', { name: /^Rename/u }), 'Rename');
 	await panel(page).getByLabel('Thread name').fill('Squat plan');
 	await panel(page).getByLabel('Thread name').press('Enter');
 	await expect(list.getByText('Squat plan')).toBeVisible();
@@ -526,6 +531,7 @@ test('a conversation the person renamed keeps their name when the title lands af
 	await expect
 		.poll(async () => (await (await context.request.get('/api/ai/threads')).json())[0].title)
 		.toBe('Squat plan');
+	await panel(page).getByTestId('thread-title').click();
 	await expect(panel(page).getByTestId('thread-title')).toHaveText('Squat plan');
 });
 
@@ -566,7 +572,7 @@ test("a connected tool's changes show in its own conversation, each one undone f
 
 	await page.goto(tablePath(table));
 	await openAsk(page);
-	await panel(page).getByRole('button', { name: 'History' }).click();
+	await panel(page).getByTestId('thread-title').click();
 	await panel(page).getByRole('list', { name: 'Threads' }).getByText('Claude Code').click();
 	await expect(panel(page).getByTestId('thread-title')).toHaveText('Claude Code');
 	await expect(cards(page)).toHaveCount(1);
@@ -727,7 +733,12 @@ test('editing the last message takes back what its turn did and asks again', asy
 	await ask(page, `${key} log a deadlift`);
 	await expect(thread(page).getByText('Logged the deadlift.')).toBeVisible();
 
-	await thread(page).getByRole('button', { name: 'Edit' }).click();
+	await act(
+		page,
+		thread(page).getByText('log a deadlift'),
+		thread(page).getByRole('button', { name: 'Edit' }),
+		'Edit'
+	);
 	await expect(composer(page)).toHaveValue(`${key} log a deadlift`);
 	await expect(composer(page)).toBeFocused();
 	await composer(page).fill(`${key} log a row instead`);

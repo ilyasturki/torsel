@@ -369,7 +369,7 @@ test('a change card names the connected service after a reload', async ({
 	]);
 	await page.goto(tablePath(table));
 	await openAsk(page);
-	await page.getByPlaceholder('Ask about your tables').fill(`${key} suggest titles from it`);
+	await page.getByPlaceholder('Ask, log, fix').fill(`${key} suggest titles from it`);
 	const panel = page.locator('aside[aria-label="Ask"]');
 	await panel.getByRole('button', { name: 'Send', exact: true }).click();
 	const card = page.getByTestId('thread').getByTestId('change');

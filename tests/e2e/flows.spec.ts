@@ -1229,7 +1229,7 @@ test.describe('the audit’s core jobs, at or below their old count, two dearer 
 		const taps = await countTaps(page);
 
 		await openAsk(page);
-		await page.getByPlaceholder('Ask about your tables').fill(`${key} how many sets`);
+		await page.getByPlaceholder('Ask, log, fix').fill(`${key} how many sets`);
 		await page.getByRole('button', { name: 'Send', exact: true }).click();
 		await expect(page.getByTestId('thread').getByText('Two sets.')).toBeVisible();
 		expect(await taps()).toBeLessThanOrEqual(onPhone() ? 3 : 2);

@@ -23,7 +23,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	const table = id(body.table);
 	const db = getDatabase();
 	const limits = aiLimits();
-	if (apiKey === undefined || table === null || usageRefusal(db, user, limits) !== null) {
+	if (apiKey === undefined || usageRefusal(db, user, limits) !== null) {
 		return json({ suggestions: [] });
 	}
 	const today =
@@ -36,7 +36,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 			openWorkspace(db, user.id),
 			user.id,
 			{
-				screen: 'table',
+				screen: table === null ? 'home' : 'table',
 				base: null,
 				table,
 				view: id(body.view),

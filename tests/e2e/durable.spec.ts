@@ -3,6 +3,7 @@ import type { APIRequestContext, Page } from '@playwright/test';
 
 import { createBase, createTable, defaultViews, insertRows } from '../../src/lib/core/actions.ts';
 import {
+	newConversation,
 	askAddsDeadlift,
 	askPanel,
 	cell,
@@ -127,7 +128,7 @@ const KINDS: Kind[] = [
 				{ blocks: [{ type: 'text', text: 'Logged.' }] }
 			]);
 			await openAsk(page);
-			await page.getByPlaceholder('Ask about your tables').fill(`${key} log a deadlift`);
+			await page.getByPlaceholder('Ask, log, fix').fill(`${key} log a deadlift`);
 		},
 		async change(page) {
 			await page.getByRole('button', { name: 'Send', exact: true }).click();
@@ -327,7 +328,7 @@ test('an undo reaches the thread it belongs to after another one opened', async 
 }) => {
 	await askAddsDeadlift(page, context.request);
 	await expect.poll(() => serverStatus(context.request)).toBe('applied');
-	await askPanel(page).getByRole('button', { name: 'New' }).click();
+	await newConversation(askPanel(page));
 	await closeThread(page);
 
 	await undo(page);
@@ -523,11 +524,11 @@ test('10,000 pasted rows land in one transaction, straight before a reload', asy
 
 	await cell(page, 'Squat').click();
 	await page.keyboard.press('Control+V');
-	await expect(page.getByText('10000 rows', { exact: true })).toBeVisible();
+	await expect(page.getByRole('banner').getByText('10000 rows', { exact: true })).toBeVisible();
 	expect(await page.evaluate(() => (window as unknown as { writers: number }).writers)).toBe(1);
 
 	await page.reload();
-	await expect(page.getByText('10000 rows', { exact: true })).toBeVisible();
+	await expect(page.getByRole('banner').getByText('10000 rows', { exact: true })).toBeVisible();
 	await undo(page);
-	await expect(page.getByText('1 row', { exact: true })).toBeVisible();
+	await expect(page.getByRole('banner').getByText('1 row', { exact: true })).toBeVisible();
 });

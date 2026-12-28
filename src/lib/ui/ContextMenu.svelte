@@ -8,11 +8,13 @@
 	let {
 		open = $bindable(false),
 		label,
+		disabled = false,
 		target,
 		children
 	}: {
 		open?: boolean;
 		label?: string;
+		disabled?: boolean;
 		/** The region a right-click (or a long press) opens the menu on. */
 		target: Snippet<[Record<string, unknown>]>;
 		children: Snippet;
@@ -20,7 +22,7 @@
 </script>
 
 <ContextMenu.Root bind:open>
-	<ContextMenu.Trigger>
+	<ContextMenu.Trigger {disabled}>
 		{#snippet child({ props })}
 			{@render target(props)}
 		{/snippet}

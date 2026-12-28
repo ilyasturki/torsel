@@ -17,6 +17,7 @@
 	import { inLocale } from '#lib/client/summaries.ts';
 	import { isDataColor } from '#lib/ui/colors.ts';
 	import Rows from '#lib/ui/Rows.svelte';
+	import { focus, secondary } from '#lib/ui/styles.ts';
 
 	import CellValue from './CellValue.svelte';
 	import { phraseText } from './rules.ts';
@@ -37,6 +38,8 @@
 		onshow?: () => void;
 		onapproved?: () => void;
 	} = $props();
+
+	const button = `inline-flex h-7 shrink-0 items-center rounded-box px-2.5 text-sm pointer-coarse:h-control ${secondary} ${focus} transition-colors motion`;
 
 	// A card stays short: past these, one click shows the rest.
 	const ROWS = 5;
@@ -225,7 +228,7 @@
 	data-testid="change"
 	data-status={action.status}
 >
-	<div class="flex min-h-row items-center gap-2 px-2">
+	<div class="flex min-h-row items-center gap-1.5 pr-2 pl-3 pointer-coarse:py-1">
 		<span
 			class="flex size-4 shrink-0 items-center justify-center rounded-box text-sm font-semibold {sign ===
 			'added'
@@ -247,7 +250,7 @@
 		{#if link !== null && onshow !== undefined}
 			<button
 				type="button"
-				class="inline-flex h-control items-center px-1 text-sm text-ink-3 underline hover:text-ink"
+				class={button}
 				onclick={() => {
 					markFresh(action);
 					onshow();
@@ -257,7 +260,7 @@
 			</button>
 		{:else if link !== null}
 			<a
-				class="inline-flex h-control items-center px-1 text-sm text-ink-3 underline hover:text-ink"
+				class={button}
 				href={link}
 				onclick={() => {
 					markFresh(action);
@@ -272,7 +275,7 @@
 		{:else if action.status === 'applied'}
 			<button
 				type="button"
-				class="inline-flex h-control items-center px-1 text-sm text-ink-3 underline hover:text-ink"
+				class={button}
 				aria-label={words.undoChange(summary)}
 				onclick={() => undoChange(action)}
 			>
@@ -281,7 +284,7 @@
 		{:else if undone}
 			<button
 				type="button"
-				class="inline-flex h-control items-center px-1 text-sm text-ink-3 underline hover:text-ink"
+				class={button}
 				aria-label={words.redoChange(summary)}
 				onclick={() => redoChange(action)}
 			>

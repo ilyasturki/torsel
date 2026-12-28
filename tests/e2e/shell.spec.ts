@@ -200,14 +200,13 @@ test('the assistant stays out of the way until it is opened', async ({
 	await page.goto(tablePath(lifts));
 	await expect(page.getByRole('heading', { name: 'Lifts' })).toBeVisible();
 
-	const input = page.getByPlaceholder('Ask about your tables');
+	const input = page.getByPlaceholder('Ask, log, fix');
 	await expect(input).toBeHidden();
 
 	await openAsk(page);
 	await expect(input).toBeVisible();
 	// On touch, opening leaves the keyboard down.
 	if (test.info().project.name !== 'phone') await expect(input).toBeFocused();
-	await expect(page.getByText('On Lifts, Rows')).toBeVisible();
 
 	await page.keyboard.press('Escape');
 	await expect(input).toBeHidden();
@@ -225,7 +224,7 @@ test('Escape closes the table list and leaves the Ask panel open', async ({
 	void account;
 	const { lifts } = await seedTwoTables(context.request);
 	await page.goto(tablePath(lifts));
-	const input = page.getByPlaceholder('Ask about your tables');
+	const input = page.getByPlaceholder('Ask, log, fix');
 	await openAsk(page);
 	await expect(input).toBeVisible();
 
@@ -315,9 +314,7 @@ test('a sheet and the assistant keep room under their buttons', async ({
 	};
 
 	await openAsk(page);
-	const composer = page
-		.locator('form')
-		.filter({ has: page.getByPlaceholder('Ask about your tables') });
+	const composer = page.locator('form').filter({ has: page.getByPlaceholder('Ask, log, fix') });
 	expect(
 		await gapBelow(composer, composer.getByRole('button', { name: 'Send', exact: true }))
 	).toBeGreaterThan(0);
@@ -702,7 +699,7 @@ test('the assistant laid over the page takes the toast inside, clear of its fiel
 	await page.goto(lifts);
 	await askAddsDeadlift(page, context.request);
 	const panel = askPanel(page);
-	const field = panel.getByRole('textbox', { name: 'Ask about your tables' });
+	const field = panel.getByRole('textbox', { name: 'Ask, log, fix' });
 	await page.keyboard.press('Control+Shift+z');
 
 	const toast = panel.getByRole('status').filter({ hasText: /redo/u });
@@ -752,7 +749,7 @@ test('opening Ask puts the cursor in its field, and leaves a touch keyboard down
 	// With motion off the panel is visible at once, which is when focusing its field cannot fail.
 	await page.emulateMedia({ reducedMotion: 'no-preference' });
 	await page.goto(tablePath(lifts));
-	const field = askPanel(page).getByRole('textbox', { name: 'Ask about your tables' });
+	const field = askPanel(page).getByRole('textbox', { name: 'Ask, log, fix' });
 
 	await openAsk(page);
 	await expect(field).toBeVisible();

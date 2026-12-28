@@ -296,7 +296,7 @@ test.describe('tables from a link', () => {
 		await page.goto('/app');
 		await openAsk(page);
 		await page
-			.getByPlaceholder('Ask about your tables')
+			.getByPlaceholder('Ask, log, fix')
 			.fill(`${key} link my private list ${links.url('/private.csv')}`);
 		await page.getByRole('button', { name: 'Send', exact: true }).click();
 		await expect(page.getByTestId('thread').getByText('Linked.')).toBeVisible();
@@ -337,7 +337,7 @@ test.describe('tables from a link', () => {
 		await page.goto('/app');
 		await openAsk(page);
 		await page
-			.getByPlaceholder('Ask about your tables')
+			.getByPlaceholder('Ask, log, fix')
 			.fill(`${key} link the public list ${links.url('/movies.csv')}`);
 		await page.getByRole('button', { name: 'Send', exact: true }).click();
 		await expect(page.getByTestId('thread').getByText('Linked.')).toBeVisible();
@@ -391,7 +391,7 @@ test.describe('tables from a link', () => {
 		]);
 		await page.goto('/app');
 		await openAsk(page);
-		await page.getByPlaceholder('Ask about your tables').fill(`${key} find me a list of films`);
+		await page.getByPlaceholder('Ask, log, fix').fill(`${key} find me a list of films`);
 		await page.getByRole('button', { name: 'Send', exact: true }).click();
 		await expect(page.getByTestId('thread').getByText('It needs your yes.')).toBeVisible();
 
@@ -477,7 +477,7 @@ test.describe('tables from a link', () => {
 		]);
 		await openTable(page, made.table);
 		await openAsk(page);
-		await page.getByPlaceholder('Ask about your tables').fill(`${key} change the link`);
+		await page.getByPlaceholder('Ask, log, fix').fill(`${key} change the link`);
 		await page.getByRole('button', { name: 'Send', exact: true }).click();
 
 		const [move, stop] = [0, 1].map((at) => page.getByTestId('source-ask').nth(at));
@@ -522,7 +522,7 @@ test.describe('tables from a link', () => {
 		]);
 		await openTable(page, made.table);
 		await openAsk(page);
-		await page.getByPlaceholder('Ask about your tables').fill(`${key} change the link`);
+		await page.getByPlaceholder('Ask, log, fix').fill(`${key} change the link`);
 		await page.getByRole('button', { name: 'Send', exact: true }).click();
 
 		const ask = page.getByTestId('source-ask');

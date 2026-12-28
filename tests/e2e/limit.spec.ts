@@ -1,7 +1,16 @@
 import type { Page } from '@playwright/test';
 
 import { DAILY_BUDGET } from './fake-anthropic.ts';
-import { askPanel, expect, openAsk, script, seedLifts, test, cell } from './harness.ts';
+import {
+	newConversation,
+	askPanel,
+	expect,
+	openAsk,
+	script,
+	seedLifts,
+	test,
+	cell
+} from './harness.ts';
 
 const FAKE = process.env.TORSEL_TEST_FAKE ?? '';
 
@@ -9,7 +18,7 @@ const REFUSED =
 	/^You’ve used today’s assistant budget\. Ask again tomorrow at \d{1,2}:\d{2}\s[AP]M\.$/u;
 
 async function ask(page: Page, text: string): Promise<void> {
-	await page.getByPlaceholder('Ask about your tables').fill(text);
+	await page.getByPlaceholder('Ask, log, fix').fill(text);
 	await page.getByRole('button', { name: 'Send', exact: true }).click();
 }
 
@@ -41,16 +50,16 @@ test('once the day’s budget is spent a prompt never reaches the model, and the
 	const seen = await (await context.request.get(`${FAKE}/__seen?key=${key}`)).json();
 	expect(seen.requests).toHaveLength(DAILY_BUDGET);
 
-	const field = page.getByPlaceholder('Ask about your tables');
+	const field = page.getByPlaceholder('Ask, log, fix');
 	await expect(field).toBeEditable();
 	await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible();
 
 	// A new thread is refused before it exists, so the list keeps only the first.
 	const panel = askPanel(page);
-	await panel.getByRole('button', { name: 'New', exact: true }).click();
+	await newConversation(panel);
 	await ask(page, 'a fresh start');
 	await expect(rows.getByRole('alert')).toHaveText(REFUSED);
-	await panel.getByRole('button', { name: 'History' }).click();
+	await panel.getByTestId('thread-title').click();
 	await expect(panel.getByRole('button', { name: /^question 1/u })).toBeVisible();
 	await expect(panel.getByRole('button', { name: /a fresh start/u })).toHaveCount(0);
 

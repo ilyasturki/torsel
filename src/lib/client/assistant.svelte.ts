@@ -78,11 +78,15 @@ export const offer = $state({ key: '', list: [] as Suggestion[] });
 const offered = new Map<string, Suggestion[]>();
 
 export async function loadSuggestions(
-	table: string,
+	table: string | null,
 	view: string | null,
 	today: string
 ): Promise<void> {
-	const key = [table, view, today, app.ws.rows(table).length].join('|');
+	const tables =
+		table === null
+			? app.ws.bases().flatMap((base) => app.ws.tables(base.id).map((t) => t.id))
+			: [table];
+	const key = [table, view, today, ...tables.map((id) => app.ws.rows(id).length)].join('|');
 	if (offer.key === key) return;
 	offer.key = key;
 	const known = offered.get(key);
@@ -546,6 +550,7 @@ type Mode = 'send' | 'edit' | 'retry';
 type Message = { prompt: string; context: ThreadContext; where: string; files: Attachment[] };
 
 async function run(mode: Mode, message: Message | null): Promise<void> {
+	if (message !== null) lastRun = { mode, message };
 	assistant.busy = true;
 	assistant.step = null;
 	assistant.listing = false;
@@ -671,11 +676,21 @@ export function lastPrompt(): ThreadRow | undefined {
 	return visible(assistant.rows).findLast((row) => row.role === 'user' && row.meta !== null);
 }
 
+// The last request, for a retry of one the server never stored.
+let lastRun: { mode: Mode; message: Message } | null = null;
+
 /** Runs the last turn again from where it failed or stopped. */
 export async function retry(): Promise<void> {
-	if (assistant.busy || assistant.id === null) return;
+	if (assistant.busy) return;
 	const rows = visible(assistant.rows);
 	while (rows.at(-1)?.role === 'event') rows.pop();
+	const unsent = rows.at(-1);
+	if (unsent?.role === 'user' && unsent.meta !== null && unsent.seq === 0 && lastRun !== null) {
+		assistant.rows = rows;
+		await run(lastRun.mode, lastRun.message);
+		return;
+	}
+	if (assistant.id === null) return;
 	const last = rows.at(-1);
 	if (last?.role === 'assistant') rows.pop();
 	assistant.rows = rows;

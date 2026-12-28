@@ -869,7 +869,7 @@ test.describe('image links', () => {
 		]);
 		await page.goto('/app');
 		await openAsk(page);
-		await page.getByPlaceholder('Ask about your tables').fill(`${key} add seven films`);
+		await page.getByPlaceholder('Ask, log, fix').fill(`${key} add seven films`);
 		await page.getByRole('button', { name: 'Send', exact: true }).click();
 		await expect(page.getByTestId('thread').getByText('It needs your yes.')).toBeVisible();
 

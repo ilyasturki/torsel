@@ -3,6 +3,7 @@ import type { Locator, Page } from '@playwright/test';
 import { createBase, createTable, defaultViews } from '../../src/lib/core/actions.ts';
 import names from '../../src/lib/i18n/names.ts';
 import {
+	act,
 	askPanel,
 	cell,
 	expect,
@@ -108,8 +109,13 @@ test("a tool's deletion is undone from its conversation, itself deleted then res
 	await page.goto('/app');
 	await expectListed(page, 'Lifts', 0);
 	await openAsk(page);
-	await askPanel(page).getByRole('button', { name: 'History' }).click();
-	await askPanel(page).getByRole('button', { name: 'Delete Claude Code' }).click();
+	await askPanel(page).getByTestId('thread-title').click();
+	await act(
+		page,
+		askPanel(page).getByRole('listitem').filter({ hasText: 'Claude Code' }),
+		askPanel(page).getByRole('button', { name: 'Delete Claude Code' }),
+		'Delete'
+	);
 	await expect(page.getByText('Thread deleted')).toBeVisible();
 	await expect
 		.poll(async () => await (await context.request.get('/api/ai/threads')).json())
@@ -122,7 +128,7 @@ test("a tool's deletion is undone from its conversation, itself deleted then res
 
 	await page.goto('/app');
 	await openAsk(page);
-	await askPanel(page).getByRole('button', { name: 'History' }).click();
+	await askPanel(page).getByTestId('thread-title').click();
 	await askPanel(page)
 		.getByRole('button', { name: /^Claude Code/u })
 		.click();
