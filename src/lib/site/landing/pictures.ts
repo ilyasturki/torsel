@@ -1,6 +1,8 @@
 const files = import.meta.glob<string>('./pictures/*.webp', {
 	eager: true,
-	import: 'default'
+	import: 'default',
+	// Inlined, a small one is written into the page once per place that shows it.
+	query: '?no-inline'
 });
 
 export function picture(name: string): string {

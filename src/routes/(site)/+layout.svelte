@@ -18,10 +18,14 @@
 	<!-- The door: blue on the home page, white on the others. -->
 	<meta
 		name="theme-color"
-		content={landing ? '#2c5a7b' : '#d3d6da'}
+		content={landing ? '#2c5a7d' : '#d3d6da'}
 		media="(prefers-color-scheme: light)"
 	/>
-	<meta name="theme-color" content="#04122a" media="(prefers-color-scheme: dark)" />
+	<meta
+		name="theme-color"
+		content={landing ? '#071629' : '#04122a'}
+		media="(prefers-color-scheme: dark)"
+	/>
 </svelte:head>
 
 <!-- A full navigation out: the app's styles and storage start from their own load. -->

@@ -19,12 +19,11 @@ const en = {
 		'Say what you want to keep track of: Torsel makes it an app of your own, with its photos, its sums and its charts.',
 	cardAlt: 'Torsel. Five apps, each made from one sentence, on the door of a fridge.',
 	headline: ['The app you’re missing,', 'in one sentence.'],
-	tryIt: 'Try without an account',
-	signUp: 'Create an account, with the assistant',
+	tryIt: 'Try now',
 	examples: 'What people ask for, and what Torsel makes of it',
 	budget: {
 		ask: 'my budget this month, and what’s left',
-		result: 'A budget by category: $1,500 planned, $1,305 spent, $195 left.',
+		result: 'A budget by category: €1,500 planned, €1,305 spent, €195 left.',
 		note: 'december',
 		noted: [
 			['rent', '850', '780 + 58'],
@@ -36,18 +35,19 @@ const en = {
 		name: 'Budget',
 		columns: ['Category', 'Planned', 'Spent', 'Left'],
 		rows: [
-			['Rent', '$850', '$838', '$12'],
-			['Groceries', '$400', '$310', '$90'],
-			['Going out', '$150', '$86', '$64'],
-			['Transport', '$100', '$71', '$29']
+			['Rent', '€850', '€838', '€12'],
+			['Groceries', '€400', '€310', '€90'],
+			['Going out', '€150', '€86', '€64'],
+			['Transport', '€100', '€71', '€29']
 		],
-		total: ['Total', '$1,500', '$1,305', '$195']
+		total: ['Total', '€1,500', '€1,305', '€195']
 	},
 	habits: {
 		ask: 'my habits, to tick every day',
 		result:
 			'Seven days of habits, ticked: reading 86%, walking 100%, gym 43%, in bed by midnight 71%.',
 		noted: ['read', 'walk', 'gym', 'bed'],
+		doubt: 'and the gym',
 		name: 'Habits',
 		day: 'Day',
 		columns: ['Read', 'Walk', 'Gym', 'Bed by midnight'],
@@ -119,12 +119,21 @@ const en = {
 	claudeReply: 'Reply',
 	claudeEffort: 'Medium',
 	independent: 'Torsel is independent from Anthropic, which makes Claude.',
-	pocketTitle: 'In your pocket too.',
-	pocketAlts: [
-		'The rooms of a house in photos, with their size, what was spent there and the work under way',
-		'An expense being noted: the market, groceries, the amount, who paid',
-		'Each month’s spending, by category'
-	],
+	pocket: {
+		title: ['Noted, and back', 'in your pocket.'],
+		alt: 'An expense of €48.20 in groceries, noted on a phone that comes out of a paper pocket',
+		amount: 'Amount',
+		category: 'Category',
+		add: 'Add',
+		today: 'Today',
+		categories: ['Groceries', 'Out', 'Travel'],
+		rows: [
+			['Dec 23', 'Out'],
+			['Dec 19', 'Groceries'],
+			['Dec 18', 'Travel']
+		],
+		sleeve: 'pocket money'
+	},
 	endTitle: 'Yours is missing.',
 	endAlt: 'On the fridge, five apps made with Torsel, and one sheet still blank',
 	legal: 'Legal notice',
@@ -164,8 +173,7 @@ const fr: typeof en = {
 		'Dis ce que tu veux suivre\u00a0: Torsel en fait une app à toi, avec ses photos, ses calculs et ses graphiques.',
 	cardAlt: 'Torsel. Cinq apps, nées chacune d’une phrase, sur la porte d’un frigo.',
 	headline: ['L’app qui te manque,', 'en une phrase.'],
-	tryIt: 'Essayer sans compte',
-	signUp: 'Créer un compte, avec l’assistant',
+	tryIt: 'Essayer maintenant',
 	examples: 'Ce qu’on demande, et ce que Torsel en fait',
 	budget: {
 		ask: 'mon budget du mois, et ce qu’il me reste',
@@ -194,6 +202,7 @@ const fr: typeof en = {
 		result:
 			'Sept jours d’habitudes, cochés\u00a0: lire 86\u00a0%, marcher 100\u00a0%, sport 43\u00a0%, au lit avant minuit 71\u00a0%.',
 		noted: ['lire', 'marche', 'sport', 'lit'],
+		doubt: 'et le sport',
 		name: 'Habitudes',
 		day: 'Jour',
 		columns: ['Lire', 'Marcher', 'Sport', 'Au lit avant minuit'],
@@ -265,12 +274,21 @@ const fr: typeof en = {
 	claudeReply: 'Répondre',
 	claudeEffort: 'Moyen',
 	independent: 'Torsel est indépendant d’Anthropic, qui édite Claude.',
-	pocketTitle: 'Dans ta poche aussi.',
-	pocketAlts: [
-		'Les pièces de la maison en photo, avec leur surface, ce qui y a été dépensé et les travaux en cours',
-		'Une dépense en train d’être notée\u00a0: le marché, les courses, le montant, qui a payé',
-		'Les dépenses de chaque mois, par catégorie'
-	],
+	pocket: {
+		title: ['Noté, et retour', 'dans la poche.'],
+		alt: 'Une dépense de 48,20\u00a0€ de courses, notée sur un téléphone qui sort d’une poche en papier',
+		amount: 'Montant',
+		category: 'Catégorie',
+		add: 'Ajouter',
+		today: 'Auj.',
+		categories: ['Courses', 'Sorties', 'Trajet'],
+		rows: [
+			['23 déc.', 'Sorties'],
+			['19 déc.', 'Courses'],
+			['18 déc.', 'Trajet']
+		],
+		sleeve: 'argent de poche'
+	},
 	endTitle: 'Il manque la tienne.',
 	endAlt: 'Sur le frigo, cinq apps faites avec Torsel, et une feuille encore blanche',
 	legal: 'Mentions légales',

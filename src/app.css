@@ -674,7 +674,7 @@ body:has(.site) {
 }
 
 :root:has(.landing) {
-	--door: light-dark(#2c5a7b, #04122a);
+	--door: light-dark(#2c5a7d, #071629);
 	--door-ink: #ffffff;
 	--door-ink-soft: rgb(255 255 255 / 0.86);
 }

@@ -6,8 +6,7 @@ const HOMES = [
 	{
 		path: '/',
 		headline: 'The app you’re missing, in one sentence.',
-		tryIt: 'Try without an account',
-		signUp: 'Create an account, with the assistant',
+		tryIt: 'Try now',
 		asks: [
 			'my budget this month, and what’s left',
 			'my habits, to tick every day',
@@ -17,15 +16,14 @@ const HOMES = [
 		titles: [
 			'Torsel adds up what’s left to pay.',
 			'Tell Claude, it’s in Torsel.',
-			'In your pocket too.',
+			'Noted, and back in your pocket.',
 			'Yours is missing.'
 		]
 	},
 	{
 		path: '/fr',
 		headline: 'L’app qui te manque, en une phrase.',
-		tryIt: 'Essayer sans compte',
-		signUp: 'Créer un compte, avec l’assistant',
+		tryIt: 'Essayer maintenant',
 		asks: [
 			'mon budget du mois, et ce qu’il me reste',
 			'mes habitudes, à cocher chaque jour',
@@ -35,41 +33,42 @@ const HOMES = [
 		titles: [
 			'Torsel compte ce qu’il reste à payer.',
 			'Dis-le à Claude, c’est dans Torsel.',
-			'Dans ta poche aussi.',
+			'Noté, et retour dans la poche.',
 			'Il manque la tienne.'
 		]
 	}
 ] as const;
 
-const LOOP = 36_000;
+/** How far the running sentence is in its turn; -1 before the loop starts. */
+const beatTime = (page: Page): Promise<number> =>
+	page.evaluate(() => {
+		const beat = document
+			.getAnimations()
+			.find((run) => (run.effect as KeyframeEffect).target?.matches('.landing-ask'));
+		return Number(beat?.currentTime ?? -1);
+	});
 
-/** Where the scene is in its loop; -1 before it starts. */
-const sceneTime = (page: Page): Promise<number> =>
-	page.evaluate(() =>
-		Number(
-			document
-				.getAnimations()
-				.find((animation) => (animation as CSSAnimation).animationName === 'landing-made')
-				?.currentTime ?? -1
-		)
-	);
+/** Ends every movement of the turn, the sentence's own last: that one brings the next example. */
+const settle = (page: Page, which: 'sheet' | 'turn'): Promise<void> =>
+	page.evaluate((which) => {
+		for (const run of document.getAnimations()) {
+			const beat = (run.effect as KeyframeEffect).target?.matches('.landing-ask') ?? false;
+			if (beat === (which === 'turn')) run.finish();
+		}
+	}, which);
 
-/** The sentences and the tools a visitor sees, by their place in the loop. */
-const onStage = (page: Page): Promise<{ asks: string[]; tools: number[] }> =>
+/** What a visitor reads on the sheet: whether the answer and the note are there to be seen. */
+const onSheet = (page: Page): Promise<{ sheets: number; answer: boolean; note: boolean }> =>
 	page.evaluate(() => {
 		const seen = (element: Element): boolean => {
-			const style = getComputedStyle(element);
-			return (
-				Number(style.opacity) > 0.99 && !/matrix\((?!1, 0, 0, 1, 0, 0\))/u.test(style.transform)
-			);
+			const box = element.getBoundingClientRect();
+			const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+			return box.width > 0 && element.contains(hit);
 		};
 		return {
-			asks: [...document.querySelectorAll('.landing-ask p')]
-				.filter(seen)
-				.map((ask) => ask.textContent.trim()),
-			tools: [...document.querySelectorAll('.landing-made')].flatMap((tool, i) =>
-				seen(tool) ? [i] : []
-			)
+			sheets: document.querySelectorAll('.landing-sheet .turn').length,
+			answer: [...document.querySelectorAll('.landing-made [data-answer]')].some(seen),
+			note: [...document.querySelectorAll('.landing-note [data-doubt]')].some(seen)
 		};
 	});
 
@@ -143,36 +142,36 @@ test.describe('with motion', () => {
 	test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
 	for (const home of HOMES) {
-		test(`${home.path} plays its four examples in turn, one at a time`, async ({ page }) => {
+		test(`${home.path} plays its four examples over and over, never an empty sheet`, async ({
+			page
+		}) => {
 			await page.goto(home.path);
-			await expect.poll(() => sceneTime(page)).toBeGreaterThan(0);
-			for (const turn of [0, 1, 2, 3, 4]) {
-				await page.evaluate(
-					(at) => {
-						for (const animation of document.getAnimations()) {
-							animation.pause();
-							animation.currentTime = at;
-						}
-					},
-					turn * 9000 + 6000
-				);
-				expect(await onStage(page)).toEqual({ asks: [home.asks[turn % 4]], tools: [turn % 4] });
+			const ask = page.locator('.landing-ask');
+			const weight: number[] = [];
+			for (let turn = 0; turn < 17; turn += 1) {
+				await expect(ask).toHaveText(home.asks[turn % 4]!);
+				await settle(page, 'sheet');
+				await expect
+					.poll(() => onSheet(page), { message: `turn ${turn}` })
+					.toEqual({ sheets: 1, answer: true, note: false });
+				weight.push(await page.locator('.landing-hero *').count());
+				await settle(page, 'turn');
 			}
+			expect(weight.slice(12, 16)).toEqual(weight.slice(4, 8));
 		});
 	}
 
-	test('nothing a visitor does stops the scene or starts it again', async ({ page, isMobile }) => {
+	test('a scroll, a touch or nightfall does not start the scene again', async ({
+		page,
+		isMobile
+	}) => {
 		await page.goto('/');
-		await expect.poll(() => sceneTime(page)).toBeGreaterThan(300);
-		let last = await sceneTime(page);
+		await expect.poll(() => beatTime(page)).toBeGreaterThan(300);
 		const goesOn = async (after: string): Promise<void> => {
-			const now = await sceneTime(page);
-			expect(now, `restarted by ${after}`).toBeGreaterThanOrEqual(last);
+			const now = await beatTime(page);
 			await expect
-				.poll(() => sceneTime(page), { message: `stopped by ${after}` })
+				.poll(() => beatTime(page), { message: `stopped by ${after}` })
 				.toBeGreaterThan(now + 150);
-			last = await sceneTime(page);
-			expect(last).toBeLessThan(LOOP);
 		};
 		await page.evaluate(() => scrollTo(0, 120));
 		await goesOn('a scroll');
@@ -180,45 +179,94 @@ test.describe('with motion', () => {
 		await (isMobile ? headline.tap() : headline.click());
 		await goesOn('a touch');
 		const { width, height } = page.viewportSize()!;
-		await page.setViewportSize({ width: height, height: width });
-		await goesOn('a window turned on its side');
-		await page.setViewportSize({ width, height });
+		await page.setViewportSize({ width, height: height - 80 });
+		await goesOn('a browser bar coming back');
 		await page.emulateMedia({ colorScheme: 'dark' });
 		await goesOn('nightfall');
 	});
 
+	test('a turned screen starts the examples again, whole', async ({ page }) => {
+		await page.goto('/');
+		const ask = page.locator('.landing-ask');
+		await expect(ask).toHaveText(HOMES[0].asks[0]);
+		await settle(page, 'sheet');
+		await settle(page, 'turn');
+		await expect(ask).toHaveText(HOMES[0].asks[1]);
+		const { width, height } = page.viewportSize()!;
+		await page.setViewportSize({ width: height, height: width });
+		await expect(ask).toHaveText(HOMES[0].asks[0]);
+		await settle(page, 'sheet');
+		await expect.poll(() => onSheet(page)).toEqual({ sheets: 1, answer: true, note: false });
+	});
+
 	test('the scene rests while it is off screen and goes on from there', async ({ page }) => {
 		await page.goto('/');
-		await expect.poll(() => sceneTime(page)).toBeGreaterThan(300);
-		const running = () =>
-			page.evaluate(
-				() =>
-					document
-						.getAnimations()
-						.filter(
-							(animation) =>
-								(animation as CSSAnimation).animationName?.startsWith('landing-') &&
-								animation.playState === 'running'
-						).length
-			);
+		await expect.poll(() => beatTime(page)).toBeGreaterThan(300);
 		await page.getByRole('contentinfo').scrollIntoViewIfNeeded();
-		await expect.poll(running).toBe(0);
-		const rested = await sceneTime(page);
+		const rests = () =>
+			page.evaluate(() =>
+				document
+					.querySelector('.landing-hero')!
+					.getAnimations({ subtree: true })
+					.every((run) => run.playState !== 'running')
+			);
+		await expect.poll(rests).toBe(true);
+		const rested = await beatTime(page);
 		await page.evaluate(() => scrollTo(0, 0));
-		await expect.poll(running).toBeGreaterThan(0);
-		const back = await sceneTime(page);
-		expect(back).toBeGreaterThanOrEqual(rested);
-		expect(back).toBeLessThan(rested + 1500);
+		await expect.poll(() => beatTime(page)).toBeGreaterThan(rested);
+		expect(await beatTime(page)).toBeLessThan(rested + 1500);
 	});
 });
 
 test.describe('with reduced motion', () => {
 	test('the scene is one finished example, still', async ({ page }) => {
 		await page.goto('/');
-		await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-		expect(await onStage(page)).toEqual({ asks: [HOMES[0].asks[0]], tools: [0] });
-		expect(await sceneTime(page)).toBe(-1);
+		await expect(page.locator('.landing-ask')).toHaveText(HOMES[0].asks[0]);
+		await expect.poll(() => onSheet(page)).toEqual({ sheets: 1, answer: true, note: false });
+		expect(await beatTime(page)).toBe(-1);
 	});
+});
+
+test.describe('without script', () => {
+	test.use({ javaScriptEnabled: false });
+
+	test('the finished table and the way in are there', async ({ page }) => {
+		await page.goto('/');
+		await expect(page.locator('.landing-made [data-answer]')).toBeVisible();
+		await expect(page.locator('.landing-note')).toBeHidden();
+		await expect(
+			page.getByRole('main').getByRole('link', { name: 'Try now' }).first()
+		).toHaveAttribute('href', '/app');
+	});
+});
+
+test('the pocket’s phone notes an expense, then takes the visitor’s own', async ({
+	page,
+	isMobile
+}) => {
+	test.skip(isMobile, 'a phone gets a picture');
+	await page.goto('/');
+	const pocket = page.getByRole('region', { name: 'Noted, and back in your pocket.' });
+	await pocket.scrollIntoViewIfNeeded();
+	const rows = pocket.getByRole('listitem');
+	await expect(rows.first()).toHaveText(/Today\s*Groceries\s*€48\.20/u);
+	await pocket.getByRole('button', { name: '+1' }).click();
+	await pocket.getByRole('button', { name: 'Out' }).click();
+	await pocket.getByRole('button', { name: 'Add' }).click();
+	await expect(rows.first()).toHaveText(/Today\s*Out\s*€1\.00/u);
+});
+
+test('the pocket’s phone is a picture under a finger, with nothing to press', async ({
+	page,
+	isMobile
+}) => {
+	test.skip(!isMobile, 'a mouse can use it');
+	await page.goto('/');
+	const picture = page.getByRole('img', { name: /^An expense of €48\.20/u });
+	await picture.scrollIntoViewIfNeeded();
+	const add = picture.locator('button', { hasText: 'Add' });
+	await add.focus();
+	await expect(add).not.toBeFocused();
 });
 
 test('follows the system from day to night', async ({ page, isMobile }) => {
@@ -237,7 +285,7 @@ test('follows the system from day to night', async ({ page, isMobile }) => {
 
 test('the desktop app shows the table asked for', async ({ page }) => {
 	await page.goto('/');
-	await expect(page.getByRole('img', { name: /^Renovation/u })).toBeAttached();
+	await expect(page.getByRole('img', { name: /^Renovation/u }).first()).toBeAttached();
 	await expect(async () => {
 		await page.getByRole('button', { name: 'Plants' }).click();
 		await expect(page.getByRole('heading', { name: 'Torsel knows who’s thirsty.' })).toBeVisible({
@@ -248,27 +296,33 @@ test('the desktop app shows the table asked for', async ({ page }) => {
 		'aria-pressed',
 		'true'
 	);
-	const plants = page.getByRole('img', { name: /^Plants/u });
+	const desk = page.getByRole('region', { name: 'Torsel knows who’s thirsty.' });
+	await expect(desk.getByRole('img', { name: /^Plants/u })).toBeVisible();
 	await expect
-		.poll(() => plants.evaluate((image: HTMLImageElement) => image.naturalWidth))
+		.poll(() =>
+			desk
+				.locator('img:visible')
+				.first()
+				.evaluate((image: HTMLImageElement) => image.naturalWidth)
+		)
 		.toBeGreaterThan(0);
 });
 
-test('says Claude is someone else’s, and that the assistant takes an account', async ({ page }) => {
+test('says Claude is someone else’s', async ({ page }) => {
 	await page.goto('/');
 	const claude = page.getByRole('region', { name: 'Tell Claude, it’s in Torsel.' });
 	await expect(
 		claude.getByText('Torsel is independent from Anthropic, which makes Claude.')
 	).toBeVisible();
-	await expect(
-		claude.getByRole('link', { name: 'Create an account, with the assistant' })
-	).toHaveAttribute('href', '/app/login');
 });
 
-test('both calls to action reach a working app with no account', async ({ page }) => {
+test('the one button, at the top and at the foot, reaches a working app with no account', async ({
+	page
+}) => {
 	await page.goto('/');
-	const calls = page.getByRole('main').getByRole('link', { name: 'Try without an account' });
+	const calls = page.getByRole('main').getByRole('link', { name: 'Try now' });
 	await expect(calls).toHaveCount(2);
+	await expect(page.getByRole('link', { name: 'Sign in' })).toHaveCount(1);
 	await calls.last().click();
 	await expect(page).toHaveURL(/\/app$/u);
 	await page.getByRole('button', { name: 'New table' }).first().click();

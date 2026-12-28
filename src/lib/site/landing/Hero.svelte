@@ -1,15 +1,19 @@
 <script lang="ts">
+	import { flushSync } from 'svelte';
+
 	import { page } from '$app/state';
 
+	import { HOME } from '#lib/client/paths.ts';
 	import { site as t } from '#lib/i18n/site.ts';
 
-	import Actions from './Actions.svelte';
 	import Door from './Door.svelte';
 	import Budget from './examples/Budget.svelte';
 	import Habits from './examples/Habits.svelte';
+	import Ring from './examples/Ring.svelte';
 	import Search from './examples/Search.svelte';
 	import Workouts from './examples/Workouts.svelte';
 	import handwriting from './fonts/over-the-rainbow.woff2?url';
+	import { loop } from './loop.ts';
 
 	const locale = $derived(page.params.lang ?? 'en');
 	const examples = $derived([
@@ -19,12 +23,19 @@
 		{ words: t.search, Example: Search }
 	]);
 
-	let away = $state(false);
+	let made = 0;
+	let turns = $state.raw([{ n: made, i: 0 }]);
+	const said = $derived(turns[turns.length - 1]);
 
-	function rest(scene: HTMLElement): { destroy: () => void } {
-		const seen = new IntersectionObserver(([entry]) => (away = !entry.isIntersecting));
-		seen.observe(scene);
-		return { destroy: () => seen.disconnect() };
+	function turn(i: number, alone: boolean): HTMLElement {
+		const next = { n: ++made, i };
+		turns = alone ? [next] : [...turns, next];
+		flushSync();
+		return document.querySelector(`[data-turn="${next.n}"]`) as HTMLElement;
+	}
+
+	function drop(gone: Element): void {
+		turns = turns.filter(({ n }) => String(n) !== gone.getAttribute('data-turn'));
 	}
 </script>
 
@@ -32,18 +43,20 @@
 	<link rel="preload" href={handwriting} as="font" type="font/woff2" crossorigin="anonymous" />
 </svelte:head>
 
-<section class={['landing-hero', away && 'landing-away']} aria-labelledby="landing-title" use:rest>
+<section class="landing-hero" aria-labelledby="landing-title" use:loop={{ count: 4, turn, drop }}>
 	<Door name="scene" />
 	<h1 id="landing-title">
 		{#each t.headline as part, i (i)}<span>{part}</span>{' '}{/each}
 	</h1>
 	<div class="landing-row">
-		<div class="landing-ask" aria-hidden="true">
-			{#each examples as { words }, i (words.ask)}
-				<p style:--turn={i}><span>{words.ask}</span></p>
-			{/each}
-		</div>
-		<Actions />
+		<a class="landing-try" href={HOME}>
+			<span class="landing-ask" aria-hidden="true">
+				{#key said.n}
+					<span class="landing-says"><span><em>{examples[said.i].words.ask}</em></span></span>
+				{/key}
+			</span>
+			<span class="landing-go">{t.tryIt}</span>
+		</a>
 	</div>
 	<ul class="sr-only" aria-label={t.examples}>
 		{#each examples as { words } (words.ask)}
@@ -51,10 +64,16 @@
 		{/each}
 	</ul>
 	<div class="landing-sheet" aria-hidden="true">
-		{#each examples as { words, Example }, i (words.ask)}
-			<div class="landing-made" style:--turn={i}><div><Example {locale} /></div></div>
-			<div class="landing-note" style:--turn={i}><div><Example {locale} written /></div></div>
+		{#each turns as { n, i } (n)}
+			{@const { Example } = examples[i]}
+			<div class="turn" data-turn={n}>
+				<div class="landing-made"><div><Example {locale} /></div></div>
+				<div class="landing-note">
+					<i class="rules"></i>
+					<div><Example {locale} written /></div>
+				</div>
+				<Ring />
+			</div>
 		{/each}
-		<div class="landing-edge"></div>
 	</div>
 </section>

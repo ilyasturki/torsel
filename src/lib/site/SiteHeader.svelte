@@ -43,10 +43,17 @@
 			{#if !over}
 				<a href={REPOSITORY} class="{quiet} max-sm:hidden" rel="me">{t.github}</a>
 			{/if}
-			{#if !signedIn}
-				<a href={LOGIN} class={quiet}>{t.signIn}</a>
-			{/if}
-			{#if signedIn || !over}
+			{#if over}
+				<a
+					href={signedIn ? HOME : LOGIN}
+					class="inline-flex h-control items-center px-3 font-medium text-door-ink underline decoration-transparent underline-offset-4 transition-colors motion hover:decoration-current active:opacity-70"
+				>
+					{signedIn ? t.open : t.signIn}
+				</a>
+			{:else}
+				{#if !signedIn}
+					<a href={LOGIN} class={quiet}>{t.signIn}</a>
+				{/if}
 				<a
 					href={HOME}
 					class="site-lamp inline-flex h-control items-center px-3 font-semibold transition-colors motion"

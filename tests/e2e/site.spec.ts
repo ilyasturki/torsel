@@ -106,11 +106,7 @@ async function headerPlace(page: Page): Promise<unknown> {
 test('keeps the header still from the site into the app', async ({ page }) => {
 	await page.goto('/');
 	const site = await headerPlace(page);
-	await page
-		.getByRole('main')
-		.getByRole('link', { name: 'Try without an account' })
-		.first()
-		.click();
+	await page.getByRole('main').getByRole('link', { name: 'Try now' }).first().click();
 	await expect(page).toHaveURL(/\/app$/u);
 	await expect.poll(() => headerPlace(page)).toEqual(site);
 });

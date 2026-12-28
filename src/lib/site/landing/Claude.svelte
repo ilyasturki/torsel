@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { LOGIN } from '#lib/client/paths.ts';
 	import { site as t } from '#lib/i18n/site.ts';
 </script>
 
@@ -66,6 +65,5 @@
 		</div>
 		<p class="chat-model">Opus 5.6 <span>{t.claudeEffort}</span></p>
 	</div>
-	<a class="landing-go" href={LOGIN}>{t.signUp}</a>
 	<p class="landing-independent">{t.independent}</p>
 </section>

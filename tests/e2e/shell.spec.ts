@@ -74,7 +74,7 @@ test('the root page renders on the server and links into the app', async ({ page
 	const response = await page.goto('/');
 	expect(await response?.text()).toContain('The app you’re missing');
 	await expect(
-		page.getByRole('main').getByRole('link', { name: 'Try without an account' }).first()
+		page.getByRole('main').getByRole('link', { name: 'Try now' }).first()
 	).toHaveAttribute('href', '/app');
 });
 
