@@ -171,7 +171,7 @@ test('an agent connects by signing in, with no token to copy', async ({
 	const connected = await openAgents(page);
 	await expect(connected.getByText('Stub agent')).toBeVisible();
 	await expect(connected.getByText(/^read and write, last used /u)).toBeVisible();
-	await connected.getByRole('button', { name: 'Revoke' }).click();
+	await connected.getByRole('button', { name: 'Disconnect' }).click();
 	await expect(connected.getByText('Stub agent')).toHaveCount(0);
 	expect(await tools(request, body.access_token ?? '')).toBe(401);
 });

@@ -25,7 +25,7 @@
 	import { deleted as words } from '#lib/i18n/deleted.ts';
 	import Button from '#lib/ui/Button.svelte';
 
-	const { class: extra, nameClass }: { class: string; nameClass: string } = $props();
+	import SettingRow from './SettingRow.svelte';
 
 	const SHOWN = 5;
 
@@ -114,29 +114,21 @@
 </script>
 
 {#if items.length > 0}
-	<section class={extra}>
-		<h2 class={nameClass}>{words.title}</h2>
-		<div class="flex max-w-xl min-w-0 flex-1 flex-col gap-2" bind:this={list}>
-			{#each shown as item, at (item.id)}
-				<div class="flex min-h-row items-center justify-between gap-3">
-					<span class="flex min-w-0 flex-col">
-						<span class="truncate">{item.name}</span>
-						<span class="text-sm text-ink-3">{item.details}</span>
-					</span>
-					<Button
-						variant="ghost"
-						aria-label={words.restoreNamed(item.name)}
-						onclick={() => void run(item, at)}
-					>
-						{words.restore}
-					</Button>
-				</div>
-			{/each}
-			{#if shown.length < items.length}
-				<Button variant="ghost" class="-ml-3 self-start" onclick={() => (all = true)}>
+	<section aria-label={words.title} bind:this={list}>
+		{#each shown as item, at (item.id)}
+			<SettingRow name={item.name}>
+				{#snippet value()}{item.details}{/snippet}
+				<Button aria-label={words.restoreNamed(item.name)} onclick={() => void run(item, at)}>
+					{words.restore}
+				</Button>
+			</SettingRow>
+		{/each}
+		{#if shown.length < items.length}
+			<div class="border-b border-rule px-gutter py-2">
+				<Button variant="ghost" class="-ml-4" onclick={() => (all = true)}>
 					{words.showAll(formatNumber(items.length))}
 				</Button>
-			{/if}
-		</div>
+			</div>
+		{/if}
 	</section>
 {/if}

@@ -210,23 +210,38 @@ export async function deleteTable(page: Page): Promise<void> {
 	await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
 }
 
-/** A settings row's sheet, by the name the row and the sheet share. */
-async function openSheet(page: Page, name: RegExp): Promise<Locator> {
-	await page.getByRole('main').getByRole('button', { name }).click();
-	const sheet = page.getByRole('dialog', { name });
+/** « Torsel in your apps », or the token sheet where no AI app can reach the server. */
+export async function openApps(page: Page): Promise<Locator> {
+	await page
+		.getByRole('main')
+		.getByRole('button', { name: /^(Connect|Connecter|Manage|Gérer)$/u })
+		.click();
+	const sheet = page.getByRole('dialog', {
+		name: /^(Torsel in your apps|Torsel dans tes applis|Access tokens|Jetons d’accès)$/u
+	});
 	await expect(sheet).toBeVisible();
 	return sheet;
 }
 
-export const openAccount = (page: Page): Promise<Locator> => openSheet(page, /^(Account|Compte)/u);
+/** Its tab for command lines, tokens and apps with no tab of their own. */
+export async function openAgents(page: Page): Promise<Locator> {
+	const sheet = await openApps(page);
+	const other = sheet.getByRole('button', { name: /^(Other|Autre)$/u });
+	// A server no AI app can reach shows this tab alone, without its name.
+	await expect(
+		other.or(sheet.getByRole('heading', { name: /^(Access tokens|Jetons d’accès)$/u }))
+	).toBeVisible();
+	if (await other.isVisible()) await other.click();
+	return sheet;
+}
 
-export const openAgents = (page: Page): Promise<Locator> => openSheet(page, /^Agents \(MCP\)/u);
+export const SETTINGS_TITLE = /^(Account|This device’s) settings$/u;
 
 /** From the home: the gear to the settings. */
 export async function openSettings(page: Page): Promise<void> {
 	await expect(page).toHaveURL(/\/app$/u);
 	await page.getByRole('banner').getByRole('link', { name: 'Settings' }).click();
-	await expect(page.getByRole('heading', { name: 'Spaces' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: SETTINGS_TITLE })).toBeVisible();
 }
 
 const SCREENS: Record<string, string> = { Grid: 'Rows', Entry: 'Form', List: 'Cards' };

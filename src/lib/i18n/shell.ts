@@ -59,8 +59,6 @@ const en = {
 	notSaved: 'Couldn’t save on this device',
 	offline: (count: number) => `Offline, ${count} to send`,
 	onlyHere: 'On this device only',
-	synced: (when: string) => `Synced ${when}`,
-	neverSynced: 'Not synced yet',
 	signedOut: (count: number) =>
 		count === 0
 			? 'Session expired, your data stays here, <signin>sign in again</signin>'
@@ -134,8 +132,6 @@ const fr: typeof en = {
 	notSaved: 'Échec de l’enregistrement sur cet appareil',
 	offline: (count) => `Hors ligne, ${count} à envoyer`,
 	onlyHere: 'Sur cet appareil seulement',
-	synced: (when) => `Synchronisé ${when}`,
-	neverSynced: 'Pas encore synchronisé',
 	signedOut: (count) =>
 		count === 0
 			? 'Session expirée, tes données restent ici, <signin>reconnecte-toi</signin>'

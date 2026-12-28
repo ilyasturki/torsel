@@ -7,7 +7,7 @@ bun run dev
 
 It takes a free port, fills a throwaway database with sample data and prints a link that signs you in. `--port` and `--host` pass through.
 
-The sample includes « Discover », a space of linked tables showing what Torsel does (`scripts/discover/`). To make it in an account of any server, create a read and write token in Settings, Agents (MCP), then:
+The sample includes « Discover », a space of linked tables showing what Torsel does (`scripts/discover/`). To make it in an account of any server, create a read and write token in Settings, then:
 
 ```sh
 TORSEL_TOKEN=ts_… bun run discover https://torsel.example --lang fr

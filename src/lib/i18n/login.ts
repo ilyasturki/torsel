@@ -43,7 +43,7 @@ const en = {
 	signingIn: 'Signing you in…',
 	signedIn: 'You’re signed in.',
 	passwordDropped:
-		'This link opened in a different browser from the one that created the account, so its password was removed. Set a new one in Settings.',
+		'This link opened in a different browser from the one that created the account, so its password was removed. Sign in with an emailed code.',
 	openSettings: 'Open Settings',
 	linkExpired: 'This link has expired or was already used.',
 	openHere: (email: string) => `${email} is signed in here`,
@@ -94,7 +94,7 @@ const fr: typeof en = {
 	signingIn: 'Connexion en cours…',
 	signedIn: 'Connexion réussie.',
 	passwordDropped:
-		'Ce lien s’est ouvert dans un autre navigateur que celui qui a créé le compte, donc son mot de passe a été retiré. Choisis-en un nouveau dans les Réglages.',
+		'Ce lien s’est ouvert dans un autre navigateur que celui qui a créé le compte, donc son mot de passe a été retiré. Connecte-toi avec un code reçu par email.',
 	openSettings: 'Ouvrir les Réglages',
 	linkExpired: 'Ce lien a expiré ou a déjà servi.',
 	openHere: (email) => `Le compte ${email} est ouvert ici`,

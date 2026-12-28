@@ -19,7 +19,7 @@ import {
 } from './harness.ts';
 
 const deleted = (page: Page, title = 'Recently deleted'): Locator =>
-	page.locator('section').filter({ has: page.getByRole('heading', { name: title }) });
+	page.getByRole('region', { name: title });
 
 test('a deleted table comes back from Settings with its rows, and Undo takes it away again', async ({
 	page,
@@ -29,7 +29,7 @@ test('a deleted table comes back from Settings with its rows, and Undo takes it 
 	void account;
 	const path = await seedLifts(context.request);
 	await page.goto('/app/settings');
-	await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Download a copy' })).toBeVisible();
 	await expect(deleted(page)).toHaveCount(0);
 
 	await page.goto(path);

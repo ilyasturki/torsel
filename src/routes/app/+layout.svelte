@@ -36,6 +36,7 @@
 	import { redoChange, sheets, showToast, undoChange } from '#lib/client/toast.svelte.ts';
 	import { common } from '#lib/i18n/common.ts';
 	import { markDocumentLocale } from '#lib/i18n/runtime.ts';
+	import { settings as settingsWords } from '#lib/i18n/settings.ts';
 	import { shell as words } from '#lib/i18n/shell.ts';
 	import { home as homeWords } from '#lib/i18n/home.ts';
 	import { table as tableWords } from '#lib/i18n/table.ts';
@@ -372,7 +373,11 @@
 	const heading = $derived.by(() => {
 		void app.version;
 		if (table !== undefined) return table.name;
-		if (onSettings) return words.settings;
+		if (onSettings) {
+			// Before the server answers, the store says whether it is an account's.
+			const account = me.account === undefined ? sync.owned : me.account !== null;
+			return account ? settingsWords.accountTitle : settingsWords.deviceTitle;
+		}
 		const only = onHome ? spaces.find((space) => space.id === shownSpace()) : undefined;
 		return only?.name ?? words.tables;
 	});
@@ -626,6 +631,9 @@
 							accepts={DRAGGED_TABLE}
 							ondropon={(space, dragged) => moveToSpace(dragged, space)}
 						/>
+						<TableSwitcher name={heading} current={null} quiet />
+					{:else if onSettings}
+						<h1 class="min-w-0 truncate text-title font-semibold tight">{heading}</h1>
 						<TableSwitcher name={heading} current={null} quiet />
 					{:else}
 						<h1 class="flex min-w-0" aria-label={heading}>

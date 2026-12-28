@@ -22,7 +22,8 @@ import {
 	nameTable,
 	allTables,
 	newRowFields,
-	showRows
+	showRows,
+	SETTINGS_TITLE
 } from './harness.ts';
 
 const DEV = process.env.TORSEL_TEST_DEV === '1';
@@ -160,7 +161,7 @@ test.describe('in a build', () => {
 		await expect(opened.locator('main').getByRole('link', { name: /Table 1/u })).toBeVisible();
 
 		await opened.goto('/app/settings');
-		await expect(opened.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+		await expect(opened.getByRole('heading', { name: SETTINGS_TITLE })).toBeVisible();
 		expect(errors).toEqual([]);
 	});
 
@@ -317,7 +318,7 @@ test.describe('in a build', () => {
 
 			await allTables(oldTab).click();
 			await openSettings(oldTab);
-			await expect(oldTab.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+			await expect(oldTab.getByRole('heading', { name: SETTINGS_TITLE })).toBeVisible();
 		});
 	});
 });

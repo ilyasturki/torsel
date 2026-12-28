@@ -14,6 +14,7 @@ const areas = import.meta.glob<Catalog>(
 
 // French that is the same word as the English, on purpose.
 const SAME = new Set([
+	'settings.services',
 	'common.keyTab',
 	'assistant.mentionable',
 	'assistant.suggestions',

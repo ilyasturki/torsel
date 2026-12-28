@@ -31,7 +31,8 @@ import {
 	newRowButton,
 	nameTable,
 	cell,
-	screens
+	screens,
+	SETTINGS_TITLE
 } from './harness.ts';
 
 /** With no form, a phone's new rows open in a sheet as a desk's do. */
@@ -411,7 +412,7 @@ test('Settings opens from the home, and Back returns there', async ({ page, acco
 	void account;
 	await page.goto('/app');
 	await openSettings(page);
-	await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: SETTINGS_TITLE })).toBeVisible();
 	await page.getByRole('banner').getByRole('link', { name: 'Back' }).click();
 	await expect(page).toHaveURL(/\/app$/u);
 });

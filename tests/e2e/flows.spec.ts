@@ -17,7 +17,7 @@ import {
 	expectAsk,
 	expectListed,
 	expectView,
-	openSettings,
+	menuItem,
 	newAccount,
 	newView,
 	openAsk,
@@ -698,12 +698,16 @@ test.describe('fields and views', () => {
 		await expectView(page, 'Sheet');
 
 		await allTables(page).click();
-		await openSettings(page);
-		await page.getByRole('button', { name: 'New space' }).click();
+		await page
+			.getByRole('main')
+			.getByRole('link', { name: /^Lifts/u })
+			.click({ button: 'right' });
+		await menuItem(page, 'Move to…').click();
+		await dialog.getByRole('button', { name: 'New space' }).click();
 		await dialog.getByRole('textbox').fill('Money');
 		await dialog.getByRole('textbox').press('Enter');
 		await expect(dialog).toHaveCount(0);
-		await expect(page.getByRole('status')).toContainText('New space "Money"');
+		await expect(page.getByRole('tab', { name: 'Money' })).toBeVisible();
 	});
 });
 
@@ -829,7 +833,7 @@ test.describe('importing', () => {
 		await page.goto('/app/settings');
 		await expectListed(page, 'Lifts');
 		const downloading = page.waitForEvent('download');
-		await page.getByRole('button', { name: 'Export', exact: true }).click();
+		await page.getByRole('button', { name: 'Download a copy' }).click();
 		await (await downloading).saveAs(file);
 	}
 
@@ -851,8 +855,8 @@ test.describe('importing', () => {
 		});
 		await signIn(device, newAccount());
 		const other = await device.newPage();
-		await other.goto('/app/settings');
-		await other.getByRole('button', { name: 'Import' }).click();
+		await other.goto('/app');
+		await other.getByRole('button', { name: 'Import', exact: true }).click();
 		const sheet = other.getByRole('dialog', { name: 'Import' });
 
 		await sheet.getByLabel('File to import').setInputFiles({

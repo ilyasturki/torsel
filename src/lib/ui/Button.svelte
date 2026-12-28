@@ -13,7 +13,7 @@
 	}: HTMLButtonAttributes & {
 		/** An address makes it a link that opens beside the app. */
 		href?: string;
-		variant?: 'primary' | 'secondary' | 'ghost';
+		variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
 		children: Snippet;
 	} = $props();
 
@@ -21,7 +21,8 @@
 		primary:
 			'bg-accent text-on-accent hover:opacity-90 disabled:bg-tint-2 disabled:text-ink-3 aria-disabled:bg-tint-2 aria-disabled:text-ink-3 aria-disabled:hover:opacity-100',
 		secondary: `${secondary} disabled:text-ink-3`,
-		ghost: 'text-ink-3 hover:bg-tint hover:text-ink disabled:text-ink-3'
+		ghost: 'text-ink-3 hover:bg-tint hover:text-ink disabled:text-ink-3',
+		danger: 'bg-(--d-red-bg) text-(--d-red-fg) hover:opacity-90'
 	};
 
 	const look = $derived(

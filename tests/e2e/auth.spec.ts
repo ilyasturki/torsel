@@ -28,8 +28,8 @@ import {
 	nameTable,
 	cell,
 	editCell,
-	openAccount,
-	newRowFields
+	newRowFields,
+	SETTINGS_TITLE
 } from './harness.ts';
 
 const GOOGLE = process.env.TORSEL_TEST_GOOGLE ?? '';
@@ -82,9 +82,9 @@ test.describe('no account', () => {
 	}) => {
 		await page.goto('/app/settings');
 		await expect(page).toHaveURL(/\/app\/settings$/u);
-		await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+		await expect(page.getByRole('heading', { name: SETTINGS_TITLE })).toBeVisible();
 		await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
-		await expect(page.getByRole('button', { name: /^Account/u })).toHaveCount(0);
+		await expect(page.getByRole('button', { name: 'Sign out' })).toHaveCount(0);
 
 		await page.goto('/app');
 		await makeTable(page);
@@ -121,7 +121,7 @@ test.describe('no account', () => {
 		await page.goto('/app');
 		await makeTable(page);
 		await page.goto('/app/settings');
-		await page.getByRole('button', { name: 'Erase this device' }).click();
+		await page.getByRole('button', { name: 'Erase for good' }).click();
 		// Another transaction over every store: the erase waits behind it until the page is gone.
 		await page.evaluate(
 			() =>
@@ -138,7 +138,10 @@ test.describe('no account', () => {
 					};
 				})
 		);
-		await page.getByRole('button', { name: 'Erase for good' }).click();
+		await page
+			.getByRole('dialog', { name: 'Erase this device?' })
+			.getByRole('button', { name: 'Erase for good' })
+			.click();
 		await page.goto('/app');
 
 		await expect(page.getByRole('button', { name: 'New table' }).first()).toBeVisible();
@@ -150,8 +153,13 @@ test.describe('no account', () => {
 		await makeTable(page);
 		await page.goto('/app/settings');
 
-		await page.getByRole('button', { name: 'Erase this device' }).click();
-		await untilReloaded(page, () => page.getByRole('button', { name: 'Erase for good' }).click());
+		await page.getByRole('button', { name: 'Erase for good' }).click();
+		await untilReloaded(page, () =>
+			page
+				.getByRole('dialog', { name: 'Erase this device?' })
+				.getByRole('button', { name: 'Erase for good' })
+				.click()
+		);
 
 		await page.goto('/app');
 		await expect(page.getByRole('button', { name: 'New table' }).first()).toBeVisible();
@@ -178,12 +186,11 @@ test.describe('sign-up', () => {
 		await expect(page).toHaveURL(/\/app\/settings$/u);
 		await expect(page.getByText(email)).toBeVisible();
 
-		await openAccount(page);
 		await page.getByRole('button', { name: 'Sign out' }).click();
 		await expect(page.getByText('Signed out')).toBeVisible();
 		await page.getByRole('link', { name: 'Sign in', exact: true }).click();
 		await passwordSignIn(page, { email, password: CHOSEN_PASSWORD });
-		await expect(page.getByRole('button', { name: /^Account/u })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
 	});
 
 	test('with no password, by link, signs in where it was going', async ({ page }) => {
@@ -197,8 +204,6 @@ test.describe('sign-up', () => {
 
 		await expect(page).toHaveURL(/\/app\/settings$/u);
 		await expect(page.getByText(email)).toBeVisible();
-		await openAccount(page);
-		await expect(page.getByRole('button', { name: 'Set password' })).toBeVisible();
 	});
 
 	test('a password planted before the address is proven does not survive another browser', async ({
@@ -307,8 +312,6 @@ test.describe('sign-in', () => {
 
 		await expect(page).toHaveURL(/\/app\/settings$/u);
 		await expect(page.getByText(account.email)).toBeVisible();
-		await openAccount(page);
-		await expect(page.getByRole('button', { name: 'Change password' })).toBeVisible();
 	});
 
 	test('by link, in a browser that held another account', async ({ page }) => {
@@ -473,7 +476,6 @@ test.describe('local data at sign-in', () => {
 		await expect(page.getByRole('link', { name: 'Lifts' }).first()).toBeVisible();
 
 		await page.goto('/app/settings');
-		await openAccount(page);
 		await page.getByRole('button', { name: 'Sign out' }).click();
 		await expect(page.getByText('Signed out')).toBeVisible();
 
@@ -488,7 +490,6 @@ test.describe('local data at sign-in', () => {
 		const first = newAccount();
 		await signIn(page.context(), first);
 		await page.goto('/app/settings');
-		await openAccount(page);
 		await page.getByRole('button', { name: 'Sign out' }).click();
 		await expect(page.getByText('Signed out')).toBeVisible();
 
@@ -508,7 +509,6 @@ test.describe('local data at sign-in', () => {
 		const first = newAccount();
 		await signIn(page.context(), first);
 		await page.goto('/app/settings');
-		await openAccount(page);
 		await page.getByRole('button', { name: 'Sign out' }).click();
 		await expect(page.getByText('Signed out')).toBeVisible();
 		await page.goto('/app');
@@ -552,7 +552,6 @@ test.describe('local data at sign-in', () => {
 		const first = newAccount();
 		await signIn(page.context(), first);
 		await page.goto('/app/settings');
-		await openAccount(page);
 		await page.getByRole('button', { name: 'Sign out' }).click();
 		await expect(page.getByText('Signed out')).toBeVisible();
 		await page.goto('/app');
@@ -609,7 +608,6 @@ test.describe('local data at sign-in', () => {
 		await page.goto(form);
 		await page.getByRole('combobox', { name: 'Name' }).fill('Half typed');
 		await page.goto('/app/settings');
-		await openAccount(page);
 		await page.getByRole('button', { name: 'Sign out' }).click();
 		const asked = page.getByRole('dialog', { name: 'Sign out?' });
 		await asked.getByRole('button', { name: 'Sign out' }).click();
@@ -653,7 +651,6 @@ test.describe('local data at sign-in', () => {
 		await expect(cell(page, 'Squat')).toBeVisible();
 
 		await page.goto('/app/settings');
-		await openAccount(page);
 		await page.getByRole('button', { name: 'Sign out' }).click();
 		await expect(page.getByText('Your data stays on this device')).toBeVisible();
 		await expect(page).toHaveURL(/\/app\/settings$/u);
@@ -675,7 +672,7 @@ test.describe('local data at sign-in', () => {
 	}) => {
 		void account;
 		await page.goto('/app/settings');
-		await expect(page.getByRole('button', { name: /^Account/u })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
 
 		await context.clearCookies();
 		await page.reload();
@@ -697,7 +694,6 @@ test.describe('local data at sign-in', () => {
 		await expect(cell(page, 'Bench')).toBeVisible();
 
 		await page.goto('/app/settings');
-		await openAccount(page);
 		await page.getByRole('button', { name: 'Sign out' }).click();
 		await page
 			.getByRole('dialog', { name: 'Sign out?' })
@@ -718,7 +714,6 @@ test.describe('local data at sign-in', () => {
 		await other.goto('/app/settings');
 		await expect(other.getByText(account.email)).toBeVisible();
 
-		await openAccount(page);
 		await page.getByRole('button', { name: 'Sign out' }).click();
 		await expect(other.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
 		await expect(other.getByRole('status')).toHaveCount(0);
@@ -750,9 +745,8 @@ test.describe('local data at sign-in', () => {
 			await route.fulfill({ response: answered });
 		});
 		await other.goto('/app/settings');
-		await expect(other.getByRole('heading', { name: 'Settings' })).toBeVisible();
+		await expect(other.getByRole('heading', { name: SETTINGS_TITLE })).toBeVisible();
 
-		await openAccount(page);
 		await page.getByRole('button', { name: 'Sign out' }).click();
 		await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
 		const answered = other.waitForResponse('**/api/auth/session');
@@ -779,8 +773,6 @@ test.describe('Google', () => {
 
 		await expect(page).toHaveURL(/\/app\/settings$/u);
 		await expect(page.getByText(email)).toBeVisible();
-		await openAccount(page);
-		await expect(page.getByRole('button', { name: 'Set password' })).toBeVisible();
 	});
 
 	test('it joins an existing account, whose password still works', async ({ page }) => {
@@ -793,7 +785,6 @@ test.describe('Google', () => {
 
 		await page.goto('/app/settings');
 		await expect(page.getByText(account.email)).toBeVisible();
-		await openAccount(page);
 		await page.getByRole('button', { name: 'Sign out' }).click();
 		await expect(page.getByText('Signed out')).toBeVisible();
 
@@ -802,7 +793,7 @@ test.describe('Google', () => {
 		await expect(page.getByRole('link', { name: 'Continue with Google' })).toBeVisible();
 		await passwordField(page).fill(account.password);
 		await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-		await expect(page.getByRole('button', { name: /^Account/u })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
 	});
 
 	test('an unverified address is refused and the error does not survive a refresh', async ({

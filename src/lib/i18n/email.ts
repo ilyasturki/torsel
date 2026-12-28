@@ -13,7 +13,7 @@ const en = {
 	passwordSet:
 		'The password on your Torsel account was just set or changed. If this wasn’t you, sign in with an emailed code and set a new one.',
 	passwordDropped:
-		'You confirmed your Torsel account from a different browser than the one that created it, so its password was removed. Set a new one in Settings, or keep signing in with an emailed code.',
+		'You confirmed your Torsel account from a different browser than the one that created it, so its password was removed. Keep signing in with an emailed code.',
 	passwordSubject: 'Your Torsel password changed',
 	shareSubject: (owner: string, table: string | null) =>
 		table === null
@@ -42,7 +42,7 @@ const fr: typeof en = {
 	passwordSet:
 		'Le mot de passe de ton compte Torsel vient d’être défini ou changé. Si ce n’était pas toi, connecte-toi avec un code reçu par email et choisis-en un nouveau.',
 	passwordDropped:
-		'Tu as confirmé ton compte Torsel depuis un autre navigateur que celui qui l’a créé, donc son mot de passe a été retiré. Choisis-en un nouveau dans les Réglages, ou continue à te connecter avec un code reçu par email.',
+		'Tu as confirmé ton compte Torsel depuis un autre navigateur que celui qui l’a créé, donc son mot de passe a été retiré. Continue à te connecter avec un code reçu par email.',
 	passwordSubject: 'Ton mot de passe Torsel a changé',
 	shareSubject: (owner, table) =>
 		table === null

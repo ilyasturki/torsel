@@ -24,7 +24,6 @@ import {
 	openRowButtons,
 	newView,
 	openAsk,
-	openSettings,
 	redo,
 	redoInToast,
 	RETRY_RESET,
@@ -244,10 +243,12 @@ test('a table deleted, and a base deleted', async ({ page }) => {
 	await undo(page);
 	await expect(lifts).toBeVisible();
 
-	await openSettings(page);
-	await home.getByRole('button', { name: /^Money/u }).click();
+	await money.click({ button: 'right' });
 	await menuItem(page, 'Delete').click();
-	await page.getByRole('banner').getByRole('link', { name: 'Back' }).click();
+	await page
+		.getByRole('dialog', { name: 'Delete “Money”?' })
+		.getByRole('button', { name: 'Delete' })
+		.click();
 	await expect(lifts).toBeVisible();
 	await expect(money).toHaveCount(0);
 	await toastButton(page, 'Undo').click();

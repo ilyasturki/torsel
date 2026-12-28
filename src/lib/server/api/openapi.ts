@@ -11,7 +11,7 @@ const SCHEMAS = '#/components/schemas/';
 
 const INTRO = `Torsel holds a person's data as bases of typed tables. This API reads and changes them as the assistant and MCP do, with the same validation and the same answers.
 
-Authenticate with \`Authorization: Bearer <token>\`: a token created in Settings, Agents, or an OAuth access token whose resource is this API. A read token reaches the GET operations and query; a read and write token reaches all of them.
+Authenticate with \`Authorization: Bearer <token>\`: a token created in Settings, or an OAuth access token whose resource is this API. A read token reaches the GET operations and query; a read and write token reaches all of them.
 
 Bases, tables and fields are named by name or by id. Row values are keyed by field name; a value reads and writes as the field's type says (see Row). Every error answers {"error": {"code", "message"}}; the message says what to change. A token makes at most a few requests per second: past that, 429 with Retry-After.`;
 
@@ -130,7 +130,7 @@ export function openApiDocument(origin: string, oauthOrigin: string | null, vers
 		token: {
 			type: 'http',
 			scheme: 'bearer',
-			description: 'A token created in Torsel, Settings, Agents'
+			description: 'A token created in Torsel, in Settings'
 		}
 	};
 	if (oauthOrigin !== null) {

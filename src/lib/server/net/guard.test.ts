@@ -6,7 +6,7 @@ import { gzipSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { GuardedRequest } from './guard.ts';
-import { FetchRefused, deniedAddress, guardedFetch } from './guard.ts';
+import { FetchRefused, deniedAddress, guardedFetch, publicHttps } from './guard.ts';
 
 const BUDGET: GuardedRequest = {
 	accept: 'application/json',
@@ -89,6 +89,37 @@ afterAll(() => {
 	local.server.closeAllConnections();
 	local.server.close();
 	other.server.close();
+});
+
+describe('publicHttps', () => {
+	it('is true only for an https address the internet can reach', () => {
+		for (const origin of [
+			'https://torsel.app',
+			'https://torsel.example.org:8443',
+			'https://93.184.216.34',
+			'https://[2606:4700::1111]'
+		]) {
+			expect(publicHttps(origin), origin).toBe(true);
+		}
+		for (const origin of [
+			'http://torsel.app',
+			'https://localhost',
+			'https://torsel',
+			'https://nas.local',
+			'https://nas.lan',
+			'https://box.home.arpa',
+			'https://torsel.internal',
+			'https://app.localhost',
+			'https://127.0.0.1',
+			'https://192.168.1.4',
+			'https://10.0.0.2',
+			'https://100.64.1.2',
+			'https://[::1]',
+			'https://[fd00::2]'
+		]) {
+			expect(publicHttps(origin), origin).toBe(false);
+		}
+	});
 });
 
 describe('deniedAddress', () => {

@@ -4,7 +4,6 @@ import { imagesText } from '../core/images.ts';
 import type { Workspace } from '../core/workspace.ts';
 import { fields as words } from '../i18n/fields.ts';
 import { formatLocale } from '../i18n/runtime.ts';
-import { shell } from '../i18n/shell.ts';
 import {
 	CHOICES_JOIN,
 	coerce,
@@ -81,10 +80,6 @@ export function timeFrom(at: number, now: number = Date.now(), locale = formatLo
 		value /= size;
 	}
 	return format.format(Math.round(value), 'year');
-}
-
-export function syncedLine(at: number | null): string {
-	return at === null ? shell.neverSynced : shell.synced(timeFrom(at));
 }
 
 // A difference written like zero gets no sign.

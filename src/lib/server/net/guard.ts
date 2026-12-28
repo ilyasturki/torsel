@@ -133,6 +133,14 @@ export function deniedAddress(address: string): boolean {
 	return denyList().check(bare, family === 6 ? 'ipv6' : 'ipv4');
 }
 
+/** An https address another company's servers can reach: what an AI app needs to connect here. */
+export function publicHttps(origin: string): boolean {
+	const { protocol, hostname } = new URL(origin);
+	if (protocol !== 'https:') return false;
+	if (hostname.startsWith('[') || isIP(hostname) !== 0) return !deniedAddress(hostname);
+	return hostname.includes('.') && !/\.(local|localhost|internal|lan|home\.arpa)$/u.test(hostname);
+}
+
 function screened(
 	hostname: string,
 	list: LookupAddress[],

@@ -11,6 +11,7 @@ test('a token from Settings reads and writes rows over the REST API', async ({ p
 		/\/docs\/api$/u
 	);
 
+	await agents.getByRole('button', { name: 'Create token' }).click();
 	await agents.getByRole('textbox', { name: 'Token name' }).fill('Shortcut');
 	await agents.getByRole('button', { name: 'Create token' }).click();
 	const command = await agents.locator('code', { hasText: 'Authorization: Bearer' }).innerText();

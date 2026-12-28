@@ -10,7 +10,8 @@ import {
 	tablePath,
 	test,
 	gridOnly,
-	expectColumns
+	expectColumns,
+	dropFile
 } from './harness.ts';
 
 function seedGym(request: APIRequestContext, { row = false } = {}): Promise<string> {
@@ -100,14 +101,10 @@ test('an import names a new table apart from the ones there', async ({
 }) => {
 	void account;
 	await seedGym(context.request);
-	await page.goto('/app/settings');
-	await page.getByRole('button', { name: 'Import', exact: true }).click();
+	await page.goto('/app');
+	await expect(page.getByRole('link', { name: /^Lifts/u }).first()).toBeVisible();
+	await dropFile(page, 'Lifts.csv', 'Exercise,Kg\nSquat,100\n');
 	const sheet = page.getByRole('dialog', { name: 'Import' });
-	await sheet.getByLabel('File to import').setInputFiles({
-		name: 'Lifts.csv',
-		mimeType: 'text/csv',
-		buffer: Buffer.from('Exercise,Kg\nSquat,100\n')
-	});
 
 	const name = sheet.getByRole('textbox', { name: 'Table name' });
 	await expect(name).toHaveValue('Lifts (2)');

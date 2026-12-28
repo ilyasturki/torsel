@@ -8,7 +8,15 @@ import {
 	defaultViews,
 	insertRows
 } from '../../src/lib/core/actions.ts';
-import { expect, expectView, seed, switchView, tablePath, test } from './harness.ts';
+import {
+	expect,
+	expectView,
+	seed,
+	switchView,
+	tablePath,
+	test,
+	SETTINGS_TITLE
+} from './harness.ts';
 
 function seedEveryView(request: APIRequestContext): Promise<{ table: string; views: string[] }> {
 	return seed(request, (ws, commit) => {
@@ -58,7 +66,7 @@ test('the panel starts at the same height on the home, settings and every view',
 	await expect(page.locator('main a[data-home-row]')).toHaveCount(1);
 	tops.push(await panelTop(page));
 	await page.goto('/app/settings');
-	await expect(page.getByRole('heading', { name: 'Spaces' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: SETTINGS_TITLE })).toBeVisible();
 	tops.push(await panelTop(page));
 	for (const view of views) {
 		await page.goto(tablePath(table, view));

@@ -41,6 +41,8 @@ export type AuthConfig = {
 	emailDelivers: boolean;
 	/** Agents can connect by signing in, with no token to copy. */
 	oauth: boolean;
+	/** AI apps can connect from the internet. Absent from an older server. */
+	reachable?: boolean;
 };
 
 export type Lookup = {
@@ -173,10 +175,6 @@ function linkAttempt(): string {
 export async function verifyLink(token: string): Promise<Proof> {
 	const body = { token, attempt: linkAttempt() };
 	return request<Proof>('/api/auth/verify-link', { method: 'POST', body });
-}
-
-export async function setPassword(password: string): Promise<void> {
-	await request<unknown>('/api/auth/password', { method: 'POST', body: { password } });
 }
 
 export async function setLinkMode(mode: LinkMode): Promise<void> {

@@ -237,7 +237,7 @@ test('a guest’s deleted row comes back from the owner’s Settings, with who d
 	await sent;
 
 	await page.goto('/app/settings');
-	const deleted = page.locator('section').filter({ hasText: 'Recently deleted' });
+	const deleted = page.getByRole('region', { name: 'Recently deleted' });
 	await expect(deleted).toContainText(`Sets, deleted by ${guest.account.email}`);
 	await deleted.getByRole('button', { name: 'Restore Squat' }).click();
 	await expect(deleted).toHaveCount(0);

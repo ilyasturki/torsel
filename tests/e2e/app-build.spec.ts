@@ -25,8 +25,7 @@ import {
 	RETRY_RESET,
 	test,
 	nameTable,
-	replayed,
-	openAccount
+	replayed
 } from './harness.ts';
 
 const SERVER = process.env.TORSEL_TEST_APP_SERVER ?? '';
@@ -37,7 +36,7 @@ async function connectAndSignIn(page: Page, account: Account): Promise<void> {
 	await page.getByRole('button', { name: 'Connect' }).click();
 	await page.getByRole('link', { name: 'Sign in', exact: true }).click();
 	await passwordSignIn(page, account);
-	await expect(page.getByRole('button', { name: /^Account/u })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
 }
 
 function deviceHeaders(page: Page): Promise<{ authorization: string }> {
@@ -82,15 +81,15 @@ test('a phone with no server stays silent and keeps its data', async ({ page }) 
 		'placeholder',
 		'https://torsel.example.com'
 	);
-	await expect(page.getByRole('button', { name: 'Erase this device' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Erase for good' })).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Settings' })).toHaveCount(0);
 	await expect(
 		page.getByRole('link', { name: 'Back' }),
 		'home, coming from nowhere'
 	).toHaveAttribute('href', '/app');
 	await expect(page.getByText('Torsel 0.0.0')).toBeVisible();
-	await expect(page.getByRole('button', { name: /^Account/u })).toHaveCount(0);
-	await expect(page.getByRole('button', { name: 'Agents (MCP)' })).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Sign out' })).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Manage' })).toHaveCount(0);
 
 	await page.waitForTimeout(2000);
 	await expect(page.getByRole('status')).toHaveCount(0);
@@ -138,9 +137,9 @@ test('the server section collapses once connected, and data reaches the server',
 
 	await connectAndSignIn(page, account);
 
-	await expect(page.getByText(`Server: ${SERVER}`)).toBeVisible();
+	await expect(page.getByText(SERVER, { exact: true })).toBeVisible();
 	await expect(page.getByLabel('Server address')).toBeHidden();
-	await page.getByText(`Server: ${SERVER}`).click();
+	await page.getByRole('button', { name: 'Change' }).click();
 	await expect(page.getByLabel('Server address')).toBeVisible();
 
 	const headers = await deviceHeaders(page);
@@ -169,10 +168,11 @@ test('another server gets no key, and coming back finds the account', async ({ p
 		if (request.url().startsWith(other)) keys.push(request.headers().authorization);
 	});
 	const connect = async (from: string, to: string): Promise<void> => {
-		await page.getByText(`Server: ${from}`).click();
+		await expect(page.getByText(from, { exact: true })).toBeVisible();
+		await page.getByRole('button', { name: 'Change' }).click();
 		await page.getByLabel('Server address').fill(to);
 		await page.getByRole('button', { name: 'Connect', exact: true }).click();
-		await expect(page.getByText(`Server: ${to}`)).toBeVisible();
+		await expect(page.getByText(to, { exact: true })).toBeVisible();
 	};
 
 	await connect(SERVER, other);
@@ -182,7 +182,7 @@ test('another server gets no key, and coming back finds the account', async ({ p
 	expect(keys.filter(Boolean)).toEqual([]);
 
 	await connect(other, SERVER);
-	await expect(page.getByRole('button', { name: /^Account/u })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
 	await expect(page.getByText(account.email)).toBeVisible();
 });
 
@@ -245,7 +245,7 @@ test('a revoked device asks to sign in again and shows no e-mail', async ({ page
 
 	await page.getByRole('link', { name: 'sign in again' }).click();
 	await passwordSignIn(page, account);
-	await expect(page.getByRole('button', { name: /^Account/u })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
 	await expect(page.getByRole('status')).toHaveCount(0);
 });
 
@@ -254,7 +254,6 @@ test('signing out on a phone ends its session on the server', async ({ page, con
 	await connectAndSignIn(page, account);
 	const headers = await deviceHeaders(page);
 
-	await openAccount(page);
 	await page.getByRole('button', { name: 'Sign out' }).click();
 	await expect(page.getByText(account.email)).toHaveCount(0);
 

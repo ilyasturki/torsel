@@ -8,7 +8,16 @@ import {
 	defaultViews,
 	insertRows
 } from '../../src/lib/core/actions.ts';
-import { chartSettings, expect, expectView, newView, seed, tablePath, test } from './harness.ts';
+import {
+	chartSettings,
+	expect,
+	expectView,
+	newView,
+	seed,
+	tablePath,
+	test,
+	dropFile
+} from './harness.ts';
 
 test.beforeEach(() => {
 	test.skip(test.info().project.name !== 'phone', 'a phone-sized screen is the point here');
@@ -94,15 +103,11 @@ test('the last field scrolls clear of the button under it', async ({ page, conte
 	);
 	await sheet.getByRole('button', { name: 'Close' }).click();
 
-	await page.goto('/app/settings');
-	await page.getByRole('button', { name: 'Import' }).click();
+	await page.goto('/app');
+	await expect(page.getByRole('main').getByRole('link').first()).toBeVisible();
 	const header = Array.from({ length: 14 }, (_, index) => `column ${index + 1}`).join(',');
 	const values = Array.from({ length: 14 }, (_, index) => String(index)).join(',');
-	await page.getByLabel('File to import').setInputFiles({
-		name: 'wide.csv',
-		mimeType: 'text/csv',
-		buffer: Buffer.from(`${header}\n${values}\n`)
-	});
+	await dropFile(page, 'wide.csv', `${header}\n${values}\n`);
 	const importSheet = page.getByRole('dialog', { name: 'Import' });
 	const lastColumn = importSheet.getByRole('combobox', { name: 'Type of column 14' });
 	expect(
@@ -115,8 +120,9 @@ test('the keyboard stays down until a field is tapped', async ({ page, context, 
 	void account;
 	await seedSpending(context.request);
 
-	await page.goto('/app/settings');
-	await page.getByRole('button', { name: 'Import' }).click();
+	await page.goto('/app');
+	await expect(page.getByRole('main').getByRole('link').first()).toBeVisible();
+	await dropFile(page, 'rows.csv', 'Kg\n80\n');
 	const sheet = page.getByRole('dialog', { name: 'Import' });
 	await expect(sheet).toBeFocused();
 	await expect(sheet.getByRole('textbox', { name: 'File or link' })).not.toBeFocused();
