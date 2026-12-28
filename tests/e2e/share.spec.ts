@@ -46,7 +46,6 @@ import {
 	mailedLink,
 	menuItem,
 	newAccount,
-	openTable,
 	codeSignIn,
 	pick,
 	seed,
