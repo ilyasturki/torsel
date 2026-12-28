@@ -878,3 +878,20 @@ export async function replayed(request: APIRequestContext, account: string): Pro
 				.join(' ')
 		);
 }
+
+/** A day taken from the calendar already open, which then goes. */
+export async function pickDay(
+	page: Page,
+	day: string,
+	press: (target: Locator) => Promise<void>
+): Promise<void> {
+	const calendar = page.getByRole('dialog');
+	const earlier = calendar.getByRole('button', { name: 'Previous month' });
+	const name = new Date(`${day}T12:00`).toLocaleDateString('en-US', { dateStyle: 'full' });
+	const cell = calendar.getByRole('button', { name, exact: true });
+	await expect(earlier).toBeVisible();
+	// The 1st can open its month with no day of the one before.
+	if (!(await cell.isVisible())) await press(earlier);
+	await press(cell);
+	await expect(calendar).toHaveCount(0);
+}

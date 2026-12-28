@@ -16,6 +16,7 @@ import {
 	expect,
 	mint,
 	pick,
+	pickDay,
 	rpc,
 	seed,
 	syncFromSource,
@@ -587,7 +588,8 @@ test('two rows of one name in the table the day’s field links to open the form
 	await expect(option(page, /^Weed/u)).toBeVisible();
 	await expect(option(page, /^Mow/u)).toBeVisible();
 	await press(button(page, /^Garden/u));
-	await expect(page.getByRole('dialog').getByRole('button', { name: 'Garden' })).toHaveCount(1);
+	const choices = page.getByRole(onPhone() ? 'dialog' : 'menu');
+	await expect(choices.getByText('Garden', { exact: true })).toHaveCount(1);
 });
 
 test('two views of one name are both in the table’s menu', async ({ page, context }) => {
@@ -688,18 +690,19 @@ test('Enter adds and leaves the caret in the first field, row after row', async 
 	await page.goto(seeded.path);
 	await press(button(page, /^Pull/u));
 	await box(page, 'Kg').click();
-	for (const [kg, reps] of [
-		['41', '9'],
-		['42', '8']
-	]) {
+	const set = async (kg: string, reps: string): Promise<void> => {
 		await page.keyboard.type(kg);
 		await page.keyboard.press('Enter');
 		await page.keyboard.type(reps);
 		await page.keyboard.press('Enter');
 		await expect(button(page, new RegExp(`${kg} × ${reps}`, 'u'))).toBeVisible();
-		await expect(box(page, 'Kg')).toBeFocused();
-		await pause(page);
-	}
+	};
+	await set('41', '9');
+	await expect(box(page, 'Kg')).toBeFocused();
+	await pause(page);
+	await set('42', '8');
+	// Every set done: no box is left, and the next lift is offered.
+	await expect(button(page, 'Curl')).toBeVisible();
 	await expect
 		.poll(async () =>
 			(await stored(context, seeded.table)).map((row) => row[seeded.ids[4]]).toSorted()
@@ -781,8 +784,7 @@ test('another day chosen while correcting a set leaves the set on its own', asyn
 	await press(add(page));
 	await press(button(page, /^1\b.*40/u));
 	await expect(done(page)).toBeVisible();
-	await press(button(page, /^Pull/u));
-	await press(page.getByRole('dialog').getByRole('button', { name: 'Yesterday', exact: true }));
+	await onYesterday(page);
 	await expect(done(page)).toHaveCount(0);
 	await box(page, 'Kg').fill('55');
 	await press(add(page));
@@ -986,7 +988,7 @@ test('leaving a row on a number nobody can read says so, and the old one stays',
 test('a lift planned forty times keeps its name in sight', async ({ page, context }) => {
 	const seeded = await seedSets(context.request, ['Row', 'Curl'], ['Farmer walk'], 40);
 	await startPull(page, seeded.path);
-	await expect(option(page, /^Farmer walk/u)).toContainText('0 / 40');
+	await expect(option(page, /^Farmer walk/u)).toContainText('40 sets');
 	const name = page.getByText('Farmer walk', { exact: true });
 	expect((await name.boundingBox())!.width).toBeGreaterThan(60);
 });
@@ -1024,11 +1026,9 @@ test('choices narrowed by a field their table leaves empty are all offered', asy
 
 const yesterday = (): string => new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
 
-/** The header's drawer, and yesterday in it. */
-async function onYesterday(page: Page, session: RegExp): Promise<void> {
-	await press(option(page, session).first());
-	await press(page.getByRole('dialog').getByRole('button', { name: 'Yesterday', exact: true }));
-	await expect(page.getByRole('dialog')).toHaveCount(0);
+async function onYesterday(page: Page): Promise<void> {
+	await press(button(page, 'Today'));
+	await pickDay(page, yesterday(), press);
 }
 
 for (const from of ['the form', 'a correction']) {
@@ -1042,11 +1042,11 @@ for (const from of ['the form', 'a correction']) {
 		await press(add(page));
 		await expect(progress(page, '1 of 2')).toBeVisible();
 		if (from === 'a correction') {
-			await press(option(page, /10 × 12/u));
+			await press(option(page, /10 × 12 Logged$/u));
 			await expect(done(page).last()).toBeVisible();
 		}
 
-		await onYesterday(page, /^Pull/u);
+		await onYesterday(page);
 		await expect(option(page, /^Push/u)).toBeVisible();
 		await expect(option(page, /^Press/u)).toHaveAttribute('aria-expanded', 'true');
 		await expect(option(page, /^Curl/u)).toHaveCount(0);
@@ -1077,7 +1077,7 @@ test('the same session on another day keeps the lift open, at what that day knew
 	await press(add(page));
 	await expect(progress(page, '1 of 2')).toBeVisible();
 
-	await onYesterday(page, /^Pull/u);
+	await onYesterday(page);
 	await expect(option(page, /^Curl/u)).toHaveAttribute('aria-expanded', 'true');
 	// Today's 16 is not yet known on that day.
 	await expect(box(page, 'Kg')).toHaveValue('10');
@@ -1094,12 +1094,12 @@ test('numbers not added wait for their day while another shows its own session',
 	await press(option(page, /^Curl/u));
 	await box(page, 'Kg').fill('16');
 
-	await onYesterday(page, /^Pull/u);
+	await onYesterday(page);
 	await expect(box(page, 'Kg')).toHaveValue('50');
 	await page.reload();
 	await expect(box(page, 'Kg')).toHaveValue('50');
-	await press(option(page, /^Push/u).first());
-	await press(page.getByRole('dialog').getByRole('button', { name: 'Today', exact: true }));
+	await press(button(page, /^[A-Z][a-z]{2} \d+$/u).first());
+	await pickDay(page, new Date().toISOString().slice(0, 10), press);
 	await expect(option(page, /^Curl/u)).toHaveAttribute('aria-expanded', 'true');
 	await expect(box(page, 'Kg')).toHaveValue('16');
 	await pause(page);
@@ -1265,7 +1265,7 @@ test('an unreadable number left in a correction is named as typed', async ({ pag
 	const seeded = await seedSets(context.request);
 	await startPull(page, seeded.path);
 	await press(add(page));
-	await press(option(page, /40 × 10/u));
+	await press(option(page, /40 × 10 Logged$/u));
 	await box(page, 'Kg').fill('abc');
 	await press(done(page).last());
 	// Said under the box, then in passing once the correction is left.

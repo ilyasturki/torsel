@@ -13,6 +13,7 @@ import { DELETED, type Rec, type Value } from '../../src/lib/core/model.ts';
 import {
 	expect,
 	pick,
+	pickDay,
 	mint,
 	rpc,
 	seed,
@@ -53,7 +54,8 @@ async function addAgain(page: Page, then: string): Promise<void> {
 /** The next option, tapped until it opens: too close to the last add, a tap counts as its double. */
 async function goOn(page: Page, to: string, field: string, value: string): Promise<void> {
 	await expect(async () => {
-		if ((await box(page, field).inputValue()) !== value) await press(button(page, to).last());
+		const open = (await box(page, field).count()) > 0 && (await box(page, field).inputValue());
+		if (open !== value) await press(button(page, to).last());
 		await expect(box(page, field)).toHaveValue(value, { timeout: 1000 });
 	}).toPass();
 }
@@ -280,7 +282,7 @@ test('set by hand, a shop brings its articles, each at its price, and stays for 
 	await expect(page.getByRole('heading', { name: 'Today’s shop' })).toBeVisible();
 	await press(button(page, 'Market'));
 	// The articles of that shop alone, in the order of their own table.
-	await expect(page.getByRole('img', { name: /^\d+ of \d+$/u })).toHaveCount(2);
+	await expect(button(page, /^(Milk|Eggs)/u)).toHaveCount(2);
 	await expect(button(page, /Bread/u)).toHaveCount(0);
 	await expect(box(page, 'Price')).toHaveValue('2');
 	await box(page, 'Price').fill('2.5');
@@ -307,7 +309,7 @@ test('set by hand, a shop brings its articles, each at its price, and stays for 
 	const other = await elsewhere.newPage();
 	await other.goto(seeded.path);
 	await expect(other.getByRole('button', { name: /^Market/u })).toBeVisible();
-	await expect(other.getByRole('img', { name: '1 of 1' })).toHaveCount(2);
+	await expect(other.getByRole('button', { name: /^(Milk|Olives) Logged$/u })).toHaveCount(2);
 	await elsewhere.close();
 });
 
@@ -372,8 +374,8 @@ test('a logged row is corrected in place, and deleting it can be undone', async 
 		(await stored(context, seeded.table))
 			.map((row) => [row[seeded.block], row[seeded.spent]])
 			.sort((a, b) => Number(a[0]) - Number(b[0]));
-	// What followed takes its number.
-	await expect.poll(rest).toEqual([[1, 30]]);
+	// What followed keeps its own number.
+	await expect.poll(rest).toEqual([[2, 30]]);
 	await press(toastButton(page, 'Undo'));
 	await expect.poll(rest).toEqual([
 		[1, 45],
@@ -381,7 +383,7 @@ test('a logged row is corrected in place, and deleting it can be undone', async 
 	]);
 });
 
-test('yesterday is one tap from today, and a form left open moves to the new day', async ({
+test('yesterday is two taps from today, and a form left open moves to the new day', async ({
 	page,
 	context
 }) => {
@@ -393,12 +395,10 @@ test('yesterday is one tap from today, and a form left open moves to the new day
 	await page.clock.install({ time: night });
 	await page.goto(seeded.path);
 	await press(button(page, /^Garden/u));
-	await press(button(page, /^Garden/u));
-	await press(page.getByRole('dialog').getByRole('button', { name: 'Yesterday', exact: true }));
-	// The day picked, the drawer is gone.
-	await expect(page.getByRole('dialog')).toHaveCount(0);
+	await press(button(page, 'Today'));
+	await pickDay(page, day(1), press);
 	// The project stays with the day chosen.
-	await expect(button(page, /^Garden/u)).toContainText(/Garden .*/u);
+	await expect(button(page, /^Garden/u)).toBeVisible();
 	await press(add(page));
 	await expect
 		.poll(async () =>

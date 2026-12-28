@@ -11,7 +11,7 @@ import {
 } from '../../src/lib/core/actions.ts';
 import { DELETED, type Rec, type Value } from '../../src/lib/core/model.ts';
 import names from '../../src/lib/i18n/names.ts';
-import { expect, seed, tablePath, test } from './harness.ts';
+import { expect, pickDay, seed, tablePath, test } from './harness.ts';
 
 const press = (target: Locator): Promise<void> =>
 	test.info().project.name === 'phone' ? target.tap() : target.click();
@@ -165,12 +165,11 @@ test('a day picked above the form leaves the row under correction its own', asyn
 	await expect.poll(days).toHaveLength(1);
 	const [today] = await days();
 	await press(button(/^1\b/u));
-	await press(form(page).getByRole('button', { name: /^Garden/u }));
-	await press(page.getByRole('dialog').getByRole('button', { name: 'Yesterday', exact: true }));
-	await expect(page.getByRole('dialog')).toHaveCount(0);
+	const yesterday = new Date(Date.parse(today) - 86_400_000).toISOString().slice(0, 10);
+	await press(button('Today'));
+	await pickDay(page, yesterday, press);
 
 	await add();
-	const yesterday = new Date(Date.parse(today) - 86_400_000).toISOString().slice(0, 10);
 	await expect.poll(days).toEqual([yesterday, today]);
 });
 

@@ -291,12 +291,12 @@ test('on a computer, Add opens the form beside the table, which shows the row', 
 	await bar.click();
 	await expect(bar).toHaveAttribute('aria-pressed', 'true');
 	await expect.poll(width).toBeLessThan(wide - 400);
-	await expect(form.getByRole('textbox', { name: 'Chore' })).toBeFocused();
+	await expect(form.getByRole('combobox', { name: 'Chore' })).toBeFocused();
 	await page.keyboard.type('Laundry');
 	await form.getByRole('textbox', { name: 'Minutes' }).fill('45');
 	await form.getByRole('button', { name: 'Add', exact: true }).click();
 	await expect(grid.getByText('Laundry')).toBeInViewport();
-	await expect(form.getByRole('textbox', { name: 'Chore' })).toHaveValue('');
+	await expect(form.getByRole('combobox', { name: 'Chore' })).toHaveValue('');
 
 	await page.keyboard.press('Escape');
 	await expect(form).toHaveCount(0);
