@@ -93,7 +93,9 @@ export async function settleExamples({ newAccount, records }: SyncResponse): Pro
 		}
 	}
 	await app.unplant(gone.map(({ id }) => id));
-	if (lastSpace() === DISCOVER) visitSpace('');
+	// With nothing outside the examples, the account's first space is empty.
+	const elsewhere = records.some(({ kind, base }) => kind === 'table' && base !== DISCOVER);
+	if (elsewhere && lastSpace() === DISCOVER) visitSpace('');
 }
 
 export function removeExamples(): void {
