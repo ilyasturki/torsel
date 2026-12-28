@@ -76,13 +76,13 @@ function intoTheirs(records: Rec[], gone: ReadonlySet<string>): Change[] {
 		(rec) =>
 			rec.kind === 'table' && !rec.data[DELETED] && spaceOf(rec, (id) => held.get(id)) === theirs.id
 	);
-	const names = there.map((rec) => String(rec.data.name));
+	const taken = there.map((rec) => String(rec.data.name));
 	let order = Math.max(0, ...there.map((rec) => Number(rec.data.order) || 0));
 	const moves = staying
 		.toSorted((a, b) => Number(a.data.order) - Number(b.data.order))
 		.map(({ id, kind, base, parent, data }): Change => {
-			const name = numberedName(names, String(data.name));
-			names.push(name);
+			const name = numberedName(taken, String(data.name));
+			taken.push(name);
 			const set = { space: theirs.id, order: (order += 1), ...(name !== data.name && { name }) };
 			return { id, kind, base, parent, set };
 		});
@@ -146,18 +146,26 @@ export async function settleExamples({ newAccount, records }: SyncResponse): Pro
 	if (joined !== undefined || elsewhere) visitSpace(String(joined ?? ''));
 }
 
+/** Where what is started among the examples goes: the first space of one's own, made if there is none. */
+export function ownSpace(): { id: string; changes: Change[] } {
+	const found = app.ws.bases().find((space) => space.id !== DISCOVER);
+	return found === undefined
+		? createBase(app.ws, names[locale()].base)
+		: { id: found.id, changes: [] };
+}
+
 export function removeExamples(): void {
 	const { ws } = app;
 	const theirs = ws.tables(DISCOVER).filter(({ id }) => !seeded(ws.get(id)!));
-	const own = ws.bases().find((space) => space.id !== DISCOVER && space.role === null)?.id;
-	const made =
-		own === undefined && theirs.length > 0 ? createBase(ws, names[locale()].base) : undefined;
+	const own = theirs.length > 0 ? ownSpace() : undefined;
 	const moved =
-		own !== undefined
-			? theirs.flatMap(({ id }) => moveTable(ws, id, own).changes)
-			: theirs.flatMap(({ id }) => updateRecord(ws, id, { space: made!.id }));
+		own === undefined
+			? []
+			: own.changes.length > 0
+				? theirs.flatMap(({ id }) => updateRecord(ws, id, { space: own.id }))
+				: theirs.flatMap(({ id }) => moveTable(ws, id, own.id).changes);
 	applyWithUndo(
-		[...(made?.changes ?? []), ...moved, ...deleteRecords(ws, [DISCOVER])],
+		[...(own?.changes ?? []), ...moved, ...deleteRecords(ws, [DISCOVER])],
 		words.examplesRemoved
 	);
 }

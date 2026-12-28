@@ -3,10 +3,12 @@ import { goto } from '$app/navigation';
 import { blankTable } from '../core/actions.ts';
 import { exportOf } from '../core/backup.ts';
 import { toCsv } from '../core/csv.ts';
+import { DISCOVER } from '../discover/ids.ts';
 import { names } from '../i18n/names.ts';
 import { shell as words } from '../i18n/shell.ts';
 import { app } from './app.svelte.ts';
-import { shownSpace } from './space.svelte.ts';
+import { ownSpace } from './examples.ts';
+import { showSpace, shownSpace } from './space.svelte.ts';
 import { tableUrl } from './nav.ts';
 import { viewCells } from '../views/grid.ts';
 import { formulaHits } from '../views/rules.ts';
@@ -60,9 +62,12 @@ export function pastedCells(event: ClipboardEvent): string | null {
 	return /[\t\n]/u.test(text.trim()) ? text : null;
 }
 
-export function startTable(baseId?: string): void {
-	const made = blankTable(app.ws, names, baseId ?? shownSpace());
-	const step = app.apply(made.changes, words.tableCreated(made.name))?.id;
+export function startTable(baseId = shownSpace()): void {
+	const own = baseId === DISCOVER ? ownSpace() : undefined;
+	const made = blankTable(app.ws, names, own?.id ?? baseId);
+	const changes = [...(own?.changes ?? []), ...made.changes];
+	const step = app.apply(changes, words.tableCreated(made.name))?.id;
+	if (own !== undefined) showSpace(own.id);
 	shell.namingTable = { table: made.id, step };
 	void goto(tableUrl(made.id, made.viewIds[0]));
 }

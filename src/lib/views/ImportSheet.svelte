@@ -30,7 +30,9 @@
 	import { common } from '#lib/i18n/common.ts';
 	import { fields as fieldWords } from '#lib/i18n/fields.ts';
 	import { importing as words } from '#lib/i18n/importing.ts';
-	import { shownSpace } from '#lib/client/space.svelte.ts';
+	import { ownSpace } from '#lib/client/examples.ts';
+	import { showSpace, shownSpace } from '#lib/client/space.svelte.ts';
+	import { DISCOVER } from '#lib/discover/ids.ts';
 	import { table as tableWords } from '#lib/i18n/table.ts';
 	import Input from '#lib/ui/Input.svelte';
 	import Button from '#lib/ui/Button.svelte';
@@ -104,7 +106,9 @@
 			targets = [];
 			records = null;
 			problem = '';
-			base = bases.length > 1 ? (shownSpace() ?? '') : '';
+			const shown = shownSpace();
+			const among = shown === DISCOVER ? bases.find((item) => item.id !== DISCOVER)?.id : shown;
+			base = bases.length > 1 ? (among ?? '') : '';
 			into = tables.find((table) => table.id === start.into)?.id ?? NEW_TABLE;
 			tableName = '';
 			link.reset();
@@ -188,7 +192,9 @@
 
 	function create(): void {
 		const name = tableName.trim() || nextTableName(app.ws, names);
-		const home = base === '' ? homeBase(app.ws, names) : { id: base, changes: [] };
+		const away = shownSpace() === DISCOVER && base !== DISCOVER;
+		const home =
+			base !== '' ? { id: base, changes: [] } : away ? ownSpace() : homeBase(app.ws, names);
 		const holder = nameTaken(app.ws.tables(home.id), name);
 		if (holder !== undefined) {
 			problem = tableWords.nameTaken(holder.name);
@@ -197,6 +203,7 @@
 		const made = importTable(app.ws, names, home.id, name, rows, $state.snapshot(columns));
 		const label = words.imported(rows.length - 1, name);
 		const group = app.apply([...home.changes, ...made.changes], label);
+		if (away) showSpace(home.id);
 		showToast(words.leftEmpty(label, 0, made.long, MAX_CELL), group?.id ?? null);
 		open = false;
 		void goto(rowsUrl(made.id));

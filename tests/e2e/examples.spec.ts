@@ -6,6 +6,7 @@ import {
 	cell,
 	codeSignIn,
 	expect,
+	menuItem,
 	nameTable,
 	newAccount,
 	newRowButton,
@@ -154,18 +155,45 @@ test('the examples are removed at once, can be taken back, and stay removed', as
 	await expect(main(page).getByText('No tables yet', { exact: false })).toBeVisible();
 });
 
-test('a table of one’s own made among the examples outlives them', async ({ page }) => {
+test('a table started among the examples lands in a space of one’s own', async ({ page }) => {
 	await opened(page);
-	await page.getByRole('button', { name: 'New table' }).first().click();
+	await expect(main(page).getByRole('button', { name: 'Import a file' })).toHaveCount(0);
+	await main(page).getByRole('button', { name: 'New table' }).click();
 	await nameTable(page);
 	await page.goto('/app');
-	await expect(listed(page)).toHaveCount(TABLES + 1);
+	await expect(space(page, 'My tables')).toHaveAttribute('aria-selected', 'true');
+	await expect(listed(page)).toHaveCount(1);
+	await expect(main(page).getByRole('button', { name: 'Import a file' })).toBeVisible();
 
+	// From the search too, and into the same space.
+	await space(page, 'Discover').click();
+	await expect(listed(page)).toHaveCount(TABLES);
+	await page.keyboard.press('Control+p');
+	await page.getByRole('option', { name: 'New table' }).click();
+	await nameTable(page, 'Table 2');
+	await page.goto('/app');
+	await expect(listed(page)).toHaveCount(2);
+
+	await space(page, 'Discover').click();
+	await expect(listed(page)).toHaveCount(TABLES);
 	await remove(page).click();
-	await expect(listed(page)).toHaveCount(1);
-	await expect(listed(page)).toContainText('Table 1');
+	await expect(listed(page)).toHaveCount(2);
 	await page.reload();
+	await expect(listed(page)).toHaveCount(2);
+});
+
+test('with no space of one’s own left, starting a table makes one', async ({ page }) => {
+	await opened(page);
+	await space(page, 'My tables').dispatchEvent('contextmenu');
+	await menuItem(page, 'Delete').click();
+	await expect(space(page, 'My tables')).toHaveCount(0);
+	await main(page).getByRole('button', { name: 'New table' }).click();
+	await nameTable(page);
+	await page.goto('/app');
+	await expect(space(page, 'Tables')).toHaveAttribute('aria-selected', 'true');
 	await expect(listed(page)).toHaveCount(1);
+	await space(page, 'Discover').click();
+	await expect(listed(page)).toHaveCount(TABLES);
 });
 
 test('once removed from an account, they come back on none of its devices', async ({
