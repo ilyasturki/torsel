@@ -3,8 +3,6 @@
 	import { backLayer } from '#lib/client/back.ts';
 	import { tick, untrack } from 'svelte';
 
-	import { ContextMenu } from 'bits-ui';
-
 	import { page } from '$app/state';
 
 	import { shrinkImage } from '#lib/client/attach.ts';
@@ -71,6 +69,7 @@
 	import Brand from '#lib/ui/Brand.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import ContextRows from '#lib/ui/ContextMenu.svelte';
+	import ContextRow from '#lib/ui/ContextMenuItem.svelte';
 	import Input from '#lib/ui/Input.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import { fieldIcon } from '#lib/ui/field-icons.ts';
@@ -81,7 +80,7 @@
 	import Menu from '#lib/ui/Menu.svelte';
 	import MenuItem from '#lib/ui/MenuItem.svelte';
 	import Markdown from '#lib/ui/Markdown.svelte';
-	import { fieldFill, fieldFocusWithin, focus, menuItem, secondary } from '#lib/ui/styles.ts';
+	import { fieldFill, fieldFocusWithin, focus, secondary } from '#lib/ui/styles.ts';
 	import Textarea from '#lib/ui/Textarea.svelte';
 	import { roomy, spacious } from '#lib/ui/media.svelte.ts';
 	import Tooltip from '#lib/ui/Tooltip.svelte';
@@ -715,15 +714,12 @@
 								{/if}
 							</li>
 						{/snippet}
-						<ContextMenu.Item
-							class={menuItem}
-							onSelect={() => startRenaming(thread.id, thread.title)}
-						>
-							<Icon name="pencil" class="size-4 text-ink-3" />{common.rename}
-						</ContextMenu.Item>
-						<ContextMenu.Item class={menuItem} onSelect={() => deleteThread(thread.id)}>
-							<Icon name="x" class="size-4 text-ink-3" />{common.delete}
-						</ContextMenu.Item>
+						<ContextRow icon="pencil" onSelect={() => startRenaming(thread.id, thread.title)}>
+							{common.rename}
+						</ContextRow>
+						<ContextRow icon="x" onSelect={() => deleteThread(thread.id)}>
+							{common.delete}
+						</ContextRow>
 					</ContextRows>
 				{:else}
 					<li class="px-2 text-ink-3">{unlisted ? common.offline : words.noThreads}</li>
@@ -744,7 +740,7 @@
 					{@const editable = !assistant.busy && asked?.seq === item.seq && item.seq !== 0}
 					{@const savable = item.seq !== 0 && assistant.kind !== 'tool'}
 					<div class="group flex flex-col items-end gap-1">
-						<div class="flex max-w-[90%] items-start gap-1">
+						<div class="flex max-w-11/12 items-start gap-1">
 							{#if savable}
 								<Menu
 									align="end"
@@ -794,17 +790,14 @@
 									</div>
 								{/snippet}
 								{#if editable}
-									<ContextMenu.Item class={menuItem} onSelect={() => startEdit(item.text)}>
-										<Icon name="pencil" class="size-4 text-ink-3" />{words.edit}
-									</ContextMenu.Item>
+									<ContextRow icon="pencil" onSelect={() => startEdit(item.text)}>
+										{words.edit}
+									</ContextRow>
 								{/if}
 								{#if savable}
-									<ContextMenu.Item
-										class={menuItem}
-										onSelect={() => startSaving(item.key, item.text)}
-									>
-										<Icon name="bookmark" class="size-4 text-ink-3" />{words.savePrompt}
-									</ContextMenu.Item>
+									<ContextRow icon="bookmark" onSelect={() => startSaving(item.key, item.text)}>
+										{words.savePrompt}
+									</ContextRow>
 								{/if}
 							</ContextRows>
 						</div>
