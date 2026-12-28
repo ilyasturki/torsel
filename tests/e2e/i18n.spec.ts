@@ -87,25 +87,6 @@ test.describe('in fr-FR', () => {
 		expect(clipped, 'French labels fit their controls').toEqual([]);
 	});
 
-	test('the view sheet fits its French labels', async ({ page, account }) => {
-		void account;
-		await page.goto('/app');
-		await page.getByRole('button', { name: home.fr.newTable }).first().click();
-		await nameTable(page);
-		await tableMenu(page, views.fr.display);
-		await page.getByRole('dialog').getByRole('button', { name: common.fr.more }).click();
-		const picker = page.getByRole('group', { name: views.fr.showAs });
-		await expect(picker.getByRole('button')).toHaveCount(4);
-		const clipped = await picker
-			.getByRole('button')
-			.evaluateAll((buttons) =>
-				buttons
-					.filter((button) => button.scrollWidth > button.clientWidth + 1)
-					.map((button) => button.textContent?.trim())
-			);
-		expect(clipped).toEqual([]);
-	});
-
 	test('an empty table counts 0 as singular', async ({ page, account }) => {
 		void account;
 		await page.goto('/app');
@@ -155,12 +136,6 @@ test.describe('in fr-FR', () => {
 		void account;
 		await page.goto(await seedLifts(context.request));
 		await expectView(page, 'Lignes');
-
-		await tableMenu(page, views.fr.display);
-		const sheet = page.getByRole('dialog', { name: views.fr.display });
-		await expect(sheet.getByLabel(views.fr.name, { exact: true })).toHaveValue('');
-		await page.keyboard.press('Escape');
-		await expect(sheet).toBeHidden();
 
 		const pulled = await context.request.post('/api/sync', { data: { watermark: 0, push: [] } });
 		const { records } = (await pulled.json()) as {

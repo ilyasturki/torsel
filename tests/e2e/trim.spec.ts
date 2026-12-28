@@ -14,7 +14,6 @@ import {
 	seed,
 	tablePath,
 	test,
-	viewSettings,
 	tableMenu,
 	gridOnly,
 	expectColumns,
@@ -127,16 +126,7 @@ test('the header keeps Add, Ask and the menu, which holds the rest', async ({ pa
 	await page.keyboard.press('Escape');
 });
 
-test('row height, rare column actions and narrow field types sit one level deeper', async ({
-	page
-}) => {
-	await viewSettings(page);
-	const settings = page.getByRole('dialog', { name: 'Display' });
-	await expect(settings.getByRole('combobox', { name: 'Row height' })).toHaveCount(0);
-	await settings.getByRole('button', { name: 'More' }).click();
-	await expect(settings.getByRole('combobox', { name: 'Row height' })).toBeVisible();
-	await page.keyboard.press('Escape');
-
+test('rare column actions and narrow field types sit one level deeper', async ({ page }) => {
 	await columnMenu(page, 'Pages', 'Edit field');
 	const sheet = page.getByRole('dialog');
 	await sheet.getByRole('combobox', { name: 'Type' }).click();

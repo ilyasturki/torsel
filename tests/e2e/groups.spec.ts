@@ -14,7 +14,6 @@ import {
 	seed,
 	tablePath,
 	test,
-	viewSettings,
 	gridOnly,
 	cell,
 	columnMenu,
@@ -312,24 +311,6 @@ test('a row added to a folded group opens it', async ({ page, context, account }
 	await expect(blank.getByRole('button')).toHaveAttribute('aria-expanded', 'true');
 	await expect(blank.getByRole('button')).toHaveText(/No value\s*2/u);
 	await expect(cell(page, '72')).toBeVisible();
-});
-
-test('a grid is sorted and grouped from its columns, not from its view settings', async ({
-	page,
-	context,
-	account
-}) => {
-	void account;
-	const { table } = await seedSets(context.request);
-	await page.goto(tablePath(table));
-	await viewSettings(page);
-	const settings = page.getByRole('dialog', { name: 'Display' });
-	await expect(settings.getByRole('group', { name: 'Fields shown' })).toBeVisible();
-	await expect(settings.getByRole('combobox')).toHaveCount(0);
-	await expect(settings.getByText('Sort by')).toHaveCount(0);
-
-	await settings.getByRole('button', { name: 'More' }).click();
-	await expect(settings.getByRole('combobox', { name: 'Row height' })).toBeVisible();
 });
 
 test.describe('in French', () => {

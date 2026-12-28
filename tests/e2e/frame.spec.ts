@@ -8,7 +8,7 @@ import {
 	defaultViews,
 	insertRows
 } from '../../src/lib/core/actions.ts';
-import { expect, expectView, seed, switchView, tablePath, test, viewSettings } from './harness.ts';
+import { expect, expectView, seed, switchView, tablePath, test } from './harness.ts';
 
 function seedEveryView(request: APIRequestContext): Promise<{ table: string; views: string[] }> {
 	return seed(request, (ws, commit) => {
@@ -76,15 +76,6 @@ test('each screen of a table opens from its "…"', async ({ page, context, acco
 	await switchView(page, 'Trend');
 	await expect(page).toHaveURL(/\/trend$/u);
 	await expectView(page, 'Trend');
-});
-
-test('Display opens from the menu', async ({ page, context, account }) => {
-	void account;
-	const { table, views } = await seedEveryView(context.request);
-	await page.goto(tablePath(table, views[2]));
-	await viewSettings(page);
-	const settings = page.getByRole('dialog', { name: 'Display' });
-	await expect(settings.getByLabel('Name')).toHaveValue('Log');
 });
 
 test('Ask keeps its place from one screen to the next', async ({ page, context, account }) => {

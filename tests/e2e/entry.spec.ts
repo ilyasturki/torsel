@@ -10,7 +10,7 @@ import {
 	updateRecord
 } from '../../src/lib/core/actions.ts';
 import type { Rec, ViewConfig } from '../../src/lib/core/model.ts';
-import { expect, seed, tablePath, test, viewSettings } from './harness.ts';
+import { expect, seed, tablePath, test } from './harness.ts';
 
 const onPhone = (): boolean => test.info().project.name === 'phone';
 const press = (target: Locator): Promise<void> => (onPhone() ? target.tap() : target.click());
@@ -743,47 +743,6 @@ test('on a phone, the row just added shows without scrolling', async ({
 	expect((row?.y ?? 0) + (row?.height ?? 0)).toBeLessThanOrEqual(asking?.y ?? 0);
 });
 
-test('an entry view saved without its photo field adds it in one tap', async ({
-	page,
-	context,
-	account
-}) => {
-	void account;
-	const path = await seed(context.request, (ws, commit) => {
-		const base = createBase(ws, 'Food');
-		commit(base.changes);
-		const places = createTable(
-			ws,
-			base.id,
-			'Places',
-			[
-				{ name: 'Name', type: 'text' },
-				{ name: 'Photo', type: 'image' }
-			],
-			() => defaultViews(names.en)
-		);
-		commit(places.changes);
-		const entry = createView(ws, places.id, {
-			name: 'Log',
-			type: 'entry',
-			config: { fields: [places.fieldIds[0]] }
-		});
-		commit(entry.changes);
-		return tablePath(places.id, entry.id);
-	});
-	await page.goto(path);
-	const photo = newRow(page).getByRole('group', { name: 'Photo' });
-	await expect(page.getByRole('combobox', { name: 'Name' })).toBeVisible();
-	await expect(photo).toHaveCount(0);
-
-	await viewSettings(page);
-	const settings = page.getByRole('dialog', { name: 'Display' });
-	await press(settings.getByRole('button', { name: 'Add photo fields' }));
-	await expect(settings.getByRole('button', { name: 'Add photo fields' })).toHaveCount(0);
-	await page.keyboard.press('Escape');
-	await expect(photo).toBeVisible();
-});
-
 function seedDishes(request: APIRequestContext, config: (ids: string[]) => ViewConfig) {
 	return seed(request, (ws, commit) => {
 		const base = createBase(ws, 'Food');
@@ -811,24 +770,6 @@ function seedDishes(request: APIRequestContext, config: (ids: string[]) => ViewC
 		return tablePath(table.id, view.id);
 	});
 }
-
-test('filling a choice field leaves "last time" on what it was read on', async ({
-	page,
-	context,
-	account
-}) => {
-	void account;
-	await page.goto(
-		await seedDishes(context.request, ([name, address]) => ({ fields: [name, address] }))
-	);
-	await viewSettings(page);
-	const dialog = page.getByRole('dialog');
-	const filled = dialog.getByRole('group', { name: 'Fields to fill' });
-	const matched = dialog.getByRole('group', { name: '"Last time" matches on' });
-	await filled.getByRole('checkbox', { name: 'Cuisine' }).click();
-	await expect(filled.getByRole('checkbox', { name: 'Cuisine' })).toBeChecked();
-	await expect(matched.getByRole('checkbox', { name: 'Cuisine' })).not.toBeChecked();
-});
 
 test('the row’s name stays first when "last time" is read on it', async ({
 	page,

@@ -36,7 +36,6 @@ import {
 	test,
 	toastButton,
 	undo,
-	viewSettings,
 	newRowButton,
 	nameTable,
 	showRows,
@@ -45,7 +44,9 @@ import {
 	newRowFields,
 	gridOnly,
 	editCell,
-	openAddField
+	openAddField,
+	openColumnMenu,
+	screens
 } from './harness.ts';
 
 const header = (page: Page, name: string): Locator =>
@@ -581,9 +582,9 @@ test.describe('fields and views', () => {
 		await expect(cell(page, 'plenty')).toBeVisible();
 	});
 
-	test('fields and views move, and each move undoes', async ({ page, context, account }) => {
+	test('fields move, and each move undoes', async ({ page, context, account }) => {
 		void account;
-		const { table, list } = await seedGym(context.request);
+		const { table } = await seedGym(context.request);
 		await page.goto(tablePath(table));
 
 		const names = async (): Promise<string[]> => {
@@ -594,12 +595,15 @@ test.describe('fields and views', () => {
 						items.map((item) => item.textContent?.trim() ?? '').filter((name) => name !== '')
 					);
 			}
-			await viewSettings(page);
-			const shown = page.getByRole('group', { name: 'Fields shown' }).locator('label');
-			const texts = await shown.allInnerTexts();
+			await page.locator('[data-row]').getByRole('button').first().click();
+			const shown = page.getByRole('dialog').getByRole('button', { name: /^Options for /u });
+			await expect(shown.first()).toBeVisible();
+			const labels = await shown.evaluateAll((items) =>
+				items.map((item) => item.getAttribute('aria-label') ?? '')
+			);
 			await page.keyboard.press('Escape');
 			await expect(page.getByRole('dialog')).toHaveCount(0);
-			return texts.map((text) => text.trim()).filter(Boolean);
+			return labels.map((label) => label.replace('Options for ', ''));
 		};
 		await expect.poll(names).toEqual(['Date', 'Exercise', 'Kg', 'Reps']);
 
@@ -610,18 +614,6 @@ test.describe('fields and views', () => {
 		await expect.poll(names).toEqual(['Date', 'Kg', 'Exercise', 'Reps']);
 		await undo(page);
 		await expect.poll(names).toEqual(['Date', 'Exercise', 'Kg', 'Reps']);
-
-		if (onPhone()) return;
-		await page.goto(tablePath(table, list));
-		await expectViews(page, ['Grid', 'Entry', 'Volume', 'Sets']);
-		await viewSettings(page);
-		const display = page.getByRole('dialog', { name: 'Display' });
-		await display.getByRole('button', { name: 'More' }).click();
-		await display.getByRole('button', { name: 'Move up' }).click();
-		await page.keyboard.press('Escape');
-		await expectViews(page, ['Grid', 'Entry', 'Sets', 'Volume']);
-		await undo(page);
-		await expectViews(page, ['Grid', 'Entry', 'Volume', 'Sets']);
 	});
 
 	test('sort is set and removed from the column', async ({ page, context, account }) => {
@@ -662,73 +654,21 @@ test.describe('fields and views', () => {
 		await marked('Exercise', false);
 	});
 
-	test('a view changes type and keeps its place', async ({ page, context, account }) => {
-		void account;
-		const { table, list } = await seedGym(context.request);
-		await page.goto(tablePath(table, list));
-		await viewSettings(page);
-
-		const sheet = page.getByRole('dialog', { name: 'Display' });
-		await sheet.getByRole('button', { name: 'More' }).click();
-		await sheet.getByRole('button', { name: 'Chart', exact: true }).click();
-		await expect(page.getByRole('img', { name: /per Date/u })).toBeVisible();
-		await page.keyboard.press('Escape');
-
-		await expect(page).toHaveURL(new RegExp(`${tablePath('Lifts', 'Sets')}$`, 'u'));
-		await expect(page.getByRole('img', { name: /per Date/u })).toBeVisible();
-		await undo(page);
-		await expect(page.getByRole('img', { name: /per Date/u })).toHaveCount(0);
-	});
-
-	test('Display shows what the screen does when nothing was set', async ({
-		page,
-		context,
-		account
-	}) => {
-		void account;
-		const { table, list, chart } = await seedGym(context.request);
-		const open = async (): Promise<Locator> => {
-			await viewSettings(page);
-			return page.getByRole('dialog', { name: 'Display' });
-		};
-
-		await page.goto(tablePath(table, list));
-		let sheet = await open();
-		await expect(sheet.getByRole('combobox', { name: 'Group by' })).toHaveValue('Automatic (Date)');
-		await expect(sheet.getByRole('checkbox', { name: 'Kg' })).toBeChecked();
-		await expect(sheet.getByRole('checkbox', { name: 'Reps' })).toBeChecked();
-		await expect(sheet.getByRole('checkbox', { name: 'Date' })).not.toBeChecked();
-
-		await pick(sheet.getByRole('combobox', { name: 'Group by' }), 'Nothing');
-		await page.keyboard.press('Escape');
-		await expect(sheet).toHaveCount(0);
-		await expect(page.getByRole('heading', { level: 2 })).toHaveCount(0);
-
-		await page.goto(tablePath(table, chart));
-		await chartSettings(page);
-		await expect(page.getByRole('button', { name: 'Horizontal axis: Date' })).toBeVisible();
-	});
-
 	test('the header names the filter and clears it', async ({ page, context, account }) => {
 		void account;
 		const { path } = await seedGym(context.request);
 		await page.goto(path);
 		await expect(cell(page, 'Bench')).toBeVisible();
 
-		if (test.info().project.name === 'phone') {
-			await viewSettings(page);
-			await page.getByRole('button', { name: 'Options for Exercise' }).click();
-		} else {
-			await page.getByRole('columnheader', { name: 'Exercise' }).getByRole('button').click();
-		}
+		await openColumnMenu(page, 'Exercise');
 		await page.getByRole('textbox', { name: 'Filter Exercise' }).fill('squ');
 		await page.keyboard.press('Enter');
 		await expect(cell(page, 'Bench')).toHaveCount(0);
 
 		await expect(
-			page.getByRole('button', { name: 'Filter (1): Exercise contains "squ", 1 of 2' })
-		).toBeVisible();
-		await page.getByRole('button', { name: 'Clear filter' }).click();
+			page.getByRole('banner').getByRole('button', { name: /^Exercise/u })
+		).toContainText('squ');
+		await page.getByRole('button', { name: 'Stop filtering' }).click();
 		await expect(cell(page, 'Bench')).toBeVisible();
 	});
 
@@ -760,11 +700,14 @@ test.describe('fields and views', () => {
 		await expect(dialog).toHaveCount(0);
 		await expectColumns(page, ['Repetitions']);
 
-		await viewSettings(page);
-		const settings = page.getByRole('dialog', { name: 'Display' });
-		await settings.getByLabel('Name').fill('Sheet');
-		await settings.getByLabel('Name').press('Enter');
-		await expect(dialog).toHaveCount(0);
+		await screens(page, 'Rows').click({ button: 'right' });
+		await page
+			.getByRole('menuitem', { name: 'Rename' })
+			.or(dialog.getByRole('button', { name: 'Rename' }))
+			.click();
+		const renamed = page.getByRole('tablist').getByRole('textbox', { name: 'Name' });
+		await renamed.fill('Sheet');
+		await renamed.press('Enter');
 		await expectView(page, 'Sheet');
 
 		// A phone's rows are a page under the table's own.

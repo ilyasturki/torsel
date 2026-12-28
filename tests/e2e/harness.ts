@@ -156,11 +156,19 @@ export const openRowButtons = (page: Page, name = 'Open row'): Locator =>
 		? page.locator('[data-row]').getByRole('button')
 		: page.getByRole('button', { name, exact: true });
 
-/** The grid's head column, or on a phone the line in the table's "…". */
+/** The grid's head column; a phone has it on an opened row, and on an empty table. */
 export async function openAddField(page: Page): Promise<void> {
 	const name = /^(Add a field|Ajouter un champ)$/u;
-	if (onPhone()) await tableMenu(page, name);
-	else await page.getByRole('button', { name }).click();
+	if (!onPhone()) {
+		await page.getByRole('button', { name }).click();
+		return;
+	}
+	const column = page.getByRole('dialog').getByRole('button', { name: /^(Column|Colonne)$/u });
+	const empty = page.getByRole('main').getByRole('button', { name });
+	await expect(empty.or(page.locator('[data-row]').first())).toBeVisible();
+	if (await empty.isVisible()) return empty.click();
+	await page.locator('[data-row]').getByRole('button').first().click();
+	await column.click();
 }
 
 /** For what only the grid does: a phone lists rows and edits them in their sheet. */
@@ -168,9 +176,9 @@ export function gridOnly(): void {
 	base.skip(onPhone(), 'a phone lists rows: the grid is a desk’s');
 }
 
-// What a table's "…" and a column's menu keep under their "More".
+// What a column's menu keeps under its "More".
 const UNDER_MORE =
-	/^(Insert |Duplicate|Fill empty|Find and replace|Fit all|Edit formula|Modifier la formule|Publish|Import into|Export|New selection|New form|New cards|Rename table|Move to|Publier)/u;
+	/^(Insert |Duplicate|Fill empty|Find and replace|Edit formula|Modifier la formule)/u;
 
 export async function openMore(page: Page): Promise<void> {
 	await page
@@ -185,7 +193,6 @@ export async function tableMenu(page: Page, item: string | RegExp): Promise<void
 		.getByRole('banner')
 		.getByRole('button', { name: /^(More|Plus)$/u })
 		.click();
-	if (typeof item === 'string' && UNDER_MORE.test(item)) await openMore(page);
 	await page
 		.getByRole('menuitem', { name: item })
 		.or(page.getByRole('dialog').getByRole('button', { name: item }))
@@ -222,85 +229,51 @@ const SCREENS: Record<string, string> = { Grid: 'Rows', Entry: 'Form', List: 'Ca
 export const onScreen = (name: string): string =>
 	name.replace(/^(Grid|Entry|List)(?=$| \d+$)/u, (stored) => SCREENS[stored]);
 
-/** What the "…" of the table lists first: its rows, form, charts and cards, by name. */
+/** The displays beside the table's name, by name; there are none under two. */
 export function screens(page: Page, name?: string): Locator {
-	const sheet = page.getByRole('dialog');
-	const items = page
-		.getByRole('menuitem')
-		.or(sheet.getByRole('button'))
-		.or(sheet.getByRole('link'));
+	const tabs = page.getByRole('tablist', { name: /^(Displays|Affichages)$/u }).getByRole('tab');
 	return name === undefined
-		? items
-		: items.filter({ hasText: new RegExp(`^\\s*${onScreen(name)}\\s*(Alt\\+\\d)?\\s*$`, 'u') });
-}
-
-async function openTableMenu(page: Page): Promise<void> {
-	await page
-		.getByRole('banner')
-		.getByRole('button', { name: /^(More|Plus)$/u })
-		.click();
-	await expect(page.getByRole('menu').or(page.getByRole('dialog'))).toBeVisible();
-}
-
-async function closeTableMenu(page: Page): Promise<void> {
-	await page.keyboard.press('Escape');
-	await expect(page.getByRole('menu').or(page.getByRole('dialog'))).toHaveCount(0);
+		? tabs
+		: tabs.filter({ hasText: new RegExp(`^\\s*${onScreen(name)}\\s*$`, 'u') });
 }
 
 /** A phone opens a table on its form: goes on to its rows. */
 export async function showRows(page: Page): Promise<void> {
 	if (base.info().project.name !== 'phone') return;
 	await page.getByRole('link', { name: /^All rows/u }).click();
-	await expect(page.getByRole('searchbox', { name: 'Find' })).toBeVisible();
+	await expect(
+		page.getByRole('banner').getByRole('button', { name: 'Filter and sort' })
+	).toBeVisible();
 }
 
-/** Opens a view of the table on screen, from its "…". */
+/** Opens a view of the table on screen, from the header. */
 export async function switchView(page: Page, name: string): Promise<void> {
-	await openTableMenu(page);
 	await screens(page, name).click();
 }
 
-/** The view on screen is this one, as the table's "…" marks it. */
 export async function expectView(page: Page, name: string): Promise<void> {
-	await openTableMenu(page);
-	await expect(screens(page, name)).toHaveAttribute('aria-current', /true|page/u);
-	await closeTableMenu(page);
+	await expect(screens(page, name)).toHaveAttribute('aria-selected', 'true');
 }
 
-/** The table on screen has this view `count` times in its "…". */
 export async function expectViewListed(page: Page, name: string, count = 1): Promise<void> {
-	await openTableMenu(page);
 	await expect(screens(page, name)).toHaveCount(count);
-	await closeTableMenu(page);
 }
 
-/** The views of the table on screen, in the order its "…" lists them. */
+/** The displays of the table on screen, in the order the header lists them. */
 export async function expectViews(page: Page, names: string[]): Promise<void> {
-	await openTableMenu(page);
-	const listed = screens(page).filter({ hasText: /\S/u });
-	for (const [at, name] of names.entries()) {
-		await expect(listed.nth(at)).toContainText(onScreen(name));
-	}
-	await closeTableMenu(page);
+	await expect(screens(page)).toHaveText(names.map(onScreen));
 }
 
-/** Opens how the screen on show displays the table, from its "…". */
-export async function viewSettings(page: Page): Promise<void> {
-	await tableMenu(page, /^(Display|Affichage)$/u);
-}
-
-/** Adds a view of a type from the table's "…"; all but the chart sit under its "More". */
+/** Adds a display of a type from the table's "…". */
 export async function newView(
 	page: Page,
 	type: 'Grid' | 'Entry' | 'List' | 'Chart'
 ): Promise<void> {
-	const item = {
-		Grid: 'New selection of rows',
-		Entry: 'New form',
-		List: 'New cards',
-		Chart: 'New chart'
-	}[type];
-	await tableMenu(page, item);
+	await tableMenu(page, 'New display');
+	await page
+		.getByRole('menuitem', { name: onScreen(type), exact: true })
+		.or(page.getByRole('dialog').getByRole('button', { name: onScreen(type), exact: true }))
+		.click();
 }
 
 export async function chartSettings(page: Page, name = 'Chart settings'): Promise<void> {
@@ -328,9 +301,9 @@ export const newRowButton = (page: Page, name = 'New row'): Locator =>
 		? page.getByRole('button', { name: /^(Add|Ajouter)$/u })
 		: page.getByRole('rowheader').getByRole('button', { name, exact: true });
 
-/** The columns a table has: grid headers, or on a phone the lines of the view's settings. */
+/** The columns a table has: grid headers, or on a phone the names on an opened row. */
 export async function expectColumns(page: Page, has: string[], not: string[] = []): Promise<void> {
-	if (onPhone()) await viewSettings(page);
+	if (onPhone()) await page.locator('[data-row]').getByRole('button').first().click();
 	const column = (name: string): Locator =>
 		onPhone()
 			? page.getByRole('button', {
@@ -357,12 +330,17 @@ export const menuItem = (page: Page, item: string): Locator =>
 		.getByRole('menuitem', { name: item, exact: true })
 		.or(page.getByRole('dialog').getByRole('button', { name: item, exact: true }));
 
-/** A column's menu: from its header, or on a phone from the view's settings. */
+/** A column's menu: from its header, or on a phone from its name on an opened row. */
 export async function openColumnMenu(page: Page, column: string): Promise<void> {
 	if (onPhone()) {
-		await viewSettings(page);
-		const options = new RegExp(`^Options (for|du champ) ${column.replace(/^ƒ /u, '')}$`, 'u');
-		await page.getByRole('button', { name: options }).click();
+		const named = column.replace(/^ƒ /u, '');
+		const options = page.getByRole('button', {
+			name: new RegExp(`^(Options for|Options du champ) ${named}$`, 'u')
+		});
+		if (!(await page.getByRole('dialog').isVisible())) {
+			await page.locator('[data-row]').getByRole('button').first().click();
+		}
+		await options.click();
 	} else {
 		await page
 			.getByRole('columnheader', { name: column, exact: true })

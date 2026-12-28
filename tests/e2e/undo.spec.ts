@@ -35,11 +35,11 @@ import {
 	test,
 	toastButton,
 	undo,
-	viewSettings,
 	writtenElsewhere,
 	deleteTable,
 	newRowFields,
-	showRows
+	showRows,
+	screens
 } from './harness.ts';
 
 function seedLifts(request: APIRequestContext) {
@@ -217,10 +217,10 @@ test('a view added, then deleted', async ({ page }) => {
 	await expectViewListed(page, 'Chart');
 
 	await switchView(page, 'Chart');
-	await viewSettings(page);
+	await screens(page, 'Chart').click({ button: 'right' });
 	await page
-		.getByRole('dialog', { name: 'Display' })
-		.getByRole('button', { name: 'Delete' })
+		.getByRole('menuitem', { name: 'Delete' })
+		.or(page.getByRole('dialog').getByRole('button', { name: 'Delete' }))
 		.click();
 	await expectViewListed(page, 'Chart', 0);
 	await toastButton(page, 'Undo').click();

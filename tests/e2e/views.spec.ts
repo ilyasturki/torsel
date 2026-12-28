@@ -11,8 +11,7 @@ import {
 	switchView,
 	tablePath,
 	test,
-	toastButton,
-	viewSettings
+	toastButton
 } from './harness.ts';
 
 const onPhone = (): boolean => test.info().project.name === 'phone';
@@ -36,25 +35,6 @@ function seedViews(request: APIRequestContext) {
 }
 
 const display = (page: Page): Locator => page.getByRole('dialog', { name: 'Display' });
-
-test('what a table shows is put in order from Display, undoably', async ({
-	page,
-	context,
-	account
-}) => {
-	void account;
-	await page.goto(await seedViews(context.request));
-	await expectViews(page, ['Grid', 'Entry', 'Trend', 'Log']);
-
-	await switchView(page, 'Log');
-	await viewSettings(page);
-	await display(page).getByRole('button', { name: 'More' }).click();
-	await display(page).getByRole('button', { name: 'Move up' }).click();
-	await page.keyboard.press('Escape');
-	await expectViews(page, ['Grid', 'Entry', 'Log', 'Trend']);
-	await toastButton(page, 'Undo').click();
-	await expectViews(page, ['Grid', 'Entry', 'Trend', 'Log']);
-});
 
 test('the miniature opens the chart, and back returns to the rows', async ({
 	page,
@@ -102,24 +82,10 @@ test('on a phone a table opens on its form, and all its rows are one tap away', 
 	await expect(page).toHaveURL(/\/entry$/u);
 });
 
-test('a chart is added in two taps, and Display holds no type hints', async ({
-	page,
-	context,
-	account
-}) => {
+test('a chart is added in two taps', async ({ page, context, account }) => {
 	void account;
 	await page.goto(await seedViews(context.request));
 
 	await newView(page, 'Chart');
 	await expectView(page, 'Chart');
-	await expect(page.getByRole('status')).toContainText('"Chart" added');
-
-	await viewSettings(page);
-	const settings = page.getByRole('dialog', { name: 'Display' });
-	await settings.getByRole('button', { name: 'More' }).click();
-	await expect(settings.getByRole('group', { name: 'Show as' })).toHaveText('RowsFormCardsChart');
-	await expect(settings.getByRole('button', { name: 'Chart' })).toHaveAttribute(
-		'aria-pressed',
-		'true'
-	);
 });

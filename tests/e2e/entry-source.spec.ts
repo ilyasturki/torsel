@@ -21,7 +21,6 @@ import {
 	tablePath,
 	test,
 	toastButton,
-	viewSettings,
 	undo
 } from './harness.ts';
 
@@ -88,7 +87,7 @@ function seedShops(request: APIRequestContext) {
 			return made;
 		};
 		const shops = choices(['Market', 'Bakery']);
-		table(
+		const items = table(
 			'Items',
 			[
 				{ name: 'Item', type: 'text' },
@@ -111,9 +110,22 @@ function seedShops(request: APIRequestContext) {
 			],
 			[]
 		);
-		const entry = createView(ws, buys.id, { name: 'Shopping', type: 'entry', config: {} });
-		commit(entry.changes);
 		const [date, item, shop, price] = buys.fieldIds;
+		const [name, soldAt, cost] = items.fieldIds;
+		const entry = createView(ws, buys.id, {
+			name: 'Shopping',
+			type: 'entry',
+			config: {
+				source: {
+					field: item,
+					table: items.id,
+					name,
+					where: { field: soldAt, equals: shop },
+					starts: [{ field: price, from: cost }]
+				}
+			}
+		});
+		commit(entry.changes);
 		return { path: tablePath(buys.id, entry.id), table: buys.id, date, item, shop, price };
 	});
 }
@@ -263,7 +275,7 @@ test('a connected tool sets where the choices come from, and is refused what can
 	await expect(box(page, 'Minutes')).toHaveValue('30');
 });
 
-test('set by hand, a shop brings its articles, each at its price, and stays for the day', async ({
+test('a shop brings its articles, each at its price, and stays for the day', async ({
 	page,
 	context,
 	browser,
@@ -271,14 +283,6 @@ test('set by hand, a shop brings its articles, each at its price, and stays for 
 }) => {
 	const seeded = await seedShops(context.request);
 	await page.goto(seeded.path);
-	await expect(button(page, 'Market')).toBeVisible();
-	await viewSettings(page);
-	const settings = page.getByRole('dialog');
-	await pick(settings.getByRole('combobox', { name: 'Choices from another table' }), 'Item');
-	await pick(settings.getByRole('combobox', { name: 'Table', exact: true }), 'Items');
-	await page.keyboard.press('Escape');
-	await expect(settings).toHaveCount(0);
-
 	await expect(page.getByRole('heading', { name: 'Today’s shop' })).toBeVisible();
 	await press(button(page, 'Market'));
 	// The articles of that shop alone, in the order of their own table.

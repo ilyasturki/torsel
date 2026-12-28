@@ -24,7 +24,6 @@ import {
 	test,
 	undo,
 	workbook,
-	viewSettings,
 	expectView,
 	showRows,
 	gridOnly,
@@ -289,7 +288,7 @@ test.describe('find and replace', () => {
 });
 
 test.describe('duplicate and unhide', () => {
-	test('duplicates a row, a field, a view and a table, and shows a hidden field again', async ({
+	test('duplicates a row, a field and a table, and shows a hidden field again', async ({
 		page,
 		context,
 		account
@@ -323,15 +322,6 @@ test.describe('duplicate and unhide', () => {
 			await page.getByRole('menuitem', { name: 'Kg', exact: true }).click();
 		}
 		await expectColumns(page, ['Kg']);
-
-		if (!onPhone) {
-			await viewSettings(page);
-			const display = page.getByRole('dialog', { name: 'Display' });
-			await display.getByRole('button', { name: 'More' }).click();
-			await display.getByRole('button', { name: 'Duplicate' }).click();
-			await expect(display).toHaveCount(0);
-			await expectView(page, 'Rows copy');
-		}
 
 		await tableMenu(page, 'Duplicate table');
 		await expect(page).toHaveTitle(/Lifts copy/u);

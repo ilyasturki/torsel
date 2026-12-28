@@ -9,15 +9,7 @@ import {
 	createView,
 	insertRows
 } from '../../src/lib/core/actions.ts';
-import {
-	chartSettings,
-	expect,
-	tableMenu,
-	seed,
-	tablePath,
-	test,
-	viewSettings
-} from './harness.ts';
+import { chartSettings, expect, tableMenu, seed, tablePath, test } from './harness.ts';
 
 const onPhone = (): boolean => test.info().project.name === 'phone';
 
@@ -291,20 +283,6 @@ test('a chart number opens selected, so typing replaces it', async ({ page, cont
 		await page.keyboard.press('Enter');
 		await expect(page.getByRole('button', { name: `${name}: ${set(second)}` })).toBeVisible();
 	}
-});
-
-test('the view settings of a chart leave its setup to the chart', async ({
-	page,
-	context,
-	account
-}) => {
-	void account;
-	await page.goto(await seedMeals(context.request));
-	await viewSettings(page);
-	const settings = page.getByRole('dialog');
-	await expect(settings.getByRole('textbox', { name: 'Name' })).toBeVisible();
-	await expect(settings.getByText('Horizontal axis')).toHaveCount(0);
-	await expect(settings.getByText('Calculation')).toHaveCount(0);
 });
 
 test.describe('a goal in French', () => {

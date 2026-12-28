@@ -28,7 +28,6 @@ import {
 	undo,
 	tablePath,
 	test,
-	viewSettings,
 	newRowButton,
 	nameTable,
 	cell
@@ -349,31 +348,17 @@ test('a table still on its way offers no home button to tap', async ({
 	await expect(page.getByRole('heading', { name: 'Lifts' })).toBeVisible();
 });
 
-test('the table menu renames the table, opens Display and adds cards', async ({
-	page,
-	context,
-	account
-}) => {
+test('the table menu renames the table and adds cards', async ({ page, context, account }) => {
 	void account;
 	const { lifts } = await seedTwoTables(context.request);
 	await page.goto(tablePath(lifts));
-	const dialog = page.getByRole('dialog');
 
-	await tableMenu(page, 'Rename table');
+	await tableMenu(page, 'Rename');
 	const name = page.getByRole('textbox', { name: 'Table name' });
 	await expect(name, 'the closing menu leaves the focus in the name').toBeFocused();
 	await page.keyboard.type('Sets');
 	await page.keyboard.press('Enter');
 	await expect(page.getByRole('heading', { name: 'Sets' })).toBeVisible();
-	await expect(page.getByRole('status')).toContainText('Table renamed');
-
-	await viewSettings(page);
-	await expect(dialog.getByRole('heading', { name: 'Display' })).toBeVisible();
-	await page
-		.getByRole('dialog', { name: 'Display' })
-		.getByRole('button', { name: 'Close' })
-		.click();
-	await expect(dialog).toHaveCount(0);
 
 	await newView(page, 'List');
 	await expectView(page, 'List');

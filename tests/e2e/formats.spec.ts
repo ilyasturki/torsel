@@ -1,11 +1,10 @@
 import fields from '../../src/lib/i18n/fields.ts';
 import grid from '../../src/lib/i18n/grid.ts';
 import names from '../../src/lib/i18n/names.ts';
-import publish from '../../src/lib/i18n/publish.ts';
 import type { APIRequestContext } from '@playwright/test';
 
 import { createBase, createTable, defaultViews, insertRows } from '../../src/lib/core/actions.ts';
-import { columnMenu, expect, pick, seed, tablePath, test, tableMenu, cell } from './harness.ts';
+import { columnMenu, expect, pick, seed, tablePath, test, cell } from './harness.ts';
 
 const FRENCH_MONTH =
 	/^(janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre) \d{4}$/u;
@@ -93,14 +92,10 @@ test.describe('French system languages in a browser whose own locale is en-US', 
 	test('a published view follows French too', async ({ page, context, account }) => {
 		void account;
 		const weighIns = await seedWeighIns(context.request);
-		await page.goto(weighIns.grid);
-		await tableMenu(page, publish.fr.publish);
-		const dialog = page.getByRole('dialog', { name: publish.fr.publish });
-		await dialog.getByRole('button', { name: publish.fr.publishNow, exact: true }).click();
-		const link = dialog.getByRole('textbox', { name: publish.fr.link });
-		await expect(link).toHaveValue(/\/v\/[\w-]{22}$/u);
-
-		await page.goto(await link.inputValue());
+		const published = await page.request.post('/api/publications', {
+			data: { view: weighIns.grid.split('/').at(-1) }
+		});
+		await page.goto(`/v/${((await published.json()) as { token: string }).token}`);
 		await expect(cell(page, '90,7')).toBeVisible();
 		await expect(cell(page, '24 oct.')).toBeVisible();
 	});

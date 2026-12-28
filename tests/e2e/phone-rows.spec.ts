@@ -8,7 +8,7 @@ import {
 	insertRows,
 	updateRecord
 } from '../../src/lib/core/actions.ts';
-import { expect, openMore, seed, tablePath, test, viewSettings } from './harness.ts';
+import { expect, openMore, seed, tablePath, test, openColumnMenu } from './harness.ts';
 
 test.beforeEach(() => {
 	test.skip(test.info().project.name !== 'phone', 'a phone reads rows as a list');
@@ -75,27 +75,21 @@ test('a phone lists rows newest first, finds, sorts and opens them', async ({
 	await expect(page.getByRole('button', { name: /Sum of Amount 48/u })).toBeVisible();
 
 	// What is written only in a long text is still found, though no line shows it.
-	await page.getByRole('searchbox', { name: 'Find' }).fill('sliced');
-	await expect(rows).toContainText(['Bread']);
-	await page.getByRole('searchbox', { name: 'Find' }).fill('zebra');
-	await expect(rows).toHaveCount(0);
-	await expect(page.getByText('No match')).toBeVisible();
-	await page.getByRole('searchbox', { name: 'Find' }).fill('');
-
-	await page.getByRole('button', { name: 'Sort', exact: true }).click();
-	await expect(page.getByRole('dialog').getByRole('button', { name: 'Add a sort' })).toBeVisible();
-	await page.keyboard.press('Escape');
-	await page.getByRole('button', { name: 'Filter', exact: true }).click();
-	await expect(
-		page.getByRole('dialog').getByRole('button', { name: 'Add condition' })
-	).toBeVisible();
-	await page.keyboard.press('Escape');
+	await page.getByRole('banner').getByRole('button', { name: 'Search', exact: true }).click();
+	const box = page.getByRole('combobox', { name: 'Search' });
+	await box.fill('zebra');
+	await expect(page.getByText('Nothing found.')).toBeVisible();
+	await box.fill('sliced');
+	await expect(page.getByRole('option')).toHaveText([/rye, sliced/u]);
+	await page.getByRole('option').click();
 	await expect(page.getByRole('dialog')).toHaveCount(0);
+	await expect(rows).toHaveCount(3);
 
-	await viewSettings(page);
-	await page.getByRole('button', { name: 'Options for Amount' }).click();
+	await openColumnMenu(page, 'Amount');
 	await page.getByRole('dialog').getByRole('button', { name: 'Sort ascending' }).click();
 	await expect(rows).toContainText(['Bread', 'Apples', 'Lamp']);
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('dialog')).toHaveCount(0);
 
 	await rows.filter({ hasText: 'Apples' }).getByRole('button').click();
 	await expect(page.getByRole('dialog', { name: 'Apples' })).toBeVisible();
@@ -157,20 +151,13 @@ test('a phone folds groups, adds a row and replaces text on a table with no form
 	await north.click();
 	await expect(rows).toHaveCount(2);
 
-	await page.getByRole('searchbox', { name: 'Find' }).fill('flor');
-	await expect(rows).toContainText(['Florist']);
-	await expect(north).toHaveCount(0);
-	await page.getByRole('searchbox', { name: 'Find' }).fill('');
-
 	await page.getByRole('button', { name: 'Add', exact: true }).click();
 	const sheet = page.getByRole('dialog', { name: 'New row' });
 	await sheet.getByRole('textbox', { name: 'Name' }).fill('Old tailor');
 	await sheet.getByRole('button', { name: 'Add', exact: true }).click();
 	await expect(rows.filter({ hasText: 'Old tailor' })).toBeVisible();
 
-	await viewSettings(page);
-	await page.getByRole('button', { name: 'Options for Name' }).click();
-	await expect(page.getByRole('dialog', { name: 'Display' })).toHaveCount(0);
+	await openColumnMenu(page, 'Name');
 	await openMore(page);
 	await page.getByRole('dialog').getByRole('button', { name: 'Find and replace' }).click();
 	await page.getByRole('textbox', { name: 'Find', exact: true }).fill('Old');

@@ -19,7 +19,8 @@ import {
 	tableMenu,
 	tablePath,
 	test,
-	viewSettings
+	showRows,
+	switchView
 } from './harness.ts';
 
 const onPhone = (): boolean => test.info().project.name === 'phone';
@@ -208,7 +209,7 @@ test('the filter opens beside its button after another table’s "…"', async (
 	).toBeFocused();
 });
 
-test('the Display sheet never acts on another view once its own is gone', async ({
+test('the filter panel never acts on another view once its own is gone', async ({
 	page,
 	context,
 	account
@@ -224,19 +225,12 @@ test('the Display sheet never acts on another view once its own is gone', async 
 	expect(made.isError ?? false, made.content[0].text).toBe(false);
 	const { id } = JSON.parse(made.content[0].text) as { id: string };
 	await page.goto(tablePath(books.table));
-	await page
-		.getByRole('banner')
-		.getByRole('button', { name: /^(More|Plus)$/u })
-		.click();
-	await page
-		.getByRole('menuitem', { name: 'Wishlist' })
-		.or(page.getByRole('dialog').getByRole('link', { name: 'Wishlist' }))
-		.or(page.getByRole('dialog').getByRole('button', { name: 'Wishlist' }))
-		.click();
+	await showRows(page);
+	await switchView(page, 'Wishlist');
 	await expect(page).toHaveURL(/wishlist/u);
-	await viewSettings(page);
-	const sheet = page.getByRole('dialog', { name: 'Display' });
-	await expect(sheet.getByRole('textbox', { name: 'Name' })).toHaveValue('Wishlist');
+	await page.getByRole('banner').getByRole('button', { name: 'Filter and sort' }).click();
+	const sheet = page.getByRole('dialog');
+	await expect(sheet).toBeVisible();
 
 	await rpc(context.request, await mint(context.request), 'delete', { base: 'Shelf', id });
 	const synced = page.waitForResponse(

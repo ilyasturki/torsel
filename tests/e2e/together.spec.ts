@@ -6,12 +6,10 @@ import {
 	cell,
 	columnMenu,
 	expect,
-	pick,
 	seed,
 	signIn,
 	tablePath,
 	test,
-	viewSettings,
 	watchErrors,
 	gridOnly
 } from './harness.ts';
@@ -26,15 +24,6 @@ async function addStyle(page: Page, name: string): Promise<void> {
 	await page.getByRole('combobox', { name: 'Style' }).fill(name);
 	await page.getByRole('option', { name: `Add "${name}"` }).click();
 	await expect(cell(page, name)).toBeVisible();
-}
-
-async function setView(page: Page, setting: string, value: string): Promise<void> {
-	await viewSettings(page);
-	const settings = page.getByRole('dialog', { name: 'Display' });
-	await settings.getByRole('button', { name: 'More' }).click();
-	await pick(settings.getByRole('combobox', { name: setting }), value);
-	await page.keyboard.press('Escape');
-	await expect(settings).toBeHidden();
 }
 
 test('two devices offline each add a choice and change a setting, and both keep all four', async ({
@@ -54,7 +43,8 @@ test('two devices offline each add a choice and change a setting, and both keep 
 			'Lifts',
 			[
 				{ name: 'Exercise', type: 'text' },
-				{ name: 'Style', type: 'choice', choices: [{ name: 'Strict', color: null }] }
+				{ name: 'Style', type: 'choice', choices: [{ name: 'Strict', color: null }] },
+				{ name: 'Note', type: 'text' }
 			],
 			() => defaultViews(names.en)
 		);
@@ -77,7 +67,7 @@ test('two devices offline each add a choice and change a setting, and both keep 
 	}
 
 	await addStyle(page, 'Tempo');
-	await setView(page, 'Row height', 'Tall');
+	await columnMenu(page, 'Note', 'Hide');
 	await addStyle(second, 'Paused');
 	await columnMenu(second, 'Exercise', 'Group rows');
 
@@ -91,12 +81,8 @@ test('two devices offline each add a choice and change a setting, and both keep 
 	await pulled;
 
 	for (const { at } of devices) {
-		await viewSettings(at);
-		const settings = at.getByRole('dialog', { name: 'Display' });
-		await settings.getByRole('button', { name: 'More' }).click();
-		await expect(settings.getByRole('combobox', { name: 'Row height' })).toHaveValue('Tall');
-		await at.keyboard.press('Escape');
-		await expect(settings).toBeHidden();
+		await expect(at.getByRole('columnheader', { name: 'Style' })).toBeVisible();
+		await expect(at.getByRole('columnheader', { name: 'Note' })).toHaveCount(0);
 		await expect(at.getByRole('grid').locator('tr[data-group]')).toHaveCount(1);
 	}
 	await page.getByRole('gridcell', { name: /^(Tempo|Paused)$/u }).click();

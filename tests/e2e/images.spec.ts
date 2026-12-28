@@ -36,7 +36,6 @@ import {
 	tablePath,
 	test,
 	toastButton,
-	viewSettings,
 	deleteTable
 } from './harness.ts';
 
@@ -820,12 +819,14 @@ test.describe('image links', () => {
 		const row = await height(posterCell(page, 'Dune'));
 		const head = await height(header);
 
-		await viewSettings(page);
-		const settings = page.getByRole('dialog', { name: 'Display' });
-		await settings.getByRole('button', { name: 'More' }).click();
-		await pick(settings.getByRole('combobox', { name: 'Row height' }), 'Tall');
-		await page.keyboard.press('Escape');
-		await expect(settings).toBeHidden();
+		const set = await rpc(context.request, await mint(context.request), 'update_view', {
+			base: 'Films',
+			table: 'Movies',
+			view: names.en.views.grid,
+			config: { tall: true }
+		});
+		expect(set.isError ?? false, set.content[0].text).toBe(false);
+		await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
 
 		await expect.poll(() => height(posterCell(page, 'Dune'))).toBeCloseTo(row * 3, 0);
 		expect(await height(header)).toBeCloseTo(head, 0);

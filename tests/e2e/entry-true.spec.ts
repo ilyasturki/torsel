@@ -22,7 +22,6 @@ import {
 	syncFromSource,
 	tablePath,
 	test,
-	viewSettings,
 	undo
 } from './harness.ts';
 
@@ -464,27 +463,10 @@ test('rows given several times a day for one thing keep their numbers filled', a
 	await expect(box(page, 'Crates')).toHaveValue('14');
 });
 
-test('keeping the numbers filled is a line of Display, and a setting of the connected tool', async ({
-	page,
-	context
-}) => {
+test('keeping the numbers filled is a setting of the connected tool', async ({ page, context }) => {
 	const seeded = await seedTable(context.request, 'Journal', JOURNAL, JOURNAL_ROWS);
 	await page.goto(seeded.path);
 	await expect(box(page, 'Mood')).toHaveValue('');
-	await viewSettings(page);
-	const keep = page.getByRole('dialog').getByRole('checkbox', { name: 'Keep the numbers filled' });
-	await expect(keep).not.toBeChecked();
-	await press(keep);
-	await expect(keep).toBeChecked();
-	await page.keyboard.press('Escape');
-	await expect(box(page, 'Mood')).toHaveValue('5');
-
-	await expect
-		.poll(async () =>
-			(await records(context)).some((rec) => (rec.data.config as ViewConfig | undefined)?.keep)
-		)
-		.toBe(true);
-
 	const token = await mint(context.request);
 	const set = (value: unknown) =>
 		rpc(context.request, token, 'update_view', {
@@ -494,6 +476,11 @@ test('keeping the numbers filled is a line of Display, and a setting of the conn
 			config: { keep: value }
 		});
 	expect((await set('often')).isError).toBe(true);
+	const kept = await set(true);
+	expect(kept.isError, kept.content[0].text).toBeFalsy();
+	await page.reload();
+	await expect(box(page, 'Mood')).toHaveValue('5');
+
 	const cleared = await set(null);
 	expect(cleared.isError, cleared.content[0].text).toBeFalsy();
 	await page.reload();
@@ -722,57 +709,6 @@ test('a field typed then emptied leaves nothing waiting', async ({ page, context
 	await box(page, 'Mood').fill('');
 	await expect.poll(drafts).toEqual([]);
 	await expect(box(page, 'Mood')).toHaveAttribute('placeholder', '5');
-});
-
-test('the table proposed for the choices is the one that holds them', async ({ page, context }) => {
-	const path = await seed(context.request, (ws, commit) => {
-		const base = createBase(ws, 'Home');
-		commit(base.changes);
-		filled(ws, commit, base.id, 'Films', [{ name: 'Title', type: 'text' }], [['Alien'], ['Ran']]);
-		const shops = choices(['Market', 'Bakery']);
-		filled(
-			ws,
-			commit,
-			base.id,
-			'Catalogue',
-			[
-				{ name: 'Ref', type: 'text' },
-				{ name: 'Label', type: 'text' },
-				{ name: 'Shop', type: 'choice', choices: shops }
-			],
-			[
-				['a1', 'Milk', 'Market'],
-				['a2', 'Eggs', 'Market']
-			]
-		);
-		const buys = filled(
-			ws,
-			commit,
-			base.id,
-			'Buys',
-			[
-				{ name: 'Date', type: 'date' },
-				{ name: 'Item', type: 'choice', choices: choices(['Milk', 'Eggs']) },
-				{ name: 'Shop', type: 'choice', choices: shops }
-			],
-			[['2026-01-05', 'Milk', 'Market']]
-		);
-		const entry = createView(ws, buys.id, { name: 'Shopping', type: 'entry', config: {} });
-		commit(entry.changes);
-		return tablePath(buys.id, entry.id);
-	});
-	await page.goto(path);
-	await viewSettings(page);
-	const settings = page.getByRole('dialog');
-	await pick(settings.getByRole('combobox', { name: 'Choices from another table' }), 'Item');
-	for (const [name, value] of [
-		['Table', 'Catalogue'],
-		['Named by', 'Label'],
-		['Only the rows of Catalogue whose', 'Shop'],
-		['Is, in this form, the', 'Shop']
-	]) {
-		await expect(settings.getByRole('combobox', { name, exact: true })).toHaveValue(value);
-	}
 });
 
 test('another day chosen while correcting a set leaves the set on its own', async ({
@@ -1203,25 +1139,6 @@ test('the button naming the next lift shows when it takes a tap, and then takes 
 	await press(add(page));
 	await page.clock.resume();
 	await expect.poll(async () => (await stored(context, seeded.table)).length).toBe(3);
-});
-
-test('a table with nothing to match on offers no "Last time" line in Display', async ({
-	page,
-	context
-}) => {
-	const seeded = await seedTable(
-		context.request,
-		'Weight',
-		[
-			{ name: 'Date', type: 'date' },
-			{ name: 'Kg', type: 'number' }
-		],
-		[['2026-01-04', 80]]
-	);
-	await page.goto(seeded.path);
-	await viewSettings(page);
-	await expect(page.getByRole('group', { name: 'Fields to fill in' })).toBeVisible();
-	await expect(page.getByRole('group', { name: '"Last time" matches on' })).toHaveCount(0);
 });
 
 test('the rows of a table filled by a service open from its form', async ({
