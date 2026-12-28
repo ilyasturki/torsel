@@ -132,7 +132,7 @@
 				aria-selected={selected}
 				tabindex={selected ? 0 : -1}
 				title={tab.name}
-				class="h-control max-w-[min(16rem,calc(100%-2.5rem))] shrink-0 scroll-mx-6 rounded-box px-2.5 text-title transition-colors motion select-none hover:bg-tint focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus {selected
+				class="h-control max-w-[min(16rem,calc(100vw-12rem))] shrink-0 scroll-mx-6 rounded-box px-2.5 text-title transition-colors motion select-none hover:bg-tint focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus {selected
 					? 'font-semibold text-ink'
 					: 'text-ink-3 hover:text-ink'} {over === tab.id ? 'bg-tint-2' : ''}"
 				draggable={onmove !== undefined && !touch.current}
