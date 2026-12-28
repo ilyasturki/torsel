@@ -46,6 +46,7 @@ const KEY = 'sk-owner-0123456789';
 const spec = (over: Partial<ConnectorSpec> = {}): ConnectorSpec => ({
 	name: 'Wines',
 	url: 'https://api.example.com/search?q={{query}}',
+	body: null,
 	items: 'results',
 	title: 'name',
 	subtitle: null,
@@ -241,7 +242,7 @@ describe('a key outside its place', () => {
 		db.$client.prepare('update connectors set secret = ?').run(seal(KEY, 'x', randomBytes(32)));
 
 		const [listed] = (await call(owner.token, 'GET', '/api/connectors')).body.connectors;
-		expect(listed).toMatchObject({ approved: true, hasKey: false, hint: null });
+		expect(listed).toMatchObject({ approved: true, hasKey: false });
 		expect((await lookup(owner, id)).body.items).toEqual([]);
 		const tried = await call(owner.token, 'POST', '/api/connectors/try', {
 			spec: spec(),
@@ -287,7 +288,7 @@ describe('removing a connection', () => {
 
 		const back = await restore(owner, id);
 		expect(back.status).toBe(200);
-		expect(back.body.connector).toMatchObject({ id, approved: true, hint: KEY.slice(-4) });
+		expect(back.body.connector).toMatchObject({ id, approved: true, hasKey: true });
 		expect(JSON.stringify(back.body)).not.toContain(KEY);
 		await lookup(owner, id);
 		expect(sent()).toContain(KEY);
@@ -421,8 +422,11 @@ describe('redirects and the key', () => {
 		await call(owner.token, 'POST', '/api/connectors/try', { spec: moved, id: made.id, q: 'x1' });
 		const saved = await call(owner.token, 'PATCH', `/api/connectors/${made.id}`, { spec: moved });
 
+		await lookup(owner, made.id);
+
 		expect(sent()).not.toContain(KEY);
-		expect(saved).toMatchObject({ status: 400, body: { problem: 'key' } });
+		expect(saved).toMatchObject({ status: 200, body: { connector: { hasKey: false } } });
+		expect(listConnectors(db, owner.id)[0].secret).toBeNull();
 	});
 
 	it('never gives the key back', async () => {
@@ -646,7 +650,7 @@ describe('a table that asks the assistant for a connector', () => {
 		expect(listConnectors(db, owner.id)).toEqual([]);
 	});
 
-	it('cannot rewrite an approved connector, nor use its key, nor remove it', async () => {
+	it('cannot keep a connector it rewrites approved, nor use its key, nor remove it', async () => {
 		const made = await connect(owner);
 		fetched.mockClear();
 
@@ -658,13 +662,13 @@ describe('a table that asks the assistant for a connector', () => {
 			auth: { kind: 'header', name: 'X-Api-Key' }
 		});
 		const removed = await run('remove_service', { id: made.id });
+		await lookup(owner, made.id);
 
-		expect(rewritten.outcome.ok).toBe(false);
+		expect(rewritten.outcome.ok).toBe(true);
 		expect(sent()).not.toContain(KEY);
 		expect(removed.actions).toMatchObject([{ connection: { ask: 'remove' } }]);
 		const [row] = listConnectors(db, owner.id);
-		expect(row).toMatchObject({ id: made.id, version: made.version });
-		expect(row.approvedAt).not.toBeNull();
+		expect(row).toMatchObject({ id: made.id, approvedAt: null });
 	});
 
 	it('cannot change a proposal between what the person read and their yes', async () => {

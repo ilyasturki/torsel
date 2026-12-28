@@ -143,6 +143,7 @@ function boot(
 			GOOGLE_CLIENT_SECRET: 'e2e-secret',
 			TORSEL_GOOGLE_ISSUER: google.url,
 			UMAMI_API_URL: umami.url,
+			TORSEL_SERVICE_FIXTURE: links.url,
 			...env
 		},
 		stdio: ['ignore', log, log],

@@ -1,9 +1,15 @@
 import { z } from 'zod';
 
-import { CONNECTOR_AUTH, MAX_VALUES, QUERY_SLOT, VALUE_TYPES } from '../../core/connector.ts';
+import {
+	CONNECTOR_AUTH,
+	MAX_VALUES,
+	QUERY_SLOT,
+	VALUE_TYPES,
+	sentValues
+} from '../../core/connector.ts';
 import type { ConnectorSpec } from '../../core/connector.ts';
 
-export type Refusal = 'url' | 'inline' | 'auth' | 'names' | 'key' | 'count' | 'gone' | 'changed';
+export type Refusal = 'url' | 'body' | 'inline' | 'auth' | 'names' | 'count' | 'gone' | 'changed';
 
 export class ConnectorRefused extends Error {
 	constructor(readonly reason: Refusal) {
@@ -17,6 +23,7 @@ const PATH = z.string().trim().min(1).max(200);
 export const SPEC = z.strictObject({
 	name: z.string().trim().min(1).max(60),
 	url: z.string().trim().min(1).max(2000),
+	body: z.string().trim().max(4000).nullish(),
 	items: z.string().trim().max(200).nullish(),
 	title: PATH,
 	subtitle: z.string().trim().max(200).nullish(),
@@ -36,7 +43,14 @@ export const SPEC = z.strictObject({
 });
 
 // Headers that change where or how the request itself goes.
-const RESERVED = new Set(['host', 'content-length', 'connection', 'transfer-encoding', 'cookie']);
+const RESERVED = new Set([
+	'host',
+	'content-length',
+	'content-type',
+	'connection',
+	'transfer-encoding',
+	'cookie'
+]);
 
 const SLOT = 'torselslot';
 
@@ -46,7 +60,12 @@ const KEY_PARAMS =
 // Some services want it in the address beside a key sent in a header.
 const APP_ID = /^app[-_]?id$/iu;
 
-function checkedUrl(raw: string, kind: ConnectorSpec['auth']['kind'], keyParam: string | null) {
+function checkedUrl(
+	raw: string,
+	kind: ConnectorSpec['auth']['kind'],
+	keyParam: string | null,
+	posted: boolean
+) {
 	let url: URL;
 	try {
 		url = new URL(raw.replaceAll(QUERY_SLOT, SLOT));
@@ -55,23 +74,48 @@ function checkedUrl(raw: string, kind: ConnectorSpec['auth']['kind'], keyParam: 
 	}
 	if (url.protocol !== 'https:') throw new ConnectorRefused('url');
 	if (url.username !== '' || url.password !== '') throw new ConnectorRefused('inline');
-	// The typed words never choose the host: they go in the path or the query only.
-	if (url.host.includes(SLOT) || !`${url.pathname}${url.search}`.includes(SLOT)) {
+	// The typed words never choose the host: they go in the path, the query or the body only.
+	if (url.host.includes(SLOT) || (!posted && !`${url.pathname}${url.search}`.includes(SLOT))) {
 		throw new ConnectorRefused('url');
 	}
-	const pasted = ([name, value]: [string, string]): boolean =>
-		KEY_PARAMS.test(name) &&
-		value !== '' &&
-		value !== SLOT &&
-		(kind === 'none' || !APP_ID.test(name));
 	if (
 		(keyParam !== null && url.searchParams.has(keyParam)) ||
-		(kind !== 'query' && [...url.searchParams].some(pasted))
+		(kind !== 'query' && [...url.searchParams].some(([name, value]) => pasted(name, value, kind)))
 	) {
 		throw new ConnectorRefused('inline');
 	}
 	url.hash = '';
 	return url.href.replaceAll(SLOT, QUERY_SLOT);
+}
+
+/** A key written where it would be kept in clear and shown. */
+function pasted(name: string, value: string, kind: ConnectorSpec['auth']['kind']): boolean {
+	return (
+		KEY_PARAMS.test(name) &&
+		value !== '' &&
+		value !== SLOT &&
+		value !== QUERY_SLOT &&
+		(kind === 'none' || !APP_ID.test(name))
+	);
+}
+
+function checkedBody(raw: string, url: string, kind: ConnectorSpec['auth']['kind']): string {
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(raw);
+	} catch {
+		throw new ConnectorRefused('body');
+	}
+	if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+		throw new ConnectorRefused('body');
+	}
+	const body = JSON.stringify(parsed);
+	const values = sentValues({ url, body });
+	if (!values.some(([, value]) => value.includes(QUERY_SLOT))) throw new ConnectorRefused('body');
+	if (values.some(([name, value]) => pasted(name.split('.').at(-1) ?? name, value, kind))) {
+		throw new ConnectorRefused('inline');
+	}
+	return body;
 }
 
 export function checkedSpec(input: z.infer<typeof SPEC>): ConnectorSpec {
@@ -89,9 +133,16 @@ export function checkedSpec(input: z.infer<typeof SPEC>): ConnectorSpec {
 	if (new Set(values.map((value) => value.name.toLowerCase())).size !== values.length) {
 		throw new ConnectorRefused('names');
 	}
+	const url = checkedUrl(
+		input.url,
+		kind,
+		kind === 'query' ? authName : null,
+		Boolean(input.body)
+	);
 	return {
 		name: input.name,
-		url: checkedUrl(input.url, kind, kind === 'query' ? authName : null),
+		url,
+		body: input.body ? checkedBody(input.body, url, kind) : null,
 		items: input.items || null,
 		title: input.title,
 		subtitle: input.subtitle || null,

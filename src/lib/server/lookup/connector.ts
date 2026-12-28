@@ -1,9 +1,10 @@
-/** A search on a service the account connected: one GET, its JSON read by the connector's paths. */
+/** A search on a service the account connected: one request, its JSON read by the connector's paths. */
 import { createHash } from 'node:crypto';
 
 import type { ConnectorSpec, ConnectorValue } from '../../core/connector.ts';
-import { sentUrl } from '../../core/connector.ts';
+import { sentBody, sentUrl } from '../../core/connector.ts';
 import type { Item } from '../../core/lookup.ts';
+import { serviceFixture } from '../config.ts';
 import type { ConnectorRow } from '../db/schema.ts';
 import { FetchRefused, guardedFetch } from '../net/guard.ts';
 import { PullFailed, page, unkeyed } from '../sources/fetch.ts';
@@ -32,9 +33,22 @@ const httpsOnly: typeof guardedFetch = async (url, request) => {
 	if (new URL(url).protocol !== 'https:') {
 		throw new FetchRefused('scheme', 'a connected service is read over https');
 	}
+	const fixture = serviceFixture();
+	const { hostname, pathname, search } = new URL(url);
+	if (fixture !== '' && hostname === 'service.test') {
+		return guardedFetch(`${fixture}${pathname}${search}`, { ...request, allowPrivate: true });
+	}
 	// Not even a server set to read its LAN lends that to a connector.
 	return guardedFetch(url, { ...request, allowPrivate: false });
 };
+
+// A service that echoes its request would hand the key to the screen.
+function scrubbed(body: Buffer, secret: string | null): Buffer {
+	if (secret === null || secret.length < 8) return body;
+	const escaped = JSON.stringify(secret).slice(1, -1);
+	const text = body.toString('utf8');
+	return Buffer.from(text.replaceAll(secret, '…').replaceAll(escaped, '…'));
+}
 
 /** The texts at a dotted path; a list on the way gives each of its entries, or the one numbered. */
 function textsAt(entry: unknown, path: string): { texts: string[]; listed: boolean } {
@@ -78,7 +92,13 @@ export async function search(spec: ConnectorSpec, secret: string | null, q: stri
 			httpsOnly,
 			url,
 			url.origin,
-			{ url: spec.url, auth: spec.auth, secret, rows: null },
+			{
+				url: spec.url,
+				auth: spec.auth,
+				secret,
+				rows: null,
+				body: spec.body ? sentBody(spec.body, q) : undefined
+			},
 			Date.now() + WAIT_MS,
 			MAX_BYTES
 		);
@@ -87,14 +107,15 @@ export async function search(spec: ConnectorSpec, secret: string | null, q: stri
 		throw new PullFailed(error instanceof FetchRefused ? error.reason : 'network');
 	}
 	const type = answer.headers['content-type'] ?? '';
-	if (detectFormat(answer.body, type) !== 'json') throw new PullFailed('format');
+	const body = scrubbed(answer.body, secret);
+	if (detectFormat(body, type) !== 'json') throw new PullFailed('format');
 	let feed;
 	try {
-		feed = readBody(answer.body, type, spec.items);
+		feed = readBody(body, type, spec.items);
 	} catch (error) {
 		throw new PullFailed(error instanceof ReadFailed ? error.reason : 'format');
 	}
-	const at = valueAt(JSON.parse(answer.body.toString('utf8').replace(/^\uFEFF/u, '')), feed.rows);
+	const at = valueAt(JSON.parse(body.toString('utf8').replace(/^\uFEFF/u, '')), feed.rows);
 	const entries = Array.isArray(at) ? list(at) : [at];
 	const results: Result[] = [];
 	for (const entry of entries) {
@@ -114,8 +135,8 @@ export async function search(spec: ConnectorSpec, secret: string | null, q: stri
 }
 
 export function specOf(row: ConnectorRow): ConnectorSpec {
-	const { name, url, items, title, subtitle, values, auth, authName } = row;
-	return { name, url, items, title, subtitle, values, auth: { kind: auth, name: authName } };
+	const { name, url, body, items, title, subtitle, values, auth, authName } = row;
+	return { name, url, body, items, title, subtitle, values, auth: { kind: auth, name: authName } };
 }
 
 export function connectorSource(row: ConnectorRow): Source {
@@ -124,7 +145,8 @@ export function connectorSource(row: ConnectorRow): Source {
 
 		async search(q) {
 			const secret = row.secret === null ? null : open(row.secret, sealedFor(row.userId, row.id));
-			if (row.secret !== null && secret === null) throw new PullFailed('auth');
+			// Nothing leaves without the key the service takes.
+			if (row.auth !== 'none' && secret === null) throw new PullFailed('auth');
 			const { results } = await search(specOf(row), secret, q);
 			return {
 				found: results.map(({ id, title, subtitle }) => ({ id, title, subtitle })),

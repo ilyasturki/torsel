@@ -51,6 +51,8 @@ export type PullRequest = {
 	auth: Auth;
 	secret: string | null;
 	rows: string | null;
+	/** A JSON body, posted: it follows no redirect. */
+	body?: string;
 };
 
 export type Pulled = Omit<Feed, 'items' | 'next'> & {
@@ -138,10 +140,15 @@ export async function page(
 			timeoutMs: Math.min(REQUEST_MS, left),
 			maxBytes: pageBytes,
 			maxRedirects: 0,
-			headers: out.headers
+			headers:
+				request.body === undefined
+					? out.headers
+					: { ...out.headers, 'content-type': 'application/json' },
+			body: request.body
 		});
 		const location = answer.headers.location;
 		if (answer.status >= 300 && answer.status < 400 && location !== undefined) {
+			if (request.body !== undefined) throw new PullFailed('redirects');
 			const next = URL.parse(location, url);
 			if (next === null) throw new PullFailed('network');
 			refuseInClear(url, next);

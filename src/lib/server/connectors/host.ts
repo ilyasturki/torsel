@@ -13,12 +13,12 @@ import type { Refusal } from './spec.ts';
 import { approvedConnector, listConnectors, publicConnector, saveConnector } from './store.ts';
 
 const REFUSALS: Record<Refusal, string> = {
-	url: 'url must be an https link with {{query}} in its path or query string, after the host',
+	url: 'url must be an https link with {{query}} in its path or query string, after the host, or with a body that holds it',
+	body: 'body must be a JSON object, as text, with {{query}} inside one of its strings',
 	inline:
-		'the link carries a key: take it out and give its header or query parameter in auth; the person types the key on the card',
+		'the link or the body carries a key: take it out and give its header or query parameter in auth; the person types the key themselves',
 	auth: 'give the header or query parameter that carries the key, a plain name',
 	names: 'two values share a name',
-	key: 'the service needs its key, which only the person types',
 	count: 'the account has as many connected services as it may keep',
 	gone: 'no such service',
 	changed: 'the service changed meanwhile'
@@ -75,18 +75,16 @@ export function connectorHost(db: Database, userId: string): ConnectorHost {
 			}
 			try {
 				const { spec, results, needsKey, tried: ran } = await tried(proposal, reachable);
-				const waiting = listConnectors(db, userId).find(
-					(row) =>
-						row.approvedAt === null &&
-						(proposal.id === undefined ? row.name === spec.name : row.id === proposal.id)
+				const revised = listConnectors(db, userId).find((row) =>
+					proposal.id === undefined
+						? row.approvedAt === null && row.name === spec.name
+						: row.id === proposal.id
 				);
-				if (proposal.id !== undefined && waiting === undefined) {
-					throw new ConnectorFailure(
-						'only a proposal that still waits can be revised: leave id out to propose a new one'
-					);
+				if (proposal.id !== undefined && revised === undefined) {
+					throw new ConnectorFailure(REFUSALS.gone);
 				}
 				const row = saveConnector(db, userId, {
-					id: waiting?.id,
+					id: revised?.id,
 					spec,
 					approved: false,
 					example: proposal.try.trim(),

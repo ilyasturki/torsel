@@ -1,6 +1,6 @@
 import { error, json } from '@sveltejs/kit';
 
-import { patchBody, refusal } from '#lib/server/connectors/http.ts';
+import { keepingBody, patchBody, refusal } from '#lib/server/connectors/http.ts';
 import {
 	approveConnector,
 	publicConnector,
@@ -21,8 +21,9 @@ import type { RequestHandler } from './$types';
  */
 export const PATCH: RequestHandler = async ({ request, locals, params }) => {
 	const { user } = requireCredential(locals);
-	const body = await readJsonBody(request);
+	const sent = await readJsonBody(request);
 	const db = getDatabase();
+	const body = keepingBody(sent, readConnector(db, user.id, params.id)?.body);
 	try {
 		const { approval, saved } = patchBody(body);
 		const row =

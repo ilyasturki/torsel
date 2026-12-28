@@ -31,6 +31,8 @@ export type GuardedRequest = {
 	/** 0 hands a redirect back as the answer. */
 	maxRedirects: number;
 	headers?: Record<string, string>;
+	/** Sent as a POST, whose redirects are handed back: another address never gets it. */
+	body?: string;
 	/** Lets loopback and private addresses through: a LAN-only server, or the e2e suite's fixtures. */
 	allowPrivate?: boolean;
 };
@@ -230,7 +232,7 @@ function once(
 		const request = send(
 			url,
 			{
-				method: 'GET',
+				method: options.body === undefined ? 'GET' : 'POST',
 				agent: allowPrivate ? false : AGENTS[url.protocol as keyof typeof AGENTS],
 				headers: { 'user-agent': 'Torsel', accept: options.accept, ...options.headers },
 				lookup: guardedLookup(allowPrivate),
@@ -273,7 +275,7 @@ function once(
 			socket.destroy();
 			fail(new FetchRefused('network', 'the answer switches protocols'));
 		});
-		request.end();
+		request.end(options.body);
 	});
 }
 
@@ -314,7 +316,7 @@ export async function guardedFetch(
 		if (answer.status < 300 || answer.status >= 400 || location === undefined) {
 			return answer;
 		}
-		if (hop >= options.maxRedirects) {
+		if (hop >= options.maxRedirects || options.body !== undefined) {
 			return answer;
 		}
 		const next = new URL(location, url);

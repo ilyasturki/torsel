@@ -57,6 +57,7 @@
 	import OtherAccount from '#lib/views/OtherAccount.svelte';
 	import ImportSheet from '#lib/views/ImportSheet.svelte';
 	import { shownView } from '#lib/views/pin.svelte.ts';
+	import KeySheet from '#lib/views/KeySheet.svelte';
 	import Reconnect from '#lib/views/Reconnect.svelte';
 	import RowSheet from '#lib/views/RowSheet.svelte';
 	import SyncStatus from '#lib/views/SyncStatus.svelte';
@@ -377,6 +378,9 @@
 	);
 	$effect(() => {
 		if (asking) untrack(() => record('assistant_opened', {}));
+	});
+	$effect(() => {
+		if (shell.draft !== null) asking = true;
 	});
 
 	// Over the page, a toast outside the panel covers its controls; behind a sheet's scrim, inside it is unseen.
@@ -775,6 +779,7 @@
 {/if}
 
 <Reconnect />
+<KeySheet />
 
 <NameSheet
 	bind:open={

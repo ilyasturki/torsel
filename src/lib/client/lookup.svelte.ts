@@ -1,5 +1,7 @@
 import { updateRow } from '../core/actions.ts';
 import { suggest } from '../core/form.ts';
+import { missesKey } from '../core/connector.ts';
+import type { Connector } from '../core/connector.ts';
 import { isConnector, tableLanguage } from '../core/lookup.ts';
 import type { Found, Item } from '../core/lookup.ts';
 import type { FieldDef, Value } from '../core/model.ts';
@@ -12,6 +14,7 @@ import { request } from './api.ts';
 import { app } from './app.svelte.ts';
 import type { Group } from './app.svelte.ts';
 import { connectors } from './connectors.svelte.ts';
+import { keying } from './keying.svelte.ts';
 import { choiceChanges, pickedValues } from './picked.ts';
 import type { Picked } from './picked.ts';
 import { reconnect } from './reconnect.svelte.ts';
@@ -42,6 +45,21 @@ function goneSource(field: FieldDef): Source {
 	};
 }
 
+/** Said in place of the suggestions of a service still without its key. */
+function keySource({ id, name }: Connector): Source {
+	return {
+		name,
+		options: [
+			{
+				key: 'key',
+				label: connectionWords.keyMissing,
+				detail: connectionWords.addKey,
+				act: () => (keying.service = id)
+			}
+		]
+	};
+}
+
 /** The outside suggestions of one box; none offline or while there is no answer. */
 export class Outside {
 	public source = $state.raw<Source | null>(null);
@@ -63,15 +81,25 @@ export class Outside {
 			return;
 		}
 		this.timer = setTimeout(async () => {
-			if (service !== null && connectors.find(service) === undefined) await connectors.load();
+			const listed = (): Connector | undefined =>
+				service === null ? undefined : connectors.find(service);
+			const keyless = (): Connector | undefined => {
+				const one = listed();
+				return one !== undefined && one.approved && missesKey(one) ? one : undefined;
+			};
+			// Read again where the list says no key: it may have been added from another device.
+			if (service !== null && (listed() === undefined || keyless() !== undefined)) {
+				await connectors.load();
+			}
 			const near: Record<string, string> = area
 				? { scope: 'area' }
 				: spec.near === null
 					? {}
 					: { near: spec.near };
 			const gone = (): boolean => service !== null && connectors.removed(service);
-			const answer = gone()
-				? null
+			const answer =
+				gone() || keyless() !== undefined
+					? null
 				: await request<{ items: Found[]; attribution: string[]; name?: string }>(
 						`/api/lookup?${query(field, area ? 'places' : spec.provider, { q, ...near })}`
 					).catch(() => null);
@@ -81,6 +109,12 @@ export class Outside {
 			if (gone()) {
 				this.credit = '';
 				this.source = goneSource(field);
+				return;
+			}
+			const unkeyed = keyless();
+			if (unkeyed !== undefined) {
+				this.credit = '';
+				this.source = keySource(unkeyed);
 				return;
 			}
 			this.credit = answer?.attribution.join(', ') ?? '';

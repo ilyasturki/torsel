@@ -62,6 +62,7 @@
 	import { assistant as words, whereNow } from '#lib/i18n/assistant.ts';
 	import { common } from '#lib/i18n/common.ts';
 	import { viewName } from '#lib/i18n/names.ts';
+	import { shell } from '#lib/client/shell.svelte.ts';
 	import { shell as shellWords } from '#lib/i18n/shell.ts';
 	import { formatLocale } from '#lib/i18n/runtime.ts';
 	import Input from '#lib/ui/Input.svelte';
@@ -392,6 +393,20 @@
 			field?.setSelectionRange(prompt.length, prompt.length);
 		});
 	}
+
+	$effect(() => {
+		const draft = shell.draft;
+		if (!open || draft === null || field === undefined) return;
+		untrack(() => {
+			shell.draft = null;
+			editing = false;
+			prompt = draft;
+			void tick().then(() => {
+				field?.focus();
+				field?.setSelectionRange(prompt.length, prompt.length);
+			});
+		});
+	});
 
 	function cancelEdit(): void {
 		editing = false;

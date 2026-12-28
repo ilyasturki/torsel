@@ -16,12 +16,19 @@ const STATUS: Record<ConnectorRefused['reason'], number> = {
 	url: 400,
 	inline: 400,
 	auth: 400,
+	body: 400,
 	names: 400,
-	key: 400,
 	count: 409,
 	gone: 404,
 	changed: 409
 };
+
+function failure(problem: PullFailed['problem']): string {
+	if (problem === 'auth') return words.problems.auth;
+	if (problem === 'limit') return problemText(problem);
+	const silent = problem === 'network' || problem === 'timeout' || problem === 'address';
+	return silent ? words.problems.silent : words.problems.unread;
+}
 
 /** What failed, said to the person; a failure of the service is theirs to fix, never a server error. */
 export function refusal(thrown: unknown): Response {
@@ -30,7 +37,7 @@ export function refusal(thrown: unknown): Response {
 		return json({ problem: thrown.reason, message }, { status: STATUS[thrown.reason] });
 	}
 	if (thrown instanceof PullFailed) {
-		return json({ problem: thrown.problem, message: problemText(thrown.problem) }, { status: 422 });
+		return json({ problem: thrown.problem, message: failure(thrown.problem) }, { status: 422 });
 	}
 	throw thrown;
 }
@@ -53,6 +60,11 @@ const SAVE = z.strictObject({
 	example: z.string().max(200).nullish()
 });
 
+const KEY = z.strictObject({
+	version: z.number().int().positive(),
+	secret: z.string().trim().min(1).max(4000)
+});
+
 const APPROVE = z.strictObject({ approve: z.number().int().positive(), secret: SECRET });
 
 const RESTORE = z.strictObject({ restore: z.literal(true) });
@@ -68,6 +80,18 @@ function parsed<T extends z.ZodType>(schema: T, body: unknown): z.infer<T> {
 	const result = schema.safeParse(body);
 	if (!result.success) error(400, words.refused.url);
 	return result.data;
+}
+
+/** An app from before bodies sends a spec without one: the stored body stays. */
+export function keepingBody(sent: unknown, stored: string | null | undefined): unknown {
+	if (stored == null || typeof sent !== 'object' || sent === null || !('spec' in sent)) return sent;
+	const { spec } = sent;
+	if (typeof spec !== 'object' || spec === null || 'body' in spec) return sent;
+	return { ...sent, spec: { ...spec, body: stored } };
+}
+
+export function keyBody(body: unknown) {
+	return parsed(KEY, body);
 }
 
 export function saveBody(body: unknown) {

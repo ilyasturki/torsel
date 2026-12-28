@@ -5536,7 +5536,7 @@ exports[`lists the same tools in every era 1`] = `
       "openWorldHint": false,
       "readOnlyHint": true,
     },
-    "description": "The services the account connected, each an id a text field can suggest from (update_field lookup provider, or lookup). approved false: it waits for the person and answers nothing yet.",
+    "description": "The services the account connected, each an id a text field can suggest from (update_field lookup provider, or lookup), and what it is made of, to change it with connect_service. approved false: it waits for the person and answers nothing yet.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
@@ -5555,10 +5555,37 @@ exports[`lists the same tools in every era 1`] = `
               "approved": {
                 "type": "boolean",
               },
+              "auth": {
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "none",
+                      "header",
+                      "query",
+                      "bearer",
+                    ],
+                    "type": "string",
+                  },
+                  "name": {
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "kind",
+                ],
+                "type": "object",
+              },
+              "body": {
+                "type": "string",
+              },
               "host": {
                 "type": "string",
               },
               "id": {
+                "type": "string",
+              },
+              "items": {
                 "type": "string",
               },
               "name": {
@@ -5569,6 +5596,9 @@ exports[`lists the same tools in every era 1`] = `
                   "additionalProperties": false,
                   "properties": {
                     "name": {
+                      "type": "string",
+                    },
+                    "path": {
                       "type": "string",
                     },
                     "type": {
@@ -5585,11 +5615,18 @@ exports[`lists the same tools in every era 1`] = `
                   },
                   "required": [
                     "name",
+                    "path",
                     "type",
                   ],
                   "type": "object",
                 },
                 "type": "array",
+              },
+              "subtitle": {
+                "type": "string",
+              },
+              "title": {
+                "type": "string",
               },
               "url": {
                 "type": "string",
@@ -5600,6 +5637,8 @@ exports[`lists the same tools in every era 1`] = `
               "name",
               "host",
               "url",
+              "title",
+              "auth",
               "approved",
               "outputs",
             ],
@@ -5622,7 +5661,7 @@ exports[`lists the same tools in every era 1`] = `
       "openWorldHint": true,
       "readOnlyHint": false,
     },
-    "description": "Prepares a connection to a public search API the person describes, so that a text field suggests from it as they type. Read the API’s docs first. url is its https search address with {{query}} where the typed words go, in the path or the query string. try is a word likely to have results, never one from their tables: it is searched once, which a card may ask them first when they did not give this address; for a service with a key, tried is then false, results is empty and they try it themselves on the card. Nothing is connected until the person approves it on the card this leaves, where a key, if the service needs one, is typed by them: never ask for a key or put one in url. Then give the returned id to update_field as the field’s lookup provider, with fields mapping your values’ names to the table’s fields. id revises a proposal that still waits.",
+    "description": "Prepares a connection to a public search API the person describes, so that a text field suggests from it as they type. Read the API’s docs first. url is its https search address with {{query}} where the typed words go, in the path or the query string; for an API that takes POST, give body and {{query}} goes there. try is a word likely to have results, never one from their tables: it is searched once, which a card may ask them first when they did not give this address; for a service with a key, tried is then false, results is empty, and they type the key and check it themselves after approving. Nothing is connected until the person approves it on the card this leaves; the key, if the service needs one, is typed by them there or later in Settings: never ask for a key or put one in url. Then give the returned id to update_field as the field’s lookup provider, with fields mapping your values’ names to the table’s fields. id revises a service, giving it whole: a connected one then waits for their approval again.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
@@ -5648,6 +5687,11 @@ exports[`lists the same tools in every era 1`] = `
             "kind",
           ],
           "type": "object",
+        },
+        "body": {
+          "description": "the JSON body of a POST search, as text, {{query}} inside one of its strings",
+          "maxLength": 4000,
+          "type": "string",
         },
         "id": {
           "type": "string",

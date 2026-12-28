@@ -22,6 +22,8 @@ export type ConnectorSpec = {
 	name: string;
 	/** https, with `{{query}}` in its path or query where the typed words go. */
 	url: string;
+	/** A JSON body holding `{{query}}`: the search is then a POST. */
+	body: string | null;
 	/** Dotted path to the list of results; null takes the longest one. */
 	items: string | null;
 	title: string;
@@ -36,8 +38,6 @@ export type Sample = { title: string; subtitle: string; values: Record<string, s
 export type Connector = ConnectorSpec & {
 	id: string;
 	host: string;
-	/** The last four characters of the key, when one is stored. */
-	hint: string | null;
 	hasKey: boolean;
 	approved: boolean;
 	/** The word it was tried with, and what came back. */
@@ -48,11 +48,48 @@ export type Connector = ConnectorSpec & {
 };
 
 export const QUERY_SLOT = '{{query}}';
+// Survives URL parsing, which the braces don't.
+const SLOT_WORD = 'torselslot';
 
 export const MAX_CONNECTORS = 20;
 export const MAX_VALUES = 12;
 
-/** What an approval card or the settings show as sent: the URL with the typed words in its slot. */
+export function missesKey({ auth, hasKey }: Connector): boolean {
+	return auth.kind !== 'none' && !hasKey;
+}
+
+/** The address as a search sends it, with the typed words in its slot. */
 export function sentUrl(url: string, words: string): string {
 	return url.replaceAll(QUERY_SLOT, encodeURIComponent(words.toWellFormed()));
+}
+
+function mapped(value: unknown, leaf: (value: unknown) => unknown): unknown {
+	if (Array.isArray(value)) return value.map((one) => mapped(one, leaf));
+	if (typeof value !== 'object' || value === null) return leaf(value);
+	return Object.fromEntries(Object.entries(value).map(([key, one]) => [key, mapped(one, leaf)]));
+}
+
+/** The JSON body as a search sends it: the words go inside strings only, so they stay words. */
+export function sentBody(body: string, words: string): string {
+	const typed = words.toWellFormed();
+	return JSON.stringify(
+		mapped(JSON.parse(body), (value) =>
+			typeof value === 'string' ? value.replaceAll(QUERY_SLOT, () => typed) : value
+		)
+	);
+}
+
+function leaves(value: unknown, name: string): [string, string][] {
+	if (typeof value !== 'object' || value === null) return [[name, String(value)]];
+	return Object.entries(value).flatMap(([key, one]) =>
+		leaves(one, Array.isArray(value) ? name : name === '' ? key : `${name}.${key}`)
+	);
+}
+
+/** Every name and value a search carries, the address's and the body's alike. */
+export function sentValues({ url, body }: Pick<ConnectorSpec, 'url' | 'body'>): [string, string][] {
+	const inAddress = [...new URL(url.replaceAll(QUERY_SLOT, SLOT_WORD)).searchParams].map(
+		([name, value]): [string, string] => [name, value.replaceAll(SLOT_WORD, QUERY_SLOT)]
+	);
+	return body === null ? inAddress : [...inAddress, ...leaves(JSON.parse(body), '')];
 }

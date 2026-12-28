@@ -25,23 +25,26 @@ class Connectors {
 			: [...others, connector];
 	}
 
-	public async save(
-		id: string | null,
-		body: { spec: ConnectorSpec; secret: string | null; example: string | null }
-	): Promise<void> {
-		const answer = await request<{ connector: Connector }>(
-			id === null ? '/api/connectors' : `/api/connectors/${id}`,
-			{ method: id === null ? 'POST' : 'PATCH', body }
-		);
+	public async approve(id: string, version: number): Promise<void> {
+		const answer = await request<{ connector: Connector }>(`/api/connectors/${id}`, {
+			method: 'PATCH',
+			body: { approve: version }
+		});
 		this.put(answer.connector);
 	}
 
-	public async approve(id: string, version: number, secret: string | null): Promise<void> {
-		const answer = await request<{ connector: Connector }>(`/api/connectors/${id}`, {
-			method: 'PATCH',
-			body: { approve: version, secret }
-		});
+	/** Keeps the key once the service took it, and says what it answered. */
+	public async setKey(
+		id: string,
+		version: number,
+		secret: string
+	): Promise<{ results: Sample[]; word: string }> {
+		const answer = await request<{ connector: Connector; results: Sample[]; word: string }>(
+			`/api/connectors/${id}/key`,
+			{ method: 'POST', body: { version, secret } }
+		);
 		this.put(answer.connector);
+		return answer;
 	}
 
 	public async remove(id: string): Promise<void> {
@@ -64,7 +67,7 @@ class Connectors {
 export function trySpec(
 	spec: ConnectorSpec,
 	q: string,
-	given: { id?: string; secret?: string | null }
+	given: { id?: string }
 ): Promise<{ results: Sample[]; paths: string[] }> {
 	return request('/api/connectors/try', { method: 'POST', body: { spec, q, ...given } });
 }

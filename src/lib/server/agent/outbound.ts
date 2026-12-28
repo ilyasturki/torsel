@@ -1,7 +1,7 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { and, eq, sql } from 'drizzle-orm';
 
-import { sentUrl } from '../../core/connector.ts';
+import { sentBody, sentUrl } from '../../core/connector.ts';
 import type { ConnectorSpec } from '../../core/connector.ts';
 import type { ReachAsk, ThreadAction } from '../../core/thread.ts';
 import { assistant as words } from '../../i18n/assistant.ts';
@@ -218,11 +218,23 @@ export async function askToReach(
 	);
 }
 
+/** What a try sends, as one address: a body is the model's words too, so a yes covers both. */
+export function tryAddress({ url, body }: ConnectorSpec, word: string): string {
+	const sent = sentUrl(url, word);
+	if (body === null) return sent;
+	const out = new URL(sent);
+	out.searchParams.set('body', sentBody(body, word));
+	return out.href;
+}
+
 /** Whether a service may be tried: its address as given, or as filled with the word to try. */
-export function mayTry(ctx: ToolContext, { url, auth }: ConnectorSpec, word: string): boolean {
-	const key = auth.kind === 'query' ? auth.name : null;
+export function mayTry(ctx: ToolContext, spec: ConnectorSpec, word: string): boolean {
+	const key = spec.auth.kind === 'query' ? spec.auth.name : null;
 	const may = ctx.reach();
-	return may({ url, key }) || may({ url: sentUrl(url, word), key });
+	return (
+		(spec.body === null && may({ url: spec.url, key })) ||
+		may({ url: tryAddress(spec, word), key })
+	);
 }
 
 /** The person's yes to the addresses a card showed them; whether there was such a card. */

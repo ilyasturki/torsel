@@ -192,6 +192,11 @@ export function fetchesPrivate(): boolean {
 	return envFlag('TORSEL_FETCH_PRIVATE');
 }
 
+/** The suite's own search service: what a connection sends to `service.test` goes here instead. */
+export function serviceFixture(): string {
+	return envText('TORSEL_SERVICE_FIXTURE', '');
+}
+
 export function googleClient(url: URL): GoogleClient | null {
 	const id = envText('GOOGLE_CLIENT_ID', '');
 	const secret = envText('GOOGLE_CLIENT_SECRET', '');

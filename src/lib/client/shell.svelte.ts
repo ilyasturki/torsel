@@ -16,6 +16,8 @@ export type ImportStart = { file?: File; text?: string; into: string | null };
 
 export const shell = $state({
 	newRow: false,
+	/** Typed for the person into the assistant's box, which opens on it. */
+	draft: null as string | null,
 	/** The draft each row sheet on screen writes to. */
 	rowSheets: [] as string[],
 	/** Raised to open again the sheets closed on a draft. */

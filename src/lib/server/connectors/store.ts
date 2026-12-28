@@ -9,7 +9,7 @@ import { connectors } from '../db/schema.ts';
 import type { ConnectorRow } from '../db/schema.ts';
 import { search, sealedFor, specOf } from '../lookup/connector.ts';
 import { PullFailed } from '../sources/fetch.ts';
-import { hintOf, open, seal } from '../sources/secrets.ts';
+import { open, seal } from '../sources/secrets.ts';
 import { ConnectorRefused } from './spec.ts';
 
 // Longer than the toast that offers the undo, with room for a slow network.
@@ -51,7 +51,6 @@ export function publicConnector(row: ConnectorRow): Connector {
 		id: row.id,
 		...specOf(row),
 		host: new URL(row.url).host,
-		hint: kept ? row.hint : null,
 		hasKey: kept,
 		approved: row.approvedAt !== null,
 		example: row.example,
@@ -70,7 +69,7 @@ function sameDoor(row: ConnectorRow, spec: ConnectorSpec): boolean {
 }
 
 function sealed(userId: string, id: string, secret: string) {
-	return { secret: seal(secret, sealedFor(userId, id)), hint: hintOf(secret) };
+	return seal(secret, sealedFor(userId, id));
 }
 
 export type Saved = {
@@ -99,25 +98,23 @@ export function saveConnector(db: Database, userId: string, saved: Saved): Conne
 		const id = old?.id ?? newId('c');
 		const typed = saved.secret ?? '';
 		const kept = old !== undefined && sameDoor(old, spec) && spec.auth.kind !== 'none';
-		const key =
+		const secret =
 			typed !== '' && spec.auth.kind !== 'none'
 				? sealed(userId, id, typed)
 				: kept
-					? { secret: old.secret, hint: old.hint }
-					: { secret: null, hint: null };
-		if (approved && spec.auth.kind !== 'none' && key.secret === null) {
-			throw new ConnectorRefused('key');
-		}
+					? old.secret
+					: null;
 		const values = {
 			name: spec.name,
 			url: spec.url,
+			body: spec.body,
 			items: spec.items,
 			title: spec.title,
 			subtitle: spec.subtitle,
 			values: spec.values,
 			auth: spec.auth.kind,
 			authName: spec.auth.name,
-			...key,
+			secret,
 			example: saved.example,
 			sample: saved.sample,
 			approvedAt: approved ? new Date() : null,
@@ -134,7 +131,7 @@ export function saveConnector(db: Database, userId: string, saved: Saved): Conne
 	}, WRITER);
 }
 
-/** The person's yes to the version they were shown, with the key they typed if it takes one. */
+/** The person's yes to the version they were shown; a key may come with it or later. */
 export function approveConnector(
 	db: Database,
 	userId: string,
@@ -149,14 +146,47 @@ export function approveConnector(
 		const key =
 			secret !== null && secret !== '' && row.auth !== 'none'
 				? sealed(userId, id, secret)
-				: { secret: row.secret, hint: row.hint };
-		if (row.auth !== 'none' && key.secret === null) throw new ConnectorRefused('key');
+				: row.secret;
 		tx.update(connectors)
-			.set({ ...key, approvedAt: new Date(), version: row.version + 1 })
+			.set({ secret: key, approvedAt: new Date(), version: row.version + 1 })
 			.where(own(userId, id))
 			.run();
 		return tx.select().from(connectors).where(own(userId, id)).get() as ConnectorRow;
 	}, WRITER);
+}
+
+/** Makes one real call with the typed key, and keeps it only if the service took it. */
+export async function keyConnector(
+	db: Database,
+	userId: string,
+	id: string,
+	version: number,
+	secret: string
+): Promise<{ row: ConnectorRow; results: Sample[]; word: string }> {
+	const asked = (): ConnectorRow => {
+		const row = readConnector(db, userId, id);
+		if (row === undefined || row.auth === 'none') throw new ConnectorRefused('gone');
+		// The key goes only where the person said yes, as they last saw it.
+		if (row.approvedAt === null || row.version !== version) {
+			throw new ConnectorRefused('changed');
+		}
+		return row;
+	};
+	const row = asked();
+	const word = row.example ?? row.name;
+	const { results } = await search(specOf(row), secret, word);
+	db.transaction((tx) => {
+		asked();
+		tx.update(connectors)
+			.set({ secret: sealed(userId, id, secret), version: version + 1 })
+			.where(own(userId, id))
+			.run();
+	}, WRITER);
+	return {
+		row: readConnector(db, userId, id) as ConnectorRow,
+		results: results.slice(0, 3).map(({ title, subtitle, values }) => ({ title, subtitle, values })),
+		word
+	};
 }
 
 /** Drops, key included, what can no longer be undone. */

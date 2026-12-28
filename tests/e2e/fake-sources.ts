@@ -13,7 +13,7 @@ export type FakeAnswer = {
 	need?: { header: string; value: string } | { query: string; value: string };
 };
 
-export type FakeHit = { path: string; authorization: string | null };
+export type FakeHit = { path: string; authorization: string | null; body?: string };
 
 // Each spec writes under its own key, so specs running side by side never see each other's links.
 const answers = new Map<string, Record<string, FakeAnswer>>();
@@ -58,7 +58,8 @@ export function startSources(): Promise<{ url: string; close(): void }> {
 			const [, owner, ...rest] = url.pathname.split('/');
 			const path = `/${rest.join('/')}`;
 			const seen = hits.get(owner) ?? [];
-			seen.push({ path, authorization: request.headers.authorization ?? null });
+			const body = request.method === 'POST' ? { body: await readBody(request) } : {};
+			seen.push({ path, authorization: request.headers.authorization ?? null, ...body });
 			hits.set(owner, seen);
 			const answer = answers.get(owner)?.[path];
 			if (answer === undefined) {

@@ -14,6 +14,7 @@ import { saveConnector } from '../../src/lib/server/connectors/store.ts';
 import { createDatabase } from '../../src/lib/server/db/client.ts';
 import { expect, openAsk, pick, script, seed, tablePath, test, toastButton } from './harness.ts';
 import type { Account } from './harness.ts';
+import type { FakeHit } from './fake-sources.ts';
 
 const press = (target: Locator): Promise<void> =>
 	test.info().project.name === 'phone' ? target.tap() : target.click();
@@ -35,6 +36,7 @@ function propose(account: Account, over: Partial<ConnectorSpec> = {}, id?: strin
 			spec: {
 				name: 'Open Shelves',
 				url: URL_TEMPLATE,
+				body: null,
 				items: null,
 				title: 'name',
 				subtitle: null,
@@ -59,84 +61,173 @@ async function listed(
 	return (await answer.json()).connectors;
 }
 
-test('a connection is tried, saved, renamed and removed by hand', async ({
+/** What one path of the outside service answers, under an owner of its own. */
+async function serve(
+	context: BrowserContext,
+	path: string,
+	need: { header: string; value: string }
+): Promise<{ url: string; hits: () => Promise<FakeHit[]> }> {
+	const sources = process.env.TORSEL_TEST_SOURCES ?? '';
+	const owner = `shelf-${crypto.randomUUID()}`;
+	const set = await context.request.post(`${sources}/__set?key=${owner}`, {
+		data: {
+			[path]: {
+				type: 'application/json',
+				body: JSON.stringify({ results: [{ name: 'Dune' }, { name: 'Dune Messiah' }] }),
+				need
+			}
+		}
+	});
+	expect(set.ok()).toBe(true);
+	return {
+		url: `https://service.test/${owner}${path}`,
+		hits: async () => (await context.request.get(`${sources}/__hits?key=${owner}`)).json()
+	};
+}
+
+/** From the settings: the assistant proposes what the person asked for, and they approve its card. */
+async function connectByAsking(page: Page, input: Record<string, unknown>, url: string) {
+	const key = await script(page.request, [
+		{ blocks: [{ type: 'tool', id: 'toolu_link', name: 'connect_service', input }] },
+		{ blocks: [{ type: 'text', text: 'Approve it on the card.' }] }
+	]);
+	await page.goto('/app/settings');
+	await press(section(page).getByRole('button', { name: 'Connect an API' }));
+	const panel = page.locator('aside[aria-label="Ask"]');
+	const box = panel.getByRole('textbox');
+	await expect(box).toHaveValue('Connect Torsel to ');
+	await expect(box).toBeFocused();
+	await box.pressSequentially(`${url} ${key}`);
+	await press(panel.getByRole('button', { name: 'Send', exact: true }));
+	await expect(panel.getByText('Approve it on the card.')).toBeVisible();
+	return panel.getByTestId('connection-ask');
+}
+
+async function books(context: BrowserContext, provider: string): Promise<string> {
+	return seed(context.request, (ws, commit) => {
+		const base = createBase(ws, 'Reading');
+		commit(base.changes);
+		const made = createTable(ws, base.id, 'Books', [{ name: 'Title', type: 'text' }], () =>
+			defaultViews(names.en)
+		);
+		commit(made.changes);
+		const lookup = { provider, near: null, map: {} };
+		commit(updateRecord(ws, made.fieldIds[0], { lookup: lookup as unknown as Value }));
+		commit(insertRows(ws, made.id, [{ [made.fieldIds[0]]: 'Emma' }]).changes);
+		return made.id;
+	});
+}
+
+/** Types in the one cell, which `holds` this: a phone edits in the row's sheet, a desk in the cell. */
+async function typeTitle(page: Page, table: string, holds: string, text: string): Promise<Locator> {
+	await page.goto(tablePath(table));
+	if (test.info().project.name === 'phone')
+		await page.locator('[data-row]').getByRole('button').tap();
+	else await page.getByRole('gridcell', { name: holds, exact: true }).dblclick();
+	await page.getByRole('combobox', { name: 'Title' }).fill(text);
+	return page.getByRole('listbox', { name: 'Title' });
+}
+
+test('a service asked for is approved without its key, which is added from the cell', async ({
 	page,
 	context,
 	account
 }) => {
 	void account;
-	// The service itself is outside: only its try is answered here.
-	await page.route('**/api/connectors/try', (route) =>
-		route.fulfill({
-			json: { results: [{ title: 'Dune', subtitle: '1965', values: {} }], paths: ['name'] }
-		})
+	const shelf = await serve(context, '/search', { header: 'x-api-key', value: 'sk-right-key' });
+	const card = await connectByAsking(
+		page,
+		{
+			name: 'Open Shelves',
+			url: `${shelf.url}?q={{query}}`,
+			title: 'name',
+			auth: { kind: 'header', name: 'X-Api-Key' },
+			try: 'dune'
+		},
+		`${shelf.url}?q={{query}}`
 	);
-	await page.goto('/app/settings');
-	const here = section(page);
+	await expect(card).toContainText('goes to service.test, with your key');
+	await expect(card).not.toContainText('https://');
+	await press(card.getByRole('button', { name: 'Approve' }));
+	await expect(card).toContainText('Your key is missing');
 
-	await press(here.getByRole('button', { name: 'Add a connection' }));
-	const form = here.getByTestId('connection-form');
-	await form.getByRole('textbox', { name: 'Name', exact: true }).fill('Open Shelves');
-	await form
-		.getByRole('textbox', { name: 'Search address' })
-		.fill('http://api.example.com/?q={{query}}');
-	await form.getByRole('textbox', { name: 'Result name' }).fill('name');
-	await press(form.getByRole('button', { name: 'Save' }));
-	await expect(form.getByRole('alert')).toContainText('https');
-	expect(await listed(context)).toEqual([]);
+	const [connector] = await listed(context);
+	const table = await books(context, connector.id);
+	const list = await typeTitle(page, table, 'Emma', 'Dune');
+	await expect(list.getByRole('group', { name: 'Open Shelves' })).toBeVisible();
+	await page.screenshot({ path: test.info().outputPath('key-missing-cell.png') });
+	await press(list.getByRole('option', { name: /Your key is missing/u }));
 
-	await form.getByRole('textbox', { name: 'Search address' }).fill(URL_TEMPLATE);
-	await form.getByRole('textbox', { name: 'Word to try' }).fill('dune');
-	await press(form.getByRole('button', { name: 'Try' }));
-	await expect(form.getByText('Dune', { exact: true })).toBeVisible();
-	await press(form.getByRole('button', { name: 'Save' }));
+	const sheet = page.getByRole('dialog', { name: 'Open Shelves' });
+	const key = sheet.getByLabel('Your key');
+	await key.fill('sk-wrong-key');
+	await press(sheet.getByRole('button', { name: 'Check' }));
+	await expect(sheet.getByRole('alert')).toHaveText('The service refuses this key.');
+	await expect(key).toHaveValue('sk-wrong-key');
+	await key.fill('sk-right-key');
+	await press(sheet.getByRole('button', { name: 'Check' }));
+	await expect(sheet).toContainText('Your key works');
+	await expect(sheet).toContainText('Dune Messiah');
+	await press(sheet.getByRole('button', { name: 'Done' }));
+	await expect(sheet).toHaveCount(0);
 
-	const row = here.getByTestId('connection');
-	await expect(row).toContainText('Open Shelves');
-	await expect(row).toContainText('api.example.com');
-
-	await press(row.getByRole('button', { name: 'Edit' }));
-	await form.getByRole('textbox', { name: 'Name', exact: true }).fill('My Shelves');
-	await press(form.getByRole('button', { name: 'Save' }));
-	await expect(row).toContainText('My Shelves');
+	const again = await typeTitle(page, table, 'Dune', 'Dun');
+	await press(again.getByRole('option', { name: 'Dune Messiah' }));
+	await page.keyboard.press('Enter');
 	await page.reload();
-	await expect(row).toContainText('My Shelves');
+	await expect(page.getByText('Dune Messiah').first()).toBeVisible();
+
+	const answered = JSON.stringify(await listed(context));
+	expect(answered).not.toContain('-key');
+});
+
+test('a posted search is connected, keyed from the settings, removed and brought back', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const shelf = await serve(context, '/find', {
+		header: 'authorization',
+		value: 'Bearer sk-right-key'
+	});
+	const card = await connectByAsking(
+		page,
+		{
+			name: 'Deep Shelves',
+			url: shelf.url,
+			body: '{"query":"{{query}}","limit":5}',
+			title: 'name',
+			auth: { kind: 'bearer' },
+			try: 'dune'
+		},
+		shelf.url
+	);
+	await expect(card).toContainText('Always sent along: limit 5');
+	await expect(card).not.toContainText('{');
+	await press(card.getByRole('button', { name: 'Approve' }));
+	await expect(card).toContainText('Your key is missing');
+
+	await page.goto('/app/settings');
+	const row = section(page).getByTestId('connection');
+	await expect(row).toContainText('service.test');
+	await expect(row).toContainText('Your key is missing');
+	await press(row.getByRole('button', { name: 'Add the key' }));
+	const sheet = page.getByRole('dialog', { name: 'Deep Shelves' });
+	await sheet.getByLabel('Your key').fill('sk-right-key');
+	await press(sheet.getByRole('button', { name: 'Check' }));
+	await expect(sheet).toContainText('Your key works');
+	await press(sheet.getByRole('button', { name: 'Done' }));
+	await expect(row).toContainText('Key saved');
+	await expect(row.getByRole('button', { name: 'Change the key' })).toBeVisible();
+	const posted = (await shelf.hits()).at(-1);
+	expect(JSON.parse(posted?.body ?? '{}')).toEqual({ query: 'dune', limit: 5 });
 
 	await press(row.getByRole('button', { name: 'Remove' }));
 	await expect(row).toHaveCount(0);
 	expect(await listed(context)).toEqual([]);
-
 	await press(toastButton(page, 'Undo'));
-	await expect(row).toContainText('My Shelves');
-	expect((await listed(context)).map(({ name }) => name)).toEqual(['My Shelves']);
-});
-
-test('a key too short to show an ending just says it is kept', async ({
-	page,
-	context,
-	account
-}) => {
-	void account;
-	const saved = await context.request.post('/api/connectors', {
-		data: {
-			spec: {
-				name: 'Open Shelves',
-				url: URL_TEMPLATE,
-				title: 'name',
-				auth: { kind: 'bearer' }
-			},
-			secret: 'abcd1234'
-		}
-	});
-	expect(saved.status()).toBe(201);
-	await page.goto('/app/settings');
-	const here = section(page);
-	await press(here.getByTestId('connection').getByRole('button', { name: 'Edit' }));
-
-	await expect(here.getByLabel('Key', { exact: true }).last()).toHaveAttribute(
-		'placeholder',
-		'Kept'
-	);
+	await expect(row).toContainText('Key saved');
 });
 
 test('a proposal shows what it would send and works only once approved', async ({
@@ -144,14 +235,14 @@ test('a proposal shows what it would send and works only once approved', async (
 	context,
 	account
 }) => {
-	propose(account);
+	propose(account, { url: 'https://api.example.com/search?q={{query}}&lang=fr' });
 	const [waiting] = await listed(context);
 	expect(waiting.approved).toBe(false);
 	await page.goto('/app/settings');
 
 	const card = section(page).getByTestId('connection-ask');
-	await expect(card).toContainText('api.example.com');
-	await expect(card).toContainText('https://api.example.com/search?q=dune');
+	await expect(card).toContainText('goes to api.example.com.');
+	await expect(card).toContainText('Always sent along: lang fr');
 	await expect(card).toContainText('Dune Messiah');
 	await press(card.getByRole('button', { name: 'Approve' }));
 
@@ -159,32 +250,33 @@ test('a proposal shows what it would send and works only once approved', async (
 	expect((await listed(context))[0].approved).toBe(true);
 });
 
-test('a key tried on a proposal is tried again once the proposal is revised', async ({
+test('a key is never sent where a proposal revised meanwhile would take it', async ({
 	page,
 	context,
 	account
 }) => {
 	const keyed: Partial<ConnectorSpec> = { auth: { kind: 'bearer', name: null } };
-	propose(account, keyed);
+	const shelf = await serve(context, '/search', {
+		header: 'authorization',
+		value: 'Bearer sk-right-key'
+	});
+	const other = await serve(context, '/other', { header: 'authorization', value: 'none' });
+	propose(account, { ...keyed, url: `${shelf.url}?q={{query}}` });
 	const [waiting] = await listed(context);
-	await page.route('**/api/connectors/try', (route) =>
-		route.fulfill({
-			json: { results: [{ title: 'Dune', subtitle: '', values: {} }], paths: ['name'] }
-		})
-	);
+	await context.request.patch(`/api/connectors/${waiting.id}`, {
+		data: { approve: waiting.version }
+	});
 	await page.goto('/app/settings');
-	const card = section(page).getByTestId('connection-ask');
-	await card.getByLabel('Key', { exact: true }).fill('sk-typed');
-	await press(card.getByRole('button', { name: 'Try' }));
-	await expect(card.getByRole('button', { name: 'Approve' })).toBeVisible();
+	await press(section(page).getByRole('button', { name: 'Add the key' }));
+	const sheet = page.getByRole('dialog', { name: 'Open Shelves' });
+	await sheet.getByLabel('Your key').fill('sk-right-key');
 
-	propose(account, { ...keyed, url: 'https://other.example.net/?q={{query}}' }, waiting.id);
-	await press(card.getByRole('button', { name: 'Approve' }));
+	propose(account, { ...keyed, url: `${other.url}?q={{query}}` }, waiting.id);
+	await press(sheet.getByRole('button', { name: 'Check' }));
 
-	await expect(card).toContainText('other.example.net');
-	await expect(card.getByRole('button', { name: 'Try' })).toBeVisible();
-	await expect(card.getByText('Dune', { exact: true })).toHaveCount(0);
-	expect((await listed(context))[0].approved).toBe(false);
+	await expect(sheet.getByRole('alert')).toContainText('changed meanwhile');
+	expect(await other.hits()).toEqual([]);
+	expect(await shelf.hits()).toEqual([]);
 });
 
 test('a field whose connection was removed says so and offers to choose again', async ({

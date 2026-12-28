@@ -452,6 +452,7 @@ export const connectors = sqliteTable(
 			.references(() => users.id, { onDelete: 'cascade' }),
 		name: text('name').notNull(),
 		url: text('url').notNull(),
+		body: text('body'),
 		items: text('items'),
 		title: text('title').notNull(),
 		subtitle: text('subtitle'),
