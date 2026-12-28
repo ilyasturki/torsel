@@ -37,11 +37,6 @@ import {
 	test,
 	untilReloaded,
 	watchErrors,
-	newRowButton,
-	nameTable,
-	cell,
-	editCell,
-	newRowFields,
 	SETTINGS_TITLE
 } from './harness.ts';
 import type { Account } from './harness.ts';
