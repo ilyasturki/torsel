@@ -1,12 +1,73 @@
 import { formatValue } from '#lib/client/format.ts';
 import type { Condition, FormulaHits } from '#lib/core/conditions.ts';
-import { RELATIVE_DAYS, isRelativeDay, pastOf } from '#lib/core/conditions.ts';
+import { RELATIVE_DAYS, isRelativeDay, kindOf, pastOf } from '#lib/core/conditions.ts';
 import type { Phrase } from '#lib/core/diff.ts';
 import { namesIn, toDisplay } from '#lib/core/formula.ts';
-import type { FieldDef } from '#lib/core/model.ts';
+import type { FieldDef, Value } from '#lib/core/model.ts';
 import { isDated } from '#lib/core/model.ts';
 import type { Workspace } from '#lib/core/workspace.ts';
 import { rules as words } from '#lib/i18n/rules.ts';
+
+import { cellValue } from './grid.ts';
+
+/** Past this many, a column's values are typed rather than picked. */
+export const MANY_VALUES = 60;
+
+export function cellValues(
+	ws: Workspace,
+	field: FieldDef,
+	computed: Parameters<typeof cellValue>[2]
+): (string | number)[] {
+	const found = new Set<string | number>();
+	for (const row of ws.rows(field.table)) {
+		const value: Value | undefined = cellValue(row, field, computed);
+		if ((typeof value === 'string' && value !== '') || typeof value === 'number') found.add(value);
+	}
+	return [...found].sort((a, b) =>
+		typeof a === 'number' && typeof b === 'number'
+			? a - b
+			: String(a).localeCompare(String(b), undefined, { numeric: true })
+	);
+}
+
+/** The condition a filter line starts as on a column. */
+export function startingCondition(
+	ws: Workspace,
+	field: FieldDef,
+	computed: Parameters<typeof cellValue>[2]
+): Condition {
+	const kind = kindOf(field);
+	const on = field.id;
+	if (kind === 'choice' || kind === 'choices' || kind === 'link')
+		return { field: on, op: 'any-of' };
+	if (kind === 'check') return { field: on, op: 'checked' };
+	if (kind === 'image') return { field: on, op: 'filled' };
+	if (kind === 'text' && cellValues(ws, field, computed).length > MANY_VALUES) {
+		return { field: on, op: 'contains' };
+	}
+	return { field: on, op: 'is' };
+}
+
+/** The column the first filter line is ready on. */
+export function readyField(
+	ws: Workspace,
+	tableId: string,
+	computed: Parameters<typeof cellValue>[2],
+	last: string | undefined
+): FieldDef | undefined {
+	const fields = ws.fields(tableId);
+	const few = (field: FieldDef) => {
+		const count = cellValues(ws, field, computed).length;
+		return count > 1 && count <= 10 && count < ws.rows(tableId).length;
+	};
+	return (
+		fields.find((field) => field.id === last) ??
+		fields.find((field) => kindOf(field) === 'choice' || kindOf(field) === 'choices') ??
+		fields.find((field) => kindOf(field) === 'text' && few(field)) ??
+		fields.find((field) => kindOf(field) === 'date') ??
+		fields[0]
+	);
+}
 
 function dayText(value: string): string {
 	const past = pastOf(value);

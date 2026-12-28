@@ -408,8 +408,7 @@
 	let rulesPanel = $state<HTMLElement | null>(null);
 
 	const RULES: Record<Rules, string> = $derived({
-		filter: ruleWords.filter,
-		sort: viewWords.sort,
+		filter: ruleWords.filterAndSort,
 		colors: ruleWords.colors
 	});
 
@@ -669,7 +668,7 @@
 						{#if view !== undefined && view.type !== 'entry'}
 							<IconButton
 								icon="filter"
-								label={ruleWords.filter}
+								label={ruleWords.filterAndSort}
 								variant="ink"
 								onclick={() => openRules('filter')}
 							/>
@@ -708,7 +707,7 @@
 				</div>
 			{/if}
 			{#if !wide.current}
-				<div data-reveal class="flex min-w-0 flex-col items-start pb-1 empty:hidden">
+				<div data-reveal class="flex min-w-0 flex-col items-start gap-1 pt-1 pb-1 empty:hidden">
 					<SyncStatus />
 					{#if view !== undefined}
 						<RulesButton {view} onclick={() => openRules('filter')} />
@@ -806,9 +805,13 @@
 					event.preventDefault();
 					menuPlace?.querySelector('button')?.focus();
 				}}
-				class="z-40 flex w-xl max-w-full flex-col gap-2 p-3"
+				class="z-40 flex max-w-full flex-col gap-3 overflow-y-auto p-3 {rulesShown === 'filter'
+					? 'max-h-(--bits-popover-content-available-height) w-100'
+					: 'w-xl'}"
 			>
-				<span class="text-sm font-medium text-ink-3">{RULES[rulesShown]}</span>
+				{#if rulesShown === 'colors'}
+					<span class="text-sm font-medium text-ink-3">{RULES[rulesShown]}</span>
+				{/if}
 				<RulesEditor viewId={view.id} kind={rulesShown} />
 			</Popover>
 		{:else if view !== undefined}

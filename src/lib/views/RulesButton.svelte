@@ -5,26 +5,26 @@
 	import type { ViewDef } from '#lib/core/model.ts';
 	import { grid as words } from '#lib/i18n/grid.ts';
 	import { rules as ruleWords } from '#lib/i18n/rules.ts';
-	import Button from '#lib/ui/Button.svelte';
-	import Icon from '#lib/ui/Icon.svelte';
 	import IconButton from '#lib/ui/IconButton.svelte';
+	import { focus } from '#lib/ui/styles.ts';
 
-	import { filteredRows } from './grid.ts';
-	import { conditionText, formulaHits } from './rules.ts';
+	import { phraseOf, phraseText } from './rules.ts';
 
 	let { view, onclick }: { view: ViewDef; onclick: () => void } = $props();
 
 	const filters = $derived(view.type === 'entry' ? [] : (view.config.filters ?? []));
-	const said = $derived.by(() => {
+	const first = $derived.by(() => {
 		void app.version;
-		return filters.map((item) => conditionText(app.ws, view.table, item)).join(', ');
-	});
-	const count = $derived.by(() => {
-		void app.version;
-		if (filters.length === 0) return '';
-		const hits = formulaHits((stored) => app.formulaPreview(view.table, stored));
-		const kept = filteredRows(app.ws, view.table, view.config, app.computed(view.table), hits);
-		return words.shownOf(kept.length, app.ws.rows(view.table).length);
+		const condition = filters[0];
+		if (condition === undefined) return null;
+		const phrase = phraseOf(app.ws, view.table, condition);
+		// « is » goes without saying: the column and its values read on their own.
+		const said = phraseText({ ...phrase, field: '' }).trim();
+		const plain = phrase.op === 'is' || phrase.op === 'any-of';
+		return {
+			field: phrase.field,
+			said: plain ? said.slice(ruleWords.ops[phrase.op].length).trim() : said
+		};
 	});
 
 	function clear(): void {
@@ -33,19 +33,18 @@
 	}
 </script>
 
-{#if filters.length > 0}
-	<div class="flex max-w-full min-w-0 shrink items-center">
-		<Button
-			variant="ghost"
-			class="min-w-0 shrink px-2 text-ink"
-			aria-label="{ruleWords.filter} ({filters.length}): {said}, {count}"
+{#if first !== null}
+	<div class="flex h-control max-w-full min-w-0 shrink items-center rounded-box bg-selected">
+		<button
+			type="button"
+			class="flex h-full min-w-0 items-center gap-1.5 rounded-box pr-1 pl-3 font-medium {focus}"
 			data-rules="filter"
 			{onclick}
 		>
-			<Icon name="filter" class="size-4 shrink-0" />
-			<span class="max-w-60 truncate">{said}</span>
-			<span class="shrink-0 font-normal text-ink-3 tabular-nums">{count}</span>
-		</Button>
-		<IconButton icon="x" label={words.clearFilter} onclick={clear} />
+			{#if first.field !== ''}<span class="shrink-0 text-ink-3">{first.field}</span>{/if}
+			<span class="max-w-48 truncate">{first.said}</span>
+			{#if filters.length > 1}<span class="shrink-0 text-ink-3">+{filters.length - 1}</span>{/if}
+		</button>
+		<IconButton icon="x" label={words.clearFilter} variant="ink" onclick={clear} />
 	</div>
 {/if}

@@ -3,7 +3,12 @@ import type { ViewDef } from '../core/model.ts';
 // localStorage, not the IndexedDB store: the home reads it while it renders.
 const KEY = 'torsel.place';
 
-type Place = { table?: string; space?: string; views?: Record<string, string> };
+type Place = {
+	table?: string;
+	space?: string;
+	views?: Record<string, string>;
+	filtered?: Record<string, string>;
+};
 
 function place(): Place {
 	try {
@@ -29,6 +34,14 @@ export function visitTable(table: string): void {
 export function visitView(view: ViewDef): void {
 	if (onPhone() || view.type === 'entry') return;
 	keep({ views: { ...place().views, [view.table]: view.id } });
+}
+
+export function visitFilter(table: string, field: string): void {
+	keep({ filtered: { ...place().filtered, [table]: field } });
+}
+
+export function lastFiltered(table: string): string | undefined {
+	return place().filtered?.[table];
 }
 
 export function visitSpace(space: string): void {

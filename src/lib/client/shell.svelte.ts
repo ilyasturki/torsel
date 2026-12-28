@@ -23,7 +23,7 @@ export const shell = $state({
 	reopen: 0,
 	importing: null as ImportStart | null,
 	addingField: false,
-	rules: null as 'filter' | 'sort' | 'colors' | null,
+	rules: null as 'filter' | 'colors' | null,
 	switching: false,
 	renamingTable: null as string | null,
 	/** A table just made, whose name is typed in its title, and the step that made it. */

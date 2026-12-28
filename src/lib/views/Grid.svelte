@@ -3490,8 +3490,6 @@
 			{computed}
 			bind:needle
 			searching={finding}
-			filtered={filters.length > 0}
-			sorted={sortKeys.length > 0}
 			ticks={readOnly
 				? []
 				: fields.filter((field) => field.type === 'check' && !locked.has(field.id))}

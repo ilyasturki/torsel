@@ -5,7 +5,16 @@ import { area } from './runtime.ts';
 const en = {
 	filter: 'Filter',
 	colors: 'Colours',
-	addCondition: 'Add condition',
+	filterAndSort: 'Filter and sort',
+	keepRows: 'Keep rows where',
+	otherCondition: 'Another condition',
+	lastDays: 'in the last',
+	spans: {
+		'past-7-days': '7 days',
+		'past-30-days': '30 days',
+		'past-3-months': '3 months'
+	},
+	otherValues: (count: number) => `${count} more`,
 	addRule: 'Add rule',
 	removeCondition: 'Remove condition',
 	removeRule: 'Remove rule',
@@ -100,7 +109,16 @@ const en = {
 const fr: typeof en = {
 	filter: 'Filtrer',
 	colors: 'Couleurs',
-	addCondition: 'Ajouter une condition',
+	filterAndSort: 'Filtrer et trier',
+	keepRows: 'Garder les lignes où',
+	otherCondition: 'Autre condition',
+	lastDays: 'dans les derniers',
+	spans: {
+		'past-7-days': '7 jours',
+		'past-30-days': '30 jours',
+		'past-3-months': '3 mois'
+	},
+	otherValues: (count) => (count === 1 ? '1 autre' : `${count} autres`),
 	addRule: 'Ajouter une règle',
 	removeCondition: 'Retirer la condition',
 	removeRule: 'Retirer la règle',

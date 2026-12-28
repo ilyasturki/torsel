@@ -1,10 +1,8 @@
 <script lang="ts">
-	import { page } from '$app/state';
 	import { tick as rendered, untrack } from 'svelte';
 
 	import { app } from '#lib/client/app.svelte.ts';
 	import { fresh } from '#lib/client/assistant.svelte.ts';
-	import { shell } from '#lib/client/shell.svelte.ts';
 	import type { Paint, Total } from '#lib/core/conditions.ts';
 	import { imagesOf } from '#lib/core/images.ts';
 	import type { FieldDef, Rec, Value } from '#lib/core/model.ts';
@@ -20,7 +18,6 @@
 	import { rowTint, scaleStep } from '#lib/ui/colors.ts';
 	import Empty from '#lib/ui/Empty.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
-	import IconButton from '#lib/ui/IconButton.svelte';
 	import Input from '#lib/ui/Input.svelte';
 	import Row from '#lib/ui/Row.svelte';
 	import { swiped } from '#lib/ui/swipe.ts';
@@ -31,9 +28,6 @@
 	import { rowLook } from './row-look.ts';
 
 	export type Section = { group: RowGroup | null; day?: Rec; folded: boolean; rows: Rec[] };
-
-	/** Only the app's layout opens the filter and sort sheets: a published page has none. */
-	const ruled = $derived(page.route.id?.startsWith('/app') === true);
 
 	let {
 		fields,
@@ -47,8 +41,6 @@
 		computed,
 		needle = $bindable(''),
 		searching,
-		filtered,
-		sorted,
 		ticks,
 		unsaid,
 		above,
@@ -77,8 +69,6 @@
 		needle?: string;
 		/** The find bar is up and holds the search. */
 		searching: boolean;
-		filtered: boolean;
-		sorted: boolean;
 		/** The checkboxes a row is ticked by without opening it. */
 		ticks: FieldDef[];
 		/** The fields said once above the list or on a date's line: no row repeats them. */
@@ -340,20 +330,6 @@
 				spellcheck="false"
 				bind:value={needle}
 			/>
-			{#if ruled}
-				<IconButton
-					icon="filter"
-					label={ruleWords.filter}
-					pressed={filtered}
-					onclick={() => (shell.rules = 'filter')}
-				/>
-				<IconButton
-					icon="sort"
-					label={viewWords.sort}
-					pressed={sorted}
-					onclick={() => (shell.rules = 'sort')}
-				/>
-			{/if}
 		</div>
 	{/if}
 

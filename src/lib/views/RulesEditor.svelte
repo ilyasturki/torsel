@@ -11,12 +11,15 @@
 	import FilterList from './FilterList.svelte';
 	import SortList from './SortList.svelte';
 
-	let { viewId, kind }: { viewId: string; kind: 'filter' | 'sort' | 'colors' } = $props();
+	let { viewId, kind }: { viewId: string; kind: 'filter' | 'colors' } = $props();
 
 	const view = $derived.by(() => {
 		void app.version;
 		return app.ws.view(viewId);
 	});
+
+	/** The panel shows what it just did: only taking everything off says so. */
+	const quietly = (changes: Change[], label: string) => app.apply(changes, label);
 
 	function save(
 		key: 'filters' | 'sort' | 'colors',
@@ -35,27 +38,25 @@
 
 {#if view !== undefined}
 	{#if kind === 'filter'}
-		<FilterList
-			tableId={view.table}
-			filters={view.config.filters ?? []}
-			onchange={(filters: Condition[]) =>
-				save(
-					'filters',
-					filters,
-					filters.length === 0 ? words.filtersCleared : words.filtersChanged
-				)}
-		/>
-	{:else if kind === 'sort'}
-		<SortList
-			tableId={view.table}
-			sorts={sortsOf(view.config)}
-			onchange={(sorts: SortKey[]) =>
-				sorts.length === 0
-					? save('sort', sorts, gridWords.sortCleared)
-					: save('sort', sorts, gridWords.sortChanged, (changes, label) =>
-							app.apply(changes, label)
-						)}
-		/>
+		<div class="flex flex-col gap-3">
+			<FilterList
+				tableId={view.table}
+				filters={view.config.filters ?? []}
+				onchange={(filters: Condition[]) =>
+					filters.length === 0
+						? save('filters', filters, words.filtersCleared)
+						: save('filters', filters, words.filtersChanged, quietly)}
+			/>
+			<hr class="-mx-3 border-rule max-sm:-mx-4" />
+			<SortList
+				tableId={view.table}
+				sorts={sortsOf(view.config)}
+				onchange={(sorts: SortKey[]) =>
+					sorts.length === 0
+						? save('sort', sorts, gridWords.sortCleared)
+						: save('sort', sorts, gridWords.sortChanged, quietly)}
+			/>
+		</div>
 	{:else}
 		<ColorRules
 			tableId={view.table}
