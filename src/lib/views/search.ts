@@ -1,4 +1,4 @@
-import { cellText, cellValue, type Computed } from '#lib/views/grid.ts';
+import { cellText, cellValue, type Computed } from './grid.ts';
 import type { FieldDef, TableDef, Value, ViewDef } from '#lib/core/model.ts';
 import { hasChoices, isDated } from '#lib/core/model.ts';
 import type { Workspace } from '#lib/core/workspace.ts';

@@ -100,7 +100,7 @@
 		}
 		const filters = shown.config.filters ?? [];
 		const many = found.kind === 'value' && found.rows.length > 1;
-		if (found.kind === 'value' && many) {
+		if (many) {
 			const kind = kindOf(field);
 			const listed = kind === 'choice' || kind === 'choices' || kind === 'link';
 			const only = found.values.length === 1 && !listed;
