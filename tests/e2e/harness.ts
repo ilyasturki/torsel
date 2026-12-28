@@ -698,7 +698,12 @@ export const test = base.extend<Fixtures>({
 	context: async ({ context, examples }, use) => {
 		if (!examples) {
 			await context.addInitScript(() => {
-				if (location.protocol !== 'about:') localStorage.setItem('torsel.examples', 'removed');
+				// A sandboxed or error document denies storage.
+				try {
+					localStorage.setItem('torsel.examples', 'removed');
+				} catch {
+					return;
+				}
 			});
 		}
 		await use(context);
