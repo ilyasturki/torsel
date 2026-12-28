@@ -1588,11 +1588,11 @@ test.describe('columns, from a phone', () => {
 		await lines(page).first().getByRole('button').click();
 		const row = page.getByRole('dialog').first();
 
-		await row.getByRole('button', { name: 'Style', exact: true }).tap();
+		await row.getByRole('button', { name: 'Options for Style' }).tap();
 		await menuItem(page, 'Hide').tap();
 		await row.getByRole('button', { name: '1 hidden' }).tap();
 		await page.getByRole('menuitem', { name: /^Style/u }).tap();
-		await expect(row.getByRole('button', { name: 'Style', exact: true })).toBeVisible();
+		await expect(row.getByRole('button', { name: 'Options for Style' })).toBeVisible();
 		await expect(row.getByRole('button', { name: '1 hidden' })).toHaveCount(0);
 
 		await row.getByRole('button', { name: 'Column', exact: true }).tap();
@@ -1600,7 +1600,7 @@ test.describe('columns, from a phone', () => {
 		await name.fill('Rest');
 		await name.press('Enter');
 		await page.keyboard.press('Escape');
-		await expect(row.getByRole('button', { name: 'Rest', exact: true })).toBeVisible();
+		await expect(row.getByRole('button', { name: 'Options for Rest' })).toBeVisible();
 	});
 });
 

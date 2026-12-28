@@ -260,7 +260,7 @@ test('a column totals the shown rows from its menu, and the totals row takes it 
 	const total = isPhone() ? sum : grid.locator('[data-total="Kg"]');
 	await expect(total).toHaveText(/265/u);
 	if (!isPhone()) await expect(total).toHaveAttribute('title', 'Sum of Kg');
-	if (isPhone()) await page.keyboard.press('Escape');
+	if (isPhone()) await closeSheets(page);
 
 	await columnMenu(page, 'Exercise', 'Filter');
 	const rules = page.getByRole('dialog', { name: 'Filter and sort' });

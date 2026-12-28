@@ -222,6 +222,14 @@ test.describe('the first table', () => {
 		await expectColumns(page, ['Code', 'Genre']);
 
 		if (phone) {
+			// A phone reaches a column's menu from an opened row.
+			await newRowButton(page).click();
+			await newRowFields(page).getByLabel('Name').fill('Emma');
+			await newRowButton(page).click();
+			await showRows(page);
+		}
+
+		if (phone) {
 			await columnMenu(page, 'Code', 'Edit field');
 			const code = page.getByRole('dialog', { name: 'Field', exact: true });
 			await pick(code.getByRole('combobox', { name: 'Type' }), 'Number');
@@ -249,6 +257,7 @@ test.describe('the first table', () => {
 		await sheet.getByRole('button', { name: 'Close' }).click();
 		await expect(sheet).toHaveCount(0);
 
+		if (phone) await closeSheets(page);
 		await newRowButton(page).click();
 		const row = newRowFields(page);
 		if (phone) await row.getByLabel('Name').fill('Dune');
