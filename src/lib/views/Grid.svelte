@@ -2217,6 +2217,7 @@
 		} else if (action === 'colors') {
 			afterMenu = () => (shell.rules = 'colors');
 		} else if (action === 'find') {
+			if (!wide.current) rowOpen = false;
 			afterMenu = () => openFind(true);
 		} else if (action === 'duplicate') {
 			const name = numberedName(
@@ -3563,7 +3564,7 @@
 			docked={beside && wide.current}
 			blocks={folds ? blocks.map((block) => block.map((field) => field.id)) : undefined}
 			onadded={unfoldFor}
-			oncolumn={!wide.current && !readOnly ? openFieldMenu : undefined}
+			oncolumn={!wide.current ? openFieldMenu : undefined}
 		/>
 	</div>
 	{#if comparing && compared.length > 0}
