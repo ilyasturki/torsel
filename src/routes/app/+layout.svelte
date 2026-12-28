@@ -18,7 +18,7 @@
 	import { watchLeaving } from '#lib/client/leaving.ts';
 	import { followMoves } from '#lib/client/moves.ts';
 	import { AUTHORIZE, HOME, INVITATION, LOGIN, SETTINGS, tableUrl } from '#lib/client/nav.ts';
-	import { visitTable } from '#lib/client/place.ts';
+	import { visitTable, visitView } from '#lib/client/place.ts';
 	import {
 		DRAGGED_TABLE,
 		moveSpace,
@@ -39,7 +39,6 @@
 	import { shell as words } from '#lib/i18n/shell.ts';
 	import { home as homeWords } from '#lib/i18n/home.ts';
 	import { table as tableWords } from '#lib/i18n/table.ts';
-	import { isUnnamed } from '#lib/i18n/names.ts';
 	import { grid as gridWords } from '#lib/i18n/grid.ts';
 	import { views as viewWords } from '#lib/i18n/views.ts';
 	import { choiceOf, choose } from '#lib/views/wide-choice.svelte.ts';
@@ -56,7 +55,6 @@
 	import AnswerBar from '#lib/views/AnswerBar.svelte';
 	import AskPanel from '#lib/views/AskPanel.svelte';
 	import Entry from '#lib/views/Entry.svelte';
-	import ChartMini from '#lib/views/ChartMini.svelte';
 	import SpaceActions from '#lib/views/SpaceActions.svelte';
 	import OtherAccount from '#lib/views/OtherAccount.svelte';
 	import ImportSheet from '#lib/views/ImportSheet.svelte';
@@ -68,11 +66,11 @@
 	import TableMenu, { type Rules } from '#lib/views/TableMenu.svelte';
 	import TableSwitcher from '#lib/views/TableSwitcher.svelte';
 	import TableTitle from '#lib/views/TableTitle.svelte';
+	import ViewTabs from '#lib/views/ViewTabs.svelte';
 	import Toast from '#lib/views/Toast.svelte';
 	import ViewSheet from '#lib/views/ViewSheet.svelte';
 	import RulesButton from '#lib/views/RulesButton.svelte';
 	import RulesEditor from '#lib/views/RulesEditor.svelte';
-	import { screenName } from '#lib/views/views.ts';
 	import Drawer from '#lib/ui/Drawer.svelte';
 	import { rules as ruleWords } from '#lib/i18n/rules.ts';
 
@@ -284,27 +282,18 @@
 	$effect(() => {
 		if (table !== undefined && view !== undefined) {
 			visitTable(table.id);
+			const shown = view;
+			untrack(() => visitView(shown));
 			if (app.ws.base(table.space)?.role === null) showSpace(table.space);
-			if (view.type !== 'chart') beforeChart = view.id;
-			if (!aside) opened = table.id;
-		} else if (page.params.table === undefined) opened = undefined;
+		}
 	});
 
-	const main = $derived(table === undefined ? undefined : openingView(table.id));
-	// The screen a table opens on is the table itself; the others lead back to it.
-	const aside = $derived(view !== undefined && main !== undefined && view.id !== main);
-	const title = $derived.by(() => {
+	// On a computer the Add button is the form: it is no display beside the rows.
+	const displays = $derived(wide.current ? views.filter((other) => other.type !== 'entry') : views);
+	const owned = $derived.by(() => {
 		void app.version;
-		if (table === undefined || view === undefined || !aside) return table?.name ?? '';
-		return view.type === 'chart' || !isUnnamed(view) ? screenName(view) : table.name;
+		return table !== undefined && app.owns(table.id);
 	});
-	// The way back to the table on a desktop, in place of the arrow.
-	const crumb = $derived(aside && title !== table?.name);
-	const charts = $derived(
-		view?.type === 'chart' ? [] : views.filter((other) => other.type === 'chart')
-	);
-	let beforeChart = $state<string>();
-	let opened = $state<string>();
 	const spaces = $derived.by(() => {
 		void app.version;
 		return app.ws.bases();
@@ -321,16 +310,8 @@
 
 	const up = $derived.by((): { href: string; label: string } | null => {
 		if (onSettings) return { href: beforeSettings, label: common.back };
-		if (table === undefined) {
-			return page.params.table === undefined ? null : { href: HOME, label: words.allTables };
-		}
-		const opener =
-			view?.type === 'chart' ? views.find((other) => other.id === beforeChart)?.id : undefined;
-		// Rows reached straight from the home, a new table's or an import's, lead back there on a phone.
-		const under = view?.type === 'chart' || wide.current || opened === table.id;
-		return aside && under
-			? { href: tableUrl(table.id, opener), label: table.name }
-			: { href: HOME, label: words.allTables };
+		if (table === undefined && page.params.table === undefined) return null;
+		return { href: HOME, label: words.allTables };
 	});
 
 	const SCREEN_OF = { entry: 'form', grid: 'grid', list: 'list', chart: 'chart' } as const;
@@ -514,7 +495,7 @@
 			event.preventDefault();
 			redoChange();
 		} else if (event.altKey && !command && /^[1-9]$/u.test(event.key) && table !== undefined) {
-			const next = views[Number(event.key) - 1];
+			const next = displays[Number(event.key) - 1];
 			if (next !== undefined) {
 				event.preventDefault();
 				void goto(tableUrl(table.id, next.id));
@@ -578,8 +559,7 @@
 						data-push
 						href={up.href}
 						class="-ml-3 inline-flex size-control shrink-0 items-center justify-center rounded-box text-ink-3 transition-colors motion hover:bg-tint hover:text-ink {onSettings ||
-						table === undefined ||
-						(aside && !crumb)
+						table === undefined
 							? ''
 							: 'sm:hidden'} {focus}"
 						aria-label={up.label}
@@ -603,19 +583,9 @@
 									</a>
 								{/snippet}
 							</Tooltip>
-							{#if crumb}
-								<Icon name="chevron" class="size-3" />
-								<a
-									href={up?.href}
-									class="max-w-60 truncate rounded-box hover:text-ink {focus}"
-									onclick={goUp}
-								>
-									{table.name}
-								</a>
-							{/if}
 							<Icon name="chevron" class="size-3" />
 						</nav>
-						<TableTitle {table} rows={rowCount} {title} />
+						<TableTitle {table} rows={rowCount} />
 						<p class="sr-only">{words.rowCount(rowCount)}</p>
 					{:else if tabbed}
 						<h1 class="sr-only">{heading}</h1>
@@ -646,6 +616,11 @@
 						</h1>
 					{/if}
 				</div>
+				{#if wide.current && table !== undefined && displays.length > 1 && !arriving}
+					<div class="-my-2 ml-3 flex min-w-16 self-stretch">
+						<ViewTabs tabs={displays} current={view?.id} {owned} />
+					</div>
+				{/if}
 				<!-- Where the toasts show on a computer. -->
 				<div class="flex h-control min-w-0 flex-1 items-start justify-end max-sm:contents">
 					{#if !docked}<Toast raised={answering} />{/if}
@@ -682,7 +657,6 @@
 						{#if view !== undefined && wide.current}
 							<RulesButton {view} onclick={() => openRules('filter')} />
 						{/if}
-						<ChartMini {charts} />
 						{#if roomy.current && folding.table === table.id}
 							<Button
 								class="aria-pressed:bg-fill aria-pressed:text-on-fill"
@@ -724,6 +698,11 @@
 					{#if wide.current}{@render ask()}{/if}
 				</div>
 			</div>
+			{#if !wide.current && table !== undefined && displays.length > 1}
+				<div class="-mx-gutter flex h-11">
+					<ViewTabs tabs={displays} current={view?.id} {owned} />
+				</div>
+			{/if}
 			{#if !wide.current}
 				<div data-reveal class="flex min-w-0 flex-col items-start pb-1 empty:hidden">
 					<SyncStatus />

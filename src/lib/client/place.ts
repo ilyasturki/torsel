@@ -3,7 +3,7 @@ import type { ViewDef } from '../core/model.ts';
 // localStorage, not the IndexedDB store: the home reads it while it renders.
 const KEY = 'torsel.place';
 
-type Place = { table?: string; space?: string };
+type Place = { table?: string; space?: string; views?: Record<string, string> };
 
 function place(): Place {
 	try {
@@ -25,6 +25,12 @@ export function visitTable(table: string): void {
 	keep({ table });
 }
 
+/** The display a computer comes back to; the form is not one there. */
+export function visitView(view: ViewDef): void {
+	if (onPhone() || view.type === 'entry') return;
+	keep({ views: { ...place().views, [view.table]: view.id } });
+}
+
 export function visitSpace(space: string): void {
 	keep({ space });
 }
@@ -41,9 +47,18 @@ function onPhone(): boolean {
 	return matchMedia('(pointer: coarse), (max-width: 40rem)').matches;
 }
 
-/** A table opens on its rows, on a phone on its form when rows can be added; a chart only when it has nothing else. */
+/** A phone opens on the form when rows can be added; a computer on the last display used, else the rows. */
 export function viewToOpen(views: ViewDef[], adds: boolean): ViewDef | undefined {
 	const form = views.find((view) => view.type === 'entry');
-	if (form !== undefined && adds && onPhone()) return form;
-	return views.find((view) => view.type === 'grid' || view.type === 'list') ?? form ?? views[0];
+	const phone = onPhone();
+	if (form !== undefined && adds && phone) return form;
+	const last = phone ? undefined : place().views?.[views[0]?.table ?? ''];
+	const of = (type: ViewDef['type']) => views.find((view) => view.type === type);
+	return (
+		views.find((view) => view.id === last) ??
+		of('grid') ??
+		of('list') ??
+		of('chart') ??
+		form
+	);
 }

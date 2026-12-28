@@ -15,16 +15,7 @@
 	import SourceGlyph from './SourceGlyph.svelte';
 	import TableSwitcher from './TableSwitcher.svelte';
 
-	let {
-		table,
-		rows,
-		title
-	}: {
-		table: TableDef;
-		rows: number;
-		/** What the screen shows, where that is not the table's own rows. */
-		title: string;
-	} = $props();
+	let { table, rows }: { table: TableDef; rows: number } = $props();
 
 	let editing = $state(false);
 	/** Naming a new table: it is one step with its making, and Enter goes on to its first field. */
@@ -43,7 +34,7 @@
 		}
 	});
 
-	// The views sit beside the name: the field keeps the name's width, plus the 12px its -mx-1.5 takes back, so nothing moves when it closes.
+	// The displays sit beside the name: the field keeps the name's width, plus the 12px its -mx-1.5 takes back, so nothing moves when it closes.
 	let width = $state(0);
 
 	function begin(fresh: typeof naming = null): void {
@@ -86,7 +77,7 @@
 	}
 </script>
 
-<h1 bind:this={heading} class="flex min-w-0" aria-label={title}>
+<h1 bind:this={heading} class="flex min-w-0" aria-label={table.name}>
 	{#if editing}
 		<Input
 			bare
@@ -123,7 +114,7 @@
 			}}
 		/>
 	{:else}
-		<TableSwitcher name={title} current={table.id} />
+		<TableSwitcher name={table.name} current={table.id} />
 	{/if}
 </h1>
 {#if !editing}

@@ -571,26 +571,9 @@
 	animation: comes-over var(--slow) var(--ease) reverse both;
 }
 
-:root[data-move='chart-in']::view-transition-new(root) {
-	animation: opens-out var(--slow) var(--ease) both;
-}
-
-:root[data-move='chart-out']::view-transition-old(root) {
-	animation: opens-out var(--slow) var(--ease) reverse both;
-}
-
 @keyframes comes-over {
 	from {
 		transform: translateX(100%);
-	}
-}
-
-@keyframes opens-out {
-	from {
-		clip-path: circle(0 at var(--from-x, 80%) var(--from-y, 2rem));
-	}
-	to {
-		clip-path: circle(150% at var(--from-x, 80%) var(--from-y, 2rem));
 	}
 }
 

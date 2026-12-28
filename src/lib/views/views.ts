@@ -37,6 +37,15 @@ export function screenName(view: ViewDef): string {
 	return config.bucket === 'month' ? `${value} ${words.perMonth}` : value;
 }
 
+/** `screenName` of each, numbering the twins. */
+export function viewNames(views: ViewDef[]): string[] {
+	const named = views.map(screenName);
+	return named.map((name, at) => {
+		const twin = named.slice(0, at).filter((other) => other === name).length;
+		return twin === 0 ? name : `${name} ${twin + 1}`;
+	});
+}
+
 export function unusedName(tableId: string, label: string): string {
 	const taken = new Set(app.ws.views(tableId).flatMap((view) => [view.name, viewName(view)]));
 	let unused = label;
