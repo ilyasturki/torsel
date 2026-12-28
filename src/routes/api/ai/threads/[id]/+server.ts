@@ -16,10 +16,20 @@ import { requireCredential } from '#lib/server/http/guards.ts';
 
 import type { RequestHandler } from './$types';
 
+/** A photo a tool showed the model is for the model alone. */
+function withoutImages(block: Record<string, unknown>): Record<string, unknown> {
+	if (block.type !== 'tool_result' || !Array.isArray(block.content)) return block;
+	const [said] = block.content as { text: string }[];
+	return { ...block, content: said.text };
+}
+
 /** A thinking block's signature is the model's, of no use to a client and sizeable. */
 function forClient(row: ThreadRow): ThreadRow {
-	if (row.role !== 'assistant' || !Array.isArray(row.content)) {
+	if (!Array.isArray(row.content)) {
 		return row;
+	}
+	if (row.role !== 'assistant') {
+		return { ...row, content: (row.content as Record<string, unknown>[]).map(withoutImages) };
 	}
 	return {
 		...row,

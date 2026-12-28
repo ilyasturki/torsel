@@ -78,7 +78,7 @@ describe('contextNote', () => {
 		);
 		expect(note).toContain('Today: 2026-11-02.');
 		expect(note).toContain(`table "Movies" (${table.id}) in base "Movies" (${base.id}), 2 rows`);
-		expect(note).toContain(`view "Grid" (${grid.id}, grid), sorted by Rating descending`);
+		expect(note).toContain(`view "Rows" (${grid.id}, grid), sorted by Rating descending`);
 		expect(note).toContain('Status (');
 		expect(note).toContain('choice: watched');
 		expect(note).toContain('"Out of 10"');
@@ -163,7 +163,7 @@ describe('contextNote', () => {
 		const { ws } = movies();
 		const note = contextNote(ws, at({}), [], false);
 		expect(note).toContain('Answer in the language of the message below');
-		expect(note).toContain('your one or two lines say what it cannot');
+		expect(note).toContain('say only what they cannot, or nothing');
 	});
 
 	it('says a filled field searches the web, and fills new rows', () => {

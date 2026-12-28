@@ -358,6 +358,11 @@ const CONTRACTS: Record<string, Contract> = {
 			]
 		]
 	},
+	ask: {
+		valid: () => ({ question: 'Which amount?', options: ['My half', 'All of it'] }),
+		check: (_, result) => expect(result).toEqual({ asked: true }),
+		refused: [[() => ({ question: 'Which amount?', options: ['All of it'] }), /^options: /u]]
+	},
 	open: {
 		valid: () => ({ table: 'Sets', view: 'Entry' }),
 		check: (g) => expect(g.shown.at(-1)).toMatchObject({ kind: 'open', table: g.sets }),

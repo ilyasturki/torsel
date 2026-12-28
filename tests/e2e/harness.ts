@@ -511,12 +511,11 @@ export async function script(
 	request: APIRequestContext,
 	steps: FakeStep[],
 	title?: FakeTitle,
-	suggest?: FakeSuggestion[],
-	followUp?: string
+	suggest?: FakeSuggestion[]
 ): Promise<string> {
 	const key = `script-${randomUUID()}`;
 	const response = await request.post(`${process.env.TORSEL_TEST_FAKE ?? ''}/__script?key=${key}`, {
-		data: { steps, title, suggest, followUp }
+		data: { steps, title, suggest }
 	});
 	expect(response.ok()).toBe(true);
 	return key;

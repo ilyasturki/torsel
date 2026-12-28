@@ -139,6 +139,8 @@ export type Effect =
 	| { kind: 'home' }
 	| { kind: 'settings' }
 	| { kind: 'export' }
+	// The assistant takes back one of its own changes.
+	| { kind: 'undo'; id: string }
 	| { kind: 'csv'; table: string; view: string | null };
 
 export type TurnEvent =
@@ -160,7 +162,6 @@ export type TurnEvent =
 	  }
 	| { type: 'event'; event: EventContent }
 	| { type: 'title'; title: string }
-	| { type: 'followup'; text: string }
 	| { type: 'done' };
 
 export type Item =

@@ -51,8 +51,6 @@ type Script = {
 	releaseTitle: (() => void) | null;
 	suggest: FakeSuggestion[];
 	suggests: Record<string, unknown>[];
-	followUp: string | null;
-	followUps: Record<string, unknown>[];
 };
 
 const scripts = new Map<string, Script>();
@@ -229,10 +227,6 @@ function isTitleCall(body: Record<string, unknown>): boolean {
 	return String(body.system).startsWith('Name this conversation');
 }
 
-function isFollowUpCall(body: Record<string, unknown>): boolean {
-	return String(body.system).startsWith('Suggest the one request');
-}
-
 function isSuggestCall(body: Record<string, unknown>): boolean {
 	return String(body.system).startsWith('Suggest what the person');
 }
@@ -318,11 +312,10 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
 	const key = url.searchParams.get('key') ?? '';
 
 	if (url.pathname === '/__script') {
-		const { steps, title, suggest, followUp, judge } = JSON.parse(await readBody(request)) as {
+		const { steps, title, suggest, judge } = JSON.parse(await readBody(request)) as {
 			steps: FakeStep[];
 			title?: FakeTitle;
 			suggest?: FakeSuggestion[];
-			followUp?: string;
 			judge?: FakeJudge;
 		};
 		scripts.set(key, {
@@ -335,8 +328,6 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
 			releaseTitle: null,
 			suggest: suggest ?? [],
 			suggests: [],
-			followUp: followUp ?? null,
-			followUps: [],
 			judge: judge ?? {},
 			judges: []
 		});
@@ -353,7 +344,6 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
 				aborted: script?.aborted ?? 0,
 				titles: script?.titles ?? [],
 				suggests: script?.suggests ?? [],
-				followUps: script?.followUps ?? [],
 				judges: script?.judges ?? []
 			})
 		);
@@ -379,11 +369,6 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
 		const found = scriptFor(body.messages);
 		if (found !== undefined && isJudgeCall(body)) {
 			await answerJudge(found[1], body, response);
-			return;
-		}
-		if (found !== undefined && isFollowUpCall(body)) {
-			found[1].followUps.push(body);
-			answerJson(response, { follow_up: found[1].followUp });
 			return;
 		}
 		if (found !== undefined && isSuggestCall(body)) {

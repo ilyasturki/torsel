@@ -206,8 +206,6 @@ export type Tool = {
 	description: string;
 	input: z.ZodObject;
 	output: z.ZodObject;
-	// For a client outside the app only, which has no undo button.
-	outside?: true;
 	kind: ToolKind;
 	/** It may overwrite or remove what is there, rather than only add. */
 	destructive: boolean;
@@ -226,6 +224,7 @@ export class ToolError extends Error {
 }
 
 const TITLES = {
+	ask: 'Ask a question',
 	list_bases: 'List bases',
 	describe_base: 'Read the schema',
 	query: 'Read with SQL',
@@ -2720,6 +2719,29 @@ const ALL: Tool[] = [
 		}
 	},
 	{
+		name: 'ask',
+		title: TITLES.ask,
+		description:
+			'Asks them a question they answer by tapping one of 2 to 4 options, and ends your reply: the answer is their next message, which may be none of them. Only when the answer changes what you write, and write nothing that depends on it before.',
+		input: z.strictObject({
+			question: z.string().min(1).max(200),
+			options: z.array(z.string().min(1).max(60)).min(2).max(4),
+			many: z
+				.string()
+				.min(1)
+				.max(30)
+				.optional()
+				.describe(
+					'only when several options can be chosen: the label of the button that answers, naming what it does ("Create the table")'
+				)
+		}),
+		output: z.strictObject({ asked: z.literal(true) }),
+		kind: 'screen',
+		destructive: false,
+		idempotent: true,
+		run: () => ({ asked: true })
+	},
+	{
 		name: 'open',
 		title: TITLES.open,
 		description:
@@ -2984,12 +3006,11 @@ const ALL: Tool[] = [
 		input: z.strictObject({}),
 		output: UNDONE,
 		kind: 'write',
-		outside: true,
 		destructive: true,
 		idempotent: false,
 		run: (ctx) => {
 			if (ctx.history === undefined) {
-				throw new ToolError('undo works for connected tools; the app has its own undo');
+				throw new ToolError('undo is not available here');
 			}
 			const last = ctx.history.last();
 			if (last === undefined) {
@@ -3021,7 +3042,6 @@ const ALL: Tool[] = [
 		}),
 		output: z.strictObject({ upload_url: z.string(), expires_in_seconds: z.number() }),
 		kind: 'write',
-		outside: true,
 		destructive: false,
 		idempotent: false,
 		run: (ctx, input: { base?: string; type: ImageType; size: number }) => {
@@ -3055,7 +3075,6 @@ const ALL: Tool[] = [
 			name: z.string().optional()
 		}),
 		kind: 'read',
-		outside: true,
 		destructive: false,
 		idempotent: true,
 		run: async (
@@ -3119,6 +3138,19 @@ const ALL: Tool[] = [
 export const TOOLS: Tool[] = ALL.map((tool) =>
 	tool.kind === 'write' ? { ...tool, output: tool.output.extend(WRITTEN) } : tool
 );
+
+/** What only the app has, beside web search: a screen to show or ask on, a file to take in, a page to read for them. */
+export const APP_ONLY = new Set([
+	'ask',
+	'open',
+	'export',
+	'export_table',
+	'import_file',
+	'read_page'
+]);
+
+// A photo sent to the chat already has its id.
+export const MCP_ONLY = new Set(['add_photo']);
 
 export function toolNamed(name: string): Tool | undefined {
 	return TOOLS.find((tool) => tool.name === name);

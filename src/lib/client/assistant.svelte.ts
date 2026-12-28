@@ -67,7 +67,6 @@ export const assistant = $state({
 	// The tool the turn is calling, named on the step line while it works.
 	step: null as string | null,
 	// The request offered after the last reply, until the next message or thread.
-	followUp: '',
 	// Bumped each time the assistant shows the person another screen.
 	moved: 0,
 	// A phone screen it opened covers the conversation: which one, and how many rows the person had added.
@@ -432,6 +431,11 @@ app.onDecided = (decisions) => {
 };
 
 function perform(effect: Effect): void {
+	if (effect.kind === 'undo') {
+		const action = openAction(effect.id);
+		if (action !== undefined) undoOne(action);
+		return;
+	}
 	assistant.moved += 1;
 	if (effect.kind === 'open') {
 		void goto(tableUrl(effect.table, effect.view ?? undefined));
@@ -544,7 +548,6 @@ type Message = { prompt: string; context: ThreadContext; where: string; files: A
 async function run(mode: Mode, message: Message | null): Promise<void> {
 	assistant.busy = true;
 	assistant.step = null;
-	assistant.followUp = '';
 	assistant.listing = false;
 	const mine = new AbortController();
 	controller = mine;
@@ -610,8 +613,6 @@ async function run(mode: Mode, message: Message | null): Promise<void> {
 					settled();
 				} else if (event.type === 'title') {
 					if (assistant.id === thread) assistant.title = event.title;
-				} else if (event.type === 'followup') {
-					if (assistant.id === thread && controller === null) assistant.followUp = event.text;
 				} else {
 					const kind = event.type === 'event' ? event.event.kind : undefined;
 					if (kind === 'error' || kind === 'declined') {
@@ -739,7 +740,6 @@ export async function openThread(id: string): Promise<void> {
 	if (thread.kind === 'tool') await syncNow().catch(() => undefined);
 	assistant.id = thread.id;
 	assistant.title = thread.title;
-	assistant.followUp = '';
 	assistant.kind = thread.kind;
 	assistant.rows = thread.rows;
 	assistant.actions = thread.actions.map((action) => ({
@@ -756,7 +756,6 @@ export function newThread(): void {
 	void flushDecisions();
 	assistant.id = null;
 	assistant.title = '';
-	assistant.followUp = '';
 	assistant.kind = 'assistant';
 	assistant.rows = [];
 	assistant.actions = [];
