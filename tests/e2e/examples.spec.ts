@@ -13,6 +13,7 @@ import {
 	newRowFields,
 	seed,
 	signIn,
+	tableMenu,
 	test,
 	untilReloaded
 } from './harness.ts';
@@ -284,6 +285,28 @@ test('an account that already existed gets the examples that were changed, and t
 
 	await expect.poll(() => tablesOf(page.request)).toEqual(['Rooms']);
 	await expect(listed(page)).toHaveCount(1);
+});
+
+test('a changed example moved to one’s own space outlives the others’ removal', async ({
+	page
+}) => {
+	const account = newAccount();
+	await opened(page);
+	await addRoom(page, 'Cellar');
+	await listed(page).filter({ hasText: 'Rooms' }).click();
+	await tableMenu(page, 'Move to…');
+	await page.getByRole('dialog').getByRole('button', { name: 'My tables' }).click();
+	await page.goto('/app');
+	await space(page, 'Discover').click();
+	await remove(page).click();
+	await expect(space(page, 'Discover')).toHaveCount(0);
+	await signInByForm(page, account);
+
+	await expect.poll(() => held(page.request)).toEqual({ spaces: ['My tables'], tables: ['Rooms'] });
+	await page.reload();
+	await expect(listed(page)).toHaveCount(1);
+	await listed(page).filter({ hasText: 'Rooms' }).click();
+	await expect(cell(page, 'Cellar')).toBeVisible();
 });
 
 for (const [space, rooms, kept] of [

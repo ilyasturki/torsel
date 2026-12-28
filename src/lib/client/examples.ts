@@ -116,7 +116,10 @@ export async function settleExamples({ newAccount, records }: SyncResponse): Pro
 				latestClock(rec) !== SEEDED
 		)
 	);
-	const kept = new Set(removed() ? [] : changed.map(({ id }) => id));
+	// One moved to a space of its own was not removed with the examples.
+	const kept = new Set(
+		changed.filter((table) => !removed() || app.ws.spaceOf(table) !== DISCOVER).map(({ id }) => id)
+	);
 	for (const id of kept) {
 		for (const { target } of app.ws.fields(id)) if (target != null) kept.add(target);
 	}
@@ -125,7 +128,12 @@ export async function settleExamples({ newAccount, records }: SyncResponse): Pro
 	const out = new Set(gone);
 	for (const space of mine.filter((rec) => rec.kind === 'base' && seeded(rec))) {
 		const theirs = records.some(({ id }) => id === space.id);
-		if (theirs || mine.every((rec) => rec === space || rec.base !== space.id || out.has(rec))) {
+		const holds = (rec: Rec): boolean =>
+			rec !== space &&
+			!out.has(rec) &&
+			(rec.base === space.id ||
+				(rec.kind === 'table' && !rec.data[DELETED] && app.ws.spaceOf(rec) === space.id));
+		if (theirs || !mine.some(holds)) {
 			gone.push(space);
 		}
 	}
