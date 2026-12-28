@@ -90,7 +90,8 @@
 		onremove?: (rowId: string) => void;
 		onmenu: (rowId: string) => void;
 		ontoggle: (key: string) => void;
-		onfield: (fieldId: string) => void;
+		/** Left out where a column has no menu. */
+		onfield?: (fieldId: string) => void;
 	} = $props();
 
 	// Only the rows around the screen are in the page: 10,000 of them stay as quick as 100.
@@ -205,6 +206,11 @@
 			: ruleWords.total(ruleWords.totals[total], field.name);
 	};
 </script>
+
+{#snippet amount(id: string, figure: string)}
+	<span class="text-ink-3">{figureName(id)}</span>
+	<span class="tabular-nums">{figure}</span>
+{/snippet}
 
 {#snippet value(row: Rec, field: FieldDef)}
 	<span
@@ -408,10 +414,11 @@
 			data-foot
 		>
 			{#each totals as [id, figure] (id)}
-				<Button variant="ghost" onclick={() => onfield(id)}>
-					<span class="text-ink-3">{figureName(id)}</span>
-					<span class="tabular-nums">{figure}</span>
-				</Button>
+				{#if onfield}
+					<Button variant="ghost" onclick={() => onfield(id)}>{@render amount(id, figure)}</Button>
+				{:else}
+					<span class="flex h-control items-center gap-1.5 px-3">{@render amount(id, figure)}</span>
+				{/if}
 			{/each}
 		</div>
 	{/if}

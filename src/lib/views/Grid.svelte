@@ -3767,7 +3767,7 @@
 				? (id) => applyWithUndo(deleteRecords(app.ws, [id]), words.rowDeleted(1))
 				: undefined}
 			ontoggle={toggleGroup}
-			onfield={openFieldMenu}
+			onfield={readOnly ? undefined : openFieldMenu}
 		/>
 	{/if}
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -3798,7 +3798,7 @@
 			docked={beside && wide.current}
 			blocks={folds ? blocks.map((block) => block.map((field) => field.id)) : undefined}
 			onadded={unfoldFor}
-			oncolumn={!wide.current ? openFieldMenu : undefined}
+			oncolumn={wide.current || readOnly ? undefined : openFieldMenu}
 			unseen={wide.current || readOnly ? undefined : { fields: hiddenFields, show: unhide }}
 		/>
 	</div>
