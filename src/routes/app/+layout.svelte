@@ -638,7 +638,7 @@
 						<Icon name="back" class="size-5" />
 					</a>
 				{/if}
-				<div class="flex min-w-0 items-center gap-2 {arriving ? 'invisible' : ''}">
+				<div class="flex min-w-0 items-center gap-2 sm:max-w-1/2 {arriving ? 'invisible' : ''}">
 					{#if table !== undefined}
 						<nav data-push class="flex shrink-0 items-center gap-2 text-ink-3 max-sm:hidden">
 							<Tooltip text={words.allTables}>
@@ -690,7 +690,8 @@
 					{/if}
 				</div>
 				{#if wide.current && table !== undefined && displays.length > 1 && !arriving}
-					<div class="-my-2 ml-3 flex min-w-16 self-stretch">
+					<!-- The displays scroll: they give up their room before the table's name. -->
+					<div class="-my-2 ml-3 flex min-w-16 shrink-[999] self-stretch">
 						<ViewTabs tabs={displays} current={view?.id} {owned} />
 					</div>
 				{/if}
