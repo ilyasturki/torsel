@@ -114,11 +114,8 @@ const en = {
 	hiddenCount: (count: number) => `${count} hidden`,
 	allColumns: 'All columns',
 	fewerColumns: 'Fold columns',
-	column: 'Column',
 	asColumn: 'As a column',
 	changeRows: (count: number) => (count === 1 ? 'Change 1 row' : `Change ${count} rows`),
-	sharedChanged: (name: string, count: number) =>
-		count === 1 ? `${name}: 1 row` : `${name}: ${count} rows`,
 	tickRow: (name: string) => `Tick ${name}`,
 	compare: 'Compare',
 	tickRows: (count: number) => (count === 1 ? 'Tick row' : `Tick ${count} rows`),
@@ -265,11 +262,8 @@ const fr: typeof en = {
 	hiddenCount: (count) => plural('fr', count, { one: '# masquée', other: '# masquées' }),
 	allColumns: 'Toutes les colonnes',
 	fewerColumns: 'Replier les colonnes',
-	column: 'Colonne',
 	asColumn: 'En colonne',
 	changeRows: (count) => plural('fr', count, { one: 'Changer 1 ligne', other: 'Changer # lignes' }),
-	sharedChanged: (name, count) =>
-		`${name} : ${plural('fr', count, { one: '1 ligne', other: '# lignes' })}`,
 	tickRow: (name) => `Cocher ${name}`,
 	compare: 'Comparer',
 	tickRows: (count) =>
