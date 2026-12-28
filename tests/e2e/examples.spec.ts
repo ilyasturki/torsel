@@ -309,6 +309,17 @@ test('a changed example moved to one’s own space outlives the others’ remova
 	await expect(cell(page, 'Cellar')).toBeVisible();
 });
 
+test('without the lock plain http lacks, a new account still syncs', async ({ page, context }) => {
+	await context.addInitScript(() =>
+		Object.defineProperty(Navigator.prototype, 'locks', { value: undefined })
+	);
+	await page.goto('/app');
+	await signInByForm(page, newAccount(undefined, true));
+	await main(page).getByRole('button', { name: 'New table' }).click();
+	await nameTable(page);
+	await expect.poll(() => tablesOf(page.request)).toHaveLength(1);
+});
+
 for (const [space, rooms, kept] of [
 	['Discover', 'Rooms', 'Rooms (2)'],
 	['Découvrir', 'Pièces', 'Rooms']

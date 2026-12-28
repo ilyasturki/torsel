@@ -31,7 +31,8 @@ const refused = (): boolean => localStorage.getItem(REMOVED) !== null;
 /** `queue` has their photos sent to the account. */
 async function plant(queue: boolean, wanted: () => Promise<boolean>): Promise<void> {
 	const db = await app.store();
-	if (db === undefined) return;
+	// Neither the lock nor the photos' hashes exist over plain http.
+	if (db === undefined || navigator.locks === undefined) return;
 	// Two tabs opening at once would each make their own set.
 	await navigator.locks.request('torsel.examples', async () => {
 		if ((await db.get('records', DISCOVER)) !== undefined || !(await wanted())) return;
@@ -103,7 +104,10 @@ function intoTheirs(records: Rec[], gone: ReadonlySet<string>): Change[] {
  */
 export async function settleExamples({ newAccount, records }: SyncResponse): Promise<void> {
 	if (newAccount) {
-		await plant(true, async () => !refused());
+		// The first sync goes on without them.
+		await plant(true, async () => !refused()).catch((error: unknown) =>
+			console.warn('no examples:', error)
+		);
 		return;
 	}
 	const mine = [...app.ws.records.values()].filter(({ base }) => base === DISCOVER || base === OWN);
