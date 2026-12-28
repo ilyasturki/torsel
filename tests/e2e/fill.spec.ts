@@ -161,7 +161,7 @@ test.describe('fr-FR', () => {
 		});
 		await page.goto(path);
 		await columnMenu(page, 'IMDb', 'Modifier le champ');
-		const sheet = page.getByRole('dialog');
+		const sheet = page.getByRole('dialog', { name: 'Champ' });
 		await expect(sheet.getByLabel('Remplir avec l’IA')).toBeChecked();
 		await expect(sheet.getByLabel('Consigne')).toHaveValue('IMDb rating of {Title}');
 		await sheet.getByRole('button', { name: 'Fermer' }).click();

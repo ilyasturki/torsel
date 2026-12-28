@@ -177,9 +177,17 @@ test('a published grid shows what its view shows, read only, until it is unpubli
 		await grid.getByRole('gridcell', { name: 'Mint', exact: true }).dblclick();
 		await guest.page.keyboard.type('x');
 		await expect(grid.getByRole('textbox')).toHaveCount(0);
-		await expect(grid.getByRole('button')).toHaveCount(0);
+		// Opening a row to read it is all a visitor's grid does.
+		const opens = grid.getByRole('button', { name: 'Open row' });
+		await expect(opens).toHaveCount(2);
+		await expect(grid.getByRole('button')).toHaveCount(2);
 		await expect(guest.page.getByRole('menu')).toHaveCount(0);
 		await expect(grid.getByRole('gridcell', { name: 'Mint', exact: true })).toBeVisible();
+		await opens.first().click();
+		const row = guest.page.getByRole('dialog');
+		await expect(row.getByText('Mint').first()).toBeVisible();
+		await expect(row.getByRole('textbox')).toHaveCount(0);
+		await guest.page.keyboard.press('Escape');
 	}
 
 	expect(await guest.bodies()).not.toContain('SENTINEL');

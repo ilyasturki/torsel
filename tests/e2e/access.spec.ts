@@ -116,7 +116,7 @@ test('a synced field keeps its type in the field sheet', async ({ page, context,
 	await page.goto(tablePath(movies.table));
 
 	await columnMenu(page, 'Notes', 'Edit field');
-	const sheet = page.getByRole('dialog');
+	const sheet = page.getByRole('dialog', { name: 'Field' });
 	await expect(sheet.getByText('Type', { exact: true })).toBeVisible();
 	await sheet.getByRole('button', { name: 'Close' }).click();
 	await expect(sheet).toHaveCount(0);

@@ -100,7 +100,7 @@ test('a sheet follows a finger pulled down and closes past its threshold or on a
 	await page.goto(await seedScores(context.request));
 
 	let sheet = await openRow(page, 'Chess');
-	const label = () => sheet.getByText('Lost', { exact: true });
+	const label = () => sheet.getByRole('button', { name: 'Options for Lost' });
 	await drag(page, label(), 0, 80, 1000);
 	await expect(sheet).toHaveCSS('transform', 'none');
 	await expect(sheet).toBeVisible();
@@ -148,7 +148,7 @@ test('a finger in a scrolled sheet scrolls it and leaves it open', async ({
 	await page.goto(await seedScores(context.request));
 	await page.setViewportSize({ width: 390, height: 260 });
 	const sheet = await openRow(page, 'Chess');
-	const label = sheet.getByText('Lost', { exact: true });
+	const label = sheet.getByRole('button', { name: 'Options for Lost' });
 	const scrolled = () =>
 		label.evaluate((node) => {
 			for (let box = node.parentElement; box; box = box.parentElement) {

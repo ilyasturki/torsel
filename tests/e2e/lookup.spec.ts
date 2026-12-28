@@ -349,7 +349,7 @@ test('a field’s settings turn suggestions on, guess the targets and keep a pla
 	await press(page.getByRole('option', { name: /^Montmartre/u }));
 	await expect(near).toHaveValue('Montmartre');
 
-	await press(page.getByRole('dialog').getByRole('button', { name: 'Close' }));
+	await press(page.getByRole('dialog', { name: 'Field' }).getByRole('button', { name: 'Close' }));
 	await expectColumns(page, ['Website']);
 });
 
@@ -471,13 +471,10 @@ test('turned on for an arrival, address suggestions fill its town and leave the 
 	const settings = page.getByTestId('lookup-settings');
 	await pick(settings.getByRole('combobox', { name: 'Suggestions' }), 'Addresses');
 	await expect(settings.getByRole('combobox', { name: 'City' })).toHaveValue('Ville d’arrivée');
-	await press(page.getByRole('dialog').getByRole('button', { name: 'Close' }));
+	await press(page.getByRole('dialog', { name: 'Field' }).getByRole('button', { name: 'Close' }));
 
-	await press(
-		test.info().project.name === 'phone'
-			? page.locator('[data-row]').first().getByRole('button')
-			: page.getByRole('button', { name: 'Open row' }).first()
-	);
+	// A phone reaches the column from the row’s sheet, which is still open here.
+	if (!onPhone()) await press(page.getByRole('button', { name: 'Open row' }).first());
 	const dialog = page.getByRole('dialog');
 	await dialog.getByRole('combobox', { name: 'Arrivée' }).fill('33 ru');
 	await press(street(page));
