@@ -93,33 +93,23 @@ function footnote(text: string): string {
 	return `<p style="margin: 0; color: #62656d; font-size: 13px;">${escapeHtml(text)}</p>`;
 }
 
-export function signInMail(
-	to: string,
-	purpose: 'verify' | 'login',
-	link: string | null,
-	code: string
-): Mail {
+export function signInMail(to: string, purpose: 'verify' | 'login', code: string): Mail {
 	const verify = purpose === 'verify';
 	const subject = verify ? words.verifySubject : words.loginSubject;
 	const shown = `${code.slice(0, 3)} ${code.slice(3)}`;
 	const intro = verify ? words.verifyIntro : words.loginIntro;
-	const action = verify ? words.verifyAction : words.loginAction;
-
-	const button = link === null ? '' : buttonTo(link, action);
 
 	return {
 		to,
 		subject,
-		text: [intro, shown, ...(link === null ? [] : [words.orLink(link)]), words.ignore].join('\n\n'),
+		text: [intro, shown, words.ignore].join('\n\n'),
 		html: frame(
 			[
 				paragraph(intro),
 				`<p style="margin: 0 0 20px; font-size: 28px; font-weight: 600; letter-spacing: 0.12em;">${shown}</p>`,
-				button,
 				footnote(words.ignore)
 			].join('\n')
 		),
-		...(link === null ? {} : { link }),
 		code
 	};
 }

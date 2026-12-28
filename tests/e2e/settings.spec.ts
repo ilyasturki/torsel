@@ -4,7 +4,7 @@ import type { APIRequestContext } from '@playwright/test';
 import { createBase, createTable, defaultViews, insertRows } from '../../src/lib/core/actions.ts';
 import {
 	expect,
-	mailedLink,
+	sentLink,
 	newAccount,
 	openSettings,
 	codeSignIn,
@@ -462,10 +462,7 @@ test('a sign-in link whose answer is lost signs that browser in on the next try'
 	browser
 }) => {
 	const account = newAccount();
-	await page.request.post('/api/auth/login-link', {
-		data: { email: account.email, client: 'web' }
-	});
-	const link = await mailedLink(account.email);
+	const link = sentLink(account);
 	// The server takes the link and its answer never arrives.
 	await page.route(
 		'**/api/auth/verify-link',

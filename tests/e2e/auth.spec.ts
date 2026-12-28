@@ -22,6 +22,7 @@ import {
 	freePort,
 	freshEmail,
 	mailTo,
+	sentLink,
 	nameTable,
 	newAccount,
 	newAddress,
@@ -212,8 +213,7 @@ test.describe('the sheet', () => {
 		await page.goto('/app/login?to=%2Fapp%2Fsettings');
 		await askCode(page, email);
 
-		const { link } = await mailTo(email);
-		await page.goto(link ?? '');
+		await page.goto(sentLink({ email }, '/app/settings'));
 
 		await expect(page).toHaveURL(/\/app\/settings$/u);
 		await expect(page.getByText(email)).toBeVisible();
@@ -317,14 +317,17 @@ test.describe('the sheet', () => {
 		await expect(page.locator('aside[aria-label="Ask"]').getByRole('textbox')).toBeVisible();
 	});
 
-	test('by link, back to where it was going', async ({ page }) => {
+	test('the mail a browser asks for carries the code and no link', async ({ page }) => {
 		const account = newAccount();
 		await page.goto('/app/login?to=%2Fapp%2Fsettings');
 		await askCode(page, account.email);
 
-		const { link } = await mailTo(account.email);
-		expect(new URL(link ?? '').origin).toBe(new URL(page.url()).origin);
-		await page.goto(link ?? '');
+		expect((await mailTo(account.email)).link).toBeNull();
+	});
+
+	test('by a link already sent, back to where it was going', async ({ page }) => {
+		const account = newAccount();
+		await page.goto(sentLink(account, '/app/settings'));
 
 		await expect(page).toHaveURL(/\/app\/settings$/u);
 		await expect(page.getByText(account.email)).toBeVisible();
@@ -337,12 +340,7 @@ test.describe('the sheet', () => {
 		await page.goto('/app');
 		await expect(page.getByText('Lifts').first()).toBeVisible();
 
-		await page.context().request.post('/api/auth/login-link', {
-			...RETRY_RESET,
-			data: { email: account.email, client: 'web', to: '/app/settings' }
-		});
-		const { link } = await mailTo(account.email);
-		await page.goto(link ?? '');
+		await page.goto(sentLink(account, '/app/settings'));
 		await expect(page.getByText(`${before.email} is signed in here`)).toBeVisible();
 		await page.getByRole('button', { name: 'Sign out', exact: true }).click();
 
@@ -355,12 +353,10 @@ test.describe('the sheet', () => {
 
 	test('an expired link says so and leads back with its destination', async ({ page }) => {
 		const account = newAccount();
-		await page.goto('/app/login?to=%2Fapp%2Fsettings');
-		await askCode(page, account.email);
-		const { link } = await mailTo(account.email);
+		const link = sentLink(account, '/app/settings');
 
 		expireEmailTokens();
-		await page.goto(link ?? '');
+		await page.goto(link);
 
 		await expect(page.getByRole('alert')).toHaveText('This link has expired or was already used.');
 		await page.getByRole('link', { name: 'Back to sign in' }).click();
@@ -370,15 +366,13 @@ test.describe('the sheet', () => {
 
 	test('a used link reads as expired', async ({ page, browser, baseURL }) => {
 		const account = newAccount();
-		await page.goto('/app/login');
-		await askCode(page, account.email);
-		const { link } = await mailTo(account.email);
-		await page.goto(link ?? '');
+		const link = sentLink(account);
+		await page.goto(link);
 		await expect(page).toHaveURL(/\/app$/u);
 
 		const again = await browser.newContext({ baseURL });
 		const second = await again.newPage();
-		await second.goto(link ?? '');
+		await second.goto(link);
 		await expect(second.getByRole('alert')).toContainText('expired or was already used');
 		await again.close();
 	});

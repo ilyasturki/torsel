@@ -7,9 +7,6 @@ const en = {
 	verifyIntro:
 		'Enter this code in Torsel to finish creating your account. It works once, for 24 hours.',
 	loginIntro: 'Enter this code in Torsel to sign in. It works once, for 30 minutes.',
-	verifyAction: 'Confirm my email',
-	loginAction: 'Sign in',
-	orLink: (link: string) => `Or open this link on this device: ${link}`,
 	shareSubject: (owner: string, table: string | null) =>
 		table === null
 			? `${owner} wants to share a table with you`
@@ -31,9 +28,6 @@ const fr: typeof en = {
 		'Saisis ce code dans Torsel pour finir de créer ton compte. Il ne sert qu’une fois, pendant 24 heures.',
 	loginIntro:
 		'Saisis ce code dans Torsel pour te connecter. Il ne sert qu’une fois, pendant 30 minutes.',
-	verifyAction: 'Confirmer mon email',
-	loginAction: 'Se connecter',
-	orLink: (link) => `Ou ouvre ce lien sur cet appareil : ${link}`,
 	shareSubject: (owner, table) =>
 		table === null
 			? `${owner} veut partager une table avec toi`

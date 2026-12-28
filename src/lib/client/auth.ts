@@ -102,11 +102,8 @@ export async function authConfig(): Promise<AuthConfig> {
 	return request<AuthConfig>('/api/auth/config');
 }
 
-export async function requestSignInMail(email: string, to: string | null): Promise<void> {
-	await request<unknown>('/api/auth/login-link', {
-		method: 'POST',
-		body: { email, to, ...clientFields() }
-	});
+export async function requestSignInMail(email: string): Promise<void> {
+	await request<unknown>('/api/auth/login-link', { method: 'POST', body: { email } });
 }
 
 export async function verifyCode(email: string, code: string): Promise<void> {

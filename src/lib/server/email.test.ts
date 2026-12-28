@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { deliver, signInMail } from './email.ts';
+import { deliver, shareMail, signInMail } from './email.ts';
 import type { Locale } from '../i18n/locale.ts';
 import { readServerLocale } from '../i18n/runtime.ts';
 
 const LINK = 'https://torsel.example/app/login/link?token=abc&to=%2Fapp';
+const invitation = () =>
+	shareMail('me@example.com', { owner: 'Ada', table: 'Lifts', edits: false }, LINK);
 
 beforeEach(() => {
 	vi.stubEnv('BREVO_API_KEY', '');
@@ -19,26 +21,27 @@ afterEach(() => {
 });
 
 describe('deliver', () => {
-	it('logs the link and code without a key, and calls nothing', async () => {
+	it('logs the code without a key, and calls nothing', async () => {
 		const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
 		const fetchMock = vi.fn();
 		vi.stubGlobal('fetch', fetchMock);
 
-		const delivery = await deliver(signInMail('me@example.com', 'login', LINK, '123456'));
+		const delivery = await deliver(signInMail('me@example.com', 'login', '123456'));
 
 		expect(delivery).toBe('logged');
 		expect(fetchMock).not.toHaveBeenCalled();
 		const [line] = info.mock.calls[0] as [string];
 		expect(line).toContain('to me@example.com');
-		expect(line).toContain(`(link: ${LINK})`);
 		expect(line).toContain('(code: 123456)');
+		await deliver(invitation());
+		expect(info.mock.calls[1][0]).toContain(`(link: ${LINK})`);
 	});
 
 	it('logs when a key has no sender rather than letting Brevo refuse it', async () => {
 		vi.stubEnv('BREVO_API_KEY', 'key');
 		const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
 
-		expect(await deliver(signInMail('me@example.com', 'login', LINK, '123456'))).toBe('logged');
+		expect(await deliver(signInMail('me@example.com', 'login', '123456'))).toBe('logged');
 		expect(info.mock.calls[0][0]).toContain('TORSEL_EMAIL_FROM not set');
 	});
 
@@ -49,7 +52,7 @@ describe('deliver', () => {
 		const fetchMock = vi.fn(async () => new Response('{}', { status: 201 }));
 		vi.stubGlobal('fetch', fetchMock);
 
-		const delivery = await deliver(signInMail('me@example.com', 'verify', LINK, '123456'));
+		const delivery = await deliver(signInMail('me@example.com', 'verify', '123456'));
 
 		expect(delivery).toBe('sent');
 		expect(info).not.toHaveBeenCalled();
@@ -77,38 +80,41 @@ describe('deliver', () => {
 		vi.spyOn(console, 'error').mockImplementation(() => undefined);
 		vi.stubGlobal('fetch', vi.fn(answer));
 
-		expect(await deliver(signInMail('me@example.com', 'login', LINK, '123456'))).toBe('failed');
+		expect(await deliver(signInMail('me@example.com', 'login', '123456'))).toBe('failed');
+	});
+});
+
+describe('shareMail', () => {
+	it('escapes the link in the html', () => {
+		const { html, text } = invitation();
+
+		expect(html).toContain('token=abc&amp;to=%2Fapp');
+		expect(text).toContain(LINK);
 	});
 });
 
 describe('signInMail', () => {
-	it('escapes the link in the html', () => {
-		const { html, text } = signInMail('me@example.com', 'login', LINK, '123456');
-
-		expect(html).toContain('token=abc&amp;to=%2Fapp');
-		expect(html).toContain('123 456');
-		expect(text).toContain(LINK);
-	});
-
-	it('leaves the link out when the origin is unknown', () => {
-		const mail = signInMail('me@example.com', 'login', null, '123456');
+	it.each(['verify', 'login'] as const)('carries the code alone to %s', (purpose) => {
+		const mail = signInMail('me@example.com', purpose, '123456');
 
 		expect(mail.link).toBeUndefined();
 		expect(mail.html).not.toContain('<a ');
+		expect(mail.text).not.toContain('http');
+		expect(mail.html).toContain('123 456');
 		expect(mail.text).toContain('123 456');
 	});
 
 	it('speaks the language of the request', () => {
 		let current: Locale = 'fr';
 		readServerLocale(() => current);
-		const french = signInMail('me@example.com', 'verify', LINK, '123456');
+		const french = signInMail('me@example.com', 'verify', '123456');
 		current = 'en';
 		expect(french.subject).toBe('Confirme ton email pour Torsel');
 		expect(french.html).toContain('<html lang="fr">');
-		expect(french.html).toContain('Confirmer mon email');
+		expect(french.text).toContain('Saisis ce code');
 		expect(french.text).toContain('Si ce n’était pas toi');
 
-		const english = signInMail('me@example.com', 'verify', LINK, '123456');
+		const english = signInMail('me@example.com', 'verify', '123456');
 		expect(english.subject).toBe('Confirm your email for Torsel');
 		expect(english.html).toContain('<html lang="en">');
 	});

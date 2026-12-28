@@ -95,7 +95,7 @@
 
 	function send(): Promise<void> {
 		return attempt(async () => {
-			await requestSignInMail(email, to);
+			await requestSignInMail(email);
 			sentAgain = step === 'code';
 			step = 'code';
 		});

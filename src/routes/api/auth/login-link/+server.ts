@@ -14,7 +14,7 @@ import { sendSignInMail } from '#lib/server/http/sign-in.ts';
 
 import type { RequestHandler } from './$types';
 
-export const POST: RequestHandler = async ({ request, url, getClientAddress }) => {
+export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 	const body = await readJsonBody(request);
 	const email = normalizeEmail(requiredString(body, 'email'));
 
@@ -32,14 +32,7 @@ export const POST: RequestHandler = async ({ request, url, getClientAddress }) =
 		(open ? db.transaction((tx) => insertUser(tx, { email })) : undefined);
 
 	if (user !== undefined) {
-		const sent = sendSignInMail(
-			db,
-			{ request, url },
-			user,
-			user.emailVerifiedAt === null ? 'verify' : 'login',
-			body.to,
-			body.client === 'device' ? 'device' : 'web'
-		);
+		const sent = sendSignInMail(db, user, user.emailVerifiedAt === null ? 'verify' : 'login');
 		// A closed server mails existing accounts alone: waiting, or failing, would tell them apart.
 		if (open) await sent;
 		else sent.catch((failure: unknown) => console.error('sign-in mail failed:', failure));

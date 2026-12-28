@@ -129,6 +129,13 @@ function issued(
 	}
 }
 
+/** A sign-in link as mails carried one before they held the code alone: those sent still work. */
+export function sentLink(account: Account, to?: string, origin = '', database?: string): string {
+	const token = issued(account, (db, id) => issueLinkToken(db, id), database);
+	const query = new URLSearchParams({ token, ...(to !== undefined && { to }) });
+	return `${origin}/app/login/link?${query}`;
+}
+
 /** `context.request` shares its cookies with the context's pages. */
 export async function signIn(
 	context: BrowserContext,

@@ -19,12 +19,11 @@ import {
 	cell,
 	expect,
 	freePort,
-	mailedLink,
+	sentLink,
 	nameTable,
 	newAccount,
 	newRowButton,
 	openAgents,
-	askCode,
 	codeSignIn,
 	ownerToken,
 	signIn,
@@ -693,21 +692,6 @@ moving(
 );
 
 moving(
-	'a sign-in mail asked at the former address opens the former address',
-	async ({ page, site }) => {
-		const account = newAccount(site.database);
-		await site.move();
-		await page.goto(`${site.former}/app/login`);
-		await askCode(page, account.email, site.log);
-
-		const link = await mailedLink(account.email, site.log);
-		expect(new URL(link).origin).toBe(site.former);
-		await page.goto(link);
-		await expect(page).toHaveURL(`${site.former}/app`);
-	}
-);
-
-moving(
 	'signed out, the former address says once that its tables are only there',
 	async ({ page, site }) => {
 		moving.slow();
@@ -973,11 +957,7 @@ moving(
 		const mine = newAccount(site.database);
 		const theirs = newAccount(site.database);
 		await site.move();
-		const asked = await context.request.post(`${site.current}/api/auth/login-link`, {
-			data: { email: mine.email, client: 'web' }
-		});
-		expect(asked.status()).toBe(200);
-		const link = await mailedLink(mine.email, site.log);
+		const link = sentLink(mine, undefined, site.current, site.database);
 		await withTable(page, site, site.current, theirs);
 		await expect.poll(() => held(context.request, site.current)).toContain('Already there');
 
@@ -1085,10 +1065,7 @@ moving.describe('in French, with another account open', () => {
 		const mine = newAccount(site.database);
 		const theirs = newAccount(site.database);
 		await site.move();
-		await context.request.post(`${site.current}/api/auth/login-link`, {
-			data: { email: mine.email, client: 'web' }
-		});
-		const link = await mailedLink(mine.email, site.log);
+		const link = sentLink(mine, undefined, site.current, site.database);
 		await signIn(context, theirs, site.current, site.database);
 
 		await page.goto(link);

@@ -5,7 +5,6 @@ import { returnPath } from '../../core/return-path.ts';
 import type { EmailTokenPurpose } from '../auth/email-tokens.ts';
 import { issueEmailToken } from '../auth/email-tokens.ts';
 import { proveAddress } from '../auth/ownership.ts';
-import { answeringOrigin } from '../config.ts';
 import type { Database } from '../db/client.ts';
 import { deliver, signInMail } from '../email.ts';
 import { notify } from '../notify.ts';
@@ -27,17 +26,11 @@ export function signInLink(origin: string, token: string, to: unknown): string {
 
 export async function sendSignInMail(
 	db: Database,
-	{ request, url }: { request: Request; url: URL },
 	user: { id: string; email: string },
-	purpose: EmailTokenPurpose,
-	to: unknown,
-	client: Client['kind']
+	purpose: EmailTokenPurpose
 ): Promise<void> {
-	const { token, code } = issueEmailToken(db, user.id, purpose);
-	// A link opens in the browser, signing that in rather than the device and spending the device's code.
-	const origin = answeringOrigin(request, url);
-	const link = client === 'web' && origin !== null ? signInLink(origin, token, to) : null;
-	const delivery = await deliver(signInMail(user.email, purpose, link, code));
+	const { code } = issueEmailToken(db, user.id, purpose);
+	const delivery = await deliver(signInMail(user.email, purpose, code));
 
 	if (delivery === 'failed') {
 		error(502, errors.emailNotSent);
