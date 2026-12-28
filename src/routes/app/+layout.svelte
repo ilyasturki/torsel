@@ -425,6 +425,9 @@
 		asking = true;
 	});
 
+	// `decodeURIComponent` throws on a hand-written `%`.
+	const lenientDecode = (segment: string) => new URLSearchParams(`s=${segment}`).get('s') ?? '';
+
 	function closeSignIn(): void {
 		signingOver = undefined;
 		sessionStorage.removeItem(REOPEN);
@@ -435,8 +438,7 @@
 		const bounces =
 			target.startsWith(INVITATION) ||
 			target.startsWith(AUTHORIZE) ||
-			(slug !== undefined &&
-				tableBySlug(new URLSearchParams(`s=${slug}`).get('s') ?? '') === undefined);
+			(slug !== undefined && tableBySlug(lenientDecode(slug)) === undefined);
 		void goto(bounces ? HOME : target, { replaceState: true });
 	}
 

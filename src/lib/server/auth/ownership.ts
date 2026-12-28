@@ -7,7 +7,7 @@ import { users } from '../db/schema.ts';
 import { findUserByEmail, insertUser, normalizeEmail } from './accounts.ts';
 
 /** `created`: this proof turned a claim into an account, which happens once per user. */
-export type Proof = { user: User; created: boolean };
+type Proof = { user: User; created: boolean };
 
 export function proveAddress(db: Database, userId: string): Proof | null {
 	return db.transaction((tx) => {

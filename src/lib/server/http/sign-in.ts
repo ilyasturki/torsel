@@ -4,7 +4,6 @@ import type { RequestEvent } from '@sveltejs/kit';
 import { returnPath } from '../../core/return-path.ts';
 import type { EmailTokenPurpose } from '../auth/email-tokens.ts';
 import { issueEmailToken } from '../auth/email-tokens.ts';
-import type { Proof } from '../auth/ownership.ts';
 import { proveAddress } from '../auth/ownership.ts';
 import { answeringOrigin } from '../config.ts';
 import type { Database } from '../db/client.ts';
@@ -57,7 +56,7 @@ export function finishProof(
 	userId: string,
 	client: Client
 ): Response | null {
-	const proof: Proof | null = proveAddress(db, userId);
+	const proof = proveAddress(db, userId);
 	if (proof === null) {
 		return null;
 	}
