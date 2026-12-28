@@ -670,13 +670,13 @@
 	{/if}
 {/snippet}
 
-{#snippet content(field: FieldDef, value: Value | undefined)}
+{#snippet content(field: FieldDef, value: Value | undefined, whole = false)}
 	{#if field.type === 'check'}
 		<span class="flex size-4 items-center justify-center rounded-box ring-1 ring-edge">
 			<CellValue {field} {value} />
 		</span>
 	{:else}
-		<CellValue {field} {value} stars />
+		<CellValue {field} {value} {whole} stars />
 	{/if}
 {/snippet}
 
@@ -728,11 +728,7 @@
 				</span>
 			{:else}
 				<span class="flex min-w-0 {lead ? 'flex-1' : ''}">
-					{#if whole && field.type === 'text' && value}
-						<span class="line-clamp-6 min-w-0 wrap-anywhere hyphens-auto">{value}</span>
-					{:else}
-						{@render content(field, value)}
-					{/if}
+					{@render content(field, value, whole)}
 				</span>
 				{#if lead && rows.length > 1}
 					<IconButton

@@ -19,17 +19,26 @@
 		field,
 		value,
 		wrap = false,
+		whole = false,
 		stars = false
 	}: {
 		field: FieldDef;
 		value: Value | undefined;
 		/** Room for three lines: text wraps, and tags flow onto further lines. */
 		wrap?: boolean;
+		/** The name that tells rows apart: it takes the lines it needs. */
+		whole?: boolean;
 		/** A scale past five takes too much room to be drawn: only where a click picks a star. */
 		stars?: boolean;
 	} = $props();
 
-	const line = $derived(wrap ? 'line-clamp-3 break-words' : 'truncate');
+	const line = $derived(
+		whole
+			? 'line-clamp-6 min-w-0 wrap-anywhere hyphens-auto'
+			: wrap
+				? 'line-clamp-3 break-words'
+				: 'truncate'
+	);
 
 	// Past three, a cell says how many more rather than shrink them.
 	const SHOWN = 3;
@@ -46,7 +55,7 @@
 {#if value === null || value === undefined || value === ''}
 	<span></span>
 {:else if field.type === 'choice'}
-	<Chip name={String(value)} color={colorOf(String(value))} />
+	<Chip name={String(value)} color={colorOf(String(value))} {whole} />
 {:else if field.type === 'choices' && Array.isArray(value)}
 	<span class="flex min-w-0 items-center gap-1 overflow-hidden {wrap ? 'flex-wrap' : ''}">
 		{#each value as name, at (at)}
