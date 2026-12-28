@@ -314,7 +314,6 @@
 
 	let entered = $state.raw<string[]>([]);
 	const entering = $derived(head !== null && (head.row === BLANK || entered.includes(head.row)));
-	// Once the selection has left them, going back to one is an ordinary edit.
 	$effect(() => {
 		if (!entering) untrack(() => (entered = []));
 	});
@@ -332,7 +331,6 @@
 			: narrowed(
 					known.layout,
 					seen,
-					// A row still being typed has not said its values yet.
 					entering ? all.filter((row) => !entered.includes(row.id)) : all,
 					readCell,
 					worked
