@@ -17,7 +17,7 @@
 
 {#if connector.revises}
 	<p class="font-medium">{words.changes}</p>
-	<p class="break-all">
+	<p class="break-words">
 		{words.asks(
 			askedAddress(connector.url),
 			connector.body !== null,
