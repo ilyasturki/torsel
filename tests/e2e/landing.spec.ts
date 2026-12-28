@@ -169,12 +169,17 @@ test.describe('with motion', () => {
 		isMobile
 	}) => {
 		await page.goto('/');
-		await expect.poll(() => beatTime(page)).toBeGreaterThan(300);
+		const ask = page.locator('.landing-ask');
+		// Past the first example, a start over shows: it brings the budget back.
+		await expect.poll(() => beatTime(page)).toBeGreaterThan(0);
+		await settle(page, 'turn');
+		await expect(ask).toHaveText(HOMES[0].asks[1]);
 		const goesOn = async (after: string): Promise<void> => {
 			const now = await beatTime(page);
 			await expect
 				.poll(() => beatTime(page), { message: `stopped by ${after}` })
 				.toBeGreaterThan(now + 150);
+			await expect(ask, `started again by ${after}`).not.toHaveText(HOMES[0].asks[0]);
 		};
 		await page.evaluate(() => scrollTo(0, 120));
 		await goesOn('a scroll');
@@ -197,7 +202,8 @@ test.describe('with motion', () => {
 		await expect(ask).toHaveText(HOMES[0].asks[1]);
 		const { width, height } = page.viewportSize()!;
 		await page.setViewportSize({ width: height, height: width });
-		await expect(ask).toHaveText(HOMES[0].asks[0]);
+		// Well before the loop would come round to the first example by itself.
+		await expect(ask).toHaveText(HOMES[0].asks[0], { timeout: 5000 });
 		await settle(page, 'sheet');
 		await expect.poll(() => onSheet(page)).toEqual({ sheets: 1, answer: true, note: false });
 	});
@@ -231,7 +237,7 @@ test.describe('with reduced motion', () => {
 });
 
 test.describe('without script', () => {
-	test.use({ javaScriptEnabled: false });
+	test.use({ javaScriptEnabled: false, contextOptions: { reducedMotion: 'no-preference' } });
 
 	test('the finished table and the way in are there', async ({ page }) => {
 		await page.goto('/');
