@@ -71,7 +71,7 @@
 			</span>
 		</div>
 		{#if !connector.approved}
-			<div class="-mx-2 -ml-8">
+			<div class="-mx-2 mt-1 -ml-8">
 				<ConnectionAsk ask={{ id: connector.id, ask: 'approve' }} />
 			</div>
 		{/if}
