@@ -414,17 +414,21 @@
 			park(from, open);
 			leaveDay();
 			if (back !== undefined) unpark(back);
+			return;
 		}
-		// What was picked goes to the day chosen, unless that day already has its own.
-		else if (scopeField && !blank(under) && blank(carried(scopeField))) {
+		// What is typed goes with the day chosen.
+		typedFor = undefined;
+		// What was picked does too, unless that day already has its own.
+		if (scopeField && !blank(under) && blank(carried(scopeField))) {
 			picks = { day: formDay, values: { [scopeField.id]: under ?? null } };
 		}
 	}
 
 	function park(day: string, open: { id: string; value: Value }[]): void {
-		if (lined()) return;
 		const numbers = others.filter((other) => STEPPED.has(other.type)).map((other) => other.id);
 		if (!numbers.some((id) => !empty(edits[id]) || (texts[id] ?? '') !== '')) return;
+		// Where there are lines, the numbers wait on theirs.
+		if (lined()) shelve();
 		const only = <T,>(from: Record<string, T>): Record<string, T> =>
 			Object.fromEntries(Object.entries(from).filter(([id]) => numbers.includes(id)));
 		const on = open.filter(({ value }) => !blank(value)).map(({ id, value }) => [id, value]);
@@ -1188,6 +1192,25 @@
 	let fading: ReturnType<typeof setTimeout> | undefined;
 
 	let typedFor: string | undefined;
+
+	/** Takes what is typed out of the boxes, to wait on its line. */
+	function shelve(line = typedFor): void {
+		const mine = others.filter(
+			(field) => field.id !== scopeField?.id && !daily.has(field.id) && field.id !== counter?.id
+		);
+		const taken: Required<Typed> = { edits: {}, texts: {}, over: {} };
+		for (const { id } of mine) {
+			if (id in edits) taken.edits[id] = edits[id];
+			if (id in texts) taken.texts[id] = texts[id];
+			if (id in over) taken.over[id] = over[id];
+			delete edits[id];
+			delete texts[id];
+			delete over[id];
+			kept = kept.filter((other) => other !== id);
+		}
+		if (line && Object.keys(taken.edits).length > 0) stash[line] = taken;
+	}
+
 	$effect.pre(() => {
 		const to = lineKey;
 		if (!restored) return;
@@ -1195,22 +1218,7 @@
 			const from = typedFor;
 			typedFor = to;
 			if (from === undefined || from === to) return;
-			const mine = others.filter(
-				(field) => field.id !== scopeField?.id && !daily.has(field.id) && field.id !== counter?.id
-			);
-			const taken: Required<Typed> = { edits: {}, texts: {}, over: {} };
-			for (const { id } of mine) {
-				if (id in edits) taken.edits[id] = edits[id];
-				if (id in texts) taken.texts[id] = texts[id];
-				if (id in over) taken.over[id] = over[id];
-				delete edits[id];
-				delete texts[id];
-				delete over[id];
-				kept = kept.filter((other) => other !== id);
-			}
-			if (from !== '' && Object.keys(taken.edits).length > 0) {
-				stash[from] = taken;
-			}
+			shelve(from);
 			const back = stash[to];
 			if (back === undefined) return;
 			Object.assign(edits, back.edits);
