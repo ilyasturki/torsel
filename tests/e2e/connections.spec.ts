@@ -21,8 +21,7 @@ const press = (target: Locator): Promise<void> =>
 
 const URL_TEMPLATE = 'https://api.example.com/search?q={{query}}';
 
-const section = (page: Page, name = 'Services'): Locator =>
-	page.getByRole('region', { name });
+const section = (page: Page, name = 'Services'): Locator => page.getByRole('region', { name });
 
 const SCREEN = {
 	en: {
