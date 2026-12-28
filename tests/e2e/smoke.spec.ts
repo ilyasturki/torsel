@@ -27,7 +27,7 @@ test('signs in from the sheet, over the screen it was asked on', async ({ page }
 	await codeBox(page).fill(code);
 	await expect(page.getByRole('dialog')).toHaveCount(0);
 	await expect(page).toHaveURL(/\/app\/settings$/u);
-	await expect(page.getByRole('button', { name: /^Account/u })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
 });
 
 test('creates a table, adds a row and edits its cell', async ({ page, context, account }) => {
@@ -38,7 +38,7 @@ test('creates a table, adds a row and edits its cell', async ({ page, context, a
 	await nameTable(page);
 
 	await newRowButton(page).click();
-	await newRowFields(page).getByLabel('Name').fill('Squat');
+	await newRowFields(page).getByLabel('Name', { exact: true }).fill('Squat');
 	await page.getByRole('button', { name: 'Add', exact: true }).last().click();
 	await showRows(page);
 	await editCell(page, 'Squat', 'Bench');

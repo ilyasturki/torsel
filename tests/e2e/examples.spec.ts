@@ -67,10 +67,9 @@ async function otherDevice(context: BrowserContext): Promise<Page> {
 
 async function erase(page: Page): Promise<void> {
 	await page.goto('/app/settings');
-	await page.getByRole('button', { name: 'Erase this device' }).click();
-	const confirm = /^Erase (for good|this device)$/u;
+	await page.getByRole('button', { name: 'Erase for good' }).click();
 	await untilReloaded(page, () =>
-		page.getByRole('dialog').getByRole('button', { name: confirm }).click()
+		page.getByRole('dialog').getByRole('button', { name: 'Erase for good' }).click()
 	);
 }
 
@@ -78,7 +77,7 @@ async function addRoom(page: Page, name: string): Promise<void> {
 	await listed(page).filter({ hasText: 'Rooms' }).click();
 	await newRowButton(page).click();
 	const fields = newRowFields(page);
-	await fields.getByLabel('Name').fill(name);
+	await fields.getByLabel('Name', { exact: true }).fill(name);
 	// The photo column has an « Add » of its own, above the sheet's.
 	await fields.getByRole('button', { name: 'Add', exact: true }).last().click();
 	await expect(cell(page, name)).toBeVisible();
