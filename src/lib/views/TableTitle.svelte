@@ -3,7 +3,7 @@
 
 	import { app } from '#lib/client/app.svelte.ts';
 	import { pastedCells, shell } from '#lib/client/shell.svelte.ts';
-	import { applyWithUndo, showToast } from '#lib/client/toast.svelte.ts';
+	import { showToast } from '#lib/client/toast.svelte.ts';
 	import { updateRecord } from '#lib/core/actions.ts';
 	import { nameTaken } from '#lib/core/names.ts';
 	import type { TableDef } from '#lib/core/model.ts';
@@ -59,7 +59,7 @@
 		if (step !== undefined && (!given || app.amend(step, changes))) {
 			showToast(shellWords.tableCreated(given ? name : table.name), step);
 		} else if (given) {
-			applyWithUndo(changes, words.tableRenamed);
+			app.apply(changes, words.tableRenamed);
 		}
 	}
 
@@ -114,7 +114,11 @@
 			}}
 		/>
 	{:else}
-		<TableSwitcher name={table.name} current={table.id} />
+		<TableSwitcher
+			name={table.name}
+			current={table.id}
+			onrename={app.owns(table.id) ? begin : undefined}
+		/>
 	{/if}
 </h1>
 {#if !editing}

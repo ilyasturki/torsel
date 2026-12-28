@@ -19,10 +19,13 @@
 	let {
 		name,
 		current,
-		quiet = false
+		quiet = false,
+		onrename
 	}: {
 		name: string;
+		/** A table on screen lists its own space only, and answers no Ctrl P: that is the search's. */
 		current: string | null;
+		onrename?: () => void;
 		/** No name to press: the list only answers Ctrl P. */
 		quiet?: boolean;
 	} = $props();
@@ -46,10 +49,16 @@
 	let picked = false;
 	let before: Element | null = null;
 
+	const space = $derived.by(() => {
+		void app.version;
+		const id = current === null ? undefined : app.ws.table(current)?.space;
+		return id === undefined ? undefined : app.ws.base(id);
+	});
+
 	const tables = $derived.by(() => {
 		void app.version;
-		const first = shownSpace();
-		const bases = app.ws.everyBase();
+		const first = space?.id ?? shownSpace();
+		const bases = app.ws.everyBase().filter((base) => space === undefined || base.id === space.id);
 		return [
 			...bases.filter((base) => base.id === first),
 			...bases.filter((base) => base.id !== first)
@@ -78,8 +87,12 @@
 				out: app.sharedOut.includes(table.id),
 				go: () => void goto(tableUrl(table.id))
 			})),
-		{ key: 'all', label: shellWords.allTables, go: () => void goto(HOME) },
-		{ key: 'new', label: words.newTable, go: () => startTable() }
+		...(current === null
+			? [
+					{ key: 'all', label: shellWords.allTables, go: () => void goto(HOME) },
+					{ key: 'new', label: words.newTable, go: () => startTable() }
+				]
+			: [])
 	]);
 
 	$effect(() => {
@@ -158,10 +171,19 @@
 	class="z-40 flex w-72 max-w-full flex-col gap-1 p-1"
 >
 	{#snippet trigger(popover)}
-		<Tooltip text={words.jump} shortcut={keys('mod', 'p')} disabled={shell.switching}>
+		<Tooltip
+			text={current === null ? words.jump : onrename && words.renameHint}
+			shortcut={current === null ? keys('mod', 'p') : undefined}
+			disabled={shell.switching}
+		>
 			{#snippet children(props)}
 				<button
 					{...mergeProps(props, popover)}
+					ondblclick={onrename &&
+						(() => {
+							shell.switching = false;
+							onrename();
+						})}
 					type="button"
 					class={quiet
 						? 'pointer-events-none sr-only'
@@ -179,31 +201,38 @@
 			{/snippet}
 		</Tooltip>
 	{/snippet}
-	<Input
-		{@attach (node: HTMLInputElement) => {
-			// Keys typed right after Ctrl P land here, not wherever focus was before the list's own focus pass.
-			node.focus();
-		}}
-		bind:value={query}
-		role="combobox"
-		aria-label={words.jump}
-		aria-expanded="true"
-		aria-autocomplete="list"
-		aria-controls="table-switcher"
-		aria-activedescendant="table-switcher-{active}"
-		placeholder={words.jump}
-		autocomplete="off"
-		inputmode={tables.length <= NO_KEYBOARD ? 'none' : undefined}
-		{onkeydown}
-	/>
+	{#if current === null}
+		<Input
+			{@attach (node: HTMLInputElement) => {
+				// Keys typed right after Ctrl P land here, not wherever focus was before the list's own focus pass.
+				node.focus();
+			}}
+			bind:value={query}
+			role="combobox"
+			aria-label={words.jump}
+			aria-expanded="true"
+			aria-autocomplete="list"
+			aria-controls="table-switcher"
+			aria-activedescendant="table-switcher-{active}"
+			placeholder={words.jump}
+			autocomplete="off"
+			inputmode={tables.length <= NO_KEYBOARD ? 'none' : undefined}
+			{onkeydown}
+		/>
+	{:else if space !== undefined}
+		<p class="truncate px-2 py-1 text-sm text-ink-3">{space.name}</p>
+	{/if}
+	<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_static_element_interactions -->
 	<div
 		bind:this={list}
 		id="table-switcher"
 		role="listbox"
 		aria-label={shellWords.tables}
-		tabindex="-1"
-		class="flex max-h-80 flex-col overflow-y-auto"
+		aria-activedescendant={current === null ? undefined : `table-switcher-${active}`}
+		tabindex={current === null ? -1 : 0}
+		class="flex max-h-80 flex-col overflow-y-auto outline-none"
 		onmousedown={(event) => event.preventDefault()}
+		onkeydown={current === null ? undefined : onkeydown}
 	>
 		{#each items as item, index (item.key)}
 			<button
