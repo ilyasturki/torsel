@@ -283,7 +283,9 @@ test.describe('the first table', () => {
 
 		const width = page.viewportSize()?.width ?? 0;
 		expect(await page.evaluate(() => document.scrollingElement?.scrollWidth)).toBe(width);
-		await expect(page.locator('thead').getByRole('button', { name: 'Add a field' })).toBeInViewport();
+		await expect(
+			page.locator('thead').getByRole('button', { name: 'Add a field' })
+		).toBeInViewport();
 
 		const [first, added] = await Promise.all([
 			header(page, 'Date').boundingBox(),
