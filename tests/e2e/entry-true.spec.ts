@@ -33,9 +33,18 @@ const form = (page: Page): Locator => page.getByRole('group', { name: 'New row' 
 const box = (page: Page, name: string): Locator => page.getByRole('textbox', { name });
 const button = (page: Page, name: string | RegExp): Locator =>
 	page.getByRole('button', { name, exact: typeof name === 'string' });
-const add = (page: Page): Locator => button(page, 'Add');
+const add = (page: Page): Locator => page.getByRole('button', { name: /^Add( [a-z]+ \d+)?$/u });
+const done = (page: Page): Locator =>
+	page.getByRole('button', { name: /^(Done|Correct [a-z]+ \d+)$/u });
+const removing = (page: Page): Locator => page.getByRole('button', { name: /^(Delete|Remove)$/u });
 const option = (page: Page, name: RegExp): Locator => form(page).getByRole('button', { name });
-const progress = (page: Page, of: string): Locator => page.getByRole('img', { name: of });
+/** An option's status: the sets done, a check once they all are. */
+function progress(page: Page, of: string): Locator {
+	const [done, planned] = of.split(' of ');
+	return done === planned
+		? form(page).getByRole('button', { name: /Logged$/u, expanded: true })
+		: form(page).getByText(`${of} done`);
+}
 const today = (): string => new Date().toISOString().slice(0, 10);
 
 type Seeded = { path: string; table: string; ids: string[] };
@@ -609,7 +618,7 @@ test('a logged set whose weight is cleared stays, open to be filled again', asyn
 	const first = button(page, /^1\b.*40/u);
 	await press(first);
 	await box(page, 'Kg').fill('');
-	await press(button(page, 'Done'));
+	await press(done(page));
 
 	const row = form(page).getByRole('button', { name: /^1\b.*10/u });
 	await expect(row).toBeVisible();
@@ -618,7 +627,7 @@ test('a logged set whose weight is cleared stays, open to be filled again', asyn
 	await expect(row).toBeVisible();
 	await press(row);
 	await box(page, 'Kg').fill('42');
-	await press(button(page, 'Done'));
+	await press(done(page));
 	await expect
 		.poll(async () => (await stored(context, seeded.table)).map((data) => data[seeded.ids[4]]))
 		.toEqual([42]);
@@ -698,22 +707,6 @@ test('Enter adds and leaves the caret in the first field, row after row', async 
 		.toEqual([41, 42]);
 });
 
-test('« One more » adds a row, even from a correction', async ({ page, context }) => {
-	const seeded = await seedSets(context.request);
-	await page.goto(seeded.path);
-	await press(button(page, /^Pull/u));
-	await press(add(page));
-	await expect(progress(page, '1 of 2')).toBeVisible();
-	await pause(page);
-	await press(add(page));
-	await expect(progress(page, '2 of 2')).toBeVisible();
-	await press(button(page, /^1\b.*40/u));
-	await expect(button(page, 'Done')).toBeVisible();
-	await pause(page);
-	await press(button(page, 'One more'));
-	await expect.poll(async () => (await stored(context, seeded.table)).length).toBe(3);
-});
-
 test('a field typed then emptied leaves nothing waiting', async ({ page, context }) => {
 	const seeded = await seedTable(context.request, 'Journal', JOURNAL, JOURNAL_ROWS);
 	await page.goto(seeded.path);
@@ -787,10 +780,10 @@ test('another day chosen while correcting a set leaves the set on its own', asyn
 	await startPull(page, seeded.path);
 	await press(add(page));
 	await press(button(page, /^1\b.*40/u));
-	await expect(button(page, 'Done')).toBeVisible();
+	await expect(done(page)).toBeVisible();
 	await press(button(page, /^Pull/u));
 	await press(page.getByRole('dialog').getByRole('button', { name: 'Yesterday', exact: true }));
-	await expect(button(page, 'Done')).toHaveCount(0);
+	await expect(done(page)).toHaveCount(0);
 	await box(page, 'Kg').fill('55');
 	await press(add(page));
 	await expect
@@ -864,7 +857,7 @@ test('a planned row being corrected is the one named and lit, without last time'
 	await expect(form(page).getByRole('heading', { name: 'Mill' })).toBeVisible();
 	const past = page.getByRole('group', { name: 'Last time' });
 	await press(past.getByRole('button').filter({ hasText: '11' }).first());
-	await expect(button(page, 'Done')).toBeVisible();
+	await expect(done(page)).toBeVisible();
 	await expect(box(page, 'Crates')).toHaveValue('11');
 	await expect(form(page).getByRole('heading', { name: 'Farm' })).toBeVisible();
 	await expect(form(page).getByRole('heading', { name: 'Mill' })).toHaveCount(0);
@@ -887,9 +880,9 @@ test('a correction left open overnight is finished, and the new day adds a row',
 	await press(
 		page.getByRole('group', { name: 'Last time' }).getByRole('listitem').first().getByRole('button')
 	);
-	await expect(button(page, 'Done')).toBeVisible();
+	await expect(done(page)).toBeVisible();
 	await page.clock.fastForward('02:00');
-	await expect(button(page, 'Done')).toHaveCount(0);
+	await expect(done(page)).toHaveCount(0);
 	await expect(box(page, 'Mood')).toHaveValue('');
 });
 
@@ -916,7 +909,7 @@ test('a suggestion picked while correcting goes into that row', async ({ page, c
 	await title.fill('Ali');
 	await press(page.getByRole('option', { name: /Alien/u }));
 	await expect(title).toHaveValue('Alien');
-	await press(button(page, 'Done'));
+	await press(done(page));
 	await expect(title).toHaveValue('');
 	await expect(add(page)).toBeDisabled();
 	await expect
@@ -971,7 +964,7 @@ test('an emptied number is written on leaving the row, never while it is retyped
 
 	await press(row);
 	await box(page, 'Kg').fill('');
-	await press(button(page, 'Done'));
+	await press(done(page));
 	await expect.poll(kg).toEqual([null]);
 });
 
@@ -985,7 +978,7 @@ test('leaving a row on a number nobody can read says so, and the old one stays',
 	const row = button(page, /^1\b.*40/u);
 	await press(row);
 	await box(page, 'Kg').fill('4x');
-	await press(button(page, 'Done'));
+	await press(done(page));
 	await expect(page.getByRole('status').filter({ hasText: '"4x" isn\'t a number.' })).toBeVisible();
 	await expect(row).toBeVisible();
 });
@@ -1050,7 +1043,7 @@ for (const from of ['the form', 'a correction']) {
 		await expect(progress(page, '1 of 2')).toBeVisible();
 		if (from === 'a correction') {
 			await press(option(page, /10 × 12/u));
-			await expect(button(page, 'Done').last()).toBeVisible();
+			await expect(done(page).last()).toBeVisible();
 		}
 
 		await onYesterday(page, /^Pull/u);
@@ -1253,7 +1246,7 @@ test('the rows of a table filled by a service open from its form', async ({
 
 test('a slow second tap on Delete adds the set back no more', async ({ page, context }) => {
 	const seeded = await correcting(page, context.request);
-	const at = (await button(page, 'Delete').filter({ visible: true }).last().boundingBox())!;
+	const at = (await removing(page).filter({ visible: true }).last().boundingBox())!;
 	const tap = (): Promise<void> => {
 		const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
 		return onPhone() ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
@@ -1274,7 +1267,7 @@ test('an unreadable number left in a correction is named as typed', async ({ pag
 	await press(add(page));
 	await press(option(page, /40 × 10/u));
 	await box(page, 'Kg').fill('abc');
-	await press(button(page, 'Done').last());
+	await press(done(page).last());
 	// Said under the box, then in passing once the correction is left.
 	await expect(box(page, 'Kg')).toHaveValue('40');
 	await expect(page.getByText(/^.abc. isn.t a number\.$/u)).toBeVisible();
@@ -1287,7 +1280,7 @@ async function correcting(page: Page, request: APIRequestContext) {
 	await expect(progress(page, '1 of 2')).toBeVisible();
 	await pause(page);
 	await press(button(page, /^1\b.*40/u));
-	await expect(button(page, 'Done').last()).toBeVisible();
+	await expect(done(page).last()).toBeVisible();
 	await pause(page);
 	return seeded;
 }
@@ -1323,7 +1316,7 @@ test('a double tap on Delete in a correction deletes one set and adds none', asy
 	context
 }) => {
 	const seeded = await correcting(page, context.request);
-	await tapTwice(page, button(page, 'Delete').filter({ visible: true }).last());
+	await tapTwice(page, removing(page).filter({ visible: true }).last());
 	await expect.poll(async () => (await stored(context, seeded.table)).length).toBe(0);
 	await pause(page);
 	expect(await stored(context, seeded.table)).toHaveLength(0);
@@ -1337,8 +1330,8 @@ test('a value typed in all fields during a correction stays', async ({ page, con
 	await sheet.getByRole('textbox', { name: 'Reps' }).press('Tab');
 	await press(sheet.getByRole('button', { name: 'Close' }));
 	await expect(sheet).toHaveCount(0);
-	const done = button(page, 'Done').filter({ visible: true });
-	if ((await done.count()) > 0) await press(done.last());
+	const finish = done(page).filter({ visible: true });
+	if ((await finish.count()) > 0) await press(finish.last());
 	await expect.poll(() => sets(context, seeded)).toEqual(['40 × 7']);
 });
 
@@ -1397,7 +1390,7 @@ test('the small chart waits for typing to stop', async ({ page, context }) => {
 	await expect.poll(shape).not.toBe(drawn);
 	const before = await shape();
 	await press(button(page, /\b71\b/u).last());
-	await expect(button(page, 'Done')).toBeVisible();
+	await expect(done(page)).toBeVisible();
 	await mini.evaluate((node) => {
 		const seen: string[] = [];
 		(window as unknown as { seen: string[] }).seen = seen;

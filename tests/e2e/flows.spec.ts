@@ -466,11 +466,16 @@ test.describe('adding and correcting rows', () => {
 				expect(await taps()).toBe(1);
 				continue;
 			}
-			const date = sheet.getByLabel('Date', { exact: true });
-			await expect(date).toHaveValue(today);
+			// A computer writes in the table's own line, or in the form that opens beside it.
+			const beside = page.getByRole('group', { name: 'New row', exact: true });
+			if (view === grid) {
+				await expect(sheet.getByLabel('Date', { exact: true })).toHaveValue(today);
+			} else {
+				await expect(beside.getByRole('button', { name: 'Date: Today' })).toBeVisible();
+			}
 			expect(await taps()).toBe(1);
 			await page.keyboard.press('Escape');
-			await expect(sheet).toHaveCount(0);
+			await expect(view === grid ? sheet : beside).toHaveCount(0);
 		}
 	});
 

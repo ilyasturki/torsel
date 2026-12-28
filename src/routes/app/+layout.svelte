@@ -8,6 +8,7 @@
 	import { page } from '$app/state';
 
 	import { app } from '#lib/client/app.svelte.ts';
+	import type { ViewDef } from '#lib/core/model.ts';
 	import { assistant, checkAvailability, resumeThread } from '#lib/client/assistant.svelte.ts';
 	import { watchNewRows } from '#lib/client/autofill.svelte.ts';
 	import { anothersHere, draftKeys, dropDraft, readDraft } from '#lib/client/drafts.ts';
@@ -54,6 +55,7 @@
 	import Tooltip from '#lib/ui/Tooltip.svelte';
 	import AnswerBar from '#lib/views/AnswerBar.svelte';
 	import AskPanel from '#lib/views/AskPanel.svelte';
+	import Entry from '#lib/views/Entry.svelte';
 	import ChartMini from '#lib/views/ChartMini.svelte';
 	import SpaceActions from '#lib/views/SpaceActions.svelte';
 	import OtherAccount from '#lib/views/OtherAccount.svelte';
@@ -214,6 +216,7 @@
 	$effect(() => {
 		void shownTable;
 		return () => {
+			panelFor = null;
 			resuming = false;
 		};
 	});
@@ -351,10 +354,34 @@
 		if (table === undefined) return;
 		const form = views.find((other) => other.type === 'entry');
 		if (view?.type === 'entry') shell.form?.add();
-		else if (!wide.current && form !== undefined) void goto(tableUrl(table.id, form.id));
+		else if (wide.current) {
+			asking = false;
+			panelFor = panel ? null : table.id;
+		} else if (form !== undefined) void goto(tableUrl(table.id, form.id));
 		else if (view?.type === 'grid') gridJump.blankRow += 1;
 		else shell.newRow = true;
 	}
+
+	// The table whose form is open beside it, on a computer.
+	let panelFor = $state<string | null>(null);
+	const panel = $derived(
+		wide.current && adds && panelFor === table?.id && view !== undefined && view.type !== 'entry'
+	);
+	// A table without a form of its own gets one box per column.
+	const panelView = $derived.by((): ViewDef | undefined => {
+		if (table === undefined) return undefined;
+		return (
+			views.find((other) => other.type === 'entry') ?? {
+				id: table.id,
+				base: table.space,
+				table: table.id,
+				name: '',
+				type: 'entry',
+				order: 0,
+				config: { match: [] }
+			}
+		);
+	});
 
 	const rowCount = $derived.by(() => {
 		void app.version;
@@ -383,6 +410,9 @@
 	});
 	$effect(() => {
 		if (shell.draft !== null) asking = true;
+	});
+	$effect(() => {
+		if (asking) panelFor = null;
 	});
 
 	// The panel covers a phone's whole screen; behind a sheet's scrim, a toast inside it is unseen.
@@ -468,6 +498,8 @@
 			event.preventDefault();
 			if (askOff && !asking) showToast(words.askOffline);
 			else asking = !asking;
+		} else if (event.key === 'Escape' && panel && !event.defaultPrevented && sheets.open === 0) {
+			panelFor = null;
 		} else if (command && !event.altKey && event.key.toLowerCase() === 'p') {
 			event.preventDefault();
 			shell.switching = !shell.switching;
@@ -509,7 +541,7 @@
 	}}
 />
 
-{#snippet ask()}
+{#snippet ask(short = false)}
 	{#if askShown || askHeld}
 		<Tooltip
 			text={askOff ? words.askOffline : undefined}
@@ -526,7 +558,7 @@
 					onclick={() => (askOff ? showToast(words.askOffline) : (asking = !asking))}
 				>
 					<Icon name="spark" />
-					{words.ask}
+					<span class={short ? 'sr-only' : ''}>{words.ask}</span>
 				</Button>
 			{/snippet}
 		</Tooltip>
@@ -678,7 +710,8 @@
 						{#if adds && wide.current}
 							<!-- A form carries its own button: the place stays, so what is beside it does not move. -->
 							<Button
-								variant="primary"
+								variant={panel ? 'secondary' : 'primary'}
+								aria-pressed={view?.type === 'entry' ? undefined : panel}
 								class={view?.type === 'entry' ? 'invisible' : ''}
 								aria-hidden={view?.type === 'entry' ? 'true' : undefined}
 								tabindex={view?.type === 'entry' ? -1 : undefined}
@@ -705,10 +738,21 @@
 			<main
 				class="isolate min-w-0 flex-1 overflow-auto border-t border-rule-strong bg-raised transition-[margin] motion-slow max-sm:border-b {asking
 					? 'xl:mr-ask'
-					: ''} {dropping ? 'ring-2 ring-accent ring-inset' : ''}"
+					: panel
+						? 'mr-entry'
+						: ''} {dropping ? 'ring-2 ring-accent ring-inset' : ''}"
 			>
 				{@render children()}
 			</main>
+			{#if panel && table !== undefined && panelView !== undefined}
+				<aside
+					class="absolute inset-y-0 right-0 w-entry overflow-y-auto border-t border-l border-rule-strong bg-raised"
+				>
+					{#key panelView.id}
+						<Entry tableId={table.id} view={panelView} onclose={() => (panelFor = null)} />
+					{/key}
+				</aside>
+			{/if}
 			{#if assistant.available && me.account}
 				<AskPanel bind:open={asking} {docked} table={table ?? null} view={view ?? null} />
 			{/if}
@@ -724,7 +768,7 @@
 					<div class="flex justify-end gap-2 px-gutter py-3">
 						{#if view?.type === 'entry' && shell.form?.remove}
 							<Button variant="secondary" onclick={() => shell.form?.remove?.()}>
-								{common.delete}
+								{shell.form.removeLabel ?? common.delete}
 							</Button>
 						{/if}
 						{#if adds && !formHidden}
@@ -744,7 +788,7 @@
 								{/if}
 							</Button>
 						{/if}
-						{@render ask()}
+						{@render ask(shell.form?.remove !== undefined)}
 					</div>
 				{/if}
 			</div>

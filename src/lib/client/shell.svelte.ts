@@ -40,6 +40,7 @@ export const shell = $state({
 		hidden?: boolean;
 		/** Drops what the form stands on. */
 		remove?: () => void;
+		removeLabel?: string;
 	} | null
 });
 

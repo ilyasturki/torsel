@@ -1,8 +1,11 @@
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
 
+	import { goto } from '$app/navigation';
+
 	import { app } from '#lib/client/app.svelte.ts';
 	import { dropDraft, readDraft, writeDraft } from '#lib/client/drafts.ts';
+	import { lightUp } from '#lib/client/assistant.svelte.ts';
 	import { addedRow, openedForm, refused, typedIn } from '#lib/client/events.ts';
 	import {
 		editText,
@@ -28,12 +31,13 @@
 		deleteRecords,
 		updateRow
 	} from '#lib/core/actions.ts';
-	import { blank, entryPlan, nextLine, sameValue } from '#lib/core/entry.ts';
+	import { blank, entryPlan, nextLine, sameValue, slots } from '#lib/core/entry.ts';
 	import type { Plan, PlanLine } from '#lib/core/entry.ts';
 	import {
 		counterField,
 		dayField,
 		described,
+		fold,
 		doneBy,
 		formOrder,
 		hiddenDay,
@@ -70,6 +74,7 @@
 	import { swatch } from '#lib/ui/colors.ts';
 	import Empty from '#lib/ui/Empty.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
+	import IconButton from '#lib/ui/IconButton.svelte';
 	import { roomy, wide as wideScreen } from '#lib/ui/media.svelte.ts';
 	import Menu from '#lib/ui/Menu.svelte';
 	import MenuItem from '#lib/ui/MenuItem.svelte';
@@ -82,8 +87,7 @@
 
 	import CellValue from './CellValue.svelte';
 	import DateInput from './DateInput.svelte';
-	import DatePanel from './DatePanel.svelte';
-	import { durationStep } from './dates.ts';
+	import { dayPicked, durationStep } from './dates.ts';
 	import EntryKey from './EntryKey.svelte';
 	import EntryOptions from './EntryOptions.svelte';
 	import FieldInput from './FieldInput.svelte';
@@ -99,15 +103,19 @@
 	let {
 		tableId,
 		view,
-		docked = false
+		docked = false,
+		onclose
 	}: {
 		tableId: string;
 		view: ViewDef;
 		/** Its Add sits in the app's bottom bar on a phone. */
 		docked?: boolean;
+		/** Set where it stands beside the table, which lists what it logs. */
+		onclose?: () => void;
 	} = $props();
 
 	const PAGE = 20;
+	const KEPT_LINES = 200;
 	const FREE = 'free';
 	const BOXES = ':is(input,textarea)';
 	const STEPPED = new Set(['number', 'currency', 'percent', 'duration']);
@@ -132,7 +140,12 @@
 		/** Whether it holds more than picks a new row starts from. */
 		said?: boolean;
 		parked?: Record<string, Parked>;
+		at?: number | null;
+		stash?: Record<string, Typed>;
 	};
+
+	/** What was typed for a line another one stands in front of. */
+	type Typed = Pick<Draft, 'edits' | 'texts' | 'over'>;
 
 	/** What stood open for a day, its numbers typed and not added, while another day shows. */
 	type Parked = Pick<Draft, 'edits' | 'texts' | 'chosen' | 'over' | 'fresh'> & {
@@ -231,6 +244,13 @@
 	let offers = $state<Record<string, string[]>>({});
 	let opened = $state<string[]>([]);
 	let chosen = $state<string | null>(null);
+	// The line tapped among a source's; none leaves the boxes on the first empty one.
+	let at = $state<number | null>(null);
+	let stash = $state<Record<string, Typed>>({});
+	// Where a table has no number for it, the line each row was added under.
+	let placed = $state<Record<string, string>>(
+		untrack(() => readDraft<Record<string, string>>(`line.${view.id}`) ?? {})
+	);
 	// The keys of the row just added, for the next one: held while the screen lasts, never in a draft.
 	let added = $state<Record<string, Value>>({});
 	// An undo may since have taken away a row one of them links to.
@@ -284,6 +304,8 @@
 				over = draft.over ?? {};
 				picks = draft.picks ?? picks;
 				parked = draft.parked ?? {};
+				at = draft.at ?? null;
+				stash = draft.stash ?? {};
 				const typed = new Set([...Object.keys(edits), ...Object.keys(texts)]);
 				kept = others.filter((field) => typed.has(field.id)).map((field) => field.id);
 			}
@@ -299,6 +321,7 @@
 			Object.keys(texts).some(says) ||
 			Object.keys(filled).length > 0 ||
 			Object.keys(parked).length > 0 ||
+			Object.keys(stash).length > 0 ||
 			(picks.day >= today && Object.keys(picks.values).length > 0);
 		if (typed)
 			writeDraft(`entry.${view.id}`, {
@@ -313,8 +336,11 @@
 				pickedOn,
 				fresh,
 				parked,
+				at,
+				stash,
 				said:
 					Object.keys(parked).length > 0 ||
+					Object.keys(stash).length > 0 ||
 					Object.keys(filled).length > 0 ||
 					unscoped.some((field) => (field.id in edits || field.id in texts) && says(field.id))
 			});
@@ -396,6 +422,7 @@
 	}
 
 	function park(day: string, open: { id: string; value: Value }[]): void {
+		if (lined()) return;
 		const numbers = others.filter((other) => STEPPED.has(other.type)).map((other) => other.id);
 		if (!numbers.some((id) => !empty(edits[id]) || (texts[id] ?? '') !== '')) return;
 		const only = <T,>(from: Record<string, T>): Record<string, T> =>
@@ -424,6 +451,7 @@
 		for (const field of [...keys, scopeField]) if (field !== undefined) delete edits[field.id];
 		added = {};
 		chosen = null;
+		at = null;
 		fresh = '';
 		dropNumbers();
 	}
@@ -451,6 +479,9 @@
 
 	/** The field is this screen's own from here: `over` is what it showed before. */
 	function typing(field: FieldDef): void {
+		// What is typed stays on its line, whatever arrives from elsewhere.
+		if (source !== undefined) at ??= spot;
+		else if (plan !== null && chosen === null) chosen = line?.planned?.id ?? null;
 		if (!(field.id in edits) && !(field.id in texts)) over[field.id] = carried(field);
 		if (kept.includes(field.id)) kept = kept.filter((id) => id !== field.id);
 	}
@@ -498,6 +529,7 @@
 			value,
 			items,
 			number: counter,
+			placed,
 			dayOf,
 			today: formDay,
 			done
@@ -531,6 +563,17 @@
 				done(row) &&
 				(grouping === undefined || sameValue(row.data[grouping.id], groupValue))
 		);
+	});
+
+	function lined(): boolean {
+		return source !== undefined || plan !== null;
+	}
+
+	/** Which line the boxes are typed for: '' while they stand on a logged row, or with no lines. */
+	const lineKey = $derived.by((): string => {
+		if (!lined() || edited) return '';
+		if (source !== undefined) return JSON.stringify([formDay, fold(openName), spot]);
+		return JSON.stringify([formDay, chosen === FREE ? FREE : line?.planned?.id]);
 	});
 
 	function keyValue(field: FieldDef): Value {
@@ -594,6 +637,12 @@
 		);
 	});
 
+	const numberOf = (row: Rec): number =>
+		Number(counter === undefined ? placed[row.id] : row.data[counter.id]);
+
+	const rowsOf = (rows: Rec[], name: string): Rec[] =>
+		rows.filter((row) => sameName(optionOf(row), name)).reverse();
+
 	const picksSource = $derived.by((): string => {
 		if (sourceField === undefined) return '';
 		const value = edits[sourceField.id] ?? null;
@@ -614,10 +663,15 @@
 				listed.push({ name, planned: source.count === undefined ? 1 : 0 });
 			}
 		}
-		return listed.map((option) => ({
-			...option,
-			done: dayRows.filter((row) => sameName(optionOf(row), option.name)).length
-		}));
+		return listed.map((option) => {
+			const mine = rowsOf(dayRows, option.name);
+			// A set past the plan does not do one of the plan's.
+			const done =
+				option.planned > 0
+					? slots(mine, numberOf).slice(0, option.planned).filter(Boolean).length
+					: mine.length;
+			return { ...option, done };
+		});
 	});
 
 	const openName = $derived.by((): string => {
@@ -630,18 +684,75 @@
 		return latest || (unfinished ?? options.at(0))?.name || '';
 	});
 	const openedOption = $derived(options.find((option) => sameName(option.name, openName)));
-	const full = $derived(
-		openedOption !== undefined &&
-			openedOption.planned > 0 &&
-			openedOption.done >= openedOption.planned
-	);
+	const todays = $derived(source === undefined ? [] : slots(rowsOf(dayRows, openName), numberOf));
+	const lineCount = $derived.by((): number => {
+		const planned = openedOption?.planned ?? 0;
+		return Math.max(planned > 0 ? planned : todays.length + 1, todays.length, at ?? 0);
+	});
+	/** The line of the open option the boxes stand on, none once every one is logged. */
+	const spot = $derived.by((): number | null => {
+		if (edited) return todays.findIndex((row) => row?.id === edited.id) + 1 || null;
+		if (at !== null && todays[at - 1] === undefined) return at;
+		for (let line = 1; line <= lineCount; line += 1) {
+			if (todays[line - 1] === undefined) return line;
+		}
+		return null;
+	});
+	const full = $derived(openedOption !== undefined && !edited && spot === null);
 	const next = $derived.by(() => {
 		if (!full || openedOption === undefined) return undefined;
-		if (unscoped.some((field) => field.id in edits)) return undefined;
-		const at = options.indexOf(openedOption);
-		return [...options.slice(at + 1), ...options.slice(0, at)].find(
+		const from = options.indexOf(openedOption);
+		return [...options.slice(from + 1), ...options.slice(0, from)].find(
 			(option) => option.done < option.planned
 		);
+	});
+	const finished = $derived(full && next === undefined);
+
+	const countField = $derived.by(() => {
+		void app.version;
+		return source?.count === undefined ? undefined : app.ws.field(source.count);
+	});
+	// What a line is called comes from the columns that count them.
+	const noun = $derived.by(() => {
+		const one = counter?.name ?? countField?.name.replace(/s$/iu, '');
+		if (source === undefined || one === undefined) return undefined;
+		const many = countField?.name ?? `${one.replace(/s$/iu, '')}s`;
+		const of = (count: number): string =>
+			`${count} ${(count > 1 ? many : one).toLocaleLowerCase()}`;
+		return { one, of };
+	});
+
+	/** The last day before the form's that the open option was done, its rows on their lines. */
+	const before = $derived.by((): { day: string; lines: (Rec | undefined)[] } => {
+		if (source === undefined || openName === '') return { day: '', lines: [] };
+		const past = known.filter(
+			(row) => dayOf(row) < formDay && done(row) && sameName(optionOf(row), openName)
+		);
+		const day = past.length === 0 ? '' : dayOf(past[0]);
+		const rows = past.filter((row) => dayOf(row) === day).reverse();
+		return { day, lines: slots(rows, numberOf) };
+	});
+
+	/** What the source's row says of the open option: its count, then what its rows start from. */
+	const note = $derived.by((): { from: string; says: string } | undefined => {
+		void app.version;
+		const row = openedOption?.row;
+		const from = source === undefined ? undefined : app.ws.table(source.table);
+		if (source === undefined || row === undefined || from === undefined) return undefined;
+		const values = (source.starts ?? [])
+			.flatMap((start) => {
+				const field = app.ws.field(start.from);
+				const value = field && row.data[field.id];
+				if (field === undefined || blank(value)) return [];
+				const range = /^\s*(\d+(?:[.,]\d+)?)\s*[-–]\s*(\d+(?:[.,]\d+)?)\s*$/u.exec(String(value));
+				const said = range ? words.between(range[1], range[2]) : formatValue(field, value);
+				return [`${said} ${field.name.toLocaleLowerCase()}`];
+			})
+			.join(', ');
+		const counted =
+			noun && countField && !blank(row.data[countField.id]) ? noun.of(openedOption!.planned) : '';
+		const says = counted && values ? words.planOf(counted, values) : counted || values;
+		return says === '' ? undefined : { from: from.name, says };
 	});
 
 	/** The open option its linked table has no row for yet. */
@@ -662,17 +773,6 @@
 		const from = start === undefined ? undefined : app.ws.field(start.from);
 		if (from === undefined || openedOption?.row === undefined) return null;
 		return startValue(app.ws, field, from, openedOption.row.data[from.id]);
-	}
-
-	/** The source's value of the same name, as a target beside the box. */
-	function targetOf(field: FieldDef, option: { row?: Rec } | undefined): string {
-		const start = source?.starts?.find((start) => start.field === field.id);
-		const from = start === undefined ? undefined : app.ws.field(start.from);
-		if (from === undefined || option?.row === undefined || !sameName(from.name, field.name)) {
-			return '';
-		}
-		const value = option.row.data[from.id];
-		return blank(value) ? '' : formatValue(from, value);
 	}
 
 	function shown(field: FieldDef): Value {
@@ -715,10 +815,9 @@
 				? undefined
 				: { field: title, value: shown(title) }
 		);
-		// With a source, a day's first row starts as the last day's first did.
-		if (source === undefined || newest === undefined || dayOf(newest) === formDay) return newest;
-		const day = known.filter((row) => dayOf(row) === dayOf(newest));
-		return lastLike(day.reverse(), done, matched);
+		if (source === undefined) return newest;
+		// A line starts as the same one did last time.
+		return before.lines[(spot ?? 1) - 1] ?? before.lines.findLast(Boolean) ?? newest;
 	});
 
 	// In a plan the boxes stand on one set, named above them.
@@ -726,9 +825,9 @@
 
 	const count = $derived.by((): number | null => {
 		if (counter === undefined) return null;
+		if (source !== undefined) return spot ?? lineCount + 1;
 		const planned = line?.planned?.data[counter.id];
 		if (typeof planned === 'number') return planned;
-		if (pending !== '') return 1;
 		const same = logged.filter(
 			(row) =>
 				dayOf(row) === formDay &&
@@ -1052,6 +1151,12 @@
 		return app.canAddRows(tableId);
 	});
 
+	// Opened beside the table, it is ready to be typed in.
+	onMount(() => {
+		if (onclose === undefined) return;
+		void tick().then(() => form?.querySelector<HTMLElement>(BOXES)?.focus());
+	});
+
 	onMount(() => openedForm('form'));
 
 	// The platform's double-tap timeout: a second tap sooner than this is the first one's double.
@@ -1082,11 +1187,64 @@
 
 	let fading: ReturnType<typeof setTimeout> | undefined;
 
+	let typedFor: string | undefined;
+	$effect.pre(() => {
+		const to = lineKey;
+		if (!restored) return;
+		untrack(() => {
+			const from = typedFor;
+			typedFor = to;
+			if (from === undefined || from === to) return;
+			const mine = others.filter(
+				(field) => field.id !== scopeField?.id && !daily.has(field.id) && field.id !== counter?.id
+			);
+			const taken: Required<Typed> = { edits: {}, texts: {}, over: {} };
+			for (const { id } of mine) {
+				if (id in edits) taken.edits[id] = edits[id];
+				if (id in texts) taken.texts[id] = texts[id];
+				if (id in over) taken.over[id] = over[id];
+				delete edits[id];
+				delete texts[id];
+				delete over[id];
+				kept = kept.filter((other) => other !== id);
+			}
+			if (from !== '' && Object.keys(taken.edits).length > 0) {
+				stash[from] = taken;
+			}
+			const back = stash[to];
+			if (back === undefined) return;
+			Object.assign(edits, back.edits);
+			Object.assign(texts, back.texts);
+			Object.assign(over, back.over);
+			delete stash[to];
+		});
+	});
+
+	const addLabel = $derived(noun && spot !== null ? words.addLine(noun.one, spot) : words.add);
+	const doneLabel = $derived(noun && spot !== null ? words.fixLine(noun.one, spot) : common.done);
+	const removeLabel = $derived(source === undefined ? common.delete : words.removeLine);
+	const finishedLabel = $derived(
+		scopeField === undefined ? common.done : words.finished(scopeField.name)
+	);
+
+	function close(): void {
+		if (onclose) onclose();
+		else if (rowsHref !== undefined) void goto(rowsHref);
+	}
+
 	// On a phone the bottom bar holds this form's button.
 	$effect(() => {
+		if (onclose !== undefined) return;
 		const name = next?.name;
 		if (edited) {
-			shell.form = { ready: true, hint: '', label: common.done, add: leave, remove: removeRow };
+			shell.form = {
+				ready: true,
+				hint: '',
+				label: doneLabel,
+				add: leave,
+				remove: removeRow,
+				removeLabel
+			};
 		} else if (name !== undefined) {
 			shell.form = {
 				ready: !settling,
@@ -1095,10 +1253,13 @@
 				onward: true,
 				add: onward
 			};
+		} else if (finished) {
+			shell.form = { ready: !settling, hint: '', label: finishedLabel, add: close };
 		} else {
 			shell.form = {
 				ready: ready && !settling,
 				hint: asked && !ready ? why : '',
+				label: addLabel,
 				add: commit,
 				hidden: unscopedYet
 			};
@@ -1119,31 +1280,19 @@
 		settle();
 	}
 
-	// A second tap there this soon is the first one again: the row just added has slid under it.
-	let spent = { x: 0, y: 0, at: -DOUBLE_TAP };
-	const SAME_PLACE = 24;
-
-	function dropDoubleTap(event: MouseEvent): void {
-		// No count: a click made by a key.
-		if (event.detail === 0 || event.timeStamp - spent.at >= DOUBLE_TAP) return;
-		if (Math.hypot(event.clientX - spent.x, event.clientY - spent.y) >= SAME_PLACE) return;
-		event.preventDefault();
-		event.stopPropagation();
-	}
-
-	function oneMore(event: MouseEvent): void {
-		spent = { x: event.clientX, y: event.clientY, at: event.timeStamp };
+	function onLine(number: number): void {
 		finish();
-		settling = false;
-		commit();
+		touch();
+		at = number;
 	}
 
 	/** What the button at the foot of the form does. */
 	async function act(): Promise<void> {
 		if (edited) return leave();
 		const was = settling;
-		if (next === undefined) commit();
-		else onward();
+		if (next !== undefined) onward();
+		else if (finished) close();
+		else commit();
 		if (was || !settling || !wideScreen.current) return;
 		await tick();
 		form?.querySelector<HTMLElement>(BOXES)?.focus();
@@ -1171,6 +1320,8 @@
 			put(field.id, carried(field));
 		}
 		if (counter !== undefined) put(counter.id, count);
+		const under =
+			counter !== undefined ? undefined : source !== undefined ? spot : line?.planned?.id;
 
 		if (dateField !== undefined) {
 			put(
@@ -1196,6 +1347,12 @@
 			tableWords.rowAdded
 		);
 		addedRow('form', ids[0], group?.id);
+		// The table beside scrolls to the row and lights it.
+		if (onclose) lightUp([ids[0]], 'written');
+		if (under) {
+			placed[ids[0]] = String(under);
+			writeDraft(`line.${view.id}`, Object.fromEntries(Object.entries(placed).slice(-KEPT_LINES)));
+		}
 		buzz();
 		if (picking !== null && row[picking.field.id] === picking.found.title) {
 			void fillRow(group, tableWords.rowAdded, ids[0], picking.field, picking.found);
@@ -1216,6 +1373,7 @@
 		kept = [];
 		over = {};
 		if (chosen !== FREE) chosen = null;
+		at = null;
 
 		flashed = ids[0] ?? null;
 		clearTimeout(fading);
@@ -1267,6 +1425,7 @@
 		if (sets && !blank(before) && !sameValue(before, value)) dropNumbers();
 		edits[field.id] = value;
 		showAll = false;
+		at = null;
 		if (field.id !== grouping?.id) return;
 		chosen = null;
 		added = {};
@@ -1311,11 +1470,13 @@
 		delete edits[sourceField.id];
 		fresh = '';
 		added = {};
+		at = null;
 		dropNumbers();
 	}
 
-	// Numbers typed for one key are not another's.
+	// Numbers typed for one key are not another's; where there are lines, each keeps its own.
 	function dropNumbers(): void {
+		if (lined()) return;
 		for (const other of others.filter((other) => STEPPED.has(other.type))) {
 			delete edits[other.id];
 			delete texts[other.id];
@@ -1358,6 +1519,26 @@
 
 	const unscopedYet = $derived(scopeField !== undefined && scope === '' && scopeChoices.length > 0);
 
+	// The days that hold the picked session.
+	const marks = $derived(
+		new Set(
+			ordered
+				.filter(
+					(row) =>
+						scopeField === undefined ||
+						sameName(nameOf(app.ws, scopeField, row.data[scopeField.id]), scope)
+				)
+				.map(dayOf)
+		)
+	);
+
+	function pickOnCalendar(day: string): void {
+		if (dateField === undefined) return;
+		finish();
+		at = null;
+		pickDay(dayPicked(dateField, edits[dateField.id] ?? stamp(dateField), day));
+	}
+
 	const otherNames = $derived.by((): string[] => {
 		void app.version;
 		if (source === undefined || sourceField === undefined) return [];
@@ -1389,12 +1570,7 @@
 			finish();
 			touch();
 			chosen = next.planned.id;
-			const date = dateField === undefined ? undefined : edits[dateField.id];
-			edits = grouping !== undefined && grouping.id in edits ? { [grouping.id]: groupValue } : {};
-			if (dateField !== undefined && date !== undefined) edits[dateField.id] = date;
-			texts = {};
-			kept = [];
-			over = {};
+			for (const item of items) delete edits[item.id];
 		}
 	}
 
@@ -1425,6 +1601,7 @@
 		editFrom = { ...row.data };
 		pickWrote = {};
 		editing = row.id;
+		at = null;
 		offers = {};
 		await tick();
 		form?.scrollIntoView({ block: 'nearest' });
@@ -1462,6 +1639,7 @@
 		editGroup = null;
 		editTexts = {};
 		finish();
+		at = null;
 		// Longer than a double tap: « Add » has taken this button's place.
 		settle(2 * DOUBLE_TAP);
 		dropRow(row);
@@ -1473,8 +1651,8 @@
 	}
 
 	function dropRow(row: Rec): void {
-		// The rows numbered after it close the gap.
-		const after = counter === undefined ? [] : following(row, counter.id);
+		// Where the rows have lines, each keeps its own number; elsewhere the ones after it close the gap.
+		const after = counter === undefined || lined() ? [] : following(row, counter.id);
 		applyWithUndo(
 			[
 				...deleteRecords(app.ws, [row.id]),
@@ -1562,7 +1740,7 @@
 			field.id !== lead?.id &&
 			field.id !== readDay?.id &&
 			!['image', 'longtext', 'formula', 'url'].includes(field.type);
-		if (roomy.current) return all.filter(usable).slice(0, 6);
+		if (spread) return all.filter(usable).slice(0, 6);
 		// The set's number is told by the order of the rows, and would take a measure's column.
 		const numbers = others.filter(
 			(field) =>
@@ -1587,7 +1765,7 @@
 			...columns.map((field) =>
 				wordy(field) || lead === undefined
 					? 'minmax(0, 1fr)'
-					: roomy.current
+					: spread
 						? 'minmax(4.5rem, 1fr)'
 						: '4.5rem'
 			)
@@ -1617,17 +1795,20 @@
 			.join(' × ');
 	}
 
+	// Beside the table there is no room to lay the history out.
+	const spread = $derived(onclose === undefined && roomy.current);
+
 	function revealLine(node: HTMLElement, on: boolean): { update(on: boolean): void } {
 		const show = (now: boolean): void => {
 			// Only where the plan scrolls on its own: on a phone this would pull the page off the form.
-			if (now && roomy.current) node.scrollIntoView({ block: 'nearest' });
+			if (now && spread) node.scrollIntoView({ block: 'nearest' });
 		};
 		show(on);
 		return { update: show };
 	}
 
 	const planned = $derived(
-		(roomy.current
+		(spread
 			? ['var(--spacing-control)', ...wide.map(() => '1fr'), ...wide.map(() => '1fr')]
 			: ['4.5rem', '1fr', '1fr']
 		).join(' ')
@@ -1682,7 +1863,7 @@
 		{#if keyIds.has(field.id)}
 			{@render key(field)}
 		{:else if STEPPED.has(field.type)}
-			{@render label(field, targetOf(field, openedOption))}
+			{@render label(field)}
 			<Stepper
 				id="entry-{field.id}"
 				label={field.name}
@@ -1898,15 +2079,17 @@
 			/>
 		{/if}
 	{/each}
+{/snippet}
 
+{#snippet actions()}
 	{#if edited}
 		<div class="flex justify-end gap-2">
 			<Button variant="ghost" class={docked ? 'max-sm:hidden' : ''} onclick={removeRow}>
-				{common.delete}
+				{removeLabel}
 			</Button>
 			<Button variant="ghost" onclick={openFields}>{words.allFields}</Button>
 			<Button variant="primary" class={docked ? 'max-sm:hidden' : ''} onclick={leave}>
-				{common.done}
+				{doneLabel}
 			</Button>
 		</div>
 	{:else if next !== undefined}
@@ -1919,6 +2102,15 @@
 			<span class="truncate">{next.name}</span>
 			<Icon name="chevron" class="size-4" />
 		</Button>
+	{:else if finished}
+		<Button
+			variant="primary"
+			class="min-w-0 shrink-0 self-end {docked ? 'max-sm:hidden' : ''}"
+			aria-disabled={settling}
+			onclick={() => !settling && close()}
+		>
+			<span class="truncate">{finishedLabel}</span>
+		</Button>
 	{:else}
 		<Tooltip text={why || undefined} side="top">
 			{#snippet children(props)}
@@ -1930,26 +2122,11 @@
 					onclick={commit}
 				>
 					<span class="truncate" aria-live="polite">
-						{asked && !ready ? why : words.add}
+						{asked && !ready ? why : addLabel}
 					</span>
 				</Button>
 			{/snippet}
 		</Tooltip>
-	{/if}
-{/snippet}
-
-{#snippet dayPanel(close: () => void)}
-	{#if dateField !== undefined}
-		<DatePanel
-			field={dateField}
-			label={dateField.name}
-			value={edits[dateField.id] ?? stamp(dateField)}
-			onchoose={(next) => {
-				finish();
-				pickDay(next);
-				close();
-			}}
-		/>
 	{/if}
 {/snippet}
 
@@ -1965,7 +2142,7 @@
 	{#if field.type === 'rating'}
 		{blank(row.data[field.id]) ? '' : formatValue(field, row.data[field.id])}
 	{:else}
-		<CellValue {field} value={row.data[field.id]} wrap={roomy.current} />
+		<CellValue {field} value={row.data[field.id]} wrap={spread} />
 	{/if}
 {/snippet}
 
@@ -1973,12 +2150,22 @@
 	<Empty text={words.noEntryFields} />
 {:else}
 	<div
-		class="flex min-h-full flex-col lg:grid lg:h-full lg:min-h-0 {adds
-			? 'lg:grid-cols-[var(--spacing-entry)_minmax(0,1fr)]'
-			: 'lg:grid-cols-1'}"
+		class="flex min-h-full flex-col {onclose
+			? ''
+			: `lg:grid lg:h-full lg:min-h-0 ${adds ? 'lg:grid-cols-[var(--spacing-entry)_minmax(0,1fr)]' : 'lg:grid-cols-1'}`}"
 	>
 		{#if adds}
-			<div class="flex shrink-0 flex-col lg:min-h-0 lg:overflow-y-auto lg:border-r lg:border-rule">
+			<div
+				class="flex shrink-0 flex-col {onclose
+					? ''
+					: 'lg:min-h-0 lg:overflow-y-auto lg:border-r lg:border-rule'}"
+			>
+				{#if onclose && source === undefined}
+					<div class="flex items-center gap-2 border-b border-rule py-1.5 pr-2 pl-4">
+						<h2 class="min-w-0 flex-1 truncate text-title font-semibold tight">{words.newRow}</h2>
+						<IconButton icon="x" label={common.close} onclick={onclose} />
+					</div>
+				{/if}
 				{#if total !== null}
 					<div class="border-b border-rule px-4 py-2.5" data-testid="entry-total">
 						<p class="flex items-baseline justify-between gap-2 text-ink-3">
@@ -2008,7 +2195,6 @@
 					aria-label={words.newRow}
 					{onkeydown}
 					{onbeforeinput}
-					onclickcapture={dropDoubleTap}
 				>
 					{#if source !== undefined && sourceField !== undefined}
 						<EntryOptions
@@ -2020,30 +2206,33 @@
 										choices: scopeChoices,
 										onpick: pickScope
 									}}
-							day={formDay === today ? words.today.toLocaleLowerCase() : formatDate(formDay)}
+							day={dayName(formDay)}
+							calendar={dateField === undefined
+								? undefined
+								: { value: formDay, marks, onpick: pickOnCalendar }}
+							{onclose}
 							rowsHref={wideScreen.current ? undefined : rowsHref}
 							rowsCount={logged.length}
-							date={dayPanel}
 							other={{ name: sourceField.name, names: otherNames, onpick: pickOption }}
-							options={options.map((option) => ({
-								...option,
-								target: (source.starts ?? [])
-									.map((start) => {
-										const field = all.find((field) => field.id === start.field);
-										return field === undefined ? '' : targetOf(field, option);
-									})
-									.filter(Boolean)
-									.join(', ')
-							}))}
+							{options}
 							openName={openedOption?.name ?? null}
-							logged={dayRows.filter((row) => sameName(optionOf(row), openName)).reverse()}
-							{summary}
-							{full}
+							{noun}
+							{note}
+							lastDay={before.day === '' ? '' : formatDate(before.day)}
+							nowDay={dayName(formDay)}
+							lines={Array.from({ length: lineCount }, (_, index) => ({
+								number: index + 1,
+								last: summary(before.lines[index] ?? null),
+								now: summary(todays[index] ?? null),
+								row: todays[index]
+							}))}
+							current={spot}
+							{flashed}
 							onopen={pickOption}
+							online={onLine}
 							onrow={revise}
-							selected={editing}
-							onmore={oneMore}
 							panel={boxes}
+							{actions}
 						/>
 					{:else}
 						{#if !headed}
@@ -2089,16 +2278,18 @@
 						{/if}
 
 						{@render boxes()}
+						{@render actions()}
 					{/if}
 				</div>
 			</div>
 		{/if}
 
 		<div
-			class="flex min-w-0 flex-col border-t border-rule lg:min-h-0 lg:overflow-auto lg:border-t-0 {source !==
-				undefined && adds
-				? 'max-lg:hidden'
-				: ''}"
+			class="flex min-w-0 flex-col border-t border-rule {onclose
+				? plan === null
+					? 'hidden'
+					: ''
+				: `lg:min-h-0 lg:overflow-auto lg:border-t-0 ${source !== undefined && adds ? 'max-lg:hidden' : ''}`}"
 			role="group"
 			aria-label={words.lastTime}
 		>
@@ -2108,7 +2299,7 @@
 			{#if plan !== null}
 				<div class="grid shrink-0 text-ink-3" style:grid-template-columns={planned}>
 					<div class="sticky top-0 z-10 col-span-full grid grid-cols-subgrid bg-raised">
-						{#if roomy.current}
+						{#if spread}
 							<span></span>
 							<span
 								class="flex h-row items-center border-b border-rule px-2 text-sm font-medium text-ink-3"
@@ -2174,7 +2365,7 @@
 								{@attach swiped(adds && item.logged ? () => swipeRow(item.logged!) : undefined)}
 								onclick={() => choose(item)}
 							>
-								{#if roomy.current}
+								{#if spread}
 									<span class="flex justify-center text-ink-3">
 										{#if item.logged !== null}<Icon name="check" label={words.logged} />{/if}
 									</span>
@@ -2238,16 +2429,14 @@
 					count={dated.length}
 					id={(row) => row.id}
 					template={listed}
-					wrap={roomy.current}
+					wrap={spread}
 					lit={(row) => row.id === flashed || row.id === editing}
 					onpick={adds ? revise : open}
 					onswipe={adds ? swipeRow : undefined}
 				>
 					{#snippet head(at)}
 						{@const field = at === 0 ? readDay : dated[at]}
-						<span
-							class="block {roomy.current ? '' : 'truncate'} {numbered(at) ? 'text-right' : ''}"
-						>
+						<span class="block {spread ? '' : 'truncate'} {numbered(at) ? 'text-right' : ''}">
 							{field?.name ?? ''}
 						</span>
 					{/snippet}
@@ -2259,7 +2448,7 @@
 							</span>
 						{:else}
 							<span
-								class="block tabular-nums {roomy.current ? '' : 'truncate'} {numbered(at)
+								class="block tabular-nums {spread ? '' : 'truncate'} {numbered(at)
 									? 'text-right'
 									: ''}"
 							>

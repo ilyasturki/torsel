@@ -2,9 +2,22 @@ import type { Aggregate } from '../core/chart.ts';
 import { plural } from './locale.ts';
 import { area } from './runtime.ts';
 
+const ELIDED = /^[aeiouyhàâéèêëîïôûù]/iu;
+
 /** "de kg", "d’heures": French elides before a vowel or a mute h. */
 function deFr(name: string): string {
-	return /^[aeiouyhàâéèêëîïôûù]/iu.test(name) ? `d’${name}` : `de ${name}`;
+	return ELIDED.test(name) ? `d’${name}` : `de ${name}`;
+}
+
+// A column's name is the only clue to its gender: these endings are nearly all feminine.
+const feminine = (noun: string): boolean =>
+	/(?:ie|ion|té|ure|ette|nce|elle|gne|che|ée)$/iu.test(noun);
+
+/** "la série 2", "le passage 2", "l’étape 2" */
+function theFr(noun: string): string {
+	const lower = noun.toLocaleLowerCase('fr');
+	if (ELIDED.test(lower)) return `l’${lower}`;
+	return `${feminine(lower) ? 'la' : 'le'} ${lower}`;
 }
 
 const en = {
@@ -142,7 +155,13 @@ const en = {
 	allFields: 'All fields',
 	otherOf: (field: string) => `Another ${field.toLocaleLowerCase('en')}`,
 	todays: (field: string) => `Today’s ${field.toLocaleLowerCase('en')}`,
-	progress: (done: number, planned: number) => `${done} of ${planned}`,
+	linesDone: (done: number, planned: number, _noun: string) => `${done} of ${planned} done`,
+	planOf: (count: string, values: string) => `${count} of ${values}`,
+	between: (from: string, to: string) => `${from} to ${to}`,
+	addLine: (noun: string, number: number) => `Add ${noun.toLocaleLowerCase('en')} ${number}`,
+	fixLine: (noun: string, number: number) => `Correct ${noun.toLocaleLowerCase('en')} ${number}`,
+	removeLine: 'Remove',
+	finished: (name: string) => `${name} done`,
 	add: 'Add',
 	alreadyLogged: 'Already logged',
 	missing: (fields: string) => `Missing: ${fields}`,
@@ -287,7 +306,14 @@ const fr: typeof en = {
 	allFields: 'Tous les champs',
 	otherOf: (field) => `Autre ${field.toLocaleLowerCase('fr')}`,
 	todays: (field) => `${field} d’aujourd’hui`,
-	progress: (done, planned) => `${done} sur ${planned}`,
+	linesDone: (done, planned, noun) =>
+		`${done} ${feminine(noun) ? 'faite' : 'fait'}${done > 1 ? 's' : ''} sur ${planned}`,
+	planOf: (count, values) => `${count} ${deFr(values)}`,
+	between: (from, to) => `${from} à ${to}`,
+	addLine: (noun, number) => `Ajouter ${theFr(noun)} ${number}`,
+	fixLine: (noun, number) => `Corriger ${theFr(noun)} ${number}`,
+	removeLine: 'Retirer',
+	finished: (name) => `${name} ${feminine(name) ? 'terminée' : 'terminé'}`,
 	add: 'Ajouter',
 	alreadyLogged: 'Déjà noté',
 	missing: (fields) => `Il manque\u00a0: ${fields}`,

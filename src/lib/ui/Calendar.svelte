@@ -10,10 +10,16 @@
 
 	let {
 		value,
+		marks,
+		shortcuts: offered = true,
 		onpick
 	}: {
 		/** The day picked, as an ISO date; a time after it is ignored here. */
 		value: string | null;
+		/** Days that get a dot. */
+		marks?: Set<string>;
+		/** Yesterday, today and tomorrow, above the month. */
+		shortcuts?: boolean;
 		onpick: (day: string) => void;
 	} = $props();
 
@@ -108,19 +114,21 @@
 </script>
 
 <div data-calendar class="flex flex-col gap-2">
-	<div class="grid grid-cols-3 gap-1">
-		{#each shortcuts as shortcut (shortcut.day)}
-			<button
-				type="button"
-				class="{chip} {chipOff} justify-center px-2 {picked === shortcut.day
-					? 'text-ink ring-1 ring-edge ring-inset'
-					: ''}"
-				onclick={() => onpick(shortcut.day)}
-			>
-				{shortcut.label}
-			</button>
-		{/each}
-	</div>
+	{#if offered}
+		<div class="grid grid-cols-3 gap-1">
+			{#each shortcuts as shortcut (shortcut.day)}
+				<button
+					type="button"
+					class="{chip} {chipOff} justify-center px-2 {picked === shortcut.day
+						? 'text-ink ring-1 ring-edge ring-inset'
+						: ''}"
+					onclick={() => onpick(shortcut.day)}
+				>
+					{shortcut.label}
+				</button>
+			{/each}
+		</div>
+	{/if}
 	<div class="flex items-center gap-1 pl-2">
 		<span class="min-w-0 flex-1 truncate font-semibold capitalize" aria-live="polite">
 			{monthName.format(month)}
@@ -163,7 +171,7 @@
 				aria-label={fullDay.format(date)}
 				aria-pressed={day === picked}
 				aria-current={day === today ? 'date' : undefined}
-				class="flex h-control items-center justify-center rounded-box tabular-nums transition-colors motion {focus} {day ===
+				class="relative flex h-control items-center justify-center rounded-box tabular-nums transition-colors motion {focus} {day ===
 				picked
 					? 'bg-accent font-semibold text-on-accent'
 					: `hover:bg-tint-2 ${outside ? 'text-ink-3' : 'text-ink'}`} {day === today &&
@@ -174,6 +182,10 @@
 				{onkeydown}
 			>
 				{date.getDate()}
+				{#if marks?.has(day) && day !== picked}
+					<span class="absolute bottom-1 size-1 rounded-box bg-ink" data-mark aria-hidden="true"
+					></span>
+				{/if}
 			</button>
 		{/each}
 	</div>

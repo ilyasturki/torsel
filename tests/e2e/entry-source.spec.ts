@@ -31,9 +31,16 @@ const choices = (list: string[]) => list.map((name) => ({ name, color: null }));
 const button = (page: Page, name: string | RegExp): Locator =>
 	page.getByRole('button', { name, exact: typeof name === 'string' });
 const box = (page: Page, name: string): Locator => page.getByRole('textbox', { name });
-const add = (page: Page): Locator => button(page, 'Add');
+const add = (page: Page): Locator => page.getByRole('button', { name: /^Add( [a-z]+ \d+)?$/u });
+const removing = (page: Page): Locator => page.getByRole('button', { name: /^(Delete|Remove)$/u });
 const form = (page: Page): Locator => page.getByRole('group', { name: 'New row' });
-const progress = (page: Page, of: string): Locator => page.getByRole('img', { name: of });
+/** An option's status: the sets done, a check once they all are. */
+function progress(page: Page, of: string): Locator {
+	const [done, planned] = of.split(' of ');
+	return done === planned
+		? form(page).getByRole('button', { name: /Logged$/u, expanded: true })
+		: form(page).getByText(`${of} done`);
+}
 
 /** The same row again: a tap too close to the last counts as its double. */
 async function addAgain(page: Page, then: string): Promise<void> {
@@ -360,7 +367,7 @@ test('a logged row is corrected in place, and deleting it can be undone', async 
 		.toEqual([30, 45]);
 	await expect(page.getByRole('dialog')).toHaveCount(0);
 
-	await press(button(page, 'Delete'));
+	await press(removing(page));
 	const rest = async () =>
 		(await stored(context, seeded.table))
 			.map((row) => [row[seeded.block], row[seeded.spent]])
@@ -455,38 +462,6 @@ test('after an undone new task, the next row does not link to the one undone', a
 	expect(linked?.data[DELETED]).toBeFalsy();
 });
 
-test('a double tap on « One more » adds one row; a tap elsewhere still counts', async ({
-	page,
-	context
-}) => {
-	const seeded = await seedProjects(context.request);
-	await page.goto(seeded.path);
-	await press(button(page, /^Garden/u));
-	await press(add(page));
-	await expect(progress(page, '1 of 2')).toBeVisible();
-	await addAgain(page, '2 of 2');
-	await press(form(page).getByRole('button', { name: /^Weed/u }));
-	const logged = (number: number): Locator =>
-		form(page).getByRole('button', { name: new RegExp(`^${number}\\b.*30`, 'u') });
-
-	await twice(page, button(page, 'One more'));
-	await expect(logged(3)).toBeVisible();
-	await expect(button(page, 'Delete')).toHaveCount(0);
-	await expect(logged(4)).toHaveCount(0);
-
-	// A held Enter is one add.
-	await button(page, 'One more').focus();
-	for (let held = 0; held < 3; held += 1) await page.keyboard.down('Enter');
-	await page.keyboard.up('Enter');
-	await expect(logged(4)).toBeVisible();
-	await expect(logged(5)).toHaveCount(0);
-
-	await press(button(page, 'One more'));
-	await press(logged(1));
-	await expect(button(page, 'Delete')).toBeVisible();
-	await expect.poll(async () => (await stored(context, seeded.table)).length).toBe(5);
-});
-
 test('a double tap on Undo does not redo', async ({ page, context }) => {
 	const seeded = await seedProjects(context.request);
 	await page.goto(seeded.path);
@@ -495,7 +470,7 @@ test('a double tap on Undo does not redo', async ({ page, context }) => {
 	await expect(progress(page, '1 of 2')).toBeVisible();
 	await press(form(page).getByRole('button', { name: /^Weed/u }));
 	await press(form(page).getByRole('button', { name: /^1\b.*30/u }));
-	await press(button(page, 'Delete'));
+	await press(removing(page));
 	await expect.poll(async () => (await stored(context, seeded.table)).length).toBe(0);
 
 	await twice(page, toastButton(page, 'Undo'));
