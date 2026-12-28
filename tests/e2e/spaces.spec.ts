@@ -327,6 +327,8 @@ test('a table moved and brought back can still be taken back', async ({
 }) => {
 	await seedSpaces(context.request);
 	await page.goto('/app');
+	// Made before the seeded spaces are in, the table would land in the account's own.
+	await expect(row(page, 'Lifts')).toBeVisible();
 	let sent = synced(page);
 	await page.getByRole('button', { name: 'New table' }).first().click();
 	await nameTable(page, 'TEST plans');

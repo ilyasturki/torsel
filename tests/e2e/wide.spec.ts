@@ -603,7 +603,7 @@ test.describe('a wide table on a desktop', () => {
 		await cell(page, 'Milk').click({ button: 'right' });
 		await page.getByRole('menuitem', { name: 'Delete row' }).click();
 		await expect(page.getByText('No rows', { exact: true })).toBeVisible();
-		await page.getByRole('button', { name: 'Stop filtering' }).click();
+		await page.getByRole('grid').getByRole('button', { name: 'Stop filtering' }).click();
 		await expect(cell(page, 'Bread').first()).toBeVisible();
 	});
 

@@ -10,7 +10,7 @@ import {
 	updateRecord
 } from '../../src/lib/core/actions.ts';
 import type { Value, ViewConfig } from '../../src/lib/core/model.ts';
-import { expect, seed, tablePath, test } from './harness.ts';
+import { expect, seed, tablePath, test, closeSheets, columnMenu } from './harness.ts';
 
 function seedRooms(
 	request: APIRequestContext,
@@ -117,16 +117,12 @@ test('sorting takes nothing from the title of its column, nor moves a column', a
 		// A phone's list has no column: sorting takes nothing from a row's name, nor from the search.
 		const rows = page.locator('[data-row]');
 		const name = rows.getByText('Kitchen', { exact: true });
-		const search = page.getByRole('searchbox', { name: 'Find' });
+		const search = page.getByRole('banner').getByRole('button', { name: 'Search' });
 		await expect(rows.first()).toContainText('Bathroom');
 		const before = [(await name.boundingBox())?.width, await search.boundingBox()];
 
-		await page.getByRole('button', { name: 'Sort', exact: true }).click();
-		const sheet = page.getByRole('dialog');
-		await sheet.getByRole('button', { name: 'Add a sort' }).click();
-		await sheet.getByRole('button', { name: 'Ascending' }).click();
-		await page.keyboard.press('Escape');
-		await expect(sheet).toHaveCount(0);
+		await columnMenu(page, 'Publication date', 'Sort descending');
+		await closeSheets(page);
 
 		await expect(rows.first()).toContainText('Kitchen');
 		expect([(await name.boundingBox())?.width, await search.boundingBox()]).toEqual(before);
