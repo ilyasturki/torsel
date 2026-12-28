@@ -636,6 +636,7 @@ test.describe('local data at sign-in', () => {
 			.getByRole('main')
 			.getByRole('link', { name: /^(Table 1|Lifts)/u })
 			.click();
+		await page.waitForURL(/\/app\/t\//u);
 		// The search lists every table but the one on screen.
 		const here = await page.getByRole('banner').getByRole('heading').getAttribute('aria-label');
 		const other = here === 'Lifts' ? 'Table 1' : 'Lifts';
