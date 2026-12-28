@@ -1,8 +1,8 @@
 import {
+	askCode,
+	codeBox,
 	expect,
 	newAccount,
-	passwordField,
-	passwordSignIn,
 	RETRY_RESET,
 	test,
 	newRowButton,
@@ -12,19 +12,22 @@ import {
 	editCell
 } from './harness.ts';
 
-test('signs in through the form and lands where it was going', async ({ page }) => {
-	const { email, password } = newAccount();
+test('signs in from the sheet, over the screen it was asked on', async ({ page }) => {
+	const account = newAccount();
 
 	await page.goto('/app/settings');
 	await page.getByRole('link', { name: 'Sign in', exact: true }).click();
-	await expect(page).toHaveURL(/\/app\/login\?to=%2Fapp%2Fsettings/u);
+	await expect(page.getByRole('dialog', { name: 'Sign in or create an account' })).toBeVisible();
+	await expect(page.locator('input[type="password"]')).toHaveCount(0);
 
-	await passwordSignIn(page, { email, password: 'not the password' });
-	await expect(page.getByRole('alert')).toHaveText('Wrong email or password.');
+	const code = await askCode(page, account.email);
+	await codeBox(page).fill(code === '000000' ? '111111' : '000000');
+	await expect(page.getByRole('alert')).toHaveText('That code is wrong or has expired.');
 
-	await passwordField(page).fill(password);
-	await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+	await codeBox(page).fill(code);
+	await expect(page.getByRole('dialog')).toHaveCount(0);
 	await expect(page).toHaveURL(/\/app\/settings$/u);
+	await expect(page.getByRole('button', { name: /^Account/u })).toBeVisible();
 });
 
 test('creates a table, adds a row and edits its cell', async ({ page, context, account }) => {

@@ -12,7 +12,7 @@ import {
 	cell,
 	expect,
 	newView,
-	passwordSignIn,
+	codeSignIn,
 	seed,
 	showRows,
 	switchView,
@@ -184,7 +184,7 @@ test('signed out, a table’s address comes back after signing in', async ({
 
 	await page.goto(path);
 	await expect(page).toHaveURL(`/app/login?to=${encodeURIComponent(path)}`);
-	await passwordSignIn(page, account);
+	await codeSignIn(page, account);
 	await expect(page.getByRole('heading', { name: 'Séries' })).toBeVisible();
 	await expect(page).toHaveURL(at('/app/t/series'));
 });
@@ -196,7 +196,7 @@ test('signed out, going on without an account from a table’s address lands hom
 	await context.clearCookies();
 	await page.goto('/app/t/nothing-here');
 	await expect(page).toHaveURL(/\/app\/login\?to=/u);
-	await page.getByRole('link', { name: 'Keep using Torsel without an account' }).click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
 	await expect(page).toHaveURL(/\/app$/u);
 	await expect(page.getByRole('button', { name: 'New table' }).first()).toBeVisible();
 });

@@ -1,4 +1,5 @@
 import type { ChildProcess } from 'node:child_process';
+import login from '../../src/lib/i18n/login.ts';
 import { createHash, randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { request as httpRequest } from 'node:http';
@@ -23,7 +24,10 @@ import {
 	newAccount,
 	newRowButton,
 	openAgents,
-	passwordSignIn,
+	askCode,
+	codeSignIn,
+	ownerToken,
+	signIn,
 	seed,
 	serveBuild,
 	tablePath,
@@ -145,21 +149,15 @@ async function signedInAs(request: APIRequestContext, origin: string): Promise<s
 	return user?.email;
 }
 
-async function apiSignIn(
-	request: APIRequestContext,
+/** Signed in, with a table of one row. */
+async function withTable(
+	page: Page,
+	site: Site,
 	origin: string,
 	account: Account
-): Promise<void> {
-	const response = await request.post(`${origin}/api/auth/login`, {
-		data: { email: account.email, password: account.password, client: 'web' }
-	});
-	expect(response.status()).toBe(204);
-}
-
-/** Signed in, with a table of one row. */
-async function withTable(page: Page, origin: string, account: Account): Promise<string> {
+): Promise<string> {
 	await page.goto(`${origin}/app/login`);
-	await passwordSignIn(page, account);
+	await codeSignIn(page, account, site.log);
 	await page.getByRole('button', { name: 'New table' }).first().click();
 	await nameTable(page);
 	await addRow(page, 'Already there');
@@ -256,7 +254,7 @@ moving(
 	async ({ page, context, site }) => {
 		const account = newAccount(site.database);
 		await page.goto(`${site.former}/app/login`);
-		await passwordSignIn(page, account);
+		await codeSignIn(page, account, site.log);
 		await page.getByRole('button', { name: 'New table' }).first().click();
 		await nameTable(page);
 		await addRow(page, 'Before the move');
@@ -303,10 +301,7 @@ moving(
 		await connect(page, site.former);
 
 		const elsewhere = await context.browser()!.newContext();
-		const login = await elsewhere.request.post(`${site.current}/api/auth/login`, {
-			data: { email: account.email, password: account.password, client: 'web' }
-		});
-		expect(login.status()).toBe(204);
+		await signIn(elsewhere, account, site.current, site.database);
 		expect(await held(elsewhere.request, site.current)).toContain('After the move');
 		await elsewhere.close();
 	}
@@ -318,7 +313,7 @@ moving(
 		const account = newAccount(site.database);
 		const offer = page.getByText(`Torsel is now at ${new URL(site.current).host}`);
 		await page.goto(`${site.former}/app/login`);
-		await passwordSignIn(page, account);
+		await codeSignIn(page, account, site.log);
 		await page.getByRole('button', { name: 'New table' }).first().click();
 		await nameTable(page);
 		const table = new URL(page.url()).pathname;
@@ -355,11 +350,7 @@ moving(
 			context.request.post(`${origin}/api/auth/move`, { data: { to: '/app' }, headers });
 		expect((await ask(site.current)).status()).toBe(404);
 		expect((await ask(site.former)).status()).toBe(200);
-		const device = await context.request.post(`${site.former}/api/auth/login`, {
-			data: { email: account.email, password: account.password, client: 'device', label: 'Phone' }
-		});
-		expect(device.status()).toBe(201);
-		const { token } = (await device.json()) as { token: string };
+		const token = ownerToken(account, site.database);
 		expect((await ask(site.former, { authorization: `Bearer ${token}` })).status()).toBe(404);
 		await context.clearCookies();
 		expect((await ask(site.former)).status()).toBe(401);
@@ -373,7 +364,7 @@ moving(
 		const offer = `Torsel is now at ${new URL(site.current).host}`;
 		await site.move();
 		await page.goto(`${site.former}/app/login`);
-		await passwordSignIn(page, account);
+		await codeSignIn(page, account, site.log);
 		await page.getByRole('button', { name: 'New table' }).first().click();
 		await nameTable(page);
 		await addRow(page, 'Already there');
@@ -404,7 +395,7 @@ for (const emptied of [false, true]) {
 		const account = newAccount(site.database);
 		await site.move();
 		await page.goto(`${site.former}/app/login`);
-		await passwordSignIn(page, account);
+		await codeSignIn(page, account, site.log);
 		await expect(page).toHaveURL(`${site.former}/app`);
 		const request = await playwright.request.newContext({
 			baseURL: site.former,
@@ -478,7 +469,7 @@ moving(
 		const account = newAccount(site.database);
 		await site.move();
 		await page.goto(`${site.former}/app/login`);
-		await passwordSignIn(page, account);
+		await codeSignIn(page, account, site.log);
 		await page.getByRole('button', { name: 'New table' }).first().click();
 		await nameTable(page);
 		const table = new URL(page.url()).pathname;
@@ -486,7 +477,7 @@ moving(
 
 		await page.getByRole('button', { name: 'Continue', exact: true }).click();
 		await expect(page).toHaveURL(new RegExp(`^${site.current}/app/login`, 'u'));
-		await passwordSignIn(page, account);
+		await codeSignIn(page, account, site.log);
 		await expect(page).toHaveURL(`${site.current}${table}`);
 	}
 );
@@ -495,7 +486,7 @@ moving('the former address’s settings name the new one to agents', async ({ pa
 	const account = newAccount(site.database);
 	await site.move();
 	await page.goto(`${site.former}/app/login`);
-	await passwordSignIn(page, account);
+	await codeSignIn(page, account, site.log);
 	await expect(page.getByRole('button', { name: 'New table' }).first()).toBeVisible();
 
 	await page.goto(`${site.former}/app/settings`);
@@ -509,7 +500,7 @@ moving('a sync that fails under Continue is not called offline', async ({ page, 
 	const offer = `Torsel is now at ${new URL(site.current).host}`;
 	await site.move();
 	await page.goto(`${site.former}/app/login`);
-	await passwordSignIn(page, account);
+	await codeSignIn(page, account, site.log);
 	await expect(page.getByText(offer, { exact: true })).toBeVisible();
 
 	// A refusal rather than a 500, which the harness holds against any test.
@@ -525,7 +516,7 @@ moving('the offer closed while Continue waits is not taken up', async ({ page, s
 	const offer = page.getByText(`Torsel is now at ${new URL(site.current).host}`);
 	await site.move();
 	await page.goto(`${site.former}/app/login`);
-	await passwordSignIn(page, account);
+	await codeSignIn(page, account, site.log);
 	await expect(offer).toBeVisible();
 
 	const held = Promise.withResolvers<void>();
@@ -556,7 +547,7 @@ moving('the offer, once closed, stays closed', async ({ page, site }) => {
 	const offer = page.getByText(`Torsel is now at ${new URL(site.current).host}`);
 	await site.move();
 	await page.goto(`${site.former}/app/login`);
-	await passwordSignIn(page, account);
+	await codeSignIn(page, account, site.log);
 
 	await page.getByRole('button', { name: 'Close' }).click();
 	await expect(offer).toHaveCount(0);
@@ -652,7 +643,7 @@ moving(
 		const theirs = newAccount(site.database);
 		const email = `${randomBytes(8).toString('hex')}@e2e.test`;
 		await site.move();
-		await apiSignIn(context.request, site.current, theirs);
+		await signIn(context, theirs, site.current, site.database);
 		await googleProfile(context, email);
 
 		await page.goto(`${site.former}/app/login`);
@@ -671,13 +662,13 @@ moving(
 		const mine = newAccount(site.database);
 		const theirs = newAccount(site.database);
 		await site.move();
-		const table = await withTable(page, site.current, mine);
+		const table = await withTable(page, site, site.current, mine);
 		await expect.poll(() => held(context.request, site.current)).toContain('Already there');
 		const session = await context.request.get(`${site.current}/api/auth/session`);
 		const { user } = (await session.json()) as { user: { id: string } };
 
 		// Another tab, or a link, signs the browser in as someone else: this one is not told.
-		await apiSignIn(context.request, site.current, theirs);
+		await signIn(context, theirs, site.current, site.database);
 		await addRow(page, 'Mine alone');
 
 		await expect(page.getByText('This device holds another account’s data')).toBeVisible();
@@ -695,7 +686,7 @@ moving(
 		);
 		expect(fetched.status()).toBe(412);
 
-		await apiSignIn(context.request, site.current, mine);
+		await signIn(context, mine, site.current, site.database);
 		await page.goto(`${site.current}${table}`);
 		await expect.poll(() => held(context.request, site.current)).toContain('Mine alone');
 	}
@@ -707,9 +698,7 @@ moving(
 		const account = newAccount(site.database);
 		await site.move();
 		await page.goto(`${site.former}/app/login`);
-		await page.getByLabel('Email').fill(account.email);
-		await page.getByRole('button', { name: 'Continue', exact: true }).click();
-		await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+		await askCode(page, account.email, site.log);
 
 		const link = await mailedLink(account.email, site.log);
 		expect(new URL(link).origin).toBe(site.former);
@@ -741,7 +730,7 @@ moving(
 
 		// Signing in there takes them along, as the message said.
 		await page.goto(`${site.former}/app/login`);
-		await passwordSignIn(page, account);
+		await codeSignIn(page, account, site.log);
 		await page.getByRole('button', { name: 'Continue', exact: true }).click();
 		await expect(page.getByText('Table 1').first()).toBeVisible();
 		await expect(page).toHaveURL(new RegExp(`^${site.current}`, 'u'));
@@ -755,7 +744,7 @@ moving(
 		moving.slow();
 		const account = newAccount(site.database);
 		await page.goto(`${site.former}/app/login`);
-		await passwordSignIn(page, account);
+		await codeSignIn(page, account, site.log);
 		await page.getByRole('button', { name: 'New table' }).first().click();
 		await nameTable(page);
 		await addRow(page, 'Sent');
@@ -802,7 +791,7 @@ moving.describe('in French', () => {
 		const only = page.getByText('Tes tables sont seulement ici. Connecte-toi pour les emporter.');
 		await expect(only).toBeVisible();
 		await page.getByRole('status').getByRole('link', { name: 'Se connecter' }).click();
-		await expect(page).toHaveURL(new RegExp(`^${site.former}/app/login`, 'u'));
+		await expect(page.getByRole('dialog', { name: login.fr.signInOrUp })).toBeVisible();
 
 		// The new address has no tables to speak of.
 		await page.goto(`${site.current}/app`);
@@ -818,7 +807,7 @@ moving(
 		const account = newAccount(site.database);
 		const offer = `Torsel is now at ${new URL(site.current).host}`;
 		await site.move();
-		const table = await withTable(page, site.former, account);
+		const table = await withTable(page, site, site.former, account);
 		await expect(page.getByText(offer, { exact: true })).toBeVisible();
 
 		await page.goto(`${site.former}${table}/entry`);
@@ -863,7 +852,7 @@ moving(
 		const account = newAccount(site.database);
 		const offer = `Torsel is now at ${new URL(site.current).host}`;
 		await site.move();
-		await withTable(page, site.former, account);
+		await withTable(page, site, site.former, account);
 		await expect.poll(() => held(page.context().request, site.former)).toContain('Already there');
 		await dropForm(page);
 		await typeRow(page, 'Half typed');
@@ -883,7 +872,7 @@ moving('discarding the row the offer showed brings the offer back', async ({ pag
 	const account = newAccount(site.database);
 	const offer = `Torsel is now at ${new URL(site.current).host}`;
 	await site.move();
-	await withTable(page, site.former, account);
+	await withTable(page, site, site.former, account);
 	await expect.poll(() => held(page.context().request, site.former)).toContain('Already there');
 	await dropForm(page);
 	await typeRow(page, 'Half typed');
@@ -903,7 +892,7 @@ moving('Continue waits for what was typed in the blank row of a table', async ({
 	const account = newAccount(site.database);
 	const offer = `Torsel is now at ${new URL(site.current).host}`;
 	await site.move();
-	await withTable(page, site.former, account);
+	await withTable(page, site, site.former, account);
 	await expect(page.getByText(offer, { exact: true })).toBeVisible();
 	await page.goto(`${site.former}/app`);
 	await expect(page.getByText(offer, { exact: true })).toBeVisible();
@@ -941,11 +930,11 @@ moving(
 		const mine = newAccount(site.database);
 		const theirs = newAccount(site.database);
 		await site.move();
-		const their = await withTable(page, site.current, theirs);
+		const their = await withTable(page, site, site.current, theirs);
 		await expect.poll(() => held(context.request, site.current)).toContain('Already there');
 		await typeRow(page, 'Theirs, half typed');
 
-		await withTable(page, site.former, mine);
+		await withTable(page, site, site.former, mine);
 		const open = page.getByText(`${theirs.email} is signed in here`);
 		await page.getByRole('button', { name: 'Continue', exact: true }).click();
 		await expect(open).toBeVisible();
@@ -989,7 +978,7 @@ moving(
 		});
 		expect(asked.status()).toBe(200);
 		const link = await mailedLink(mine.email, site.log);
-		await withTable(page, site.current, theirs);
+		await withTable(page, site, site.current, theirs);
 		await expect.poll(() => held(context.request, site.current)).toContain('Already there');
 
 		const token = new URL(link).searchParams.get('token');
@@ -1018,11 +1007,11 @@ moving(
 		const mine = newAccount(site.database);
 		const theirs = newAccount(site.database);
 		await site.move();
-		const table = await withTable(page, site.current, mine);
+		const table = await withTable(page, site, site.current, mine);
 		await expect.poll(() => held(context.request, site.current)).toContain('Already there');
 		await typeRow(page, 'Half typed');
 
-		await apiSignIn(context.request, site.current, theirs);
+		await signIn(context, theirs, site.current, site.database);
 		await page.evaluate(() => window.dispatchEvent(new Event('online')));
 
 		const others = page.getByText('This device holds another account’s data');
@@ -1035,7 +1024,7 @@ moving(
 		await expect(page.getByRole('dialog')).toContainText('1 change never sent will be lost.');
 		await page.keyboard.press('Escape');
 
-		await apiSignIn(context.request, site.current, mine);
+		await signIn(context, mine, site.current, site.database);
 		await openTyped(page, `${site.current}${table}`);
 		await expect(newRowFields(page).getByLabel('Name', { exact: true })).toHaveValue('Half typed');
 		// The form's Add sits outside its fields, the dialog's inside it.
@@ -1052,14 +1041,14 @@ moving(
 		const mine = newAccount(site.database);
 		const theirs = newAccount(site.database);
 		await site.move();
-		await apiSignIn(context.request, site.current, mine);
+		await signIn(context, mine, site.current, site.database);
 		const session = await context.request.get(`${site.current}/api/auth/session`);
 		const { user } = (await session.json()) as { user: { id: string } };
 		const sent = page.waitForRequest((request) => request.headers()['x-torsel-owner'] === user.id);
 		await page.goto(`${site.current}/app`);
 		await sent;
 
-		await apiSignIn(context.request, site.current, theirs);
+		await signIn(context, theirs, site.current, site.database);
 		const headers = { 'x-torsel-owner': user.id, origin: site.current };
 		for (const [method, path] of [
 			['post', '/api/sync'],
@@ -1068,7 +1057,6 @@ moving(
 			['post', '/api/sources'],
 			['post', '/api/connectors'],
 			['post', '/api/auth/tokens'],
-			['post', '/api/auth/password'],
 			['delete', '/api/grants/anything'],
 			['post', '/api/shares/t_abcdefabcdef']
 		] as const) {
@@ -1101,7 +1089,7 @@ moving.describe('in French, with another account open', () => {
 			data: { email: mine.email, client: 'web' }
 		});
 		const link = await mailedLink(mine.email, site.log);
-		await apiSignIn(context.request, site.current, theirs);
+		await signIn(context, theirs, site.current, site.database);
 
 		await page.goto(link);
 		await expect(page.getByText(`Le compte ${theirs.email} est ouvert ici`)).toBeVisible();
@@ -1119,11 +1107,11 @@ moving(
 		const mine = newAccount(site.database);
 		const theirs = newAccount(site.database);
 		await site.move();
-		const table = await withTable(page, site.current, mine);
+		const table = await withTable(page, site, site.current, mine);
 		await expect.poll(() => held(context.request, site.current)).toContain('Already there');
 		await typeRow(page, 'Half typed');
 
-		await apiSignIn(context.request, site.current, theirs);
+		await signIn(context, theirs, site.current, site.database);
 		await page.evaluate(() => window.dispatchEvent(new Event('online')));
 		await expect(page.getByText('This device holds another account’s data')).toBeVisible();
 		await page.getByRole('button', { name: 'Sign out', exact: true }).click();

@@ -7,7 +7,7 @@ import {
 	mailedLink,
 	newAccount,
 	openSettings,
-	passwordSignIn,
+	codeSignIn,
 	pick,
 	RETRY_RESET,
 	seed,
@@ -289,8 +289,7 @@ test('an expired session asks to sign in again and shows no e-mail', async ({
 	);
 
 	await page.getByRole('link', { name: 'sign in again' }).click();
-	await expect(page).toHaveURL(/\/app\/login\?to=/u);
-	await passwordSignIn(page, account);
+	await codeSignIn(page, account);
 
 	await expect(cell(page, 'Bench')).toBeVisible();
 	await expect(page.getByRole('status')).toHaveCount(0);

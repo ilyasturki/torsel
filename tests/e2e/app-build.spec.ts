@@ -17,15 +17,14 @@ import type { Account } from './harness.ts';
 import {
 	expect,
 	freshEmail,
-	mailTo,
 	newAccount,
 	openTable,
-	passwordField,
-	passwordSignIn,
+	codeSignIn,
 	RETRY_RESET,
 	test,
 	nameTable,
-	replayed
+	replayed,
+	openAsk
 } from './harness.ts';
 
 const SERVER = process.env.TORSEL_TEST_APP_SERVER ?? '';
@@ -35,7 +34,7 @@ async function connectAndSignIn(page: Page, account: Account): Promise<void> {
 	await page.getByLabel('Server address').fill(SERVER);
 	await page.getByRole('button', { name: 'Connect' }).click();
 	await page.getByRole('link', { name: 'Sign in', exact: true }).click();
-	await passwordSignIn(page, account);
+	await codeSignIn(page, account);
 	await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
 }
 
@@ -64,8 +63,11 @@ test('a phone with no server stays silent and keeps its data', async ({ page }) 
 	await page.goto('/app');
 	await expect(page.getByText(home.en.noTablesApp, { exact: true })).toBeVisible();
 	const main = page.locator('main');
-	await expect(main.getByRole('link')).toHaveText([home.en.signIn]);
-	await expect(main.getByRole('link').first()).toHaveAttribute('href', '/app/login?to=%2Fapp');
+	await expect(main.getByRole('link')).toHaveCount(0);
+	await expect(page.getByRole('link', { name: home.en.signIn })).toHaveAttribute(
+		'href',
+		'/app/login?to=%2Fapp'
+	);
 	await expect(main.getByRole('button')).toHaveText([home.en.newTable, home.en.importFile]);
 	await page.getByRole('button', { name: 'New table' }).first().click();
 	await nameTable(page);
@@ -95,7 +97,9 @@ test('a phone with no server stays silent and keeps its data', async ({ page }) 
 	await expect(page.getByRole('status')).toHaveCount(0);
 });
 
-test('the assistant stays hidden until signed in, a server connected or not', async ({ page }) => {
+test('with no server there is no assistant; signed out on one, it sends to sign in', async ({
+	page
+}) => {
 	await page.goto('/app/settings');
 	await expect(page.getByLabel('Server address')).toBeVisible();
 	await expect(page.getByRole('button', { name: /^Ask/u })).toHaveCount(0);
@@ -103,7 +107,8 @@ test('the assistant stays hidden until signed in, a server connected or not', as
 	await page.getByLabel('Server address').fill(SERVER);
 	await page.getByRole('button', { name: 'Connect' }).click();
 	await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
-	await expect(page.getByRole('button', { name: /^Ask/u })).toHaveCount(0);
+	await openAsk(page);
+	await expect(page.getByText('The assistant works with an account.')).toBeVisible();
 });
 
 test('the first screen of a phone on a server offers to sign in', async ({ page }) => {
@@ -114,7 +119,7 @@ test('the first screen of a phone on a server offers to sign in', async ({ page 
 
 	await page.goto('/app');
 	await page.getByRole('link', { name: 'Sign in', exact: true }).click();
-	await passwordSignIn(page, newAccount());
+	await codeSignIn(page, newAccount());
 	await expect(page).toHaveURL(/\/app$/u);
 });
 
@@ -244,7 +249,7 @@ test('a revoked device asks to sign in again and shows no e-mail', async ({ page
 	await expect(page.getByText(account.email)).toHaveCount(0);
 
 	await page.getByRole('link', { name: 'sign in again' }).click();
-	await passwordSignIn(page, account);
+	await codeSignIn(page, account);
 	await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
 	await expect(page.getByRole('status')).toHaveCount(0);
 });
@@ -293,42 +298,24 @@ test('the login screen picks a server, then signs in by emailed code', async ({ 
 		`${SERVER}/terms`
 	);
 
-	await page.getByLabel('Email').fill(account.email);
-	await page.getByRole('button', { name: 'Continue', exact: true }).click();
-	await page.getByRole('button', { name: 'Email me a code' }).click();
-	await expect(page.getByRole('status')).toContainText('code');
-
-	const { code } = await mailTo(account.email);
-	await page.getByLabel('Digit 1 of 6').fill(code);
+	await codeSignIn(page, account);
 
 	await expect(page).toHaveURL(/\/app\/settings$/u);
 	await expect(page.getByText(account.email)).toBeVisible();
 	expect(await page.evaluate(() => localStorage.getItem('torsel.token'))).toMatch(/^ts_/u);
 });
 
-test('a sign-up on the phone keeps its password: the claim comes back with the code', async ({
-	page,
-	context
-}) => {
-	const account = { email: freshEmail(), password: 'phone-chosen-password' };
+test('a new address on the phone gets an account from the code', async ({ page }) => {
+	const email = freshEmail();
 
 	await page.goto('/app/login');
 	await page.getByLabel('Server address').fill(SERVER);
 	await page.getByRole('button', { name: 'Connect' }).click();
-	await page.getByLabel('Email').fill(account.email);
-	await page.getByRole('button', { name: 'Continue', exact: true }).click();
-	await passwordField(page).fill(account.password);
-	await page.getByRole('button', { name: 'Create account' }).click();
+	await codeSignIn(page, { email });
 
-	const { code } = await mailTo(account.email);
-	await page.getByLabel('Digit 1 of 6').fill(code);
 	await expect(page).toHaveURL(/\/app$/u);
-
-	const login = await context.request.post(`${SERVER}/api/auth/login`, {
-		...RETRY_RESET,
-		data: { ...account, client: 'device', label: 'check' }
-	});
-	expect(login.status()).toBe(201);
+	await page.goto('/app/settings');
+	await expect(page.getByText(email)).toBeVisible();
 });
 
 test('an image reaches the phone with its device token, from a server on another origin', async ({
@@ -493,7 +480,6 @@ test('the Android app counts a row added by kind, through its server', async ({
 	await expect
 		.poll(() => replayed(context.request, user.id))
 		.toEqual([
-			'screen_opened settings',
 			'screen_opened home',
 			'screen_opened form',
 			'row_added form',

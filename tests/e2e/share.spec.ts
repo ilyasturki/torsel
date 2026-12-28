@@ -43,11 +43,11 @@ import {
 	editCell,
 	expect,
 	freshEmail,
-	mailTo,
 	mailedLink,
 	menuItem,
 	newAccount,
-	passwordSignIn,
+	openTable,
+	codeSignIn,
 	pick,
 	seed,
 	signIn,
@@ -454,11 +454,7 @@ test('an invited address without an account finds the invitation once it signs u
 	const guest = await other.newPage();
 	watchErrors(guest, pageErrors);
 	await guest.goto(await mailedLink(email));
-	await guest.getByLabel('Email').fill(email);
-	await guest.getByRole('button', { name: 'Continue', exact: true }).click();
-	await guest.getByRole('button', { name: 'Create account' }).click();
-	await expect(guest.getByRole('heading', { name: 'Check your email' })).toBeVisible();
-	await guest.getByLabel('Digit 1 of 6').fill((await mailTo(email)).code);
+	await codeSignIn(guest, { email });
 
 	await expect(guest.getByText(`${account.email} wants to share “⁨Sets⁩” with you`)).toBeVisible();
 	await guest.getByRole('button', { name: 'Accept' }).click();
@@ -991,7 +987,7 @@ test('an invitation opened with another address says so, and lets them switch', 
 	await expect(
 		other.page.getByText('To see the invitation, use the address that got its email.')
 	).toBeVisible();
-	await passwordSignIn(other.page, guest.account);
+	await codeSignIn(other.page, guest.account);
 	await expect(
 		other.page.getByText(`${account.email} wants to share “⁨Sets⁩” with you`)
 	).toBeVisible();

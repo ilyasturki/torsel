@@ -7,7 +7,15 @@ import type { OAuthClientProvider, OAuthDiscoveryState } from '@modelcontextprot
 import { Client, StreamableHTTPClientTransport, auth } from '@modelcontextprotocol/client';
 import type { APIRequestContext, Page } from '@playwright/test';
 
-import { expect, newAccount, newAddress, passwordSignIn, test, openAgents } from './harness.ts';
+import {
+	codeSignIn,
+	expect,
+	newAccount,
+	newAddress,
+	openAgents,
+	ownerToken,
+	test
+} from './harness.ts';
 
 // The client's loopback callback: nothing listens there, the page's route answers it. Chromium refuses low ports such as 9.
 const CALLBACK = 'http://127.0.0.1:41917/callback';
@@ -209,7 +217,7 @@ test('a signed-out person signs in, then lands on the consent', async ({
 	const clientId = await register(context.request);
 	await page.goto(authorizeUrl(baseURL ?? '', clientId, pkce().challenge));
 	await expect(page).toHaveURL(/\/app\/login\?to=/u);
-	await passwordSignIn(page, someone);
+	await codeSignIn(page, someone);
 	await expect(
 		page.getByRole('heading', { name: 'Stub agent wants to read and change your bases' })
 	).toBeVisible();
@@ -351,10 +359,7 @@ test.describe('the protocol', () => {
 		await expect(page.getByRole('button', { name: 'Allow' })).toBeVisible();
 		const id = new URL(page.url()).searchParams.get('request') ?? '';
 
-		const device = await anonymous.post('/api/auth/login', {
-			data: { ...account, client: 'device', label: 'Phone' }
-		});
-		const { token } = (await device.json()) as { token: string };
+		const token = ownerToken(account);
 		const fromDevice = await anonymous.get(`/api/oauth/requests/${id}`, {
 			headers: { authorization: `Bearer ${token}` }
 		});

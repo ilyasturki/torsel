@@ -1,5 +1,7 @@
 import names from '../../src/lib/i18n/names.ts';
-import type { Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import type { APIRequestContext, Page } from '@playwright/test';
 
 import {
 	createBase,
@@ -9,16 +11,25 @@ import {
 	insertRows
 } from '../../src/lib/core/actions.ts';
 import {
+	askCode,
+	cell,
+	codeBox,
+	codeSignIn,
+	editCell,
 	expect,
 	expireEmailTokens,
+	freePort,
 	freshEmail,
 	mailTo,
+	nameTable,
 	newAccount,
 	newAddress,
-	passwordField,
-	passwordSignIn,
+	newRowButton,
+	newRowFields,
+	openAsk,
 	RETRY_RESET,
 	seed,
+	serveBuild,
 	signIn,
 	tablePath,
 	test,
@@ -31,14 +42,28 @@ import {
 	newRowFields,
 	SETTINGS_TITLE
 } from './harness.ts';
+import type { Account } from './harness.ts';
 
 const GOOGLE = process.env.TORSEL_TEST_GOOGLE ?? '';
-const CHOSEN_PASSWORD = 'a-password-the-user-chose';
 
-async function continueWithEmail(page: Page, email: string): Promise<void> {
-	await page.getByLabel('Email').fill(email);
-	await page.getByRole('button', { name: 'Continue', exact: true }).click();
+/** The account's row as stored, whatever the app says of it. */
+function stored(
+	{ email }: Account,
+	database: string = test.info().project.metadata.database
+): { password_hash: string | null } | undefined {
+	const db = new DatabaseSync(database, { timeout: 30_000 });
+	const row = db.prepare('select password_hash from users where email = ?').get(email);
+	db.close();
+	return row as { password_hash: string | null } | undefined;
 }
+
+/** Posts from an address of its own unless told one, so only the limit under test fills up. */
+const post = (
+	request: APIRequestContext,
+	path: string,
+	data: Record<string, unknown>,
+	from: string = newAddress()
+) => request.post(path, { ...RETRY_RESET, data, headers: { 'x-forwarded-for': from } });
 
 async function makeTable(page: Page, name = 'Table 1'): Promise<void> {
 	await page.getByRole('button', { name: 'New table' }).first().click();
@@ -167,37 +192,28 @@ test.describe('no account', () => {
 	});
 });
 
-test.describe('sign-up', () => {
-	test('with a password, by code, keeps the password and returns where it was going', async ({
+test.describe('the sheet', () => {
+	test('a new address gets an account from the code, where it was going, and comes back the same way', async ({
 		page
 	}) => {
-		const email = freshEmail();
+		const account = { email: freshEmail() };
 		await page.goto('/app/login?to=%2Fapp%2Fsettings');
-		await continueWithEmail(page, email);
-
-		await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
-		await passwordField(page).fill(CHOSEN_PASSWORD);
-		await page.getByRole('button', { name: 'Create account' }).click();
-		await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
-
-		const { code } = await mailTo(email);
-		await page.getByLabel('Digit 1 of 6').fill(code);
+		await codeSignIn(page, account);
 
 		await expect(page).toHaveURL(/\/app\/settings$/u);
-		await expect(page.getByText(email)).toBeVisible();
+		await expect(page.getByText(account.email)).toBeVisible();
 
 		await page.getByRole('button', { name: 'Sign out' }).click();
 		await expect(page.getByText('Signed out')).toBeVisible();
 		await page.getByRole('link', { name: 'Sign in', exact: true }).click();
-		await passwordSignIn(page, { email, password: CHOSEN_PASSWORD });
+		await codeSignIn(page, account);
 		await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
 	});
 
-	test('with no password, by link, signs in where it was going', async ({ page }) => {
+	test('a new address gets an account from the link, where it was going', async ({ page }) => {
 		const email = freshEmail();
 		await page.goto('/app/login?to=%2Fapp%2Fsettings');
-		await continueWithEmail(page, email);
-		await page.getByRole('button', { name: 'Create account' }).click();
+		await askCode(page, email);
 
 		const { link } = await mailTo(email);
 		await page.goto(link ?? '');
@@ -206,85 +222,65 @@ test.describe('sign-up', () => {
 		await expect(page.getByText(email)).toBeVisible();
 	});
 
-	test('a password planted before the address is proven does not survive another browser', async ({
-		page,
-		browser,
-		baseURL
-	}) => {
-		const email = freshEmail();
-		await page.goto('/app/login');
-		await continueWithEmail(page, email);
-		await passwordField(page).fill(CHOSEN_PASSWORD);
-		await page.getByRole('button', { name: 'Create account' }).click();
-		const { link } = await mailTo(email);
-
-		const victim = await browser.newContext({
-			baseURL,
-			extraHTTPHeaders: { 'x-forwarded-for': newAddress() }
-		});
-		const owner = await victim.newPage();
-		await owner.goto(link ?? '');
-		await expect(owner.getByText('its password was removed')).toBeVisible();
-		await victim.close();
-
-		const attempt = await page.context().request.post('/api/auth/login', {
-			...RETRY_RESET,
-			data: { email, password: CHOSEN_PASSWORD, client: 'web' }
-		});
-		expect(attempt.status()).toBe(401);
-	});
-
-	test('a closed server says so and creates nothing', async ({ page }) => {
-		await page.route('**/api/auth/config', (route) =>
-			route.fulfill({ json: { signUp: false, google: false, emailDelivers: true } })
-		);
-		await page.goto('/app/login');
-		await continueWithEmail(page, freshEmail());
-
-		await expect(page.getByText('This server doesn’t take new accounts.')).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Create account' })).toHaveCount(0);
-		await page.getByRole('link', { name: 'Keep using Torsel without an account' }).click();
-		await expect(page).toHaveURL(/\/app$/u);
-	});
-});
-
-test.describe('sign-in', () => {
-	test('by password, with managers and the toggle looked after', async ({ page }) => {
-		const account = newAccount();
-		await page.goto('/app/login');
-
-		await expect(page.getByLabel('Email')).toHaveAttribute('autocomplete', 'username');
-		await expect(page.getByLabel('Email')).toHaveAttribute('name', 'email');
-		await continueWithEmail(page, account.email);
-
-		await expect(page.locator('input[autocomplete="username"]')).toHaveValue(account.email);
-		await expect(passwordField(page)).toHaveAttribute('autocomplete', 'current-password');
-		await expect(passwordField(page)).toHaveAttribute('type', 'password');
-		await page.getByRole('button', { name: 'Show password' }).click();
-		await expect(passwordField(page)).toHaveAttribute('type', 'text');
-		await page.getByRole('button', { name: 'Hide password' }).click();
-		await expect(passwordField(page)).toHaveAttribute('type', 'password');
-
-		await passwordField(page).fill(account.password);
-		await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-		await expect(page).toHaveURL(/\/app$/u);
-	});
-
-	test('by code: a wrong one reads in plain words, a pasted one spreads and submits', async ({
+	test('an account with a password, or an address never confirmed, comes in with the code and finds its tables', async ({
 		page
 	}) => {
 		const account = newAccount();
+		await signIn(page.context(), account);
+		await seedLifts(page);
+		await page.context().clearCookies();
+		const db = new DatabaseSync(test.info().project.metadata.database, { timeout: 30_000 });
+		db.prepare('update users set password_hash = ?, email_verified_at = null where email = ?').run(
+			'kept-as-it-was',
+			account.email
+		);
+		db.close();
+
+		await page.goto('/app/login');
+		await expect(page.locator('input[type="password"]')).toHaveCount(0);
+		await codeSignIn(page, account);
+
+		await expect(page.getByRole('link', { name: 'Lifts' }).first()).toBeVisible();
+		expect(stored(account)?.password_hash).toBe('kept-as-it-was');
+	});
+
+	test('the address is one field that password managers and keyboards know', async ({ page }) => {
+		await page.goto('/app/login');
+
+		await expect(page.getByLabel('Email')).toHaveAttribute('autocomplete', 'email');
+		await expect(page.getByLabel('Email')).toHaveAttribute('name', 'email');
+		await expect(page.getByLabel('Email')).toHaveAttribute('type', 'email');
+	});
+
+	test('the code goes by itself at the sixth digit, and back keeps the address', async ({
+		page
+	}) => {
+		const account = newAccount();
+		await page.goto('/app');
+		await page.getByRole('link', { name: 'Sign in', exact: true }).click();
+		await askCode(page, account.email);
+
+		await page.getByRole('button', { name: 'Back', exact: true }).click();
+		await expect(page.getByLabel('Email')).toHaveValue(account.email);
+
+		const code = await askCode(page, account.email);
+		await codeBox(page).pressSequentially(code);
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toHaveCount(0);
+		await page.goto('/app/settings');
+		await expect(page.getByText(account.email)).toBeVisible();
+	});
+
+	test('a wrong code is said in plain words, a pasted one spreads and goes', async ({ page }) => {
+		const account = newAccount();
 		await page.goto('/app/login?to=%2Fapp%2Fsettings');
-		await continueWithEmail(page, account.email);
-		await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+		const code = await askCode(page, account.email);
 
-		const { code } = await mailTo(account.email);
-		const wrong = code === '000000' ? '000001' : '000000';
-		await page.getByLabel('Digit 1 of 6').fill(wrong);
+		await codeBox(page).fill(code === '000000' ? '000001' : '000000');
 		await expect(page.getByRole('alert')).toHaveText('That code is wrong or has expired.');
-		await expect(page.getByLabel('Digit 1 of 6')).toHaveValue('');
+		await expect(codeBox(page)).toHaveValue('');
 
-		await page.getByLabel('Digit 1 of 6').focus();
+		await codeBox(page).focus();
 		await page.evaluate(
 			(text) => {
 				const data = new DataTransfer();
@@ -300,11 +296,33 @@ test.describe('sign-in', () => {
 		await expect(page.getByText(account.email)).toBeVisible();
 	});
 
+	test('closing it leaves the app without an account', async ({ page }) => {
+		await page.goto('/app');
+		await page.getByRole('link', { name: 'Sign in', exact: true }).click();
+		await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await makeTable(page);
+		await expect(page.getByRole('heading', { name: 'Table 1' })).toBeVisible();
+	});
+
+	test('the assistant sends to the same sheet, and is open again once signed in', async ({
+		page
+	}) => {
+		await page.goto('/app');
+		await openAsk(page);
+		await expect(page.getByText('The assistant works with an account.')).toBeVisible();
+
+		await page.locator('aside[aria-label="Ask"]').getByRole('link', { name: 'Sign in' }).click();
+		await codeSignIn(page, newAccount());
+
+		await expect(page.getByPlaceholder('Ask about your tables')).toBeVisible();
+	});
+
 	test('by link, back to where it was going', async ({ page }) => {
 		const account = newAccount();
 		await page.goto('/app/login?to=%2Fapp%2Fsettings');
-		await continueWithEmail(page, account.email);
-		await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+		await askCode(page, account.email);
 
 		const { link } = await mailTo(account.email);
 		expect(new URL(link ?? '').origin).toBe(new URL(page.url()).origin);
@@ -340,8 +358,7 @@ test.describe('sign-in', () => {
 	test('an expired link says so and leads back with its destination', async ({ page }) => {
 		const account = newAccount();
 		await page.goto('/app/login?to=%2Fapp%2Fsettings');
-		await continueWithEmail(page, account.email);
-		await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+		await askCode(page, account.email);
 		const { link } = await mailTo(account.email);
 
 		expireEmailTokens();
@@ -356,8 +373,7 @@ test.describe('sign-in', () => {
 	test('a used link reads as expired', async ({ page, browser, baseURL }) => {
 		const account = newAccount();
 		await page.goto('/app/login');
-		await continueWithEmail(page, account.email);
-		await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+		await askCode(page, account.email);
 		const { link } = await mailTo(account.email);
 		await page.goto(link ?? '');
 		await expect(page).toHaveURL(/\/app$/u);
@@ -369,31 +385,10 @@ test.describe('sign-in', () => {
 		await again.close();
 	});
 
-	test('too many tries read as a sentence', async ({ page }) => {
-		test.skip(process.env.TORSEL_TEST_DEV === '1', 'the dev server has one address for the suite');
-
-		await page.goto('/app/login');
-		for (let sent = 0; sent < 30; sent += 1) {
-			const response = await page.context().request.post('/api/auth/lookup', {
-				...RETRY_RESET,
-				data: { email: freshEmail() }
-			});
-			expect(response.ok()).toBe(true);
-		}
-
-		await continueWithEmail(page, freshEmail());
-
-		await expect(page.getByRole('alert')).toHaveText(
-			'Too many tries. Wait a moment and try again.'
-		);
-	});
-
-	test('a third mail in an hour is refused, per address', async ({ page }) => {
+	test('a fourth mail in an hour is refused in a sentence', async ({ page }) => {
 		const account = newAccount();
 		await page.goto('/app/login');
-		await continueWithEmail(page, account.email);
-		await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
-		await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+		await askCode(page, account.email);
 
 		for (let sent = 0; sent < 2; sent += 1) {
 			await page.context().request.post('/api/auth/login-link', {
@@ -401,7 +396,7 @@ test.describe('sign-in', () => {
 				data: { email: account.email }
 			});
 		}
-		await page.getByRole('button', { name: 'Send a new one' }).click();
+		await page.getByRole('button', { name: 'Send the code again' }).click();
 
 		await expect(page.getByRole('alert')).toHaveText(
 			'Too many tries. Wait a moment and try again.'
@@ -424,9 +419,8 @@ test.describe('sign-in', () => {
 	});
 
 	test('an off-site destination is dropped on the way out too', async ({ page }) => {
-		const account = newAccount();
 		await page.goto(`/app/login?to=${encodeURIComponent('/\\evil.com')}`);
-		await passwordSignIn(page, account);
+		await codeSignIn(page, newAccount());
 		await expect(page).toHaveURL(/\/app$/u);
 	});
 
@@ -440,6 +434,152 @@ test.describe('sign-in', () => {
 	});
 });
 
+test.describe('what the server refuses', () => {
+	test.beforeEach(() => {
+		test.skip(
+			test.info().project.name === 'phone' || process.env.TORSEL_TEST_DEV === '1',
+			'the server, not the screen'
+		);
+	});
+
+	const askMail = (request: APIRequestContext, email: string, from?: string) =>
+		post(request, '/api/auth/login-link', { email, client: 'web' }, from);
+	const tryCode = (request: APIRequestContext, email: string, code: string, from?: string) =>
+		post(request, '/api/auth/verify-code', { email, code, client: 'web' }, from);
+	const wrongFor = (code: string): string => (code === '000000' ? '000001' : '000000');
+
+	test('a code serves once', async ({ request }) => {
+		const account = newAccount();
+		await askMail(request, account.email);
+		const { code } = await mailTo(account.email);
+
+		expect((await tryCode(request, account.email, code)).status()).toBe(200);
+		expect((await tryCode(request, account.email, code)).status()).toBe(401);
+	});
+
+	test('a code expires', async ({ request }) => {
+		const account = newAccount();
+		await askMail(request, account.email);
+		const { code } = await mailTo(account.email);
+		const db = new DatabaseSync(test.info().project.metadata.database, { timeout: 30_000 });
+		db.prepare(
+			'update email_tokens set expires_at = 0 where user_id in (select id from users where email = ?)'
+		).run(account.email);
+		db.close();
+
+		expect((await tryCode(request, account.email, code)).status()).toBe(401);
+	});
+
+	test('five wrong tries spend the code', async ({ request }) => {
+		const account = newAccount();
+		await askMail(request, account.email);
+		const { code } = await mailTo(account.email);
+		for (let tried = 0; tried < 5; tried += 1) {
+			expect((await tryCode(request, account.email, wrongFor(code))).status()).toBe(401);
+		}
+
+		expect((await tryCode(request, account.email, code)).status()).toBe(401);
+	});
+
+	test('mails are capped per address, with or without an account', async ({ request }) => {
+		for (const email of [newAccount().email, freshEmail()]) {
+			for (let sent = 0; sent < 3; sent += 1) {
+				expect(await (await askMail(request, email)).json()).toEqual({ status: 'ok' });
+			}
+			expect((await askMail(request, email)).status()).toBe(429);
+		}
+	});
+
+	test('mails are capped per IP address', async ({ request }) => {
+		const from = newAddress();
+		for (let sent = 0; sent < 10; sent += 1) {
+			expect((await askMail(request, freshEmail(), from)).status()).toBe(200);
+		}
+
+		expect((await askMail(request, freshEmail(), from)).status()).toBe(429);
+	});
+
+	test('tries are capped per address and per IP address', async ({ request }) => {
+		const email = freshEmail();
+		const from = newAddress();
+		for (let tried = 0; tried < 30; tried += 1) {
+			expect((await tryCode(request, email, '000000')).status()).toBe(401);
+			expect((await tryCode(request, freshEmail(), '000000', from)).status()).toBe(401);
+		}
+
+		expect((await tryCode(request, email, '000000')).status()).toBe(429);
+		expect((await tryCode(request, freshEmail(), '000000', from)).status()).toBe(429);
+	});
+
+	test('no password is taken or set anywhere', async ({ context, account }) => {
+		for (const path of ['/api/auth/login', '/api/auth/signup', '/api/auth/password']) {
+			const answer = await post(context.request, path, {
+				email: account.email,
+				password: 'whatever'
+			});
+			expect(answer.status(), path).toBe(404);
+		}
+	});
+
+	test('the app installed before this change still signs in', async ({ request }) => {
+		const account = newAccount();
+		const known = await post(request, '/api/auth/lookup', { email: account.email });
+		const unknown = await post(request, '/api/auth/lookup', { email: freshEmail() });
+		expect(await known.json()).toEqual(await unknown.json());
+		expect(await known.json()).toMatchObject({ exists: true, verified: true, hasPassword: false });
+
+		await post(request, '/api/auth/login-link', { email: account.email, client: 'device' });
+		const { code, link } = await mailTo(account.email);
+		expect(link).toBeNull();
+		const signedIn = await post(request, '/api/auth/verify-code', {
+			email: account.email,
+			code,
+			client: 'device',
+			label: 'Phone'
+		});
+
+		expect(signedIn.status()).toBe(201);
+		expect(await signedIn.json()).toMatchObject({ token: expect.stringMatching(/^ts_/u) });
+	});
+
+	test('a server closed to new accounts says so first, answers every address alike and creates nothing', async ({
+		browser
+	}) => {
+		const port = await freePort();
+		const origin = `http://127.0.0.1:${port}`;
+		const database = test.info().outputPath('closed.sqlite3');
+		const log = test.info().outputPath('closed.log');
+		const server = await serveBuild(
+			'build/server',
+			port,
+			{ DATABASE_PATH: database, ORIGIN: origin, TORSEL_PUBLIC_SIGNUP: '' },
+			log
+		);
+		const context = await browser.newContext({ baseURL: origin });
+		try {
+			const account = newAccount(database);
+			const stranger = { email: freshEmail() };
+			const page = await context.newPage();
+			await page.goto('/app/login');
+			await expect(page.getByText('This server doesn’t take new accounts.')).toBeVisible();
+
+			const unknown = await askMail(context.request, stranger.email);
+			const known = await askMail(context.request, account.email);
+			expect(unknown.status()).toBe(known.status());
+			expect(await unknown.json()).toEqual(await known.json());
+			await expect.poll(() => readFileSync(log, 'utf8')).toContain(`to ${account.email} `);
+			expect(readFileSync(log, 'utf8')).not.toContain(stranger.email);
+			expect(stored(stranger, database)).toBeUndefined();
+
+			await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+			await expect(page).toHaveURL(`${origin}/app`);
+		} finally {
+			await context.close();
+			server.kill();
+		}
+	});
+});
+
 test.describe('local data at sign-in', () => {
 	test('a first sign-in merges local data with the account’s, both ways', async ({ page }) => {
 		const account = newAccount();
@@ -450,7 +590,7 @@ test.describe('local data at sign-in', () => {
 		await page.goto('/app');
 		await makeTable(page, 'Table 1');
 		await page.goto('/app/login');
-		await passwordSignIn(page, account);
+		await codeSignIn(page, account);
 
 		await page
 			.getByRole('main')
@@ -466,6 +606,19 @@ test.describe('local data at sign-in', () => {
 		).toBeVisible();
 		await expect.poll(() => serverRecords(page)).toContain('Table 1');
 		await expect(page.getByRole('status')).toHaveCount(0);
+
+		// Signing out and back in sends the same tables again.
+		await page.goto('/app/settings');
+		await page.getByRole('button', { name: 'Sign out' }).click();
+		await expect(page.getByText('Signed out')).toBeVisible();
+		await page.getByRole('link', { name: 'Sign in', exact: true }).click();
+		await codeSignIn(page, account);
+		await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+		for (const name of ['Table 1', 'Lifts']) {
+			await expect
+				.poll(async () => (await serverRecords(page)).split(`"name":"${name}"`).length - 1)
+				.toBe(1);
+		}
 	});
 
 	test('another account’s synced data gives way to the new account’s', async ({ page }) => {
@@ -480,7 +633,7 @@ test.describe('local data at sign-in', () => {
 		await expect(page.getByText('Signed out')).toBeVisible();
 
 		await page.getByRole('link', { name: 'Sign in', exact: true }).click();
-		await passwordSignIn(page, newAccount());
+		await codeSignIn(page, newAccount());
 
 		await expect(page.getByRole('link', { name: 'Lifts' })).toHaveCount(0);
 		await expect(page.getByRole('status')).toHaveCount(0);
@@ -496,7 +649,7 @@ test.describe('local data at sign-in', () => {
 		await page.goto('/app');
 		await makeTable(page, 'Table 1');
 		await page.goto('/app/login');
-		await passwordSignIn(page, newAccount());
+		await codeSignIn(page, newAccount());
 
 		await expect(page.getByRole('status')).toContainText('another account’s data');
 		await page.waitForTimeout(1600);
@@ -515,7 +668,7 @@ test.describe('local data at sign-in', () => {
 		await makeTable(page, 'Table 1');
 		const table = new URL(page.url()).pathname;
 		await page.goto('/app/login');
-		await passwordSignIn(page, newAccount());
+		await codeSignIn(page, newAccount());
 		await expect(page.getByRole('status')).toContainText('another account’s data');
 
 		await page.addInitScript(() => {
@@ -541,7 +694,7 @@ test.describe('local data at sign-in', () => {
 		await page.getByRole('button', { name: 'Sign out', exact: true }).click();
 		await page.waitForURL('**/app/login');
 		expect(await page.evaluate(() => sessionStorage.getItem('drawn'))).toBeNull();
-		await passwordSignIn(page, first);
+		await codeSignIn(page, first);
 		await expect.poll(() => serverRecords(page)).toContain('Table 1');
 	});
 
@@ -562,7 +715,7 @@ test.describe('local data at sign-in', () => {
 		await expect(page.getByRole('heading', { name: 'Table 1' })).toBeVisible();
 		await page.unroute('**/api/**');
 		await page.goto('/app/login');
-		await passwordSignIn(page, newAccount());
+		await codeSignIn(page, newAccount());
 		await expect(page.getByRole('status')).toContainText('another account');
 
 		await page.route('**/api/**', (route) => route.abort());
@@ -578,7 +731,7 @@ test.describe('local data at sign-in', () => {
 		await page.evaluate(() => window.dispatchEvent(new Event('online')));
 		await page.getByRole('button', { name: 'Sign out', exact: true }).click();
 		await page.waitForURL('**/app/login');
-		await passwordSignIn(page, first);
+		await codeSignIn(page, first);
 		await expect.poll(() => serverRecords(page)).toContain('Table 1');
 		await expect(page.getByRole('link', { name: 'Table 1' }).first()).toBeVisible();
 		// The requests this test cut itself.
@@ -613,7 +766,7 @@ test.describe('local data at sign-in', () => {
 		await asked.getByRole('button', { name: 'Sign out' }).click();
 		await expect(page.getByText('Signed out')).toBeVisible();
 		await page.getByRole('link', { name: 'Sign in', exact: true }).click();
-		await expect(passwordField(page).or(page.getByLabel('Email'))).toBeVisible();
+		await expect(page.getByLabel('Email')).toBeVisible();
 		await page.evaluate(() => {
 			new MutationObserver(() => {
 				if (/Ledger|Quick add/u.test(document.body.textContent ?? '')) {
@@ -621,7 +774,7 @@ test.describe('local data at sign-in', () => {
 				}
 			}).observe(document, { subtree: true, childList: true, characterData: true });
 		});
-		await passwordSignIn(page, newAccount());
+		await codeSignIn(page, newAccount());
 
 		for (const path of [undefined, form, '/app']) {
 			if (path !== undefined) await page.goto(path);
@@ -633,7 +786,7 @@ test.describe('local data at sign-in', () => {
 		expect(await page.evaluate(() => sessionStorage.getItem('drawn'))).toBeNull();
 		await page.getByRole('button', { name: 'Sign out', exact: true }).click();
 		await page.waitForURL('**/app/login');
-		await passwordSignIn(page, first);
+		await codeSignIn(page, first);
 		await page.waitForURL('**/app');
 		await page.goto(form);
 
@@ -719,7 +872,7 @@ test.describe('local data at sign-in', () => {
 		await expect(other.getByRole('status')).toHaveCount(0);
 
 		await page.getByRole('link', { name: 'Sign in', exact: true }).click();
-		await passwordSignIn(page, account);
+		await codeSignIn(page, account);
 		await expect(other.getByText(account.email)).toBeVisible();
 		await other.close();
 	});
@@ -775,7 +928,7 @@ test.describe('Google', () => {
 		await expect(page.getByText(email)).toBeVisible();
 	});
 
-	test('it joins an existing account, whose password still works', async ({ page }) => {
+	test('it joins an existing account, which the code still opens', async ({ page }) => {
 		const account = newAccount();
 		await playGoogle(page, { sub: account.email, email: account.email, email_verified: true });
 
@@ -789,10 +942,7 @@ test.describe('Google', () => {
 		await expect(page.getByText('Signed out')).toBeVisible();
 
 		await page.getByRole('link', { name: 'Sign in', exact: true }).click();
-		await continueWithEmail(page, account.email);
-		await expect(page.getByRole('link', { name: 'Continue with Google' })).toBeVisible();
-		await passwordField(page).fill(account.password);
-		await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+		await codeSignIn(page, account);
 		await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
 	});
 
@@ -809,7 +959,7 @@ test.describe('Google', () => {
 		await expect(page).toHaveURL(/\/app\/login\?to=%2Fapp%2Fsettings$/u);
 		await page.reload();
 		await expect(page.getByLabel('Email')).toBeVisible();
-		await expect(page.getByRole('alert')).toHaveCount(0);
+		await expect(page.getByRole('alert')).toHaveText('');
 	});
 
 	test('a forged state is refused', async ({ page }) => {

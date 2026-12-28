@@ -11,7 +11,7 @@ import {
 	expect,
 	newAccount,
 	openAsk,
-	passwordSignIn,
+	codeSignIn,
 	redo,
 	RETRY_RESET,
 	script,
@@ -349,7 +349,7 @@ test('a decision one account still owes outlasts another signing in, and arrives
 	await page.unroute('**/decisions');
 
 	await page.goto('/app/login');
-	await passwordSignIn(page, newAccount());
+	await codeSignIn(page, newAccount());
 	await expect(page.getByRole('status')).toContainText('another account’s data');
 	await page.waitForTimeout(500);
 	await page.reload();
@@ -357,7 +357,7 @@ test('a decision one account still owes outlasts another signing in, and arrives
 
 	await page.getByRole('button', { name: 'Sign out', exact: true }).click();
 	await page.waitForURL('**/app/login');
-	await passwordSignIn(page, account);
+	await codeSignIn(page, account);
 	await page.waitForURL((url) => !url.pathname.endsWith('/login'));
 	await expect.poll(() => serverStatus(context.request)).toBe('undone');
 });

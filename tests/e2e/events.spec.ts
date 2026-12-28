@@ -4,7 +4,6 @@ import { randomUUID } from 'node:crypto';
 import { mkdtempSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { request as playwright } from '@playwright/test';
 import type { APIRequestContext, Locator } from '@playwright/test';
 
 import {
@@ -30,6 +29,7 @@ import {
 	mailTo,
 	mint,
 	newAccount,
+	signIn,
 	newRowButton,
 	replayed,
 	RETRY_RESET,
@@ -79,13 +79,10 @@ async function namesSent(request: APIRequestContext, account: string, count: num
 
 test('an email sign-up from the app counts once, with no email in it', async ({ request }) => {
 	const email = freshEmail();
-	const started = await request.post('/api/auth/signup', {
-		data: { email, client: 'device', label: 'Pixel' }
-	});
-	const { claim } = (await started.json()) as { claim: string };
+	await request.post('/api/auth/login-link', { data: { email, client: 'device' } });
 	const { code } = await mailTo(email);
 	const verified = await request.post('/api/auth/verify-code', {
-		data: { email, code, claim, client: 'device', label: 'Pixel' }
+		data: { email, code, client: 'device', label: 'Pixel' }
 	});
 	expect(verified.status()).toBe(201);
 	const { token } = (await verified.json()) as { token: string };
@@ -666,7 +663,7 @@ test('the events address refuses strangers and keeps only what is on the list', 
 	expect(JSON.stringify(kept)).not.toMatch(/gaston/iu);
 });
 
-test('a server with no Umami says so and sends nothing', async () => {
+test('a server with no Umami says so and sends nothing', async ({ browser }) => {
 	test.skip(test.info().project.name === 'phone', 'the server, not the screen');
 	const port = await freePort();
 	const database = join(mkdtempSync(join(tmpdir(), 'torsel-quiet-')), 'db.sqlite3');
@@ -677,17 +674,14 @@ test('a server with no Umami says so and sends nothing', async () => {
 	});
 	try {
 		const account = newAccount(database);
-		const api = await playwright.newContext({ baseURL: `http://127.0.0.1:${port}` });
-		const signedIn = await api.post('/api/auth/login', {
-			data: { ...account, client: 'web' }
-		});
-		expect(signedIn.status()).toBe(204);
-		const answer = await api.post('/api/events', {
+		const context = await browser.newContext({ baseURL: `http://127.0.0.1:${port}` });
+		await signIn(context, account, '', database);
+		const answer = await context.request.post('/api/events', {
 			headers: { origin: `http://127.0.0.1:${port}` },
 			data: { client: 'web', version: '1.0.0', events: [] }
 		});
 		expect(await answer.json()).toEqual({ on: false });
-		await api.dispose();
+		await context.close();
 	} finally {
 		server.kill();
 	}

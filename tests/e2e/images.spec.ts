@@ -970,7 +970,7 @@ test.describe('image links', () => {
 		// A picture on a site nobody knows waits for the person.
 		const held = await add();
 		expect(held.content[0].text).toContain('a card in Torsel asks them first');
-		await approveCards(baseURL!, await ownerToken(context.request, account));
+		await approveCards(baseURL!, ownerToken(account));
 
 		const answer = await add();
 		expect(answer.isError, answer.content[0].text).toBeFalsy();

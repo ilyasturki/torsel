@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { chromium } from '@playwright/test';
 
-import { newAccount } from './harness.ts';
+import { newAccount, signIn } from './harness.ts';
 
 const ROUTES = ['/', '/app', '/app/settings', '/app/t/warm'];
 
@@ -12,9 +12,7 @@ export default async function globalSetup(): Promise<void> {
 
 	const signedIn = await browser.newContext({ baseURL: desktop.base });
 	const account = newAccount(desktop.database);
-	await signedIn.request.post('/api/auth/login', {
-		data: { email: account.email, password: account.password, client: 'web' }
-	});
+	await signIn(signedIn, account, '', desktop.database);
 	await visit(await signedIn.newPage(), ['/app/login', ...ROUTES]);
 
 	const app = await browser.newContext({ baseURL: appTarget.base });

@@ -121,9 +121,8 @@ test.describe('in fr-FR', () => {
 		const address = freshEmail();
 		await page.goto('/app/login');
 		await page.getByLabel(login.fr.email).fill(address);
-		await page.getByRole('button', { name: login.fr.continue, exact: true }).click();
-		await page.getByRole('button', { name: login.fr.createAccount }).click();
-		await expect(page.getByRole('heading', { name: login.fr.checkEmail })).toBeVisible();
+		await page.getByRole('button', { name: login.fr.emailCode, exact: true }).click();
+		await expect(page.getByRole('dialog', { name: login.fr.yourCode })).toBeVisible();
 		await expect.poll(() => loggedSubject(address)).toBe(email.fr.verifySubject);
 	});
 
@@ -155,13 +154,13 @@ test.describe('in fr-FR', () => {
 });
 
 test('an API error follows the language the request asks for', async ({ request }) => {
-	const bad = { email: freshEmail(), password: 'not-the-password', client: 'web' };
-	const french = await request.post('/api/auth/login', {
+	const bad = { email: freshEmail(), code: '000000', client: 'web' };
+	const french = await request.post('/api/auth/verify-code', {
 		data: bad,
 		headers: { 'accept-language': 'fr-FR,fr;q=0.9' }
 	});
 	expect(french.status()).toBe(401);
-	expect(await french.json()).toMatchObject({ message: errors.fr.wrongLogin });
+	expect(await french.json()).toMatchObject({ message: errors.fr.badCode });
 
 	const chosen = await request.post('/api/auth/login', {
 		data: bad,
@@ -170,8 +169,8 @@ test('an API error follows the language the request asks for', async ({ request 
 	expect(await chosen.json()).toMatchObject({ message: errors.en.wrongLogin });
 
 	// Playwright's request fixture sends no Accept-Language, whatever the context's locale.
-	const plain = await request.post('/api/auth/login', { data: bad });
-	expect(await plain.json()).toMatchObject({ message: errors.en.wrongLogin });
+	const plain = await request.post('/api/auth/verify-code', { data: bad });
+	expect(await plain.json()).toMatchObject({ message: errors.en.badCode });
 });
 
 test.describe('in de-DE', () => {
@@ -188,10 +187,10 @@ test.describe('in de-DE', () => {
 		await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 		await expect(page.getByRole('heading', { name: home.en.pageMissing })).toBeVisible();
 
-		const refused = await request.post('/api/auth/login', {
-			data: { email: freshEmail(), password: 'x', client: 'web' },
+		const refused = await request.post('/api/auth/verify-code', {
+			data: { email: freshEmail(), code: '000000', client: 'web' },
 			headers: { 'accept-language': 'de-DE,de;q=0.9' }
 		});
-		expect(await refused.json()).toMatchObject({ message: errors.en.wrongLogin });
+		expect(await refused.json()).toMatchObject({ message: errors.en.badCode });
 	});
 });

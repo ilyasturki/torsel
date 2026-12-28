@@ -26,13 +26,15 @@ import type { Change, Rec } from '../../src/lib/core/model.ts';
 import { MAX_PUSH } from '../../src/lib/core/protocol.ts';
 import { slugify } from '../../src/lib/core/slug.ts';
 import { Workspace } from '../../src/lib/core/workspace.ts';
+import { findUserByEmail, issueToken } from '../../src/lib/server/auth/accounts.ts';
+import { issueLinkToken } from '../../src/lib/server/auth/email-tokens.ts';
+import { SESSION_COOKIE } from '../../src/lib/server/auth/session.ts';
 import { createDatabase } from '../../src/lib/server/db/client.ts';
+import type { Database } from '../../src/lib/server/db/client.ts';
 import { loadWorkspace, writeChanges } from '../../src/lib/server/db/records.ts';
 import type { FakeStep, FakeSuggestion, FakeTitle } from './fake-anthropic.ts';
 
-export type Account = { email: string; password: string };
-
-const PASSWORD = 'e2e-suite-password-not-secret';
+export type Account = { email: string };
 
 const ROOT = join(import.meta.dirname, '../..');
 
@@ -43,11 +45,10 @@ export function newAccount(
 	database: string = base.info().project.metadata.database,
 	fresh = false
 ): Account {
-	const account = { email: `${randomUUID()}@e2e.test`, password: PASSWORD };
+	const account = { email: freshEmail() };
 	const created = spawnSync('node', ['scripts/account.ts', 'create', account.email], {
 		cwd: ROOT,
 		env: { ...process.env, DATABASE_PATH: database },
-		input: account.password,
 		encoding: 'utf8'
 	});
 	if (created.status !== 0) {
@@ -114,13 +115,38 @@ export async function untilReloaded(page: Page, act: () => Promise<void>): Promi
 	await reloaded;
 }
 
+/** A token the account's mailbox or its administrator would hand out, straight from the database. */
+function issued(
+	{ email }: Account,
+	issue: (db: Database, userId: string) => string,
+	database: string = base.info().project.metadata.database
+): string {
+	const db = createDatabase(database);
+	try {
+		return issue(db, findUserByEmail(db, email)!.id);
+	} finally {
+		db.$client.close();
+	}
+}
+
 /** `context.request` shares its cookies with the context's pages. */
-export async function signIn(context: BrowserContext, account: Account): Promise<void> {
-	const response = await context.request.post('/api/auth/login', {
-		...RETRY_RESET,
-		data: { email: account.email, password: account.password, client: 'web' }
+export async function signIn(
+	context: BrowserContext,
+	account: Account,
+	origin = '',
+	database?: string
+): Promise<void> {
+	const token = issued(account, (db, id) => issueLinkToken(db, id), database);
+	// A link never replaces the session of another account.
+	await context.clearCookies({
+		name: SESSION_COOKIE,
+		domain: origin === '' ? undefined : new URL(origin).hostname
 	});
-	expect(response.status(), 'sign-in through the API').toBe(204);
+	const response = await context.request.post(`${origin}/api/auth/verify-link`, {
+		...RETRY_RESET,
+		data: { token }
+	});
+	expect(response.status(), 'sign-in through the API').toBe(200);
 }
 
 export function newAddress(): string {
@@ -131,15 +157,29 @@ export function freshEmail(): string {
 	return `${randomUUID()}@e2e.test`;
 }
 
-export function passwordField(page: Page): Locator {
-	return page.locator('input[name="password"]');
+/** Asks the open sign-in sheet for a code, and reads it off the mail that request sent. */
+export async function askCode(
+	page: Page,
+	email: string,
+	log: string = base.info().project.metadata.log
+): Promise<string> {
+	const before = mails(email, log).length;
+	await page.getByLabel('Email').fill(email);
+	await page.getByRole('button', { name: 'Email me a code' }).click();
+	await expect
+		.poll(() => mails(email, log).length, 'the server logs the mail')
+		.toBeGreaterThan(before);
+	return mails(email, log)
+		.at(-1)!
+		.match(/\(code: (\d{6})\)/u)![1];
 }
 
-export async function passwordSignIn(page: Page, account: Account): Promise<void> {
-	await page.getByLabel('Email').fill(account.email);
-	await page.getByRole('button', { name: 'Continue', exact: true }).click();
-	await passwordField(page).fill(account.password);
-	await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+export const codeBox = (page: Page): Locator => page.getByRole('textbox', { name: 'Digit 1 of 6' });
+
+export async function codeSignIn(page: Page, { email }: Account, log?: string): Promise<void> {
+	const code = await askCode(page, email, log);
+	await codeBox(page).fill(code);
+	await expect(page.getByRole('dialog', { name: 'Your code' })).toHaveCount(0);
 }
 
 export const onPhone = (): boolean => base.info().project.name === 'phone';
@@ -530,14 +570,13 @@ export async function redo(page: Page): Promise<void> {
 
 export type SignInMail = { link: string | null; code: string };
 
-/** The newest mail the server logged instead of sending to this address. */
-const lastMail = (
-	email: string,
-	log: string = base.info().project.metadata.log
-): string | undefined =>
+/** The mails the server logged instead of sending to this address, oldest first. */
+const mails = (email: string, log: string = base.info().project.metadata.log): string[] =>
 	readFileSync(log, 'utf8')
 		.split('\n')
-		.findLast((text) => text.startsWith('[email]') && text.includes(` to ${email} `));
+		.filter((text) => text.startsWith('[email]') && text.includes(` to ${email} `));
+
+const lastMail = (email: string, log?: string): string | undefined => mails(email, log).at(-1);
 
 const linkIn = (line: string | undefined): string | null =>
 	line?.match(/\(link: (\S+)\)/u)?.[1] ?? null;
@@ -765,6 +804,10 @@ type Fixtures = {
 };
 
 export const test = base.extend<Fixtures>({
+	// The app's server has no header to spare a preflight, so it keys its limits on this one.
+	userAgent: async ({ userAgent }, use, info) => {
+		await use(info.project.name === 'app' ? `${userAgent} ${newAddress()}` : userAgent);
+	},
 	// Not on the app project: a cross-origin page would need its preflight to allow the header.
 	// oxlint-disable-next-line no-empty-pattern
 	extraHTTPHeaders: async ({}, use, info) => {
@@ -811,15 +854,8 @@ export async function mint(request: APIRequestContext, label = 'e2e'): Promise<s
 }
 
 /** The account's owner signed in on a device: what may say yes on a card. */
-export async function ownerToken(
-	request: APIRequestContext,
-	{ email, password }: Account
-): Promise<string> {
-	const login = await request.post('/api/auth/login', {
-		data: { email, password, client: 'device', label: 'Owner' }
-	});
-	expect(login.ok(), await login.text()).toBe(true);
-	return ((await login.json()) as { token: string }).token;
+export function ownerToken(account: Account, database?: string): string {
+	return issued(account, (db, id) => issueToken(db, id, 'Owner', 'device').token, database);
 }
 
 /** One MCP tool call with `token`, as a connected tool makes it. */

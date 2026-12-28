@@ -196,7 +196,8 @@ async function builtStack(assistant: Record<string, string>): Promise<Stack> {
 	const phone = bootBuiltServer('phone', phonePort, { CORS_ORIGINS: '', ...assistant });
 	const appServer = bootBuiltServer('app-server', appServerPort, {
 		CORS_ORIGINS: appBase,
-		ADDRESS_HEADER: '',
+		// A header of its own would need the app's cross-origin preflight to allow it.
+		ADDRESS_HEADER: 'user-agent',
 		...assistant
 	});
 	boot('app', join(suite, 'node_modules/.bin/sirv'), [
