@@ -57,7 +57,9 @@ const SERVICE = z.strictObject({
 	subtitle: z.string().optional(),
 	auth: z.strictObject({ kind: z.enum(CONNECTOR_AUTH), name: z.string().optional() }),
 	approved: z.boolean(),
-	outputs: z.array(z.strictObject({ name: z.string(), path: z.string(), type: z.enum(VALUE_TYPES) }))
+	outputs: z.array(
+		z.strictObject({ name: z.string(), path: z.string(), type: z.enum(VALUE_TYPES) })
+	)
 });
 
 const seen = (one: Connector): z.infer<typeof SERVICE> => ({

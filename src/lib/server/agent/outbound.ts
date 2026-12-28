@@ -232,8 +232,7 @@ export function mayTry(ctx: ToolContext, spec: ConnectorSpec, word: string): boo
 	const key = spec.auth.kind === 'query' ? spec.auth.name : null;
 	const may = ctx.reach();
 	return (
-		(spec.body === null && may({ url: spec.url, key })) ||
-		may({ url: tryAddress(spec, word), key })
+		(spec.body === null && may({ url: spec.url, key })) || may({ url: tryAddress(spec, word), key })
 	);
 }
 

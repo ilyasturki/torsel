@@ -64,7 +64,7 @@ const fr: typeof en = {
 	removed: 'Retirée',
 	chooseAgain: 'Choisir à nouveau',
 	sends: (host, keyed) =>
-		`Ce que tu tapes dans le champ part chez ${host}${keyed ? ', avec ta clé' : ''}.`,
+		`Ce que tu tapes dans le champ part chez ${host}${keyed ? ', avec ta clé' : ''}.`,
 	along: (values) => `Toujours envoyé avec : ${values}`,
 	nothing: 'Aucun résultat',
 	problems: {
