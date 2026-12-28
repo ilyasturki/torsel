@@ -31,7 +31,7 @@
 <header
 	class="inset-x-0 top-0 z-20 pt-safe {over ? 'absolute' : 'relative bg-door/85 shadow-raised'}"
 >
-	<div class="flex items-center justify-between gap-3 px-gutter pt-2 pb-3 sm:pt-3">
+	<div class="flex items-center justify-between gap-3 px-gutter py-2 sm:py-3">
 		<a
 			href={localePath(locale, '/')}
 			class="inline-flex h-control items-center text-door-ink transition-opacity motion hover:opacity-70"
