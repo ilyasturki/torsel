@@ -388,6 +388,7 @@ export async function claimOwner(userId: string): Promise<boolean> {
 	const owner = await app.meta<string>('owner');
 
 	if (owner === undefined || owner === userId) {
+		await keepRemoval();
 		await app.setMeta('owner', userId);
 		sync.owned = true;
 		app.actor = { user: userId, path: 'device' };

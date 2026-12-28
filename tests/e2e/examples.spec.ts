@@ -228,10 +228,24 @@ test('a device where they were removed gives none to the account made on it', as
 	expect(await tablesOf(page.request)).toEqual([]);
 });
 
+test('removed before signing up, they stay removed once the device is erased', async ({ page }) => {
+	await opened(page);
+	await remove(page).click();
+	await signInByForm(page, newAccount(undefined, true));
+	await page.goto('/app/settings');
+	await page.getByRole('button', { name: 'Sign out' }).click();
+	await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
+	await erase(page);
+
+	await page.goto('/app');
+	await expect(main(page).getByText('No tables yet', { exact: false })).toBeVisible();
+});
+
 test('one account removing them does not keep them from the next made on the device', async ({
 	page
 }) => {
 	await signInByForm(page, newAccount(undefined, true));
+	await expect.poll(async () => (await tablesOf(page.request)).length).toBe(TABLES);
 	await remove(page).click();
 	await expect(listed(page)).toHaveCount(0);
 	await expect.poll(async () => (await tablesOf(page.request)).length).toBe(0);

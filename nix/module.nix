@@ -75,9 +75,9 @@ in
       description = ''
         The origin this instance is reached at. Required over plain http: the
         server otherwise assumes https and marks the session cookie `Secure`,
-        which browsers drop over http. Required too for Google sign-in: a redirect is
-        never built from the request's Host header, so without this Google stays
-        hidden.
+        which browsers drop over http. Required too for Google sign-in and the link
+        in an invitation mail: neither is built from the request's Host header, so
+        without this Google stays hidden and an invitation carries no link.
       '';
     };
 
