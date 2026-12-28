@@ -18,7 +18,9 @@ import {
 	showRows,
 	openAgents,
 	editCell,
-	cell
+	cell,
+	askPanel,
+	openAsk
 } from './harness.ts';
 
 function seedRow(request: APIRequestContext) {
@@ -84,6 +86,32 @@ test('without an account, offers to sign in, a copy of the data and erasing the 
 	await expect(asked.getByRole('button', { name: 'Erase for good' })).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(asked).toHaveCount(0);
+});
+
+test('an app named in the chat opens its tab there, and Back returns to the chat', async ({
+	page,
+	account
+}) => {
+	void account;
+	await page.route('**/api/auth/config', async (route) => {
+		const answered = await route.fetch();
+		await route.fulfill({ json: { ...(await answered.json()), reachable: true } });
+	});
+	await page.goto('/app');
+	await openAsk(page);
+	const panel = askPanel(page);
+	const sheet = page.getByRole('dialog', { name: 'Torsel in your apps' });
+	for (const name of ['ChatGPT', 'Gemini']) {
+		await panel.getByRole('button', { name, exact: true }).click();
+		await expect(sheet.getByRole('button', { name, exact: true })).toHaveAttribute(
+			'aria-pressed',
+			'true'
+		);
+		await page.goBack();
+		await expect(sheet).toHaveCount(0);
+		await expect(panel.getByRole('button', { name, exact: true })).toBeVisible();
+		await expect(page).toHaveURL(/\/app$/u);
+	}
 });
 
 test('where AI apps can reach the server, each has a tab at a lasting address', async ({

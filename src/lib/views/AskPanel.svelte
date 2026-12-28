@@ -31,8 +31,8 @@
 		undoTurn,
 		upload
 	} from '#lib/client/assistant.svelte.ts';
-	import { DEFAULT_SERVER, apiBase } from '#lib/client/api.ts';
 	import { app } from '#lib/client/app.svelte.ts';
+	import { authConfig } from '#lib/client/auth.ts';
 	import { reach } from '#lib/client/reach.ts';
 	import { formatDate, formatNumber } from '#lib/client/format.ts';
 	import { showToast } from '#lib/client/toast.svelte.ts';
@@ -66,6 +66,8 @@
 	import { shell } from '#lib/client/shell.svelte.ts';
 	import { shell as shellWords } from '#lib/i18n/shell.ts';
 	import { formatLocale } from '#lib/i18n/runtime.ts';
+	import { APP_NAMES, type AppTab } from '#lib/views/AppsSheet.svelte';
+	import AskApps from '#lib/views/AskApps.svelte';
 	import Brand from '#lib/ui/Brand.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import ContextRows from '#lib/ui/ContextMenu.svelte';
@@ -96,7 +98,6 @@
 	}: { open?: boolean; docked: boolean; table: TableDef | null; view: ViewDef | null } = $props();
 
 	const BRANDS = ['claude', 'chatgpt', 'gemini'] as const;
-	const BRAND_NAMES = { claude: 'Claude', chatgpt: 'ChatGPT', gemini: 'Gemini' };
 	const choice = `flex min-h-10 w-full items-center gap-2.5 rounded-box px-3 py-2 text-left pointer-coarse:min-h-control ${secondary} ${focus} transition-colors motion`;
 
 	type Pending = {
@@ -156,7 +157,15 @@
 	});
 
 	// Another app reaches this server only at a public address over https.
-	const reachable = $derived((sync.movedTo ?? apiBase() ?? DEFAULT_SERVER).startsWith('https:'));
+	let reachable = $state(false);
+	let appTab = $state<AppTab | null>(null);
+	$effect(() => {
+		if (!open || !empty || reachable) return;
+		void authConfig().then(
+			(config) => (reachable = config.reachable ?? false),
+			() => undefined
+		);
+	});
 
 	// The assistant's last question, while it waits for its answer.
 	const asking = $derived(
@@ -942,13 +951,13 @@
 							<p class="text-ink-3">{words.alsoIn}</p>
 							<div class="flex flex-wrap gap-2">
 								{#each BRANDS as brand (brand)}
-									<a
-										href={SETTINGS}
+									<button
+										type="button"
 										class="flex h-control items-center gap-2 rounded-box px-3 {secondary} {focus} transition-colors motion"
-										onclick={closeOnPhone}
+										onclick={() => (appTab = brand)}
 									>
-										<Brand name={brand} />{BRAND_NAMES[brand]}
-									</a>
+										<Brand name={brand} />{APP_NAMES[brand]}
+									</button>
 								{/each}
 							</div>
 						</div>
@@ -1133,3 +1142,5 @@
 		{/if}
 	{/if}
 </aside>
+
+<AskApps bind:tab={appTab} />
