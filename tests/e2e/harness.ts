@@ -414,10 +414,11 @@ export async function tableList(page: Page): Promise<Locator> {
 
 /** A home with spaces is headed by their names: its own lines are the list there. */
 async function homeLines(page: Page, name: string | RegExp): Promise<Locator | null> {
-	const banner = page.getByRole('banner');
-	const spaces = banner.getByRole('tablist', { name: /^(Spaces|Espaces)$/u });
-	await expect(spaces.or(banner.getByRole('heading').getByRole('button'))).toBeVisible();
-	if (!(await spaces.isVisible())) return null;
+	const shared = typeof name === 'string' && name.includes(', Shared by');
+	if (new URL(page.url()).pathname !== '/app' || shared) return null;
+	// Until the spaces are in, the home still heads with the list of tables.
+	const spaces = page.getByRole('banner').getByRole('tablist', { name: /^(Spaces|Espaces)$/u });
+	await expect(spaces).toBeVisible();
 	const title = page.getByTitle(name, { exact: true });
 	return page.getByRole('main').locator('a[data-home-row]').filter({ has: title });
 }
