@@ -90,7 +90,7 @@ test('signed out, the empty home offers to sign in and says what an account brin
 	await page.goBack();
 	await page.getByRole('button', { name: 'Undo' }).click();
 	await signIn(page).click();
-	await expect(page).toHaveURL(/\/app\/login/u);
+	await expect(page.getByRole('dialog').getByLabel('Email')).toBeVisible();
 });
 
 test('where no account can be created, the empty home promises none', async ({ page }) => {

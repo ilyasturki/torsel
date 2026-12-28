@@ -319,7 +319,7 @@ test.describe('the sheet', () => {
 		await page.locator('aside[aria-label="Ask"]').getByRole('link', { name: 'Sign in' }).click();
 		await codeSignIn(page, newAccount());
 
-		await expect(page.getByPlaceholder('Ask about your tables')).toBeVisible();
+		await expect(page.locator('aside[aria-label="Ask"]').getByRole('textbox')).toBeVisible();
 	});
 
 	test('by link, back to where it was going', async ({ page }) => {
