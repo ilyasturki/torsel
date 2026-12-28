@@ -503,3 +503,60 @@ test('the Android app counts a row added by kind, through its server', async ({
 			'screen_opened home'
 		]);
 });
+
+test('a swipe Back from the edge drags the screen, then lands the one before in place', async ({
+	page,
+	context
+}) => {
+	await page.emulateMedia({ reducedMotion: 'no-preference' });
+	// Android's side of the App plugin: its web stand-in can drop one of two listeners.
+	await page.addInitScript(() => {
+		const listeners: Record<string, (event: object) => void> = {};
+		const tell = (event: object): void => listeners.edgeGesture?.(event);
+		Object.assign(window, {
+			Capacitor: {
+				PluginHeaders: [
+					{
+						name: 'App',
+						methods: [
+							{ name: 'addListener' },
+							{ name: 'removeListener' },
+							{ name: 'minimizeApp', rtype: 'promise' }
+						]
+					}
+				],
+				nativeCallback: (
+					_: string,
+					method: string,
+					{ eventName }: { eventName: string },
+					listener: (event: object) => void
+				) => {
+					if (method === 'addListener') listeners[eventName] = listener;
+					return eventName;
+				},
+				nativePromise: () => Promise.resolve()
+			}
+		});
+		addEventListener('touchstart', () => tell({ phase: 'start', swipeEdge: 'left' }));
+		addEventListener('touchmove', ({ touches }) =>
+			tell({ phase: 'progress', progress: touches[0].clientX / innerWidth })
+		);
+		addEventListener('touchend', () => tell({ phase: 'commit' }));
+	});
+	await page.goto('/app');
+	await page.getByRole('button', { name: 'New table' }).first().click();
+	await nameTable(page);
+	await expect(page).toHaveURL(/\/app\/t\//u);
+	const screen = page.locator('[data-screen]');
+
+	const touch = await context.newCDPSession(page);
+	const at = (x: number) => ({ touchPoints: [{ x, y: 400 }] });
+	await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', ...at(2) });
+	await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', ...at(200) });
+	await expect(screen).toHaveAttribute('style', /translateX/u);
+	await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+
+	await expect(page).toHaveURL(/\/app$/u);
+	await expect(screen).not.toHaveAttribute('style', /transform/u);
+	await expect(screen).toBeInViewport({ ratio: 1 });
+});
