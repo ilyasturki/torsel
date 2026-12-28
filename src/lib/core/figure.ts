@@ -269,27 +269,41 @@ export function tableFigure(ws: Workspace, tableId: string, read: Read): Figure 
 	};
 }
 
-/** The newest day a table holds: the latest value of its first date field, else the day its newest row was added. */
-export function lastEntry(ws: Workspace, tableId: string): string | null {
+const addedDay = (row: Rec): string => {
+	const at = new Date(createdAt(row));
+	return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
+};
+
+type LastRow = {
+	row: Rec;
+	day: string;
+	/** The date field `day` was read from. */
+	date: FieldDef | undefined;
+	/** The rows of `day`'s month. */
+	inMonth: number;
+};
+
+/** The latest dated row not past `today`; where no row is dated, the one added last. */
+export function lastRow(ws: Workspace, tableId: string, today: string): LastRow | null {
+	const rows = ws.rows(tableId);
 	const date = ws.fields(tableId).find((field) => isDated(field.type));
-	let latest = '';
-	if (date !== undefined) {
-		for (const row of ws.rows(tableId)) {
-			const day = dayOf(row.data[date.id]);
-			if (day > latest) latest = day;
+	const typed = (row: Rec): string => (date === undefined ? '' : dayOf(row.data[date.id]));
+	const at = (row: Rec): string => (typed(row) === '' ? '' : String(row.data[date?.id ?? '']));
+	const past = rows.filter((row) => typed(row) !== '' && typed(row) <= today);
+	const candidates = past.length > 0 ? past : rows.filter((row) => typed(row) === '');
+	let last: Rec | undefined;
+	for (const row of candidates) {
+		if (
+			last === undefined ||
+			(at(row).localeCompare(at(last)) || createdAt(row) - createdAt(last)) >= 0
+		) {
+			last = row;
 		}
 	}
-	if (latest !== '') {
-		return latest;
-	}
-
-	const added = lastAdded(ws, tableId);
-	if (added === 0) {
-		return null;
-	}
-	const day = new Date(added);
-	return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+	if (last === undefined) return null;
+	const day = typed(last) || addedDay(last);
+	const month = day.slice(0, 7);
+	const inMonth =
+		date === undefined ? rows.length : rows.filter((row) => typed(row).startsWith(month)).length;
+	return { row: last, day, date, inMonth };
 }
-
-const lastAdded = (ws: Workspace, tableId: string): number =>
-	ws.rows(tableId).reduce((latest, row) => Math.max(latest, createdAt(row)), 0);

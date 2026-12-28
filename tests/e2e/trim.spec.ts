@@ -4,6 +4,7 @@ import names from '../../src/lib/i18n/names.ts';
 import { createBase, createTable, defaultViews, insertRows } from '../../src/lib/core/actions.ts';
 
 import {
+	newTableName,
 	cell,
 	columnMenu,
 	expect,
@@ -186,24 +187,27 @@ test('an https address is a short link, and a choice without a colour plain text
 	await expect(choice).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 });
 
-test('a new table is asked its name, and nothing is made without one', async ({ page }) => {
+test('a new table opens empty, its name being typed, and keeps the given one without', async ({
+	page
+}) => {
 	await page.goto('/app');
 	const rows = page.locator('main a[data-home-row]');
 	await expect(rows).toHaveCount(1);
 	const ask = async () => {
 		await page.getByRole('main').getByRole('button', { name: 'New table' }).click();
-		const name = page.getByRole('dialog', { name: 'New table' }).getByRole('textbox');
-		await expect(name).toBeFocused();
-		return name;
+		await expect(newTableName(page)).toBeFocused();
+		await expect(newTableName(page)).toHaveValue('');
 	};
 	await ask();
 	await page.keyboard.press('Escape');
-	await expect(page.getByRole('dialog')).toHaveCount(0);
-	await expect(rows).toHaveCount(1);
-	const name = await ask();
-	await name.fill('Loans');
-	await name.press('Enter');
+	await expect(page.getByRole('heading', { name: 'Table 1', exact: true })).toBeVisible();
+	await page.goto('/app');
+	await ask();
+	await newTableName(page).fill('Loans');
+	await newTableName(page).press('Enter');
 	await expect(page.getByRole('heading', { name: 'Loans' })).toBeVisible();
+	await page.goto('/app');
+	await expect(rows).toHaveCount(3);
 });
 
 test('a network lost while a sync is answered still turns Ask off', async ({ page }) => {

@@ -4,6 +4,7 @@ import type { APIRequestContext, BrowserContext, Locator, Page } from '@playwrig
 import { createBase, createTable, defaultViews, insertRows } from '../../src/lib/core/actions.ts';
 import { DELETED, type Rec } from '../../src/lib/core/model.ts';
 import {
+	tableMenu,
 	expect,
 	newRowButton,
 	openRowButtons,
@@ -120,9 +121,9 @@ test('pulling a sheet again while it asks about typed text throws nothing away',
 	onlyPhone();
 	void account;
 	await page.goto(await seedScores(context.request));
-	await page.goto('/app');
-	await page.getByRole('button', { name: 'New table' }).first().click();
+	await tableMenu(page, 'Move to…');
 	const sheet = page.getByRole('dialog');
+	await sheet.getByRole('button', { name: 'New space' }).click();
 	const name = sheet.getByRole('textbox').first();
 	await name.fill('Half typed');
 	const title = sheet.getByRole('heading').first();

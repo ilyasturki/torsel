@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { app } from '#lib/client/app.svelte.ts';
 	import { formatNumber } from '#lib/client/format.ts';
-	import { addSpace, moveSpace } from '#lib/client/space.svelte.ts';
+	import { addSpace, moveSpace, NEW_SPACE, typing } from '#lib/client/space.svelte.ts';
 	import { applyWithUndo, showToast } from '#lib/client/toast.svelte.ts';
 	import { deleteRecords, updateRecord } from '#lib/core/actions.ts';
 	import type { BaseDef } from '#lib/core/model.ts';
@@ -24,7 +24,7 @@
 		space: string | null;
 		open?: boolean;
 		anchor?: HTMLElement | null;
-		/** The spaces stand side by side here, as tabs, rather than one under another. */
+		/** The spaces stand side by side here, as tabs that take a name in place. */
 		across?: boolean;
 	} = $props();
 
@@ -59,21 +59,32 @@
 			disabled: spaces[at + by] === undefined,
 			act: () => moveSpace(one.id, by)
 		});
-		const several = spaces.length > 1;
 		return [
-			{ label: common.rename, icon: 'pencil', act: () => (renaming = one) },
-			...(several
-				? [
-						across ? shift(-1, words.moveLeft, 'arrow-left') : shift(-1, words.moveUp, 'arrow-up'),
-						across
-							? shift(1, words.moveRight, 'arrow-right')
-							: shift(1, words.moveDown, 'arrow-down')
-					]
-				: []),
-			{ label: words.newSpace, icon: 'plus', act: () => (creating = true) },
-			...(several
-				? [{ label: common.delete, icon: 'x' as const, act: () => (deleting = one) }]
-				: [])
+			{
+				label: common.rename,
+				icon: 'pencil',
+				types: across,
+				act: () => (across ? (typing.space = one.id) : (renaming = one))
+			},
+			across ? shift(-1, words.moveLeft, 'arrow-left') : shift(-1, words.moveUp, 'arrow-up'),
+			across ? shift(1, words.moveRight, 'arrow-right') : shift(1, words.moveDown, 'arrow-down'),
+			{
+				label: common.delete,
+				icon: 'trash',
+				disabled: spaces.length < 2,
+				// Undo brings back all a space held; only what reads it from outside breaks meanwhile.
+				act: () => {
+					if (fieldsReading(app.ws, one.id) > 0) deleting = one;
+					else remove(one);
+				}
+			},
+			{
+				label: words.newSpace,
+				icon: 'plus',
+				apart: true,
+				types: across,
+				act: () => (across ? (typing.space = NEW_SPACE) : (creating = true))
+			}
 		];
 	});
 

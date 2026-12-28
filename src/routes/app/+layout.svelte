@@ -18,15 +18,18 @@
 	import { followMoves } from '#lib/client/moves.ts';
 	import { AUTHORIZE, HOME, INVITATION, LOGIN, SETTINGS, tableUrl } from '#lib/client/nav.ts';
 	import { visitTable } from '#lib/client/place.ts';
-	import { DRAGGED_TABLE, moveToSpace, showSpace, shownSpace } from '#lib/client/space.svelte.ts';
-	import { me } from '#lib/client/session.svelte.ts';
 	import {
-		createTable,
-		isTyping,
-		pastedCells,
-		shell,
-		startTable
-	} from '#lib/client/shell.svelte.ts';
+		DRAGGED_TABLE,
+		moveSpace,
+		moveToSpace,
+		nameSpace,
+		NEW_SPACE,
+		showSpace,
+		shownSpace,
+		typing
+	} from '#lib/client/space.svelte.ts';
+	import { me } from '#lib/client/session.svelte.ts';
+	import { isTyping, pastedCells, shell } from '#lib/client/shell.svelte.ts';
 	import { considerMove, considerOnlyHere, move, retractMove } from '#lib/client/move.svelte.ts';
 	import { caughtUp, followOtherTabs, sendOnLeaving, sync } from '#lib/client/sync.svelte.ts';
 	import { redoChange, sheets, showToast, undoChange } from '#lib/client/toast.svelte.ts';
@@ -53,7 +56,6 @@
 	import AskPanel from '#lib/views/AskPanel.svelte';
 	import ChartMini from '#lib/views/ChartMini.svelte';
 	import SpaceActions from '#lib/views/SpaceActions.svelte';
-	import NameSheet from '#lib/views/NameSheet.svelte';
 	import OtherAccount from '#lib/views/OtherAccount.svelte';
 	import ImportSheet from '#lib/views/ImportSheet.svelte';
 	import { shownView } from '#lib/views/pin.svelte.ts';
@@ -309,7 +311,7 @@
 		return app.ws.everyBase().find((other) => other.id === table?.space)?.name;
 	});
 	const onHome = $derived(page.url.pathname === HOME);
-	const tabbed = $derived(onHome && spaces.length > 1);
+	const tabbed = $derived(onHome && spaces.length > 0);
 	let heldSpace = $state<string | null>(null);
 	let holdingSpace = $state(false);
 	let spaceAnchor = $state<HTMLElement | null>(null);
@@ -541,6 +543,7 @@
 			<div class="flex min-h-16 items-center gap-2 py-2 sm:min-h-14">
 				{#if up !== null}
 					<a
+						data-push
 						href={up.href}
 						class="-ml-3 inline-flex size-control shrink-0 items-center justify-center rounded-box text-ink-3 transition-colors motion hover:bg-tint hover:text-ink {onSettings ||
 						table === undefined ||
@@ -555,7 +558,7 @@
 				{/if}
 				<div class="flex min-w-0 items-center gap-2 {arriving ? 'invisible' : ''}">
 					{#if table !== undefined}
-						<nav class="flex shrink-0 items-center gap-2 text-ink-3 max-sm:hidden">
+						<nav data-push class="flex shrink-0 items-center gap-2 text-ink-3 max-sm:hidden">
 							<Tooltip text={words.allTables}>
 								{#snippet children(props)}
 									<a
@@ -586,10 +589,17 @@
 						<h1 class="sr-only">{heading}</h1>
 						<Tabs
 							tabs={spaces}
-							current={shownSpace()}
+							current={typing.space === NEW_SPACE ? undefined : shownSpace()}
 							label={homeWords.spaces}
 							onpick={showSpace}
+							naming={typing.space}
+							onrename={(id) => (typing.space = id)}
+							onnamed={nameSpace}
+							nameLabel={homeWords.spaceName}
+							placeholder={homeWords.spacePlaceholder}
+							onmove={wide.current ? moveSpace : undefined}
 							onhold={(id, node) => {
+								showSpace(id);
 								heldSpace = id;
 								spaceAnchor = node;
 								holdingSpace = true;
@@ -609,11 +619,33 @@
 					{#if !docked}<Toast raised={answering} />{/if}
 				</div>
 				<div
+					data-reveal
 					class="ml-auto flex shrink-0 items-center gap-2 max-sm:gap-1 {arriving
 						? 'invisible'
 						: ''}"
 				>
 					{#if wide.current}<SyncStatus />{/if}
+					{#if onHome}
+						{#if tabbed}
+							<IconButton
+								icon="more"
+								label={common.more}
+								variant="ink"
+								onclick={(event) => {
+									heldSpace = shownSpace() ?? null;
+									spaceAnchor = event.currentTarget;
+									holdingSpace = true;
+								}}
+							/>
+						{/if}
+						<a
+							href={SETTINGS}
+							class="inline-flex size-control shrink-0 items-center justify-center rounded-box text-ink transition-colors motion hover:bg-tint {focus}"
+							aria-label={words.settings}
+						>
+							<Icon name="gear" />
+						</a>
+					{/if}
 					{#if table !== undefined}
 						{#if view !== undefined && wide.current}
 							<RulesButton {view} onclick={() => openRules('filter')} />
@@ -660,7 +692,7 @@
 				</div>
 			</div>
 			{#if !wide.current}
-				<div class="flex min-w-0 flex-col items-start pb-1 empty:hidden">
+				<div data-reveal class="flex min-w-0 flex-col items-start pb-1 empty:hidden">
 					<SyncStatus />
 					{#if view !== undefined}
 						<RulesButton {view} onclick={() => openRules('filter')} />
@@ -697,6 +729,7 @@
 						{/if}
 						{#if adds && !formHidden}
 							<Button
+								data-rise
 								variant="primary"
 								class="min-w-0 flex-1"
 								aria-disabled={view?.type === 'entry' && shell.form?.ready === false}
@@ -781,22 +814,3 @@
 
 <Reconnect />
 <KeySheet />
-
-<NameSheet
-	bind:open={
-		() => shell.askingTable !== null,
-		(open) => {
-			if (!open) shell.askingTable = null;
-		}
-	}
-	title={homeWords.newTable}
-	placeholder={tableWords.tableName}
-	onsave={(name) => createTable(name, shell.askingTable?.base)}
-	onpaste={(event) => {
-		const text = pastedCells(event);
-		if (text === null) return;
-		event.preventDefault();
-		shell.askingTable = null;
-		shell.importing = { text, into: null };
-	}}
-/>

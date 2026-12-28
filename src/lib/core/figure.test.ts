@@ -13,7 +13,7 @@ import { filteredRows } from '../views/grid.ts';
 import { chartData } from './chart.ts';
 import { Hlc } from './clock.ts';
 import { openEngine } from './engine.ts';
-import { lastEntry, tableFigure, type Figure } from './figure.ts';
+import { lastRow, tableFigure, type Figure } from './figure.ts';
 import type { Change, ViewConfig } from './model.ts';
 import { materializeTable } from './sql.ts';
 import { Workspace } from './workspace.ts';
@@ -77,6 +77,49 @@ function chart(
 	apply(createView(ws, tableId, { name: 'Chart', type: 'chart', config }).changes);
 }
 
+describe('last row', () => {
+	const fields: FieldSpec[] = [
+		{ name: 'Date', type: 'date' },
+		{ name: 'kg', type: 'number' }
+	];
+
+	it('is the latest one dated up to today, with the rows of its month', () => {
+		const at = workspace();
+		const { id, fieldIds } = table(at, 'Pesées', fields, [
+			['2026-09-30', 90],
+			['2026-10-12', 91],
+			['2026-10-02', 92],
+			['2026-11-05', 93],
+			[null, 94]
+		]);
+
+		const last = lastRow(at.ws, id, '2026-10-20');
+		expect(last).toMatchObject({ day: '2026-10-12', inMonth: 2 });
+		expect(last?.row.data[fieldIds[1]]).toBe(91);
+	});
+
+	it('is the one added last where no row is dated, counting every row', () => {
+		const at = workspace();
+		const { id, fieldIds } = table(
+			at,
+			'Films',
+			[{ name: 'Title', type: 'text' }],
+			[['Alien'], ['Dune']]
+		);
+
+		const last = lastRow(at.ws, id, '2026-10-20');
+		expect(last?.row.data[fieldIds[0]]).toBe('Dune');
+		expect(last?.inMonth).toBe(2);
+	});
+
+	it('is none where every row is still to come', () => {
+		const at = workspace();
+		const { id } = table(at, 'Pesées', fields, [['2026-11-05', 93]]);
+
+		expect(lastRow(at.ws, id, '2026-10-20')).toBeNull();
+	});
+});
+
 describe('table figure', () => {
 	it('reads one value a day as the last one and its change over 30 days', async () => {
 		const at = workspace();
@@ -100,7 +143,7 @@ describe('table figure', () => {
 			value: 90.7,
 			change: { by: 0.9, since: null }
 		});
-		expect(lastEntry(at.ws, weighIns.id)).toBe('2026-10-28');
+		expect(lastRow(at.ws, weighIns.id, '2026-10-28')?.day).toBe('2026-10-28');
 	});
 
 	it('names the day it compares with when 30 days hold one value only', async () => {
@@ -123,7 +166,7 @@ describe('table figure', () => {
 			value: 27000,
 			change: { by: 1800, since: '2026-08-02' }
 		});
-		expect(lastEntry(at.ws, sleep.id)).toBe('2026-10-28');
+		expect(lastRow(at.ws, sleep.id, '2026-10-28')?.day).toBe('2026-10-28');
 	});
 
 	const meals: FieldSpec[] = [
@@ -415,7 +458,7 @@ describe('table figure', () => {
 		);
 
 		expect(await figureOf(at.ws, plants.id)).toBeNull();
-		expect(lastEntry(at.ws, plants.id)).toBe('2026-10-24');
+		expect(lastRow(at.ws, plants.id, '2026-10-28')?.day).toBe('2026-10-24');
 	});
 
 	it('has none rather than a figure without meaning', async () => {
@@ -445,7 +488,7 @@ describe('table figure', () => {
 		for (const { id } of [shops, list, mangas, empty]) {
 			expect(await figureOf(at.ws, id)).toBeNull();
 		}
-		expect(lastEntry(at.ws, empty.id)).toBeNull();
-		expect(lastEntry(at.ws, shops.id)).toMatch(/^\d{4}-\d{2}-\d{2}$/u);
+		expect(lastRow(at.ws, empty.id, '2026-10-28')).toBeNull();
+		expect(lastRow(at.ws, shops.id, '2026-10-28')?.day).toMatch(/^\d{4}-\d{2}-\d{2}$/u);
 	});
 });

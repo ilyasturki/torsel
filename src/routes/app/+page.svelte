@@ -1,66 +1,49 @@
 <script lang="ts">
-	import { MediaQuery } from 'svelte/reactivity';
-
 	import { app } from '#lib/client/app.svelte.ts';
 	import { assistant } from '#lib/client/assistant.svelte.ts';
 	import { authConfig } from '#lib/client/auth.ts';
 	import { removeExamples } from '#lib/client/examples.ts';
-	import { HOME, SETTINGS, tableUrl } from '#lib/client/nav.ts';
+	import { HOME, tableUrl } from '#lib/client/nav.ts';
 	import { hold } from '#lib/client/hold.ts';
 	import { lastTable } from '#lib/client/place.ts';
 	import { reach } from '#lib/client/reach.ts';
 	import { me } from '#lib/client/session.svelte.ts';
 	import { isTyping, shell, startTable } from '#lib/client/shell.svelte.ts';
-	import { DRAGGED_TABLE, placeTable, shownSpace } from '#lib/client/space.svelte.ts';
+	import {
+		DRAGGED_TABLE,
+		moveToSpace,
+		NEW_SPACE,
+		placeTable,
+		shownSpace,
+		typing
+	} from '#lib/client/space.svelte.ts';
 	import { currentDay } from '#lib/client/today.svelte.ts';
-	import { applyWithUndo, showToast } from '#lib/client/toast.svelte.ts';
-	import { updateRecord } from '#lib/core/actions.ts';
-	import { lastEntry, tableFigure } from '#lib/core/figure.ts';
-	import { nameTaken } from '#lib/core/names.ts';
 	import { signInPath } from '#lib/core/return-path.ts';
 	import { DISCOVER } from '#lib/discover/ids.ts';
-	import { assistant as said } from '#lib/i18n/assistant.ts';
-	import { common } from '#lib/i18n/common.ts';
 	import { home as words } from '#lib/i18n/home.ts';
 	import { share as shareWords } from '#lib/i18n/share.ts';
 	import { shell as shellWords } from '#lib/i18n/shell.ts';
-	import { table as tableWords } from '#lib/i18n/table.ts';
 	import Actions, { type Action } from '#lib/ui/Actions.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Empty from '#lib/ui/Empty.svelte';
-	import { wide } from '#lib/ui/media.svelte.ts';
+	import Icon from '#lib/ui/Icon.svelte';
+	import { touch, wide } from '#lib/ui/media.svelte.ts';
 	import Row from '#lib/ui/Row.svelte';
-	import { focus, linkButton } from '#lib/ui/styles.ts';
-	import HomeFigure from '#lib/views/HomeFigure.svelte';
+	import { focus } from '#lib/ui/styles.ts';
+	import HomeLine from '#lib/views/HomeLine.svelte';
 	import Invitations from '#lib/views/Invitations.svelte';
-	import MoveDialog from '#lib/views/MoveDialog.svelte';
-	import NameSheet from '#lib/views/NameSheet.svelte';
 
-	// A touch screen has no file to drop on it nor cells to paste.
-	const touch = new MediaQuery('pointer: coarse', false);
 	const left = lastTable();
 	const inApp = import.meta.env.APP_BUILD;
 
 	const today = $derived(currentDay());
 
-	const listed = (base: string) =>
-		app.ws.tables(base).map(({ id, name }) => ({
-			id,
-			name,
-			last: lastEntry(app.ws, id),
-			figure: tableFigure(app.ws, id, {
-				chart: (config) => app.chart(id, config),
-				kept: (config) => app.kept(id, config),
-				computed: () => app.computed(id),
-				today
-			})
-		}));
-
-	const space = $derived(shownSpace());
+	// A space being named holds no table yet.
+	const space = $derived(typing.space === NEW_SPACE ? undefined : shownSpace());
 
 	const own = $derived.by(() => {
 		void app.version;
-		return space === undefined ? [] : listed(space);
+		return space === undefined ? [] : app.ws.tables(space);
 	});
 
 	const shared = $derived.by(() => {
@@ -74,7 +57,7 @@
 			.map(([owner, ids]) => ({
 				id: ids[0],
 				name: shareWords.sharedBy(owner),
-				tables: ids.flatMap(listed)
+				tables: ids.flatMap((base) => app.ws.tables(base))
 			}))
 			.filter((group) => group.tables.length > 0);
 	});
@@ -82,7 +65,8 @@
 	const empty = $derived.by(() => {
 		void app.version;
 		const spaces = app.ws.bases();
-		return spaces.length <= 1 && own.length === 0 && shared.length === 0;
+		const first = spaces.length <= 1 && typing.space !== NEW_SPACE;
+		return first && own.length === 0 && shared.length === 0;
 	});
 	// Its place is held until the session answers, so nothing beside it moves.
 	const signingIn = $derived(me.account === null || (me.account === undefined && !me.asked));
@@ -99,9 +83,7 @@
 	});
 
 	let held = $state<string | null>(null);
-	let renaming = $state<string | null>(null);
 	let holding = $state(false);
-	let moving = $state(false);
 	let anchor = $state<HTMLElement | null>(null);
 	let over = $state<string | null>(null);
 
@@ -118,21 +100,16 @@
 		return [
 			shift(-1, words.moveUp, 'arrow-up'),
 			shift(1, words.moveDown, 'arrow-down'),
-			{ label: words.moveTo, icon: 'open', act: () => (moving = true) },
-			{ label: tableWords.renameTable, icon: 'pencil', act: () => (renaming = id) }
+			...app.ws
+				.bases()
+				.filter((other) => other.id !== space)
+				.map((other): Action => ({
+					label: words.moveToSpace(other.name),
+					icon: 'open',
+					act: () => moveToSpace(id, other.id)
+				}))
 		];
 	});
-
-	function rename(name: string): void {
-		const before = renaming === null ? undefined : app.ws.table(renaming);
-		if (before === undefined) return;
-		const holder = nameTaken(app.ws.tables(before.space), name, before.id);
-		if (holder !== undefined) {
-			showToast(tableWords.nameTaken(holder.name));
-			return;
-		}
-		applyWithUndo(updateRecord(app.ws, before.id, { name }), said.renameTable(before.name, name));
-	}
 
 	function focusAtDesk(node: HTMLElement): void {
 		// On touch, focus would raise the keyboard, or ring a row nobody pointed at.
@@ -162,7 +139,7 @@
 		event.dataTransfer?.types.includes(DRAGGED_TABLE) === true;
 </script>
 
-{#snippet lines(tables: ReturnType<typeof listed>, mine: boolean)}
+{#snippet lines(tables: typeof own, mine: boolean)}
 	{#each tables as table (table.id)}
 		<li
 			class="border-b border-rule {over === table.id ? 'bg-tint-2' : ''}"
@@ -198,10 +175,7 @@
 						})
 					: undefined}
 			>
-				{table.name}
-				{#snippet end()}
-					<HomeFigure figure={table.figure} last={table.last} {today} />
-				{/snippet}
+				<HomeLine id={table.id} name={table.name} {today} />
 			</Row>
 		</li>
 	{/each}
@@ -209,9 +183,9 @@
 
 <div class="flex flex-col {empty ? 'min-h-full' : ''}">
 	{#if me.account !== null}<Invitations />{/if}
-	{#if empty}
-		<Empty text={inApp || touch.current ? words.noTablesApp : words.noTables}>
-			{#if signingIn}
+	{#if own.length === 0}
+		<Empty text={empty && !inApp && !touch.current ? words.noTables : words.noTablesApp}>
+			{#if empty && signingIn}
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 				<a
 					href={signInPath(HOME)}
@@ -223,44 +197,52 @@
 					{words.signIn}
 				</a>
 			{/if}
-			<Button variant={signingIn ? 'secondary' : 'primary'} onclick={() => startTable(space)}>
+			<Button
+				variant={empty && signingIn ? 'secondary' : 'primary'}
+				onclick={() => startTable(space)}
+			>
 				{words.newTable}
 			</Button>
 			<Button onclick={() => (shell.importing = { into: null })}>{words.importFile}</Button>
-			<a href={SETTINGS} class={linkButton}>{shellWords.settings}</a>
-			{#if signUp && me.account === null}
+			{#if empty && signUp && me.account === null}
 				<p class="w-full text-ink-3">
 					{assistant.available ? words.accountAsks : words.accountFinds}
 				</p>
 			{/if}
 		</Empty>
 	{:else}
+		<div
+			class="sticky top-0 z-10 grid grid-cols-home gap-4 border-b border-rule bg-raised py-2 pr-11 pl-4 text-sm text-ink-3 max-sm:hidden"
+			aria-hidden="true"
+		>
+			<span>{words.table}</span>
+			<span>{words.standing}</span>
+			<span>{words.lastRow}</span>
+		</div>
 		<ul aria-label={shellWords.tables}>
 			{@render lines(own, true)}
 		</ul>
-		<div class="border-b border-rule text-ink-3">
-			<Row icon="plus" onclick={() => startTable(space)}>{words.newTable}</Row>
-		</div>
 		{#if space === DISCOVER}
 			<div class="border-b border-rule text-ink-3">
-				<Row onclick={removeExamples}><span class="pl-7">{words.removeExamples}</span></Row>
+				<Row onclick={removeExamples}>{words.removeExamples}</Row>
 			</div>
 		{/if}
-		{#each shared as group (group.id)}
-			<h2
-				class="truncate border-b border-rule px-4 pt-6 pb-2 text-sm text-ink-3"
-				id="home-{group.id}"
-			>
-				{group.name}
-			</h2>
-			<ul aria-labelledby="home-{group.id}">
-				{@render lines(group.tables, false)}
-			</ul>
-		{/each}
-		<div class="border-b border-rule text-ink-3">
-			<Row href={SETTINGS}><span class="pl-7">{shellWords.settings}</span></Row>
+		<div class="flex flex-wrap gap-2 px-4 py-3">
+			<Button onclick={() => startTable(space)}><Icon name="plus" />{words.newTable}</Button>
+			<Button onclick={() => (shell.importing = { into: null })}>{words.importFile}</Button>
 		</div>
 	{/if}
+	{#each shared as group (group.id)}
+		<h2
+			class="truncate border-b border-rule px-4 pt-6 pb-2 text-sm text-ink-3"
+			id="home-{group.id}"
+		>
+			{group.name}
+		</h2>
+		<ul aria-labelledby="home-{group.id}">
+			{@render lines(group.tables, false)}
+		</ul>
+	{/each}
 </div>
 
 <Actions
@@ -268,13 +250,4 @@
 	{anchor}
 	title={own.find((table) => table.id === held)?.name ?? ''}
 	{actions}
-/>
-<MoveDialog table={held} bind:open={moving} />
-<NameSheet
-	open={renaming !== null}
-	onclose={() => (renaming = null)}
-	title={tableWords.renameTable}
-	initial={renaming === null ? '' : (app.ws.table(renaming)?.name ?? '')}
-	action={common.rename}
-	onsave={rename}
 />

@@ -7,6 +7,7 @@
 	import { updateRecord } from '#lib/core/actions.ts';
 	import { nameTaken } from '#lib/core/names.ts';
 	import type { TableDef } from '#lib/core/model.ts';
+	import { shell as shellWords } from '#lib/i18n/shell.ts';
 	import { table as words } from '#lib/i18n/table.ts';
 	import Input from '#lib/ui/Input.svelte';
 	import { fieldFill, fieldFocus } from '#lib/ui/styles.ts';
@@ -26,22 +27,29 @@
 	} = $props();
 
 	let editing = $state(false);
+	/** Naming a new table: it is one step with its making, and Enter goes on to its first field. */
+	let naming = $state<{ step: number | undefined } | null>(null);
 	let heading: HTMLElement | undefined = $state();
 	let draft = $state('');
 
 	$effect(() => {
 		if (shell.renamingTable === table.id) {
 			shell.renamingTable = null;
-			begin();
+			untrack(begin);
+		} else if (shell.namingTable?.table === table.id) {
+			const { step } = shell.namingTable;
+			shell.namingTable = null;
+			untrack(() => begin({ step }));
 		}
 	});
 
 	// The views sit beside the name: the field keeps the name's width, plus the 12px its -mx-1.5 takes back, so nothing moves when it closes.
 	let width = $state(0);
 
-	function begin(): void {
+	function begin(fresh: typeof naming = null): void {
+		naming = fresh;
 		width = heading?.offsetWidth ?? 0;
-		draft = table.name;
+		draft = fresh ? '' : table.name;
 		editing = true;
 	}
 
@@ -52,8 +60,15 @@
 		const holder = nameTaken(app.ws.tables(table.space), name, table.id);
 		if (holder !== undefined) {
 			showToast(words.nameTaken(holder.name));
-		} else if (name !== '' && name !== table.name) {
-			applyWithUndo(updateRecord(app.ws, table.id, { name }), words.tableRenamed);
+			return;
+		}
+		const given = name !== '' && name !== table.name;
+		const changes = given ? updateRecord(app.ws, table.id, { name }) : [];
+		const step = naming?.step;
+		if (step !== undefined && (!given || app.amend(step, changes))) {
+			showToast(shellWords.tableCreated(given ? name : table.name), step);
+		} else if (given) {
+			applyWithUndo(changes, words.tableRenamed);
 		}
 	}
 
@@ -77,8 +92,9 @@
 			bare
 			{@attach select}
 			class="-mx-1.5 field-sizing-content h-control max-w-full rounded-box px-1.5 text-title font-semibold {fieldFill} {fieldFocus}"
-			style="min-width: {width + 12}px"
+			style="min-width: {naming ? '16ch' : `${width + 12}px`}"
 			aria-label={words.tableName}
+			placeholder={words.tableName}
 			bind:value={draft}
 			onblur={commit}
 			onpaste={(event) => {
@@ -93,7 +109,8 @@
 				if (event.key === 'Enter') {
 					event.preventDefault();
 					commit();
-					void refocus();
+					if (naming) shell.addingField = true;
+					else void refocus();
 				} else if (event.key === 'Escape') {
 					editing = false;
 					void refocus();

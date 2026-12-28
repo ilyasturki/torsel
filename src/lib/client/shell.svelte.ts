@@ -8,7 +8,6 @@ import { shell as words } from '../i18n/shell.ts';
 import { app } from './app.svelte.ts';
 import { shownSpace } from './space.svelte.ts';
 import { tableUrl } from './nav.ts';
-import { applyWithUndo } from './toast.svelte.ts';
 import { viewCells } from '../views/grid.ts';
 import { formulaHits } from '../views/rules.ts';
 
@@ -23,12 +22,12 @@ export const shell = $state({
 	/** Raised to open again the sheets closed on a draft. */
 	reopen: 0,
 	importing: null as ImportStart | null,
-	/** A table asked for and not yet named: nothing is created until it is. */
-	askingTable: null as { base?: string } | null,
 	addingField: false,
 	rules: null as 'filter' | 'sort' | 'colors' | null,
 	switching: false,
 	renamingTable: null as string | null,
+	/** A table just made, whose name is typed in its title, and the step that made it. */
+	namingTable: null as { table: string; step: number | undefined } | null,
 	/** The form on screen, whose Add a phone shows in its bottom bar. */
 	form: null as {
 		ready: boolean;
@@ -58,13 +57,9 @@ export function pastedCells(event: ClipboardEvent): string | null {
 }
 
 export function startTable(baseId?: string): void {
-	shell.askingTable = { base: baseId };
-}
-
-export function createTable(name: string, baseId?: string): void {
-	const made = blankTable(app.ws, names, baseId ?? shownSpace(), name);
-	applyWithUndo(made.changes, words.tableCreated(made.name));
-	shell.addingField = true;
+	const made = blankTable(app.ws, names, baseId ?? shownSpace());
+	const step = app.apply(made.changes, words.tableCreated(made.name))?.id;
+	shell.namingTable = { table: made.id, step };
 	void goto(tableUrl(made.id, made.viewIds[0]));
 }
 

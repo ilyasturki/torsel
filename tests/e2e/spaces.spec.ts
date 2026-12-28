@@ -30,6 +30,7 @@ const rows = (page: Page): Locator => page.locator('main a[data-home-row]');
 const row = (page: Page, name: string): Locator => rows(page).filter({ hasText: name });
 const tab = (page: Page, name: string): Locator => page.getByRole('tab', { name, exact: true });
 const dialog = (page: Page): Locator => page.getByRole('dialog');
+const spaceName = (page: Page): Locator => page.getByRole('textbox', { name: 'Space name' });
 
 const SPACES = { Sport: ['Lifts', 'Weigh-ins'], Perso: ['Films', 'Expenses'] };
 
@@ -120,23 +121,38 @@ test('spaces are tabs over their own tables, and the last one is remembered', as
 	await expect(tab(page, 'Sport')).toHaveAttribute('aria-selected', 'true');
 });
 
-test('one space shows no tabs, and many scroll sideways', async ({ page, context, account }) => {
+test('a lone space shows its name, and ten scroll sideways', async ({ page, context, account }) => {
 	void account;
 	await seedSpaces(context.request, { Sport: ['Lifts'] });
 	await page.goto('/app');
-	await expect(page.getByRole('heading', { name: 'Sport' })).toBeVisible();
-	await expect(page.getByRole('tablist')).toHaveCount(0);
+	await expect(page.getByRole('tab')).toHaveText(['Sport']);
 
-	const many = Array.from({ length: 12 }, (_, at) => `A rather long space ${at + 1}`);
+	const many = Array.from({ length: 10 }, (_, at) => `A rather long space ${at + 1}`);
 	await seedSpaces(context.request, Object.fromEntries(many.map((name) => [name, []])));
 	await page.reload();
-	await expect(page.getByRole('tab')).toHaveCount(13);
-	await tab(page, many[11]).click();
-	await expect(tab(page, many[11])).toBeInViewport();
+	await expect(page.getByRole('tab')).toHaveCount(11);
+	await tab(page, many[9]).click();
+	await expect(tab(page, many[9])).toBeInViewport({ ratio: 1 });
+	await page.reload();
+	await expect(tab(page, many[9])).toBeInViewport({ ratio: 1 });
 	expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test('a space is made, renamed, moved and deleted, its tables with it until restored', async ({
+test('picking a space moves none of their names', async ({ page, context, account }) => {
+	void account;
+	await seedSpaces(context.request);
+	await page.goto('/app');
+	const left = async () => (await tab(page, 'Perso').boundingBox())!.x;
+	const before = await left();
+	await expect(tab(page, 'Sport')).toHaveCSS('font-weight', '600');
+
+	await tab(page, 'Perso').click();
+	await expect(tab(page, 'Perso')).toHaveCSS('font-weight', '600');
+	await expect(tab(page, 'Sport')).toHaveCSS('font-weight', '400');
+	expect(await left()).toBe(before);
+});
+
+test('a space is typed, renamed and moved in place, and deleted at once until undone', async ({
 	page,
 	context,
 	account
@@ -145,33 +161,52 @@ test('a space is made, renamed, moved and deleted, its tables with it until rest
 	await seedSpaces(context.request);
 	await page.goto('/app');
 
+	await page.getByRole('button', { name: 'More' }).click();
+	await menuItem(page, 'New space').click();
+	await expect(spaceName(page)).toBeFocused();
+	await expect(rows(page)).toHaveCount(0);
+	await spaceName(page).press('Enter');
+	await expect(page.getByRole('tab')).toHaveText(['Sport', 'Perso']);
+	await expect(rows(page)).toHaveCount(2);
+
 	await hold(page, tab(page, 'Sport'));
 	await menuItem(page, 'New space').click();
-	await dialog(page).getByRole('textbox').fill('Work');
-	await dialog(page).getByRole('textbox').press('Enter');
+	await expect(spaceName(page)).toBeFocused();
+	await page.keyboard.type('Work');
+	await page.keyboard.press('Enter');
 	await expect(tab(page, 'Work')).toHaveAttribute('aria-selected', 'true');
 	await expect(rows(page)).toHaveCount(0);
 
+	await tab(page, 'Work').dblclick();
+	await expect(spaceName(page)).toHaveValue('Work');
+	await page.keyboard.type('Nope');
+	await page.keyboard.press('Escape');
+	await expect(tab(page, 'Work')).toBeVisible();
 	await hold(page, tab(page, 'Work'));
 	await menuItem(page, 'Rename').click();
-	await dialog(page).getByRole('textbox').fill('Office');
-	await dialog(page).getByRole('textbox').press('Enter');
+	await expect(spaceName(page)).toBeFocused();
+	await page.keyboard.type('Office');
+	await page.getByRole('main').click();
 	await expect(tab(page, 'Office')).toBeVisible();
 
 	await hold(page, tab(page, 'Office'));
 	await menuItem(page, 'Move left').click();
 	await expect(page.getByRole('tab')).toHaveText(['Sport', 'Office', 'Perso']);
+	if (!onPhone()) {
+		await tab(page, 'Perso').dragTo(tab(page, 'Sport'));
+		await expect(page.getByRole('tab')).toHaveText(['Perso', 'Sport', 'Office']);
+	}
 
 	await hold(page, tab(page, 'Perso'));
 	await menuItem(page, 'Delete').click();
-	const asked = page.getByRole('dialog', { name: 'Delete “Perso”?' });
-	await expect(asked).toContainText('Its 2 tables go with it.');
-	await asked.getByRole('button', { name: 'Delete' }).click();
-	await expect(page.getByRole('tab')).toHaveText(['Sport', 'Office']);
-
+	await expect(tab(page, 'Perso')).toHaveCount(0);
+	await expect(dialog(page)).toHaveCount(0);
+	const sent = synced(page);
 	await toastButton(page, 'Undo').click();
+	await sent;
 	await tab(page, 'Perso').click();
 	await expect(rows(page)).toContainText(['Films', 'Expenses']);
+	expect(await count(context.request, 'Perso', 'Films')).toContain('"rows":[[1]]');
 });
 
 test('deleting a space says which fields elsewhere use its data', async ({
@@ -202,8 +237,8 @@ test('deleting a space says which fields elsewhere use its data', async ({
 	await asking('Perso').getByRole('button', { name: 'Cancel' }).click();
 	await hold(page, tab(page, 'Sport'));
 	await menuItem(page, 'Delete').click();
-	await expect(asking('Sport')).toContainText('Its 1 table goes with it.');
-	await expect(asking('Sport')).not.toContainText('another space');
+	await expect(tab(page, 'Sport')).toHaveCount(0);
+	await expect(dialog(page)).toHaveCount(0);
 });
 
 test('a home figure that is a bare number says its field', async ({ page, context, account }) => {
@@ -232,31 +267,9 @@ test('a home figure that is a bare number says its field', async ({ page, contex
 	});
 	await page.goto('/app');
 
-	await expect(row(page, 'Pushups')).toContainText(/Reps\s*42/);
+	await expect(row(page, 'Pushups')).toContainText(/reps\s*42/);
 	await expect(row(page, 'Weight')).toContainText('42 kg');
 	await expect(row(page, 'Weight')).not.toContainText(/kg\s*42/);
-});
-
-test('renaming a space leaves the tabs in sight', async ({ page, context, account }) => {
-	test.skip(!onPhone(), 'only a phone’s sheet closes over the toast’s place');
-	void account;
-	await seedSpaces(context.request);
-	await page.goto('/app');
-
-	await hold(page, tab(page, 'Sport'));
-	await menuItem(page, 'Rename').click();
-	const name = dialog(page).getByRole('textbox');
-	await name.fill('Training');
-	// Slowed so that the closing sheet, its field still focused, is where the toast lands.
-	await page.addStyleTag({ content: ':root { --slow: 10s }' });
-	await name.press('Enter');
-	const toast = page.getByRole('status').filter({ hasText: 'Training' });
-	await expect(toast).toBeVisible();
-	await page.evaluate(
-		() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
-	);
-	const under = (await tab(page, 'Training').boundingBox())!;
-	expect((await toast.boundingBox())!.y).toBeGreaterThan(under.y + under.height);
 });
 
 test('a table is put higher in its space, and stays there', async ({ page, context, account }) => {
@@ -284,8 +297,7 @@ test('a table moves to another space by hand, with its rows', async ({
 	await page.goto('/app');
 
 	await hold(page, row(page, 'Lifts'));
-	await menuItem(page, 'Move to…').click();
-	await dialog(page).getByRole('button', { name: 'Perso' }).click();
+	await menuItem(page, 'Move to Perso').click();
 	await expect(rows(page)).toHaveCount(1);
 	await tab(page, 'Perso').click();
 	await expect(rows(page)).toContainText(['Films', 'Expenses', 'Lifts']);
@@ -382,20 +394,20 @@ test('two spaces made offline reach another device with every row', async ({
 	await expect(rows(page)).toHaveCount(4);
 	await context.setOffline(true);
 
-	await hold(page, row(page, 'Films'));
-	await menuItem(page, 'Move to…').click();
-	await dialog(page).getByRole('button', { name: 'New space' }).click();
-	await dialog(page).getByRole('textbox').fill('Perso');
-	await dialog(page).getByRole('textbox').press('Enter');
-	await expect(tab(page, 'Perso')).toBeVisible();
-	await hold(page, row(page, 'Expenses'));
-	await menuItem(page, 'Move to…').click();
-	await dialog(page).getByRole('button', { name: 'Perso' }).click();
-	await hold(page, tab(page, 'Tables'));
-	await menuItem(page, 'Rename').click();
-	await dialog(page).getByRole('textbox').fill('Sport');
+	await page.getByRole('button', { name: 'More' }).click();
+	await menuItem(page, 'New space').click();
+	await spaceName(page).fill('Perso');
+	await spaceName(page).press('Enter');
+	await tab(page, 'Tables').click();
+	for (const table of ['Films', 'Expenses']) {
+		await hold(page, row(page, table));
+		await menuItem(page, 'Move to Perso').click();
+		await expect(row(page, table)).toHaveCount(0);
+	}
+	await tab(page, 'Tables').dblclick();
+	await spaceName(page).fill('Sport');
 	const sent = synced(page);
-	await dialog(page).getByRole('textbox').press('Enter');
+	await spaceName(page).press('Enter');
 	await context.setOffline(false);
 	await sent;
 
@@ -427,19 +439,6 @@ test('the list of tables puts the current space first', async ({ page, context, 
 	await expect(list.getByRole('option')).toContainText(['Films', 'Expenses', 'Lifts', 'Weigh-ins']);
 });
 
-test('a name taken in the space is refused on the home too', async ({ page, context, account }) => {
-	void account;
-	await seedSpaces(context.request);
-	await page.goto('/app');
-
-	await hold(page, row(page, 'Weigh-ins'));
-	await menuItem(page, 'Rename table').click();
-	await dialog(page).getByRole('textbox').fill('lifts');
-	await dialog(page).getByRole('textbox').press('Enter');
-	await expect(page.getByText('A table named "Lifts" already exists.')).toBeVisible();
-	await expect(rows(page)).toContainText(['Lifts', 'Weigh-ins']);
-});
-
 test('a moved table keeps its address when its first space is deleted', async ({
 	page,
 	context,
@@ -449,14 +448,10 @@ test('a moved table keeps its address when its first space is deleted', async ({
 	const ids = await seedSpaces(context.request);
 	await page.goto('/app');
 	await hold(page, row(page, 'Lifts'));
-	await menuItem(page, 'Move to…').click();
-	await dialog(page).getByRole('button', { name: 'Perso' }).click();
+	await menuItem(page, 'Move to Perso').click();
 	await hold(page, tab(page, 'Sport'));
 	await menuItem(page, 'Delete').click();
-	await page
-		.getByRole('dialog', { name: 'Delete “Sport”?' })
-		.getByRole('button', { name: 'Delete' })
-		.click();
+	await expect(tab(page, 'Sport')).toHaveCount(0);
 	const sent = synced(page);
 	await seedSpaces(context.request, { Work: ['Lifts'] });
 	await page.reload();
@@ -487,5 +482,5 @@ test('on a wide touch screen, a long press opens a row’s actions rather than d
 
 	await expect(row(page, 'Lifts')).toHaveAttribute('draggable', 'false');
 	await hold(page, row(page, 'Lifts'));
-	await expect(menuItem(page, 'Move to…')).toBeVisible();
+	await expect(menuItem(page, 'Move to Perso')).toBeVisible();
 });

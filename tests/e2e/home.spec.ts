@@ -9,7 +9,7 @@ import {
 	insertRows
 } from '../../src/lib/core/actions.ts';
 import type { Value } from '../../src/lib/core/model.ts';
-import { expect, seed, tablePath, test, nameTable, allTables } from './harness.ts';
+import { expect, seed, tablePath, test, nameTable, newTableName, allTables } from './harness.ts';
 
 const onPhone = (): boolean => test.info().project.name === 'phone';
 
@@ -102,7 +102,7 @@ function seedHome(request: APIRequestContext) {
 const noSideScroll = (page: Page): Promise<boolean> =>
 	page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
-test('a line per table in their own order, with its last value or date and no space named', async ({
+test('a line per table in their own order, saying where it stands and its last row', async ({
 	page,
 	context,
 	account
@@ -112,12 +112,15 @@ test('a line per table in their own order, with its last value or date and no sp
 	await page.goto('/app');
 
 	await expect(rows(page)).toContainText(['Meals', 'Weigh-ins', 'Films', 'Blank']);
-	await expect(page.locator('main')).not.toContainText('Mine');
-	await expect(page.getByRole('tablist')).toHaveCount(0);
+	await expect(page.getByRole('tab')).toHaveText(['Mine']);
 
 	await expect(row(page, 'Meals')).toContainText('1200 kcal / 2200 kcal');
 	await expect(row(page, 'Weigh-ins')).toContainText('80.5');
-	await expect(row(page, 'Blank')).toHaveText('Blank');
+	await expect(row(page, 'Blank')).toHaveText(/^\s*Blank\s+0 rows\s*$/u);
+	await expect(row(page, 'Films')).toContainText(/1 row\s+in \p{L}+/u);
+	if (!onPhone()) {
+		await expect(row(page, 'Films')).toContainText(/Dune\s*rating\s*4/u);
+	}
 	expect(await noSideScroll(page)).toBe(true);
 });
 
@@ -178,15 +181,15 @@ test('an empty home offers a new table and an import', async ({ page, account })
 	const empty = onPhone() ? 'No tables yet.' : 'No tables yet. Drop a CSV here or paste cells.';
 	await expect(page.getByText(empty, { exact: true })).toBeVisible();
 	const main = page.locator('main');
-	await expect(main.getByRole('button')).toHaveText(['New table', 'Import']);
-	await expect(main.getByRole('link', { name: 'Settings' })).toBeVisible();
+	await expect(main.getByRole('button')).toHaveText(['New table', 'Import a file']);
+	await expect(page.getByRole('banner').getByRole('link', { name: 'Settings' })).toBeVisible();
 	await expect(rows(page)).toHaveCount(0);
 
-	await main.getByRole('button', { name: 'Import' }).click();
+	await main.getByRole('button', { name: 'Import a file' }).click();
 	await expect(page.getByRole('dialog')).toBeVisible();
 	await page.keyboard.press('Escape');
 	await main.getByRole('button', { name: 'New table' }).click();
-	await expect(page.getByRole('dialog', { name: 'New table' }).getByRole('textbox')).toBeFocused();
+	await expect(newTableName(page)).toBeFocused();
 });
 
 test.describe('in fr-FR', () => {
@@ -318,8 +321,7 @@ test('the home shows the last weigh-in and its unit, and a date where there is n
 	await page.goto('/app');
 
 	await expect(row(page, 'Body')).toContainText('71 kg');
-	await expect(row(page, 'Places')).toContainText('today');
-	await expect(row(page, 'Places')).not.toContainText('12');
+	await expect(row(page, 'Places')).toContainText(/2 rows.*today/su);
 });
 
 test('a long field name gives way to the name of its table', async ({ page, context, account }) => {
@@ -352,5 +354,28 @@ test('a long field name gives way to the name of its table', async ({ page, cont
 			.evaluate((element) => element.scrollWidth > element.clientWidth);
 	expect(await cut('Restaurants tried this year')).toBe(false);
 	expect(await cut('4875')).toBe(false);
-	expect(await cut(field)).toBe(onPhone());
+	if (onPhone()) expect(await cut(field.toLowerCase())).toBe(true);
+
+	// The number stays when the table's own name is too long as well.
+	const long = 'Restaurants tried this year, and the ones we would go back to any day';
+	await seed(context.request, (ws, commit) => {
+		const base = createBase(ws, 'Mine too');
+		commit(base.changes);
+		const table = createTable(
+			ws,
+			base.id,
+			long,
+			[
+				{ name: 'Date', type: 'date' },
+				{ name: field, type: 'number' }
+			],
+			() => defaultViews(names.en)
+		);
+		commit(table.changes);
+		const [date, price] = table.fieldIds;
+		commit(insertRows(ws, table.id, [{ [date]: daysAgo(1), [price]: 3120 }]).changes);
+	});
+	await page.reload();
+	await page.getByRole('tab', { name: 'Mine too' }).click();
+	await expect(row(page, long).getByText('3120', { exact: true })).toBeInViewport({ ratio: 1 });
 });

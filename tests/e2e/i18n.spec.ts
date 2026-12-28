@@ -91,7 +91,7 @@ test.describe('in fr-FR', () => {
 		void account;
 		await page.goto('/app');
 		await page.getByRole('button', { name: home.fr.newTable }).first().click();
-		await nameTable(page, 'Table 1', home.fr.newTable);
+		await nameTable(page);
 		await tableMenu(page, views.fr.display);
 		await page.getByRole('dialog').getByRole('button', { name: common.fr.more }).click();
 		const picker = page.getByRole('group', { name: views.fr.showAs });
@@ -110,7 +110,7 @@ test.describe('in fr-FR', () => {
 		void account;
 		await page.goto('/app');
 		await page.getByRole('button', { name: home.fr.newTable }).first().click();
-		await nameTable(page, 'Table 1', home.fr.newTable);
+		await nameTable(page);
 		await expect(
 			page.getByRole('banner').getByText(shell.fr.rowCount(0), { exact: true })
 		).toBeVisible();

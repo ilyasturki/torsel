@@ -4,6 +4,10 @@
 		icon: IconName;
 		act: () => void;
 		disabled?: boolean;
+		/** Set off from what comes before it, in a menu. */
+		apart?: boolean;
+		/** It puts the cursor in a field of the page, which the closing panel would take back. */
+		types?: boolean;
 	};
 </script>
 
@@ -13,6 +17,7 @@
 	import { wide } from './media.svelte.ts';
 	import Menu from './Menu.svelte';
 	import MenuItem from './MenuItem.svelte';
+	import MenuSeparator from './MenuSeparator.svelte';
 	import Row from './Row.svelte';
 
 	let {
@@ -28,23 +33,28 @@
 	} = $props();
 
 	let handed = false;
+	let waiting: (() => void) | undefined;
 
 	function run(action: Action): void {
 		handed = true;
+		if (action.types) waiting = action.act;
 		open = false;
-		action.act();
+		if (!action.types) action.act();
 	}
 
 	// An action may open a dialog of its own, which takes the focus the closing one would hand back.
 	function closing(event: Event): void {
 		if (handed) event.preventDefault();
 		handed = false;
+		waiting?.();
+		waiting = undefined;
 	}
 </script>
 
 {#if wide.current}
 	<Menu bind:open {anchor} label={title} onCloseAutoFocus={closing}>
 		{#each actions as action (action.label)}
+			{#if action.apart}<MenuSeparator />{/if}
 			<MenuItem icon={action.icon} disabled={action.disabled} onSelect={() => run(action)}>
 				{action.label}
 			</MenuItem>

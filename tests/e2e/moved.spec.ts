@@ -795,7 +795,7 @@ moving.describe('in French', () => {
 		await site.move();
 		await page.goto(`${site.former}/app`);
 		await page.getByRole('button', { name: 'Nouvelle table' }).first().click();
-		await nameTable(page, 'Table 1', 'Nouvelle table');
+		await nameTable(page);
 
 		const only = page.getByText('Tes tables sont seulement ici. Connecte-toi pour les emporter.');
 		await expect(only).toBeVisible();

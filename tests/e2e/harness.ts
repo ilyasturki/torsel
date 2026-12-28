@@ -209,10 +209,10 @@ export const openAccount = (page: Page): Promise<Locator> => openSheet(page, /^(
 
 export const openAgents = (page: Page): Promise<Locator> => openSheet(page, /^Agents \(MCP\)/u);
 
-/** From the home: Settings, its last row. */
+/** From the home: the gear to the settings. */
 export async function openSettings(page: Page): Promise<void> {
 	await expect(page).toHaveURL(/\/app$/u);
-	await page.getByRole('main').getByRole('link', { name: 'Settings' }).click();
+	await page.getByRole('banner').getByRole('link', { name: 'Settings' }).click();
 	await expect(page.getByRole('heading', { name: 'Spaces' })).toBeVisible();
 }
 
@@ -307,9 +307,13 @@ export async function chartSettings(page: Page, name = 'Chart settings'): Promis
 	await page.getByRole('button', { name }).click();
 }
 
-/** Names the table "New table" asks about, then leaves the field it offers to add. */
-export async function nameTable(page: Page, name = 'Table 1', asks = 'New table'): Promise<void> {
-	const field = page.getByRole('dialog', { name: asks }).getByRole('textbox');
+/** The title of a table just made, where its name is typed. */
+export const newTableName = (page: Page): Locator =>
+	page.getByRole('textbox', { name: /^(Table name|Nom de la table)$/u });
+
+/** Names the table "New table" opened, then leaves the field it offers to add. */
+export async function nameTable(page: Page, name = 'Table 1'): Promise<void> {
+	const field = newTableName(page);
 	await expect(field).toBeFocused();
 	await field.fill(name);
 	await field.press('Enter');

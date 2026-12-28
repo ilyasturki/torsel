@@ -8,3 +8,5 @@ export const roomy = new MediaQuery('min-width: 64rem', true);
 
 /** Tailwind's `xl`: from here up a table keeps readable columns with the assistant beside it; below, the assistant lies over it. */
 export const spacious = new MediaQuery('min-width: 80rem', true);
+
+export const touch = new MediaQuery('pointer: coarse', false);

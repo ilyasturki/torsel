@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { chartData } from './chart.ts';
 import { openEngine } from './engine.ts';
-import { lastEntry, tableFigure } from './figure.ts';
+import { lastRow, tableFigure } from './figure.ts';
 import type { ChartConfig, Kind, Value } from './model.ts';
 import { fitsCell, shownConfig } from './shown.ts';
 import { materializeTable } from './sql.ts';
@@ -49,7 +49,7 @@ describe('a date no calendar has', () => {
 
 	it('is no table’s last day, and its home line still draws', () => {
 		const ws = dated(['2026-12-01', '2026-12-09', ...BROKEN]);
-		expect(lastEntry(ws, 't_1')).toBe('2026-12-09');
+		expect(lastRow(ws, 't_1', '2026-12-10')?.day).toBe('2026-12-09');
 		const read = { chart: () => null, kept: () => null, computed: () => new Map() };
 		expect(tableFigure(ws, 't_1', { ...read, today: '2026-12-10' })).toMatchObject({
 			kind: 'value',

@@ -534,7 +534,7 @@ test.describe('tables from a link', () => {
 test.describe('importing from a link', () => {
 	async function openImport(page: Page): Promise<Locator> {
 		await page.goto('/app');
-		await page.getByRole('button', { name: 'Import', exact: true }).click();
+		await page.getByRole('button', { name: 'Import a file', exact: true }).click();
 		return page.getByRole('dialog');
 	}
 

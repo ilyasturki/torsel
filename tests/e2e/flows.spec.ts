@@ -9,6 +9,7 @@ import {
 	insertRows
 } from '../../src/lib/core/actions.ts';
 import {
+	newTableName,
 	chartSettings,
 	allTables,
 	cell,
@@ -132,7 +133,7 @@ async function pasteText(page: Page, text: string): Promise<void> {
 /** From an empty home: New table, then the name it asks for. */
 async function nameFirstTable(page: Page, name: string): Promise<void> {
 	await page.getByRole('main').getByRole('button', { name: 'New table' }).click();
-	const title = page.getByRole('dialog').getByRole('textbox');
+	const title = newTableName(page);
 	await expect(title).toBeFocused();
 	await title.fill(name);
 	await title.press('Enter');
@@ -196,19 +197,14 @@ test.describe('the first table', () => {
 		await expect(page.getByText('This table is empty.')).toHaveCount(0);
 	});
 
-	test('a new table asks for its name before it exists', async ({ page, account }) => {
+	test('a new table is named in its title, then offers its first field', async ({
+		page,
+		account
+	}) => {
 		void account;
 		await page.goto('/app');
 		await page.getByRole('button', { name: 'New table' }).last().click();
-
-		const dialog = page.getByRole('dialog', { name: 'New table' });
-		await expect(dialog.getByRole('textbox')).toBeFocused();
-		await expect(dialog.getByRole('button', { name: 'Create' })).toBeDisabled();
-		await page.keyboard.press('Escape');
-		await expect(page.getByText('No tables yet.')).toBeVisible();
-
-		await page.getByRole('button', { name: 'New table' }).last().click();
-		await expect(dialog.getByRole('textbox')).toBeFocused();
+		await expect(newTableName(page)).toBeFocused();
 		await page.keyboard.type('Expenses');
 		await page.keyboard.press('Enter');
 
@@ -967,7 +963,7 @@ test.describe('importing', () => {
 		await expect(page).toHaveURL(/\/app$/u);
 		await expectListed(page, 'Lifts', 0);
 
-		await page.getByRole('button', { name: 'Import', exact: true }).click();
+		await page.getByRole('button', { name: 'Import a file', exact: true }).click();
 		const sheet = page.getByRole('dialog', { name: 'Import' });
 		await sheet.getByLabel('File to import').setInputFiles(file);
 		await expect(sheet.getByText('This export holds 1 table, 2 rows.')).toBeVisible();
@@ -1038,7 +1034,7 @@ test.describe('the audit’s core jobs, at or below their old count, two dearer 
 		const taps = await countTaps(page);
 
 		await page.getByRole('button', { name: 'New table' }).last().click();
-		await expect(page.getByRole('dialog').getByRole('textbox')).toBeFocused();
+		await expect(newTableName(page)).toBeFocused();
 		expect(await taps()).toBeLessThanOrEqual(3);
 		expect(await taps()).toBe(1);
 	});
@@ -1205,7 +1201,7 @@ test.describe('the audit’s core jobs, at or below their old count, two dearer 
 		await expect(page.getByText('No tables yet.')).toBeVisible();
 		const taps = await countTaps(page);
 
-		await page.getByRole('button', { name: 'Import', exact: true }).click();
+		await page.getByRole('button', { name: 'Import a file', exact: true }).click();
 		await page.getByLabel('File to import').setInputFiles({
 			name: 'weigh-ins.csv',
 			mimeType: 'text/csv',

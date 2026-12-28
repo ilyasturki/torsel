@@ -27,6 +27,27 @@ export function addSpace(name: string): void {
 	showSpace(made.id);
 }
 
+/** The space not yet made, as `typing` names it. */
+export const NEW_SPACE = '';
+
+/** The space whose name is being typed in its tab. */
+export const typing = $state({ space: null as string | null });
+
+export function nameSpace(typed: string | null): void {
+	const id = typing.space;
+	typing.space = null;
+	const name = typed?.trim();
+	if (id === null || !name) return;
+	if (id === NEW_SPACE) {
+		addSpace(name);
+		return;
+	}
+	const before = app.ws.base(id)?.name;
+	if (before !== undefined && before !== name) {
+		applyWithUndo(updateRecord(app.ws, id, { name }), said.renameBase(before, name));
+	}
+}
+
 export function moveSpace(id: string, by: number): void {
 	const ids = app.ws.bases().map((space) => space.id);
 	const name = app.ws.base(id)?.name ?? '';

@@ -78,7 +78,7 @@ test('a row too large for the server is named, and the rest syncs', async ({
 	const columns = Array.from({ length: 90 }, (_, at) => `c${at}`);
 	const wide = columns.map((name) => name + 'x'.repeat(LONGEST - name.length)).join(',');
 	await page.goto('/app');
-	await page.getByRole('button', { name: 'Import', exact: true }).click();
+	await page.getByRole('button', { name: 'Import a file', exact: true }).click();
 	await page.getByLabel('File to import').setInputFiles({
 		name: 'big.csv',
 		mimeType: 'text/csv',

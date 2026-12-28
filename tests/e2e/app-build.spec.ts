@@ -425,7 +425,7 @@ test.describe('on a phone in French', () => {
 		await page.goto('/app');
 		await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
 		await page.getByRole('button', { name: home.fr.newTable }).first().click();
-		await nameTable(page, names.fr.table(1), home.fr.newTable);
+		await nameTable(page, names.fr.table(1));
 		await expect(page.getByRole('link', { name: shell.fr.allTables })).toBeVisible();
 	});
 });

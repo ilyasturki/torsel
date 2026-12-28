@@ -11,8 +11,7 @@
 		initial = '',
 		action = common.create,
 		onsave,
-		onclose,
-		onpaste
+		onclose
 	}: {
 		open?: boolean;
 		title: string;
@@ -21,7 +20,6 @@
 		action?: string;
 		onsave: (name: string) => void;
 		onclose?: () => void;
-		onpaste?: (event: ClipboardEvent) => void;
 	} = $props();
 
 	let name = $state('');
@@ -42,7 +40,7 @@
 </script>
 
 <Dialog bind:open {title} dirty={name !== initial} onsubmit={save}>
-	<Input bind:value={name} {placeholder} {onpaste} aria-label={title} />
+	<Input bind:value={name} {placeholder} aria-label={title} />
 
 	{#snippet footer()}
 		<div class="flex-1"></div>

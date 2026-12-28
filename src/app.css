@@ -594,13 +594,9 @@
 	}
 }
 
-/* A home line: the name over its date, then the figure; wide, a column each and the figure's trend. */
+/* A table's line on the home, wide: its name, where it stands, its last day, its last row. */
 @utility grid-cols-home {
-	grid-template-columns: minmax(0, 1fr) fit-content(48%);
-}
-
-@utility grid-cols-home-wide {
-	grid-template-columns: minmax(0, 1fr) 150px 250px 240px;
+	grid-template-columns: minmax(0, 240px) minmax(0, 260px) 140px minmax(0, 1fr);
 }
 
 html,

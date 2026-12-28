@@ -255,6 +255,8 @@ export function localeFormats(locale: string) {
 	const time = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' });
 	const month = new Intl.DateTimeFormat(locale, { month: 'short', year: 'numeric' });
 	const bareMonth = new Intl.DateTimeFormat(locale, { month: 'short' });
+	const wholeMonth = new Intl.DateTimeFormat(locale, { month: 'long' });
+	const monthAndYear = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' });
 	const order = numericDate.formatToParts(new Date(2024, 0, 5)).map((part) => part.type);
 	const monthFirst = order.indexOf('month') < order.indexOf('day');
 	const periods = [3, 15].flatMap((hours) => {
@@ -346,6 +348,13 @@ export function localeFormats(locale: string) {
 		return year === now.getFullYear() && monthAt
 			? bareMonth.format(new Date(year, monthAt - 1, 1))
 			: formatMonth(iso);
+	}
+
+	/** A month by its whole name, with its year when that is not this one. */
+	function formatMonthName(iso: string, now: Date = new Date()): string {
+		const [year, monthAt] = iso.split('-').map(Number);
+		const date = new Date(year, monthAt - 1, 1);
+		return year === now.getFullYear() ? wholeMonth.format(date) : monthAndYear.format(date);
 	}
 
 	function splitTime(raw: string): { day: string; hours: number; minutes: number } | null {
@@ -637,6 +646,7 @@ export function localeFormats(locale: string) {
 		formatDate,
 		formatMonth,
 		formatNearMonth,
+		formatMonthName,
 		readDate,
 		formatValue,
 		editText,
@@ -721,6 +731,7 @@ export const plainNumber = current('plainNumber');
 export const formatDate = current('formatDate');
 export const formatMonth = current('formatMonth');
 export const formatNearMonth = current('formatNearMonth');
+export const formatMonthName = current('formatMonthName');
 export const readDate = current('readDate');
 export const formatValue = current('formatValue');
 export const editText = current('editText');

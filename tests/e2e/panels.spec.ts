@@ -10,6 +10,7 @@ import {
 } from '../../src/lib/core/actions.ts';
 import type { Value, ViewConfig } from '../../src/lib/core/model.ts';
 import {
+	newTableName,
 	expect,
 	mint,
 	rpc,
@@ -85,8 +86,10 @@ test('signed out, the empty home offers to sign in and says what an account brin
 		'With an account, ask in your own words and find your tables on every device.'
 	);
 	await page.getByRole('button', { name: 'New table' }).click();
-	await expect(page.getByRole('dialog', { name: 'New table' })).toBeVisible();
+	await expect(newTableName(page)).toBeFocused();
 	await page.keyboard.press('Escape');
+	await page.goBack();
+	await page.getByRole('button', { name: 'Undo' }).click();
 	await signIn(page).click();
 	await expect(page).toHaveURL(/\/app\/login/u);
 });
