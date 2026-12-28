@@ -560,7 +560,7 @@
 
 <aside
 	{@attach open && !spacious.current ? backLayer(() => (open = false)) : null}
-	class="absolute top-0 right-gutter bottom-7 z-20 flex w-ask flex-col border border-rule-strong bg-float motion-slow max-xl:shadow-float max-sm:fixed max-sm:inset-0 max-sm:z-30 max-sm:w-auto max-sm:border-0 max-sm:pt-safe max-sm:pb-safe {open
+	class="absolute top-0 right-0 bottom-0 z-20 flex w-ask flex-col border-t border-l border-rule-strong bg-float motion-slow max-xl:shadow-float max-sm:fixed max-sm:inset-0 max-sm:z-30 max-sm:w-auto max-sm:border-0 max-sm:pt-safe max-sm:pb-safe {open
 		? 'visible translate-x-0 transition-[translate]'
 		: 'invisible translate-x-ask-out transition-[translate,visibility]'} {dropping
 		? 'ring-2 ring-ink ring-inset'
@@ -587,6 +587,9 @@
 >
 	<div class="flex min-h-16 shrink-0 items-center gap-1 pr-2 pl-4 sm:min-h-14">
 		<span class="min-w-0 flex-1 truncate text-title font-semibold" data-testid="thread-title">
+			{#if !assistant.title}
+				<Icon name="spark" class="mr-1 inline size-4" />
+			{/if}
 			{assistant.title || words.ask}
 		</span>
 		<Button

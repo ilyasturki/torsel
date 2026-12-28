@@ -80,3 +80,74 @@ export function swiped(remove: (() => void) | undefined): Attachment<HTMLElement
 		};
 	};
 }
+
+// Past this many px, or this fast in px/ms, a toast let go is thrown away.
+const THROWN = 90;
+const THROW = 0.4;
+
+/** What a finger throws off to either side, or downwards. */
+export function thrown(gone: () => void): Attachment<HTMLElement> {
+	return (node) => {
+		let start: { x: number; y: number; at: number } | null = null;
+		let x = 0;
+		let y = 0;
+
+		function rest(): void {
+			start = null;
+			x = 0;
+			y = 0;
+			node.style.removeProperty('translate');
+			node.style.removeProperty('opacity');
+		}
+
+		function down(event: TouchEvent): void {
+			rest();
+			if (event.touches.length !== 1 || (event.target as Element).closest('a, button')) return;
+			const [touch] = event.touches;
+			start = { x: touch.clientX, y: touch.clientY, at: event.timeStamp };
+		}
+
+		function move(event: TouchEvent): void {
+			if (start === null) return;
+			const [touch] = event.touches;
+			const dx = touch.clientX - start.x;
+			const dy = Math.max(0, touch.clientY - start.y);
+			x = dy > Math.abs(dx) ? 0 : dx;
+			y = x === 0 ? dy : 0;
+			node.style.translate = `${x}px ${y}px`;
+			node.style.opacity = String(1 - Math.min(0.7, Math.abs(x + y) / 260));
+		}
+
+		function up(event: TouchEvent): void {
+			if (start === null) return;
+			const by = Math.abs(x + y);
+			const away = by > THROWN || (by > 16 && by / Math.max(1, event.timeStamp - start.at) > THROW);
+			const from = { translate: `${x}px ${y}px`, opacity: node.style.opacity || '1' };
+			const off = x === 0 ? '0px 140px' : `${Math.sign(x) * 420}px 0px`;
+			rest();
+			const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+			const animation = node.animate(
+				[from, away ? { translate: off, opacity: 0 } : { translate: '0px 0px', opacity: 1 }],
+				away
+					? { duration: still ? 0 : 180, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' }
+					: { duration: still ? 0 : 260, easing: 'cubic-bezier(0.2, 0, 0, 1)' }
+			);
+			if (!away) return;
+			animation.onfinish = () => {
+				node.dataset.thrown = '';
+				gone();
+			};
+		}
+
+		node.addEventListener('touchstart', down, { passive: true });
+		node.addEventListener('touchmove', move, { passive: true });
+		node.addEventListener('touchend', up);
+		node.addEventListener('touchcancel', rest);
+		return () => {
+			node.removeEventListener('touchstart', down);
+			node.removeEventListener('touchmove', move);
+			node.removeEventListener('touchend', up);
+			node.removeEventListener('touchcancel', rest);
+		};
+	};
+}

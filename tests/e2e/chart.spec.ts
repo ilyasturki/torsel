@@ -276,6 +276,9 @@ test('a chart number opens selected, so typing replaces it', async ({ page, cont
 		await page.getByRole('button', { name: `${name}: ${unset}` }).click();
 		await box.fill(first);
 		await page.keyboard.press('Enter');
+		// The toast lies over the sheet, and a mouse resting on it would keep it there.
+		await page.mouse.move(0, 0);
+		await expect(page.getByRole('status').filter({ hasText: 'changed' })).toHaveCount(0);
 		await page.getByRole('button', { name: `${name}: ${set(first)}` }).click();
 		await expect
 			.poll(() =>

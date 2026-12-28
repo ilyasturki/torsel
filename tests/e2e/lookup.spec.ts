@@ -167,7 +167,7 @@ test('the entry form offers outside names under past ones; one pick fills, one u
 	await press(page.getByRole('button', { name: 'Italian' }));
 	await expect(page.getByTestId('entry-filled')).toContainText('Italian');
 	await press(addButton(page));
-	await press(toastButton(page, 'Undo'));
+	await undo(page);
 	await expect(page.getByText('Chez Nouveau')).toHaveCount(0);
 });
 
@@ -262,7 +262,7 @@ test('without an answer there is no list, and the typed name saves', async ({
 	await expect(list(page)).toHaveCount(0);
 	await name.press('Enter');
 	await press(addButton(page));
-	await expect(page.getByRole('status').filter({ hasText: 'Row added' })).toBeVisible();
+	await expect(page.getByText('Somewhere', { exact: true })).toBeVisible();
 });
 
 test('the list opens above a box with no room under it', async ({ page, context, account }) => {

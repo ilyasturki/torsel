@@ -26,19 +26,35 @@ export function holdSheet(): () => void {
 	return () => untrack(() => (sheets.open -= 1));
 }
 
+const LASTS = 5000;
+
 let timer: ReturnType<typeof setTimeout> | undefined;
 let shownAt = 0;
+let held = false;
+
+function arm(): void {
+	clearTimeout(timer);
+	if (!held && toast.text !== '') timer = setTimeout(dismissToast, LASTS);
+}
+
+export function dismissToast(): void {
+	clearTimeout(timer);
+	toast.text = '';
+	toast.action = null;
+}
+
+/** Under a pointer or a finger, the toast waits. */
+export function holdToast(on: boolean): void {
+	held = on;
+	arm();
+}
 
 function show(text: string, action: ToastAction | null): void {
 	shownAt = Date.now();
 	toast.text = text;
 	toast.action = action;
 	toast.seq += 1;
-	clearTimeout(timer);
-	timer = setTimeout(() => {
-		toast.text = '';
-		toast.action = null;
-	}, 6000);
+	arm();
 }
 
 export function showToast(text: string, undo: number | (() => void) | null = null): void {
@@ -81,11 +97,7 @@ export function redoChange(): void {
 
 /** A toast from before a sheet opened would cover its footer; one the sheet's own change raised stays. */
 export function dismissEarlierToast(): void {
-	if (Date.now() - shownAt > 1000) {
-		clearTimeout(timer);
-		toast.text = '';
-		toast.action = null;
-	}
+	if (Date.now() - shownAt > 1000) dismissToast();
 }
 
 // The toast an action put up, and when: the second of a double tap lands on it.
@@ -95,8 +107,7 @@ export function runToastAction(): void {
 	const action = toast.action;
 	if (action === null || (toast.seq === answer.seq && Date.now() - answer.at < 300)) return;
 	if ('run' in action) {
-		toast.text = '';
-		toast.action = null;
+		dismissToast();
 		action.run();
 	} else if (action.kind === 'undo') undoChange(action.group);
 	else redoChange();

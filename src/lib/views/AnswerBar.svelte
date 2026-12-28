@@ -2,6 +2,7 @@
 	import { assistant } from '#lib/client/assistant.svelte.ts';
 	import { lastSentence, toItems } from '#lib/core/thread.ts';
 	import { assistant as words } from '#lib/i18n/assistant.ts';
+	import Icon from '#lib/ui/Icon.svelte';
 	import IconButton from '#lib/ui/IconButton.svelte';
 	import { focus } from '#lib/ui/styles.ts';
 
@@ -31,6 +32,9 @@
 		onclick={onopen}
 	>
 		<span class="line-clamp-2 {assistant.busy || said === '' ? 'text-ink-3' : ''}">
+			{#if !assistant.busy && said === ''}
+				<Icon name="spark" class="mr-1 inline size-4" />
+			{/if}
 			{assistant.busy ? working : said || words.ask}
 		</span>
 		<span class="sr-only">{words.reopen}</span>

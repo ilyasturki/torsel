@@ -5,7 +5,7 @@
 	import { app } from '#lib/client/app.svelte.ts';
 	import { backLayer } from '#lib/client/back.ts';
 	import { fillColumn } from '#lib/client/autofill.svelte.ts';
-	import { fresh } from '#lib/client/assistant.svelte.ts';
+	import { fresh, lightUp } from '#lib/client/assistant.svelte.ts';
 	import { dropDraft, readDraft, writeDraft } from '#lib/client/drafts.ts';
 	import { addedRow } from '#lib/client/events.ts';
 	import type { Group } from '#lib/client/app.svelte.ts';
@@ -996,7 +996,10 @@
 	onDestroy(clearSelection);
 
 	$effect(() => {
-		const id = [...fresh].find((candidate) => rowIndex.has(candidate));
+		// A row added by hand is left where it falls: the next one is being typed.
+		const id = [...fresh.keys()].find(
+			(candidate) => fresh.get(candidate) === 'written' && rowIndex.has(candidate)
+		);
 		if (id !== undefined) untrack(() => reveal(rowIndex.get(id) as number, 0));
 	});
 
@@ -1067,6 +1070,8 @@
 		});
 		return fitWidth({ ...column.field, name: columnName(column) }, texts, chipped);
 	}
+
+	const quietly = (changes: Change[], label: string): unknown => app.apply(changes, label);
 
 	function setConfig(
 		patch: Partial<GridConfig & FilterConfig>,
@@ -1180,10 +1185,11 @@
 			const made = insertRows(app.ws, tableId, [
 				{ ...todayDates(), ...todayLine(), [field.id]: value }
 			]);
-			const group = applyCell([...extra, ...made.changes], words.rowAdded);
+			const group = app.apply([...extra, ...made.changes], words.rowAdded);
 			addedRow('grid', made.ids[0], group?.id);
 			entered = [...entered, made.ids[0]];
 			unfoldFor(made.ids[0]);
+			lightUp(made.ids);
 			return made.ids[0];
 		}
 		const row = app.ws.live(rowKey);
@@ -2316,11 +2322,12 @@
 		Object.assign(values, lineOf(near));
 		const field = fields[Math.max(0, headCol)]?.id ?? '';
 		const made = insertRows(app.ws, tableId, [values], at);
-		const group = applyWithUndo(made.changes, words.rowAdded);
+		const group = app.apply(made.changes, words.rowAdded);
 		addedRow('grid', made.ids[0], group?.id);
 		entered = [...entered, made.ids[0]];
 		// Before anything reads the columns, or the empty row brings back those said once.
 		head = anchor = { row: made.ids[0], field, r: 0 };
+		lightUp(made.ids);
 		flushSync();
 		selectPos(made.ids[0], field);
 	}
@@ -2436,17 +2443,17 @@
 					? keys.map((key) => (key.field === field.id ? { ...key, dir } : key))
 					: [{ field: field.id, dir }];
 		backToTop();
-		setConfig(
-			{ sort: next.length === 0 ? null : next },
-			next.length === 0 ? words.sortCleared : words.sortChanged
-		);
+		const config = { sort: next.length === 0 ? null : next };
+		if (next.length === 0) setConfig(config, words.sortCleared);
+		else setConfig(config, words.sortChanged, quietly);
 	}
 
 	function addSort(field: FieldDef): void {
 		backToTop();
 		setConfig(
 			{ sort: [...sortsOf(view.config), { field: field.id, dir: 'asc' }] },
-			words.sortChanged
+			words.sortChanged,
+			quietly
 		);
 	}
 
@@ -2889,11 +2896,11 @@
 				? 'justify-center'
 				: ''} {field.type === 'formula' ? 'text-ink-3' : ''} {inRange && isRange
 				? 'bg-selected'
-				: row !== null && fresh.has(row.id)
+				: row !== null && fresh.get(row.id) === 'written'
 					? 'bg-tint-2'
-					: 'group-hover:bg-tint'} {isActive
-				? `ring-2 ring-inset ${focused ? 'ring-accent' : 'ring-edge'}`
-				: ''}"
+					: 'group-hover:bg-tint'} {row !== null && fresh.get(row.id) === 'added'
+				? 'animate-lit'
+				: ''} {isActive ? `ring-2 ring-inset ${focused ? 'ring-accent' : 'ring-edge'}` : ''}"
 		>
 			{#if field.type === 'check'}
 				<span class="flex size-4 items-center justify-center rounded-box ring-1 ring-edge">

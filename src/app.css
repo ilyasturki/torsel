@@ -18,13 +18,12 @@
 	--on-fill: #ffffff;
 	--accent: #2560dc;
 	--on-accent: #ffffff;
-	/* Ink (accent for selected) at 10, 7, 20, 3.5 and 14% over raised, frame at 13% over canvas: opaque, so sticky cells hide what scrolls under them. */
+	/* Ink (accent for selected) at 10, 7, 20, 3.5 and 14% over raised: opaque, so sticky cells hide what scrolls under them. */
 	--rule: #e8e8e8;
 	--rule-col: #efefef;
 	--rule-strong: #d0d1d1;
 	--band: #f7f7f7;
 	--selected: #e1e9fa;
-	--frame: #cfd0d2;
 	--scrim: rgb(0 0 0 / 0.3);
 	/* Behind an image shown whole: dark in both themes, so a photo reads as it was taken. */
 	--shade: rgb(8 8 10 / 0.92);
@@ -47,12 +46,11 @@
 	--cell: var(--line);
 	--picture: 120px;
 	--control: 32px;
-	--toast: 1.5rem;
 	--cta: 44px;
 	--size-title: 20px;
 	--size-base: 14px;
 	--size-cell: 13.5px;
-	--gutter: 28px;
+	--gutter: 16px;
 
 	/* The site: the fridge door in daylight, and at night under the lamp. */
 	--door: #d3d6da;
@@ -179,7 +177,6 @@
 		--rule-strong: #45464a;
 		--band: #222327;
 		--selected: #2a3348;
-		--frame: #272729;
 		--scrim: rgb(0 0 0 / 0.55);
 		--button: rgb(255 255 255 / 0.09);
 		--button-hover: rgb(255 255 255 / 0.13);
@@ -281,7 +278,6 @@
 		--size-title: 22px;
 		--size-base: 16px;
 		--size-cell: 15px;
-		--gutter: 16px;
 	}
 }
 
@@ -300,6 +296,11 @@
 		/* Clear of the bottom bar. */
 		--toast: calc(env(safe-area-inset-bottom) + var(--control) + 2.25rem);
 	}
+
+	/* And of the line of totals above it. */
+	:root:has([data-foot]) {
+		--toast: calc(env(safe-area-inset-bottom) + var(--control) + 5.75rem);
+	}
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -311,6 +312,15 @@
 }
 
 @theme {
+	--animate-lit: lit 1.6s var(--ease);
+
+	@keyframes lit {
+		0%,
+		40% {
+			background-color: var(--selected);
+		}
+	}
+
 	--color-*: initial;
 	--radius-*: initial;
 	--shadow-*: initial;
@@ -349,7 +359,6 @@
 	--spacing-card: 9.5rem;
 	--spacing-home-row: 76px;
 	--spacing-sheet-max: 92dvh;
-	--spacing-ask-clear: 416px;
 }
 
 @theme inline {
@@ -382,7 +391,6 @@
 	--spacing-cta: var(--cta);
 	--spacing-gutter: var(--gutter);
 	--spacing-toast: var(--toast);
-	--spacing-toast-high: calc(env(safe-area-inset-top) + 0.5rem);
 
 	--color-canvas: var(--canvas);
 	--color-raised: var(--raised);
@@ -404,7 +412,6 @@
 	--color-rule-strong: var(--rule-strong);
 	--color-band: var(--band);
 	--color-selected: var(--selected);
-	--color-frame: var(--frame);
 	--color-scrim: var(--scrim);
 	--color-shade: var(--shade);
 	--color-on-shade: var(--on-shade);

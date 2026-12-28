@@ -45,7 +45,7 @@
 	import IconButton from '#lib/ui/IconButton.svelte';
 	import Tabs from '#lib/ui/Tabs.svelte';
 	import { keys } from '#lib/ui/keys.ts';
-	import { roomy, spacious, wide } from '#lib/ui/media.svelte.ts';
+	import { roomy, wide } from '#lib/ui/media.svelte.ts';
 	import Popover from '#lib/ui/Popover.svelte';
 	import { focus } from '#lib/ui/styles.ts';
 	import Tooltip from '#lib/ui/Tooltip.svelte';
@@ -383,9 +383,9 @@
 		if (shell.draft !== null) asking = true;
 	});
 
-	// Over the page, a toast outside the panel covers its controls; behind a sheet's scrim, inside it is unseen.
+	// The panel covers a phone's whole screen; behind a sheet's scrim, a toast inside it is unseen.
 	const docked = $derived(
-		asking && !spacious.current && !!assistant.available && !!me.account && sheets.open === 0
+		asking && !wide.current && !!assistant.available && !!me.account && sheets.open === 0
 	);
 	let menuOpen = $state(false);
 	let menuAnchor = $state<HTMLElement | null>(null);
@@ -523,6 +523,7 @@
 					aria-disabled={askOff}
 					onclick={() => (askOff ? showToast(words.askOffline) : (asking = !asking))}
 				>
+					<Icon name="spark" />
 					{words.ask}
 				</Button>
 			{/snippet}
@@ -536,8 +537,8 @@
 	<OtherAccount />
 {:else}
 	<div class="relative flex h-dvh flex-col overflow-clip pt-safe" data-screen={view?.type ?? ''}>
-		<header class="flex shrink-0 flex-col px-gutter">
-			<div class="flex min-h-16 items-center gap-2 py-2 sm:min-h-14 sm:py-3">
+		<header class="relative flex shrink-0 flex-col px-gutter">
+			<div class="flex min-h-16 items-center gap-2 py-2 sm:min-h-14">
 				{#if up !== null}
 					<a
 						href={up.href}
@@ -549,7 +550,7 @@
 						aria-label={up.label}
 						onclick={goUp}
 					>
-						<Icon name="chevron" class="size-5 rotate-180" />
+						<Icon name="back" class="size-5" />
 					</a>
 				{/if}
 				<div class="flex min-w-0 items-center gap-2 {arriving ? 'invisible' : ''}">
@@ -602,6 +603,10 @@
 							<TableSwitcher name={heading} current={null} />
 						</h1>
 					{/if}
+				</div>
+				<!-- Where the toasts show on a computer. -->
+				<div class="flex h-control min-w-0 flex-1 items-start justify-end max-sm:contents">
+					{#if !docked}<Toast raised={answering} />{/if}
 				</div>
 				<div
 					class="ml-auto flex shrink-0 items-center gap-2 max-sm:gap-1 {arriving
@@ -664,13 +669,11 @@
 			{/if}
 		</header>
 
-		<div class="relative flex min-h-0 flex-1 sm:px-gutter sm:pb-7">
+		<div class="relative flex min-h-0 flex-1 sm:pb-safe">
 			<main
-				class="isolate min-w-0 flex-1 overflow-auto border-rule-strong bg-raised transition-[margin] motion-slow max-sm:border-y sm:border {asking
-					? 'xl:mr-ask-clear'
-					: ''} {dropping ? 'ring-2 ring-accent ring-inset' : ''} {onHome || onSettings
-					? 'sm:mx-auto sm:max-h-full sm:max-w-180 sm:self-start'
-					: ''}"
+				class="isolate min-w-0 flex-1 overflow-auto border-t border-rule-strong bg-raised transition-[margin] motion-slow max-sm:border-b {asking
+					? 'xl:mr-ask'
+					: ''} {dropping ? 'ring-2 ring-accent ring-inset' : ''}"
 			>
 				{@render children()}
 			</main>
@@ -713,8 +716,6 @@
 				{/if}
 			</div>
 		{/if}
-
-		{#if !docked}<Toast raised={answering} aside={asking} />{/if}
 	</div>
 
 	<ImportSheet />

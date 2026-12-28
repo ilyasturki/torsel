@@ -28,6 +28,7 @@
 	import { imagesOf, imagesValue } from '#lib/core/images.ts';
 	import { mapsUrl } from '#lib/core/lookup.ts';
 	import type { Found } from '#lib/core/lookup.ts';
+	import { lightUp } from '#lib/client/assistant.svelte.ts';
 	import type { FieldDef, Value } from '#lib/core/model.ts';
 	import { isContact, isDated, isNumeric } from '#lib/core/model.ts';
 	import { coerce, currencyOf, freshValue, isAddress } from '#lib/core/values.ts';
@@ -559,7 +560,7 @@
 			}
 			const { changes, ids } = insertRows(app.ws, tableId, [values]);
 			const group = app.apply([...choiceChanges(app.ws, values), ...changes], words.rowAdded);
-			showToast(words.rowAdded, group?.id ?? null);
+			lightUp(ids);
 			addedRow('sheet', ids[0], group?.id);
 			buzz();
 			onadded?.(ids[0]);

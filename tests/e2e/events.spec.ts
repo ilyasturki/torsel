@@ -40,7 +40,8 @@ import {
 	tableMenu,
 	tablePath,
 	test,
-	toastButton
+	toastButton,
+	undo
 } from './harness.ts';
 import common from '../../src/lib/i18n/common.ts';
 import { SITE_HOST } from '../../src/lib/site/site.ts';
@@ -272,8 +273,8 @@ test('a logging session is counted by kind, sent late when offline, and names no
 	};
 
 	await logged('Chez Gaston');
-	await expect(toastButton(page, 'Undo')).toBeVisible();
-	await press(toastButton(page, 'Undo'));
+	await expect(note).toHaveValue('');
+	await undo(page);
 
 	await press(note);
 	await note.fill('dix');
@@ -553,7 +554,7 @@ test('a form counts as left only when something typed in it was never added', as
 	await page.getByRole('combobox', { name: 'Adresse' }).fill('Chez Gaston');
 	await note.fill('4');
 	await press(page.getByRole('button', { name: 'Add', exact: true }));
-	await expect(toastButton(page, 'Undo')).toBeVisible();
+	await expect(note).toHaveValue('');
 	await leave();
 
 	// A reload runs no teardown, as a killed app runs none.

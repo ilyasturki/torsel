@@ -3,7 +3,7 @@
 	import { applyWithUndo } from '#lib/client/toast.svelte.ts';
 	import { updateRecord } from '#lib/core/actions.ts';
 	import type { ColorRule, Condition } from '#lib/core/conditions.ts';
-	import { sortsOf, type SortKey, type Value } from '#lib/core/model.ts';
+	import { sortsOf, type Change, type SortKey, type Value } from '#lib/core/model.ts';
 	import { grid as gridWords } from '#lib/i18n/grid.ts';
 	import { rules as words } from '#lib/i18n/rules.ts';
 
@@ -21,14 +21,15 @@
 	function save(
 		key: 'filters' | 'sort' | 'colors',
 		next: Condition[] | SortKey[] | ColorRule[],
-		label: string
+		label: string,
+		apply: (changes: Change[], label: string) => unknown = applyWithUndo
 	): void {
 		// No list and an empty one show the same view: nothing to write.
 		if (view === undefined || JSON.stringify(next) === JSON.stringify(view.config[key] ?? [])) {
 			return;
 		}
 		const config = JSON.parse(JSON.stringify({ ...view.config, [key]: next })) as Value;
-		applyWithUndo(updateRecord(app.ws, view.id, { config }), label);
+		apply(updateRecord(app.ws, view.id, { config }), label);
 	}
 </script>
 
@@ -49,7 +50,11 @@
 			tableId={view.table}
 			sorts={sortsOf(view.config)}
 			onchange={(sorts: SortKey[]) =>
-				save('sort', sorts, sorts.length === 0 ? gridWords.sortCleared : gridWords.sortChanged)}
+				sorts.length === 0
+					? save('sort', sorts, gridWords.sortCleared)
+					: save('sort', sorts, gridWords.sortChanged, (changes, label) =>
+							app.apply(changes, label)
+						)}
 		/>
 	{:else}
 		<ColorRules

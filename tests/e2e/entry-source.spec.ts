@@ -20,7 +20,8 @@ import {
 	tablePath,
 	test,
 	toastButton,
-	viewSettings
+	viewSettings,
+	undo
 } from './harness.ts';
 
 const onPhone = (): boolean => test.info().project.name === 'phone';
@@ -441,7 +442,7 @@ test('after an undone new task, the next row does not link to the one undone', a
 	await box(page, 'Minutes').fill('15');
 	await press(add(page));
 	await expect.poll(async () => (await stored(context, seeded.table)).length).toBe(1);
-	await press(toastButton(page, 'Undo'));
+	await undo(page);
 	await expect.poll(async () => (await stored(context, seeded.table)).length).toBe(0);
 	await addAgain(page, '1 of 2');
 
@@ -492,14 +493,17 @@ test('a double tap on Undo does not redo', async ({ page, context }) => {
 	await press(button(page, /^Garden/u));
 	await press(add(page));
 	await expect(progress(page, '1 of 2')).toBeVisible();
+	await press(form(page).getByRole('button', { name: /^Weed/u }));
+	await press(form(page).getByRole('button', { name: /^1\b.*30/u }));
+	await press(button(page, 'Delete'));
+	await expect.poll(async () => (await stored(context, seeded.table)).length).toBe(0);
 
 	await twice(page, toastButton(page, 'Undo'));
 	await expect(toastButton(page, 'Redo')).toBeVisible();
-	await expect(progress(page, '0 of 2')).toBeVisible();
-	await expect.poll(async () => (await stored(context, seeded.table)).length).toBe(0);
+	await expect.poll(async () => (await stored(context, seeded.table)).length).toBe(1);
 	// A later tap redoes.
 	await expect(async () => {
 		if (await toastButton(page, 'Redo').isVisible()) await press(toastButton(page, 'Redo'));
-		await expect(progress(page, '1 of 2')).toBeVisible({ timeout: 1000 });
+		expect((await stored(context, seeded.table)).length).toBe(0);
 	}).toPass();
 });

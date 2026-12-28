@@ -85,7 +85,7 @@
 			</a>
 		</main>
 	{:else if shown !== null && view !== undefined}
-		<header class="flex min-h-13 shrink-0 items-center gap-3 px-gutter py-2.5">
+		<header class="flex min-h-16 shrink-0 items-center gap-3 px-gutter py-2 sm:min-h-14">
 			<p class="flex min-w-0 flex-1 items-center gap-1 text-ink-3">
 				<span class="truncate max-sm:hidden">{shown.base.name}</span>
 				<Icon name="chevron" class="size-3 shrink-0 max-sm:hidden" />
@@ -106,10 +106,8 @@
 				{words.madeWith}
 			</a>
 		</header>
-		<div class="flex min-h-0 flex-1 px-gutter pt-3 pb-5 max-sm:p-0 max-sm:pb-safe">
-			<main
-				class="min-w-0 flex-1 overflow-auto rounded-panel bg-raised ring-1 ring-frame max-sm:rounded-none max-sm:ring-0"
-			>
+		<div class="flex min-h-0 flex-1 pb-safe">
+			<main class="min-w-0 flex-1 overflow-auto border-t border-rule-strong bg-raised">
 				{#if view.type === 'grid'}
 					<Grid tableId={shown.table.id} {view} />
 				{:else if view.type === 'list'}

@@ -1211,7 +1211,7 @@
 			<Specimen label="after a change, with Undo when there is one" wide>
 				<div class="relative h-40 w-full rounded-panel bg-tint">
 					<div class="flex gap-2 p-3">
-						<Button onclick={() => showToast('Row added')}>Show a toast</Button>
+						<Button onclick={() => showToast('Row deleted')}>Show a toast</Button>
 					</div>
 					<Toast />
 				</div>

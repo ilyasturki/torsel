@@ -129,7 +129,7 @@ test('a row edited in its sheet, and a new row', async ({ page }) => {
 	await showRows(page);
 	const added = cell(page, 'Deadlift');
 	await expect(added).toBeVisible();
-	await toastButton(page, 'Undo').click();
+	await undo(page);
 	await expect(added).toHaveCount(0);
 	await redoInToast(page);
 	await expect(added).toBeVisible();
@@ -139,8 +139,8 @@ test('a sheet opened after a change hides its toast, and keeps the toasts it rai
 	page
 }) => {
 	gridOnly();
-	await columnMenu(page, 'Kg', 'Sort descending');
-	await expect(page.getByRole('status')).toContainText('Sort changed');
+	await columnMenu(page, 'Kg', 'Hide');
+	await expect(toastButton(page, 'Undo')).toBeVisible();
 	await page.waitForTimeout(1200);
 	await page.getByRole('button', { name: 'Open row' }).first().click();
 	const sheet = page.getByRole('dialog');
@@ -197,13 +197,12 @@ test('a field added from the header', async ({ page }) => {
 	await expect(added).toBeVisible();
 });
 
-test('a sort, from its toast', async ({ page }) => {
+test('a sort, from the keyboard, then from the toast', async ({ page }) => {
 	gridOnly();
 	const kg = page.getByRole('columnheader', { name: 'Kg' });
 	await columnMenu(page, 'Kg', 'Sort descending');
 	await expect(kg).toHaveAttribute('aria-sort', 'descending');
-	await expect(page.getByRole('status')).toContainText('Sort changed');
-	await toastButton(page, 'Undo').click();
+	await page.keyboard.press('Control+z');
 	await expect(kg).not.toHaveAttribute('aria-sort');
 	await redoInToast(page);
 	await expect(kg).toHaveAttribute('aria-sort', 'descending');

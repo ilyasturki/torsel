@@ -1221,7 +1221,6 @@
 		clearTimeout(fading);
 		fading = setTimeout(() => (flashed = null), 2000);
 		if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
-		showToast(tableWords.rowAdded, group?.id ?? null);
 		typedOver = new WeakMap();
 		settle();
 	}

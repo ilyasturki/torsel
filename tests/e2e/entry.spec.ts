@@ -725,7 +725,7 @@ test('a form left open past midnight counts the new day', async ({ page, context
 	await expect(soup).not.toContainText('Today');
 });
 
-test('on a phone, the row just added shows without scrolling, clear of the toast', async ({
+test('on a phone, the row just added shows without scrolling', async ({
 	page,
 	context,
 	account
@@ -739,9 +739,7 @@ test('on a phone, the row just added shows without scrolling, clear of the toast
 	await press(page.getByRole('button', { name: 'Add', exact: true }));
 
 	const row = await plan(page).getByRole('listitem').filter({ hasText: 'Salad' }).boundingBox();
-	const toast = await page.getByRole('status').filter({ hasText: 'Row added' }).boundingBox();
 	const asking = await page.getByRole('button', { name: 'Ask', exact: true }).boundingBox();
-	expect(row?.y ?? 0).toBeGreaterThanOrEqual((toast?.y ?? 0) + (toast?.height ?? 0));
 	expect((row?.y ?? 0) + (row?.height ?? 0)).toBeLessThanOrEqual(asking?.y ?? 0);
 });
 

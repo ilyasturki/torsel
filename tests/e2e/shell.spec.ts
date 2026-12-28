@@ -25,6 +25,7 @@ import {
 	switchView,
 	tableList,
 	tableMenu,
+	undo,
 	tablePath,
 	test,
 	viewSettings,
@@ -464,7 +465,7 @@ test('undo takes back the last change, and the keyboard changes the view', async
 	await page.getByRole('button', { name: 'Kg plus' }).click();
 	await page.getByRole('button', { name: 'Add', exact: true }).click();
 	await expect(page.getByText('2 rows')).toBeVisible();
-	await page.getByRole('status').getByRole('button', { name: 'Undo' }).click();
+	await undo(page);
 	await expect(page.getByText('1 row', { exact: true })).toBeVisible();
 });
 
@@ -537,25 +538,15 @@ test('focus comes back where the keyboard left it', async ({ page, context, acco
 test('entry steps a value and adds the row', async ({ page, context, account }) => {
 	void account;
 	const { lifts, entry } = await seedTwoTables(context.request);
-	await page.clock.install();
 	await page.goto(tablePath(lifts, entry));
 
 	await page.getByRole('button', { name: 'Reps plus' }).click();
 	await expect(page.getByRole('textbox', { name: 'Reps' })).toHaveValue('9');
-	// The toast lasts 6s, which a loaded machine can spend before the assertions below run.
-	await page.clock.pauseAt(Date.now() + 1000);
 	const add = page.getByRole('button', { name: 'Add', exact: true });
 	await add.click();
 
 	await expect(page.getByText('2 rows')).toBeVisible();
-	await expect(page.getByRole('status')).toContainText('Row added');
-	const free = await add.evaluate((button) => {
-		const { left, top, width, height } = button.getBoundingClientRect();
-		return button.contains(document.elementFromPoint(left + width / 2, top + height / 2));
-	});
-	expect(free, 'the toast leaves Add free for the next row').toBe(true);
-
-	await page.getByRole('status').getByRole('button', { name: 'Undo' }).click();
+	await undo(page);
 	await expect(page.getByText('1 row', { exact: true })).toBeVisible();
 });
 
@@ -705,23 +696,18 @@ test('the assistant laid over the page takes the toast inside, clear of its fiel
 	context,
 	account
 }) => {
-	test.skip(test.info().project.name === 'phone', 'a phone has no header beside the panel');
+	test.skip(test.info().project.name !== 'phone', 'a computer’s toast is in the header');
 	void account;
-	const { lifts } = await seedTwoTables(context.request);
-	await page.setViewportSize({ width: 1024, height: 800 });
-	await page.goto(tablePath(lifts));
-	await openAsk(page);
+	const lifts = await seedLifts(context.request);
+	await page.goto(lifts);
+	await askAddsDeadlift(page, context.request);
 	const panel = askPanel(page);
 	const field = panel.getByRole('textbox', { name: 'Ask about your tables' });
-	await expect(field).toBeFocused();
+	await page.keyboard.press('Control+Shift+z');
 
-	await tableMenu(page, 'New cards');
-
-	const toast = panel
-		.getByRole('status')
-		.filter({ has: page.getByRole('button', { name: 'Undo' }) });
+	const toast = panel.getByRole('status').filter({ hasText: /redo/u });
 	await expect(toast).toBeVisible();
-	await expect(page.getByRole('status').getByRole('button', { name: 'Undo' })).toHaveCount(1);
+	await expect(page.getByRole('status').filter({ hasText: /redo/u })).toHaveCount(1);
 	const over = (await toast.boundingBox())!;
 	for (const covered of [field, panel.getByRole('button', { name: 'Send', exact: true })]) {
 		expect((await covered.boundingBox())!.y).toBeGreaterThanOrEqual(over.y + over.height);
@@ -733,10 +719,10 @@ test('a toast inside the assistant leaves the end of the thread in sight', async
 	context,
 	account
 }) => {
-	test.skip(test.info().project.name === 'phone', 'a phone has no header beside the panel');
+	test.skip(test.info().project.name !== 'phone', 'a computer’s toast is in the header');
 	void account;
 	const lifts = await seedLifts(context.request);
-	await page.setViewportSize({ width: 1024, height: 340 });
+	await page.setViewportSize({ width: 390, height: 340 });
 	await page.goto(lifts);
 	await askAddsDeadlift(page, context.request);
 	const thread = page.getByTestId('thread');

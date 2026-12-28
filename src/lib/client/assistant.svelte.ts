@@ -1,4 +1,4 @@
-import { SvelteSet } from 'svelte/reactivity';
+import { SvelteMap } from 'svelte/reactivity';
 
 import { goto } from '$app/navigation';
 
@@ -145,8 +145,8 @@ export async function deleteSaved(prompt: SavedPrompt): Promise<void> {
 	}
 }
 
-/** Rows the assistant just wrote, standing out in place for a moment. */
-export const fresh = new SvelteSet<string>();
+/** Rows just written, by the assistant or a person, standing out in place for a moment. */
+export const fresh = new SvelteMap<string, 'written' | 'added'>();
 
 const FRESH_MS = 3000;
 
@@ -213,8 +213,12 @@ function changed(action: ThreadAction | undefined, status: ThreadAction['status'
 
 export function markFresh(action: ThreadAction): void {
 	const rows = action.changes.filter((change) => change.kind === 'row').map((change) => change.id);
+	lightUp(rows, 'written');
+}
+
+export function lightUp(rows: string[], how: 'written' | 'added' = 'added'): void {
 	for (const id of rows) {
-		fresh.add(id);
+		fresh.set(id, how);
 	}
 	setTimeout(() => {
 		for (const id of rows) {

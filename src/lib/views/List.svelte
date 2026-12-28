@@ -375,9 +375,9 @@
 				<div
 					class="min-h-row items-center border-b border-rule px-4 transition-colors motion-slow {wide.current
 						? 'col-span-full grid grid-cols-subgrid'
-						: 'flex flex-wrap gap-x-4 gap-y-1 py-1.5'} {fresh.has(row.id)
+						: 'flex flex-wrap gap-x-4 gap-y-1 py-1.5'} {fresh.get(row.id) === 'written'
 						? 'bg-tint-2'
-						: 'hover:bg-tint'}"
+						: 'hover:bg-tint'} {fresh.get(row.id) === 'added' ? 'animate-lit' : ''}"
 					data-fresh={fresh.has(row.id) || undefined}
 				>
 					{@render row_(row)}

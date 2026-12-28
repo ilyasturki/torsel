@@ -143,7 +143,7 @@
 		Math.max(0, Math.floor((index - SPAN * 0.4) / STEP) * STEP);
 
 	$effect(() => {
-		const id = [...fresh][0];
+		const id = [...fresh.keys()][0];
 		if (id === undefined) return;
 		untrack(() => {
 			const at = listed().findIndex((row) => row.id === id);
@@ -293,6 +293,7 @@
 		{@attach swiped(picked === null && onremove ? () => onremove(row.id) : undefined)}
 		data-row={row.id}
 		data-fresh={fresh.has(row.id) || undefined}
+		class={fresh.get(row.id) === 'added' ? 'animate-lit' : ''}
 		style={tint(row)}
 	>
 		{#if picked !== null}
@@ -414,7 +415,7 @@
 	</div>
 
 	{#if totals.size > 0}
-		<div class="flex shrink-0 flex-wrap gap-x-2 border-t border-rule-strong bg-band px-1">
+		<div class="flex shrink-0 flex-wrap gap-x-2 border-t border-rule-strong bg-band px-1" data-foot>
 			{#each totals as [id, figure] (id)}
 				<Button variant="ghost" onclick={() => onfield(id)}>
 					<span class="text-ink-3">{figureName(id)}</span>

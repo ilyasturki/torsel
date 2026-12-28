@@ -20,7 +20,6 @@ import { Workspace } from '../../src/lib/core/workspace.ts';
 import { approveCards } from '../../scripts/discover/client.ts';
 import {
 	RETRY_RESET,
-	askPanel,
 	columnMenu,
 	expect,
 	gridOnly,
@@ -1050,7 +1049,7 @@ test('a toast shows above a photo opened beside the assistant', async ({
 }) => {
 	test.skip(test.info().project.name === 'phone', 'the assistant covers the whole phone screen');
 	void account;
-	// Narrow enough for the assistant to lie over the page and hold the toast.
+	// Narrow enough for the assistant to lie over the page.
 	await page.setViewportSize({ width: 1024, height: 800 });
 	const films = createBase(new Workspace(), 'Films');
 	const poster = (await upload(context.request, films.id, POSTER)).ref as ImageRef;
@@ -1063,7 +1062,7 @@ test('a toast shows above a photo opened beside the assistant', async ({
 	await page.keyboard.press('ArrowRight');
 	await page.keyboard.press('Control+Shift+z');
 	const toast = page.getByText('Nothing to redo');
-	await expect(askPanel(page).getByRole('status')).toBeVisible();
+	await expect(toast).toBeVisible();
 
 	await page.keyboard.press('Space');
 	await expect(page.getByRole('dialog', { name: 'Poster' })).toBeVisible();

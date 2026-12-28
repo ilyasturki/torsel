@@ -289,7 +289,7 @@ test.describe('with its worker', () => {
 		await context.setOffline(true);
 		await page.getByRole('combobox', { name: 'Name' }).fill('Added offline');
 		await page.getByRole('button', { name: 'Add', exact: true }).click();
-		await expect(page.getByRole('status')).toContainText('Row added');
+		await expect(page.getByRole('listitem').filter({ hasText: 'Added offline' })).toBeVisible();
 
 		await page.reload();
 		await expect(page.getByRole('listitem').filter({ hasText: 'Added offline' })).toBeVisible();

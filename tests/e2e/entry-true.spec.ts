@@ -21,8 +21,8 @@ import {
 	syncFromSource,
 	tablePath,
 	test,
-	toastButton,
-	viewSettings
+	viewSettings,
+	undo
 } from './harness.ts';
 
 const onPhone = (): boolean => test.info().project.name === 'phone';
@@ -636,41 +636,8 @@ test('opening a planned lift adds nothing: its first set does', async ({ page, c
 	await box(page, 'Kg').fill('10');
 	await press(add(page));
 	await expect.poll(() => choicesOf(context, seeded.ids[1])).toEqual(['Row', 'Curl']);
-	await press(toastButton(page, 'Undo'));
+	await undo(page);
 	await expect.poll(() => choicesOf(context, seeded.ids[1])).toEqual(['Row']);
-});
-
-test('the toast covers nothing one taps next', async ({ page, context }) => {
-	const more = ['Shrug', 'Pulldown', 'Face pull', 'Pullover'];
-	const seeded = await seedSets(context.request, ['Row', 'Curl'], more);
-	await startPull(page, seeded.path);
-	for (const lift of ['Row', ...more]) {
-		if (lift !== 'Row') {
-			await press(option(page, new RegExp(`^${lift}`, 'u')));
-			await box(page, 'Kg').fill('20');
-			await box(page, 'Reps').fill('8');
-		}
-		await press(add(page));
-		await expect(progress(page, '1 of 2')).not.toHaveCount(0);
-		const toast = page.getByRole('status').filter({ hasText: 'Row added' });
-		await expect(toast).toBeVisible();
-		const over = (await toast.boundingBox())!;
-		for (const target of [
-			box(page, 'Kg'),
-			box(page, 'Reps'),
-			button(page, 'Another lift'),
-			add(page)
-		]) {
-			const under = (await target.boundingBox())!;
-			const apart =
-				under.y >= over.y + over.height ||
-				under.y + under.height <= over.y ||
-				under.x >= over.x + over.width ||
-				under.x + under.width <= over.x;
-			expect(apart, `${lift}: ${target}`).toBe(true);
-		}
-		await pause(page);
-	}
 });
 
 test('a double tap on the last set, then on the next lift, does one thing each', async ({

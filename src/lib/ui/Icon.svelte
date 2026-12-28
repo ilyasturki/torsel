@@ -9,7 +9,8 @@
 		minus: 'M3 8h10',
 		x: 'M4 4l8 8M12 4l-8 8',
 		check: 'M3 8.5l3.5 3.5L13 4.5',
-		more: 'M3 8h.01M8 8h.01M13 8h.01',
+		more: 'M.3 8a2.1 2.1 0 1 0 4.2 0a2.1 2.1 0 1 0-4.2 0zM5.9 8a2.1 2.1 0 1 0 4.2 0a2.1 2.1 0 1 0-4.2 0zM11.5 8a2.1 2.1 0 1 0 4.2 0a2.1 2.1 0 1 0-4.2 0z',
+		back: 'M10 4L6 8l4 4',
 		chevron: 'M6 4l4 4-4 4',
 		'chevron-down': 'M4 6l4 4 4-4',
 		'chevron-up': 'M4 10l4-4 4 4',
@@ -25,6 +26,11 @@
 		'eye-off':
 			'M2 2l12 12M6.5 3.7A6 6 0 0 1 8 3.5c4 0 6.5 4.5 6.5 4.5a12 12 0 0 1-2 2.6M4.3 5A12 12 0 0 0 1.5 8S4 12.5 8 12.5a6 6 0 0 0 2.8-.7',
 		fit: 'M2.5 3v10M13.5 3v10M5 8h6M7 6L5 8l2 2M9 6l2 2-2 2',
+		gear: 'M6.90 3.43L7.12 1.46L8.88 1.46L9.10 3.43L10.46 3.99L12.00 2.75L13.25 4.00L12.01 5.54L12.57 6.90L14.54 7.12L14.54 8.88L12.57 9.10L12.01 10.46L13.25 12.00L12.00 13.25L10.46 12.01L9.10 12.57L8.88 14.54L7.12 14.54L6.90 12.57L5.54 12.01L4.00 13.25L2.75 12.00L3.99 10.46L3.43 9.10L1.46 8.88L1.46 7.12L3.43 6.90L3.99 5.54L2.75 4.00L4.00 2.75L5.54 3.99zM8 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
+		trash: 'M3 4.5h10M6.5 4.5v-2h3v2M4.5 4.5l.5 9h6l.5-9',
+		cards: 'M2.5 2.5h4.5v11h-4.5zM9.5 2.5h4v11h-4z',
+		compare: 'M2.5 3h4v10h-4zM9.5 3h4v10h-4z',
+		columns: 'M2 3h12v10H2zM6 3v10M10 3v10',
 		copy: 'M5.5 5.5h8v8h-8zM10.5 5.5v-3h-8v8h3',
 		lock: 'M3.5 7.5h9v6h-9zM5.5 7.5V5a2.5 2.5 0 0 1 5 0v2.5',
 		settings: 'M2.5 4.5h11M2.5 11.5h11M5.5 3v3M10.5 10v3',
@@ -79,8 +85,8 @@
 <svg
 	viewBox="0 0 16 16"
 	class="shrink-0 {extra}"
-	fill="none"
-	stroke="currentColor"
+	fill={name === 'more' ? 'currentColor' : 'none'}
+	stroke={name === 'more' ? 'none' : 'currentColor'}
 	stroke-width="1.5"
 	stroke-linecap="square"
 	role={label === undefined ? undefined : 'img'}
