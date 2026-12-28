@@ -1,4 +1,4 @@
-import { expect, openAsk, script, seedLifts, test } from './harness.ts';
+import { expect, menuItem, openAsk, script, seedLifts, test } from './harness.ts';
 
 test('the assistant’s question ends the turn and is answered by a choice, a key or words', async ({
 	page,
@@ -37,6 +37,18 @@ test('the assistant’s question ends the turn and is answered by a choice, a ke
 	await page.reload();
 	if (!(await box.isVisible())) await openAsk(page);
 	await expect(bench.getByRole('button')).toHaveCount(2);
+	// Typed in another box of the panel, a digit stays in that box.
+	if (test.info().project.name !== 'phone') {
+		await thread.getByText('bench 80').hover();
+		await thread.getByRole('button', { name: 'More' }).click();
+		await menuItem(page, 'Save as a prompt').click();
+		const name = page.locator('input:focus');
+		await name.fill('');
+		await name.press('1');
+		await expect(name).toHaveValue('1');
+		await name.press('Escape');
+		expect(await seen()).toHaveLength(1);
+	}
 	// From the panel, not from the box nor the table behind it.
 	await bench.getByRole('button').first().focus();
 	await page.keyboard.press('2');

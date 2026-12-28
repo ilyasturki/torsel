@@ -188,11 +188,13 @@
 
 	/** A digit answers only from the panel or from nowhere: in a grid it types in the cell. */
 	function picks(event: KeyboardEvent): string | undefined {
-		if (asking === null || asking.many !== undefined || prompt !== '') return undefined;
+		if (asking === null || asking.many !== undefined || assistant.listing || prompt !== '') {
+			return undefined;
+		}
 		if (event.ctrlKey || event.metaKey || event.altKey) return undefined;
 		const target = event.target as HTMLElement;
-		if (target !== document.body && (panel?.contains(target) !== true || target === picker)) {
-			return undefined;
+		if (target !== document.body && target !== field) {
+			if (panel?.contains(target) !== true || target.matches('input, textarea')) return undefined;
 		}
 		return /^[1-4]$/u.test(event.key) ? asking.options[Number(event.key) - 1] : undefined;
 	}
