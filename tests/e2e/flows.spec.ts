@@ -243,7 +243,7 @@ test.describe('the first table', () => {
 			await page.getByRole('menuitem', { name: /^Type/u }).click();
 		}
 		const sheet = page.getByRole('dialog', { name: 'Field', exact: true });
-		if (phone) await pick(sheet.getByRole('combobox', { name: 'Type' }), 'Choice…');
+		if (phone) await pick(sheet.getByRole('combobox', { name: 'Type' }), 'Choice');
 		else await page.getByRole('menuitem', { name: 'Choice', exact: true }).click();
 		await sheet.getByRole('textbox', { name: 'Add a choice' }).fill('Novel');
 		await sheet.getByRole('textbox', { name: 'Add a choice' }).press('Enter');
