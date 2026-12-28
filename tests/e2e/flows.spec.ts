@@ -17,7 +17,6 @@ import {
 	expectAsk,
 	expectListed,
 	expectView,
-	menuItem,
 	newAccount,
 	newView,
 	openAsk,
@@ -46,7 +45,8 @@ import {
 	openAddField,
 	openColumnMenu,
 	screens,
-	dropFile
+	dropFile,
+	tableMenu
 } from './harness.ts';
 
 const header = (page: Page, name: string): Locator =>
@@ -697,16 +697,12 @@ test.describe('fields and views', () => {
 		await renamed.press('Enter');
 		await expectView(page, 'Sheet');
 
-		await allTables(page).click();
-		await page
-			.getByRole('main')
-			.getByRole('link', { name: /^Lifts/u })
-			.click({ button: 'right' });
-		await menuItem(page, 'Move to…').click();
+		await tableMenu(page, 'Move to…');
 		await dialog.getByRole('button', { name: 'New space' }).click();
 		await dialog.getByRole('textbox').fill('Money');
 		await dialog.getByRole('textbox').press('Enter');
 		await expect(dialog).toHaveCount(0);
+		await allTables(page).click();
 		await expect(page.getByRole('tab', { name: 'Money' })).toBeVisible();
 	});
 });
@@ -857,7 +853,7 @@ test.describe('importing', () => {
 		await signIn(device, newAccount());
 		const other = await device.newPage();
 		await other.goto('/app');
-		await other.getByRole('button', { name: 'Import', exact: true }).click();
+		await other.getByRole('button', { name: 'Import a file' }).click();
 		const sheet = other.getByRole('dialog', { name: 'Import' });
 
 		await sheet.getByLabel('File to import').setInputFiles({

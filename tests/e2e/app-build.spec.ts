@@ -192,6 +192,7 @@ test('an older server put back while the app stays open is synced with again', a
 	pageErrors
 }) => {
 	await connectAndSignIn(page, newAccount());
+	await page.goto('/app');
 	const headers = await deviceHeaders(page);
 	const named = page.waitForRequest((request) => 'x-torsel-owner' in request.headers());
 	await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -206,10 +207,8 @@ test('an older server put back while the app stays open is synced with again', a
 		await route.fulfill({ response, json: older });
 	});
 	// Without leaving the page: a reload would ask who it is first, and never send the header.
-	await page.getByRole('link', { name: 'Back' }).click();
 	await page.getByRole('button', { name: 'New table' }).first().click();
-	await page.getByRole('dialog').getByRole('textbox').fill('TEST rollback');
-	await page.getByRole('dialog').getByRole('textbox').press('Enter');
+	await nameTable(page, 'TEST rollback');
 	const status = page.getByRole('status').filter({ hasText: 'to send' });
 	await expect(status).toContainText('to send');
 	// The next try, the minute's own brought forward.

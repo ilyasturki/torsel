@@ -245,10 +245,6 @@ test('a table deleted, and a base deleted', async ({ page }) => {
 
 	await money.click({ button: 'right' });
 	await menuItem(page, 'Delete').click();
-	await page
-		.getByRole('dialog', { name: 'Delete “Money”?' })
-		.getByRole('button', { name: 'Delete' })
-		.click();
 	await expect(lifts).toBeVisible();
 	await expect(money).toHaveCount(0);
 	await toastButton(page, 'Undo').click();
