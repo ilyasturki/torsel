@@ -109,6 +109,8 @@ const allSame = (cells: Value[]): boolean =>
 function decides(key: Value[], cells: Value[]): boolean {
 	const said = new Map<Value, Value>();
 	return key.every((value, at) => {
+		// A row with no key has an empty cell: what follows it would show nowhere.
+		if (value === null && cells[at] !== null) return false;
 		const known = said.get(value);
 		if (known === undefined) {
 			said.set(value, cells[at]);
@@ -176,6 +178,16 @@ function sums(
 	return { folds, inputs };
 }
 
+/** A product's cell is empty where a factor is: whether a row then has a value shown nowhere. */
+function productLoses(members: FieldDef[], pair: readonly string[], cells: Cells): boolean {
+	const all = members.map(cells);
+	const factors = members.filter((field) => pair.includes(field.id)).map(cells);
+	return (factors[0] ?? []).some(
+		(_, row) =>
+			factors.some((factor) => factor[row] === null) && all.some((column) => column[row] !== null)
+	);
+}
+
 /**
  * What a table says twice, read from all its rows whatever is searched, sorted or filtered.
  * `worked`: the formulas' values are known; until then none can be called empty.
@@ -203,6 +215,8 @@ export function wideLayout(
 
 	const { folds, inputs } = sums(fields, used);
 	for (const fold of folds) {
+		const members = fields.filter((field) => fold.members.includes(field.id));
+		if (productLoses(members, fold.pair ?? [], cells)) continue;
 		layout.folds.push(fold);
 		for (const id of fold.members) used.add(id);
 	}
@@ -271,7 +285,11 @@ export function narrowed(
 			return fold.kind === 'sum' || decides(cells(lead), cells(field));
 		});
 		const factors = PRODUCT.exec(lead.expr ?? '')?.slice(1);
-		if (fold.pair !== undefined && !fold.pair.every((id) => factors?.includes(id))) return [];
+		if (fold.pair !== undefined) {
+			if (!fold.pair.every((id) => factors?.includes(id))) return [];
+			const held = members.flatMap((id) => byId.get(id) ?? []);
+			if (productLoses(held, fold.pair, cells)) return [];
+		}
 		return members.length < 2 ? [] : [{ ...fold, members }];
 	});
 	const date = folds.find((fold) => fold.kind === 'date');

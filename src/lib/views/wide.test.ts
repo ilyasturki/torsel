@@ -175,6 +175,20 @@ describe('a column that follows another', () => {
 		expect(said(without(4)).folds).toEqual([]);
 	});
 
+	it('keeps in sight what a row with no key would otherwise lose', () => {
+		const orphan = films(45, 5, (rows) => (rows[44][1] = null));
+		expect(said(orphan).folds).toEqual([]);
+		expect(shown(orphan)).toEqual(['Film', 'Director', 'Country', 'Born']);
+
+		const made = films(45, 5);
+		const layout = wideLayout(made.fields, made.rows, read);
+		expect(layout.folds).toHaveLength(1);
+		const rows = made.rows.map((row, at) =>
+			at === 44 ? { ...row, data: { ...row.data, [made.fields[1].id]: null } } : row
+		);
+		expect(narrowed(layout, made.fields, rows, read).folds).toEqual([]);
+	});
+
 	it('takes a follower at least half filled', () => {
 		const half = (values: number) =>
 			films(30, 6, (rows) => {
@@ -222,6 +236,17 @@ describe('a computed column', () => {
 		const [fold] = wideLayout(made.fields, made.rows, read).folds;
 		expect(names(made, fold.pair ?? [])).toEqual(['Pieces', 'Price']);
 		expect(shown(made)).toEqual(['Order', 'Total +2']);
+	});
+
+	it('leaves both factors in sight where one stands alone, its product cell being empty', () => {
+		const made = orders('Pieces * Price');
+		const price = made.fields[2].id;
+		const rows = made.rows.map((row, at) =>
+			at === 4 ? { ...row, data: { ...row.data, [price]: null, [made.fields[3].id]: null } } : row
+		);
+		expect(wideLayout(made.fields, rows, read).folds).toEqual([]);
+		const layout = wideLayout(made.fields, made.rows, read);
+		expect(narrowed(layout, made.fields, rows, read).folds).toEqual([]);
 	});
 
 	it('leaves the figures it reads in sight when it is no product', () => {
