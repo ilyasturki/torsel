@@ -35,10 +35,25 @@
 		applyWithUndo(changes, words.added(label));
 		name = '';
 	}
+
+	/** A phone's toast stands above this sheet, off the name being typed. */
+	function underToast(node: HTMLElement): (() => void) | undefined {
+		const sheet = node.closest<HTMLElement>('[data-dialog-content]');
+		if (sheet === null) return undefined;
+		const root = document.documentElement.style;
+		const observer = new ResizeObserver(() =>
+			root.setProperty('--toast', `${sheet.offsetHeight + 8}px`)
+		);
+		observer.observe(sheet);
+		return () => {
+			observer.disconnect();
+			root.removeProperty('--toast');
+		};
+	}
 </script>
 
 <Dialog bind:open title={words.addField} typeOnOpen>
-	<div class="flex flex-col gap-2">
+	<div class="flex flex-col gap-2" {@attach underToast}>
 		<Input
 			bind:value={name}
 			placeholder={words.fieldName}
