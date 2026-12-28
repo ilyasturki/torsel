@@ -109,14 +109,13 @@ const en = {
 	sharedChanged: (name: string, count: number) =>
 		count === 1 ? `${name}: 1 row` : `${name}: ${count} rows`,
 	tickRow: (name: string) => `Tick ${name}`,
+	fillsCells: (count: number) => `fills the ${count} cells`,
 	compare: 'Compare',
 	compareRows: (count: number) => `Compare ${count} rows`,
 	tickAnother: 'Tick another row',
 	untick: 'Untick all',
 	backToList: 'Back to the list',
-	dropRow: (name: string) => `Leave ${name} out`,
-	sameForAll: (count: number) => `Same for all ${count}`,
-	emptyForAll: 'Empty for all'
+	dropRow: (name: string) => `Leave ${name} out`
 };
 
 const fr: typeof en = {
@@ -249,14 +248,13 @@ const fr: typeof en = {
 	sharedChanged: (name, count) =>
 		`${name} : ${plural('fr', count, { one: '1 ligne', other: '# lignes' })}`,
 	tickRow: (name) => `Cocher ${name}`,
+	fillsCells: (count) => `remplit les ${count} cases`,
 	compare: 'Comparer',
 	compareRows: (count) => `Comparer les ${count} lignes`,
 	tickAnother: 'Cochez une autre ligne',
 	untick: 'Tout décocher',
 	backToList: 'Retour à la liste',
-	dropRow: (name) => `Retirer ${name}`,
-	sameForAll: (count) => `Pareil pour les ${count}`,
-	emptyForAll: 'Vide partout'
+	dropRow: (name) => `Retirer ${name}`
 };
 
 export default { en, fr };

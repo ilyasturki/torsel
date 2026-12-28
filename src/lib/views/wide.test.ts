@@ -357,10 +357,17 @@ describe('a row beside its list', () => {
 		).toEqual(made.fields.map((field) => field.name).toSorted());
 	});
 
-	it('sorts what differs, what is the same and what is empty between ticked rows', () => {
-		const said = compared(blocks, [made.rows[0], made.rows[7]], read);
-		expect(said.differing.flat().map((field) => field.name)).toEqual(['Item', 'Shelf']);
-		expect(said.same).toHaveLength(10);
-		expect(said.empty.map((field) => field.name)).toEqual(['Remark']);
+	it('leads compared rows with what tells them apart and says a shared title once', () => {
+		const names = (title: string, rows: number[]) => {
+			const said = compared(
+				made.fields,
+				made.fields.find((field) => field.name === title),
+				rows.map((at) => made.rows[at]),
+				read
+			);
+			return { lead: said.lead?.name, head: said.head?.name, lines: said.lines.length };
+		};
+		expect(names('Item', [0, 7])).toEqual({ lead: 'Item', head: undefined, lines: 13 });
+		expect(names('Remark', [0, 7])).toEqual({ lead: 'Item', head: 'Remark', lines: 12 });
 	});
 });

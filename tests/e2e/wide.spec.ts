@@ -1,4 +1,6 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import {
 	createBase,
@@ -89,6 +91,36 @@ function seedStock(request: APIRequestContext, days = DAYS): Promise<string> {
 	});
 }
 
+const PHOTO = readFileSync(join(import.meta.dirname, 'images/poster.jpg'));
+
+/** Two cans that differ in everything, neither with a photo yet. */
+function seedCans(request: APIRequestContext): Promise<string> {
+	return seed(request, (ws, commit) => {
+		const base = createBase(ws, 'Pantry');
+		commit(base.changes);
+		const table = createTable(
+			ws,
+			base.id,
+			'Cans',
+			[
+				{ name: 'Name', type: 'text' },
+				{ name: 'Count', type: 'number' },
+				{ name: 'Photo', type: 'image' }
+			],
+			() => [{ name: names.en.views.grid, type: 'grid', config: {} }]
+		);
+		commit(table.changes);
+		const [name, count] = table.fieldIds;
+		commit(
+			insertRows(ws, table.id, [
+				{ [name]: 'Apple', [count]: 3 },
+				{ [name]: 'Plum', [count]: 8 }
+			]).changes
+		);
+		return tablePath(table.id);
+	});
+}
+
 const header = (page: Page, name: string): Locator =>
 	page.getByRole('columnheader', { name, exact: true });
 const columns = async (page: Page): Promise<string[]> =>
@@ -99,6 +131,11 @@ const day = (page: Page, date: string): Locator => page.locator(`[data-day="${da
 const lines = (page: Page): Locator =>
 	onPhone() ? page.getByRole('heading', { name: /Driver/u }) : page.locator('[data-day]');
 const board = (page: Page, name: string): Locator => page.getByRole('region', { name });
+const comparison = (page: Page): Locator =>
+	page.getByRole(onPhone() ? 'dialog' : 'region', { name: 'Compare' });
+/** The compared rows' cells for one column. */
+const line = (page: Page, name: string): Locator =>
+	comparison(page).locator(`tr[data-line="${name}"]`).getByRole('gridcell');
 const openRow = (page: Page, at: number): Promise<void> =>
 	page.getByRole('button', { name: 'Open row' }).nth(at).click();
 const tickRow = (page: Page, at: number): Promise<void> =>
@@ -325,24 +362,174 @@ test.describe('a wide table on a desktop', () => {
 		await expect(cell(page, 'B-200')).toBeVisible();
 	});
 
-	test('two ticked rows are compared, what differs first', async ({ page, context, account }) => {
+	test('ticked rows are compared over the live table, and the ticks drive the panel', async ({
+		page,
+		context,
+		account
+	}) => {
 		void account;
 		await page.goto(await seedStock(context.request));
+		const panel = comparison(page);
 		await tickRow(page, 1);
 		await expect(page.getByRole('button', { name: 'Compare', exact: true })).toBeDisabled();
-		await expect(page.getByText('Tick another row')).toBeVisible();
 		await tickRow(page, 2);
-		const desk = board(page, '2 rows');
-		await expect(desk.locator('[data-differs="Shelf"]')).toContainText(/Cold\s*Dry/u);
-		await expect(desk.locator('[data-differs="Depot"]')).toHaveCount(0);
-		await expect(desk.getByText('North')).toHaveCount(0);
-		await desk.getByRole('button', { name: 'Same for all 2' }).click();
-		await expect(desk.getByText('North')).toBeVisible();
-		await page.getByRole('checkbox', { name: 'Tick Milk' }).first().click();
-		await expect(board(page, '3 rows')).toBeVisible();
-		await board(page, '3 rows').getByRole('button', { name: 'Leave Milk out' }).click();
-		await board(page, '2 rows').getByRole('button', { name: 'Leave Bread out' }).click();
-		await expect(board(page, 'Pear')).toBeVisible();
+		await page.getByRole('button', { name: 'Compare 2 rows' }).click();
+		await expect(panel.getByRole('heading', { name: '2 rows' })).toBeVisible();
+		await expect(panel.getByRole('rowheader').first()).toHaveText('Item');
+		await expect(line(page, 'Shelf')).toHaveText([/Cold/u, /Dry/u]);
+		await expect(line(page, 'Depot')).toHaveText([/North/u]);
+
+		await tickRow(page, 3);
+		await expect(line(page, 'Item')).toHaveText([/Pear/u, /Bread/u, /Milk/u]);
+		await panel.getByRole('button', { name: 'Leave Milk out' }).click();
+		await expect(line(page, 'Item')).toHaveText([/Pear/u, /Bread/u]);
+		await expect(page.getByRole('checkbox', { name: 'Tick 3', exact: true })).not.toBeChecked();
+		await tickRow(page, 2);
+		await expect(panel.getByRole('gridcell', { name: 'Item' })).toHaveText('Pear');
+		await tickRow(page, 2);
+
+		await page.keyboard.press('Escape');
+		await expect(panel).toHaveCount(0);
+		await page.getByRole('button', { name: 'Compare 2 rows' }).click();
+		await panel.getByRole('button', { name: 'Close' }).click();
+		await expect(panel).toHaveCount(0);
+		await expect(page.getByRole('checkbox', { name: 'Tick 1', exact: true })).toBeChecked();
+		await expect(page.getByRole('checkbox', { name: 'Tick 2', exact: true })).toBeChecked();
+	});
+
+	test('ten rows stand side by side, a value they share said once', async ({
+		page,
+		context,
+		account
+	}) => {
+		void account;
+		await page.goto(await seedStock(context.request));
+		for (let at = 1; at <= 10; at += 1) await tickRow(page, at);
+		await page.getByRole('button', { name: 'Compare 10 rows' }).click();
+		await expect(line(page, 'Batch')).toHaveCount(10);
+		await expect(line(page, 'Depot')).toHaveText([/North/u]);
+		await line(page, 'Batch').last().click();
+		await expect(line(page, 'Batch').last()).toBeInViewport();
+	});
+
+	test('a merged cell writes every compared row, and one undo takes it back', async ({
+		page,
+		context,
+		account
+	}) => {
+		void account;
+		await page.goto(await seedStock(context.request, 1));
+		await tickRow(page, 1);
+		await tickRow(page, 2);
+		await page.getByRole('button', { name: 'Compare 2 rows' }).click();
+		const inTable = page.getByRole('row').filter({ has: page.locator('[data-r="0"]') });
+
+		await line(page, 'Depot').dblclick();
+		await comparison(page).getByRole('textbox', { name: 'Depot' }).fill('South');
+		await page.keyboard.press('Enter');
+		await expect(line(page, 'Depot')).toHaveText([/South/u]);
+		await expect(inTable).toContainText('South');
+		await undo(page);
+		await expect(line(page, 'Depot')).toHaveText([/North/u]);
+		await expect(cell(page, 'South')).toHaveCount(0);
+	});
+
+	test('a title the compared rows share is their name, and edits there', async ({
+		page,
+		context,
+		account
+	}) => {
+		void account;
+		await page.goto(await seedStock(context.request, 1));
+		await tickRow(page, 1);
+		await tickRow(page, 5);
+		await page.getByRole('button', { name: 'Compare 2 rows' }).click();
+		const name = comparison(page).getByRole('gridcell', { name: 'Item' });
+		await expect(name).toHaveText('Pear');
+		await expect(line(page, 'Item')).toHaveCount(0);
+		await name.dblclick();
+		await comparison(page).getByRole('textbox', { name: 'Item' }).fill('Quince');
+		await page.keyboard.press('Enter');
+		await expect(name).toHaveText('Quince');
+		await expect(cell(page, 'Quince')).toHaveCount(2);
+		await undo(page);
+		await expect(name).toHaveText('Pear');
+		await expect(cell(page, 'Quince')).toHaveCount(0);
+	});
+
+	test('compared cells select, calculate and fill; a formula only calculates', async ({
+		page,
+		context,
+		account
+	}) => {
+		void account;
+		await page.goto(await seedStock(context.request, 1));
+		await tickRow(page, 1);
+		await tickRow(page, 2);
+		await page.getByRole('button', { name: 'Compare 2 rows' }).click();
+		const panel = comparison(page);
+		const units = line(page, 'Units');
+		const total = line(page, 'Total');
+
+		await total.first().click();
+		await total.last().click({ modifiers: ['Shift'] });
+		await expect(panel.getByRole('button', { name: 'Sum 18' })).toBeVisible();
+		await page.keyboard.press('Delete');
+		await total.first().dblclick();
+		await expect(panel.getByRole('textbox')).toHaveCount(0);
+		await expect(total).toHaveText(['6', '12']);
+
+		await units.first().click();
+		await units.last().click({ modifiers: ['Shift'] });
+		await expect(panel.getByRole('button', { name: 'Average 2.5' })).toBeVisible();
+		await page.keyboard.type('9');
+		await expect(panel).toContainText('fills the 2 cells');
+		await page.keyboard.press('ControlOrMeta+Enter');
+		await expect(units).toHaveText(['9']);
+		await expect(total).toHaveText(['27', '36']);
+		await undo(page);
+		await expect(units).toHaveText(['2', '3']);
+
+		await units.first().click();
+		await page.keyboard.press('Shift+ArrowRight');
+		await page.keyboard.press('Escape');
+		await expect(panel).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(panel).toHaveCount(0);
+	});
+
+	test('rows with nothing in common are compared, and their empty photo fills both', async ({
+		page,
+		context,
+		account
+	}) => {
+		void account;
+		await page.goto(await seedCans(context.request));
+		await cell(page, 'Apple').click();
+		await cell(page, 'Plum').click({ modifiers: ['Shift'] });
+		await cell(page, 'Plum').click({ button: 'right' });
+		await page.getByRole('menuitem', { name: 'Compare 2 rows' }).click();
+		await expect(line(page, 'Name')).toHaveText([/Apple/u, /Plum/u]);
+		await expect(line(page, 'Count')).toHaveText(['3', '8']);
+		await expect(line(page, 'Photo')).toHaveCount(1);
+
+		await line(page, 'Photo').click();
+		await page.keyboard.press('Enter');
+		const sheet = page.getByRole('dialog', { name: 'Photo' });
+		await sheet.locator('input[type="file"]:not([capture])').setInputFiles({
+			name: 'can.jpg',
+			mimeType: 'image/jpeg',
+			buffer: PHOTO
+		});
+		await expect(sheet.getByRole('button', { name: 'can.jpg', exact: true })).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(sheet).toBeHidden();
+		const thumbs = page.locator('td[data-c] img');
+		await expect(thumbs).toHaveCount(2);
+		await expect(line(page, 'Photo').getByRole('img')).toHaveCount(1);
+		await undo(page);
+		await expect(thumbs).toHaveCount(0);
+		await expect(line(page, 'Photo').getByRole('img')).toHaveCount(0);
 	});
 
 	test('a shared value changes on all its rows, with one undo', async ({
@@ -393,7 +580,11 @@ test('an ordinary table keeps its plain grid', async ({ page, context, account }
 test.describe('a wide table on a phone', () => {
 	test.skip(() => !onPhone(), 'the desktop has the grid');
 
-	test('lists rows under their date, and compares two', async ({ page, context, account }) => {
+	test('lists rows under their date, and compares two full screen, where a tap edits', async ({
+		page,
+		context,
+		account
+	}) => {
 		void account;
 		await page.goto(await seedStock(context.request));
 		await expect(page.getByRole('heading', { name: /Driver 10/u })).toBeVisible();
@@ -406,9 +597,31 @@ test.describe('a wide table on a phone', () => {
 		await expect(page.getByText('Tick another row')).toBeVisible();
 		await row('B-59').click();
 		await page.getByRole('button', { name: 'Compare 2 rows' }).click();
-		const sheet = page.getByRole('dialog', { name: '2 rows' });
-		await expect(sheet.locator('[data-differs="Batch"]')).toContainText('B-60');
-		await expect(sheet.locator('[data-differs="Depot"]')).toHaveCount(0);
+		const sheet = page.getByRole('dialog', { name: 'Compare' });
+		await expect(line(page, 'Batch')).toContainText(['B-60', 'B-59']);
+		await expect(line(page, 'Depot')).toHaveCount(1);
+		// The dock under the page is covered too.
+		expect(await sheet.boundingBox()).toMatchObject({ x: 0, y: 0, ...page.viewportSize() });
+		expect(
+			await page.evaluate(
+				() =>
+					document.elementFromPoint(innerWidth / 2, innerHeight - 30)?.closest('[role=dialog]') !==
+					null
+			)
+		).toBe(true);
+
+		await line(page, 'Total').first().tap();
+		await expect(sheet.getByRole('textbox')).toHaveCount(0);
+		await line(page, 'Depot').tap();
+		await sheet.getByRole('textbox', { name: 'Depot' }).fill('South');
+		await page.keyboard.press('Enter');
+		await expect(line(page, 'Depot')).toHaveText([/South/u]);
+		await page.getByRole('button', { name: 'Undo' }).click();
+		await expect(line(page, 'Depot')).toHaveText([/North/u]);
+
+		await sheet.getByRole('button', { name: 'Back to the list' }).click();
+		await expect(sheet).toHaveCount(0);
+		await expect(page.getByRole('button', { name: 'Compare 2 rows' })).toBeVisible();
 	});
 
 	test('keeps rows under the finger all the way down a long list', async ({

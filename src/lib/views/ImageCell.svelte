@@ -12,11 +12,14 @@
 
 	let {
 		row,
+		also = [],
 		field,
 		edit,
 		onclose
 	}: {
 		row: string;
+		/** Rows that hold the same images and change with it. */
+		also?: string[];
 		field: FieldDef;
 		/** Opens the images to add and remove; otherwise shows them whole. */
 		edit: boolean;
@@ -32,7 +35,10 @@
 	});
 
 	function set(next: Value | undefined): void {
-		applyWithUndo(updateRow(app.ws, row, { [field.id]: next ?? null }), tableWords.rowChanged);
+		const changes = [row, ...also].flatMap((id) =>
+			updateRow(app.ws, id, { [field.id]: next ?? null })
+		);
+		applyWithUndo(changes, tableWords.rowChanged);
 	}
 
 	$effect(() => {

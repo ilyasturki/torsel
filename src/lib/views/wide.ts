@@ -1,6 +1,6 @@
 import { tokenIds } from '#lib/core/formula.ts';
 import type { FieldDef, FieldType, Rec, Value } from '#lib/core/model.ts';
-import { isDated } from '#lib/core/model.ts';
+import { isDated, isNumeric } from '#lib/core/model.ts';
 
 export type Read = (row: Rec, field: FieldDef) => Value | undefined;
 
@@ -390,19 +390,40 @@ export function blocksOf(fields: readonly FieldDef[], layout: WideLayout): Field
 	return blocks;
 }
 
-export type Compared = { differing: FieldDef[][]; same: FieldDef[]; empty: FieldDef[] };
+export type Compared = {
+	lines: FieldDef[];
+	/** What tells the rows apart, said first and row by row. */
+	lead: FieldDef | undefined;
+	/** The title every row shares, said once as their name. */
+	head: FieldDef | undefined;
+};
 
-export function compared(blocks: FieldDef[][], rows: readonly Rec[], read: Read): Compared {
-	const said = (field: FieldDef): Set<unknown> =>
-		new Set(rows.map((row) => token(read(row, field))));
-	const alike = (field: FieldDef): boolean => said(field).size === 1;
-	const isEmpty = (field: FieldDef): boolean => rows.every((row) => blank(read(row, field)));
-	const all = blocks.flat();
+export function alikeIn(rows: readonly Rec[], field: FieldDef, read: Read): boolean {
+	return new Set(rows.map((row) => token(read(row, field)))).size === 1;
+}
+
+export function compared(
+	fields: readonly FieldDef[],
+	title: FieldDef | undefined,
+	rows: readonly Rec[],
+	read: Read
+): Compared {
+	const same = new Set(fields.filter((field) => alikeIn(rows, field, read)));
+	const head = title !== undefined && same.has(title) ? title : undefined;
+	const others = fields.filter((field) => field !== head);
+	const differing = others.filter((field) => !same.has(field));
+	const telling = differing.filter((field) => field.type !== 'image');
+	const lead =
+		(head === undefined ? title : undefined) ??
+		telling.find((field) => isDated(field.type)) ??
+		telling.find((field) => isNumeric(field.type)) ??
+		telling[0] ??
+		others.find((field) => isDated(field.type)) ??
+		others[0];
+	const lines = [...differing, ...others.filter((field) => same.has(field))];
 	return {
-		differing: blocks
-			.map((block) => block.filter((field) => !alike(field)))
-			.filter((block) => block.length > 0),
-		same: all.filter((field) => alike(field) && !isEmpty(field)),
-		empty: all.filter((field) => alike(field) && isEmpty(field))
+		lines: lead === undefined ? lines : [lead, ...lines.filter((field) => field !== lead)],
+		lead,
+		head
 	};
 }
