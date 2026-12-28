@@ -327,10 +327,19 @@
 		pending.some((item) => item.file === undefined && item.error === undefined)
 	);
 
-	$effect(() => {
+	function focusBox(): void {
 		// On touch, focus would raise the keyboard over the thread.
-		if (open && !matchMedia('(pointer: coarse)').matches) untrack(() => field?.focus());
+		if (!matchMedia('(pointer: coarse)').matches) field?.focus();
+	}
+
+	$effect(() => {
+		if (open) untrack(focusBox);
 	});
+
+	function startThread(): void {
+		newThread();
+		void tick().then(focusBox);
+	}
 
 	$effect(() => {
 		void items;
@@ -689,7 +698,7 @@
 			<button
 				type="button"
 				class="flex min-h-row w-full shrink-0 items-center gap-2 rounded-box px-2 text-left transition-colors motion hover:bg-tint {focus}"
-				onclick={newThread}
+				onclick={startThread}
 			>
 				<Icon name="plus" class="size-4 shrink-0 text-ink-3" />{words.newThread}
 			</button>
