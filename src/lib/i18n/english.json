@@ -346,6 +346,7 @@
 	"src/lib/server/connectors/host.ts\tthe account has as many connected services as it may keep",
 	"src/lib/server/connectors/host.ts\tthe link or the body carries a key: take it out and give its header or query parameter in auth; the person types the key themselves",
 	"src/lib/server/connectors/host.ts\tthe service changed meanwhile",
+	"src/lib/server/connectors/host.ts\tthis service holds the person’s key, which only goes where they gave it: leave id out and give another name to propose a new one",
 	"src/lib/server/connectors/host.ts\ttoo many lookups in the last minute; wait and call again",
 	"src/lib/server/connectors/host.ts\ttwo values share a name",
 	"src/lib/server/connectors/host.ts\turl must be an https link with {{query}} in its path or query string, after the host, or with a body that holds it",

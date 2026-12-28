@@ -111,7 +111,9 @@ function checkedBody(raw: string, url: string, kind: ConnectorSpec['auth']['kind
 	}
 	const body = JSON.stringify(parsed);
 	const values = sentValues({ url, body });
-	if (!values.some(([, value]) => value.includes(QUERY_SLOT))) throw new ConnectorRefused('body');
+	if (!url.includes(QUERY_SLOT) && !values.some(([, value]) => value.includes(QUERY_SLOT))) {
+		throw new ConnectorRefused('body');
+	}
 	if (values.some(([name, value]) => pasted(name.split('.').at(-1) ?? name, value, kind))) {
 		throw new ConnectorRefused('inline');
 	}
@@ -133,12 +135,7 @@ export function checkedSpec(input: z.infer<typeof SPEC>): ConnectorSpec {
 	if (new Set(values.map((value) => value.name.toLowerCase())).size !== values.length) {
 		throw new ConnectorRefused('names');
 	}
-	const url = checkedUrl(
-		input.url,
-		kind,
-		kind === 'query' ? authName : null,
-		Boolean(input.body)
-	);
+	const url = checkedUrl(input.url, kind, kind === 'query' ? authName : null, Boolean(input.body));
 	return {
 		name: input.name,
 		url,

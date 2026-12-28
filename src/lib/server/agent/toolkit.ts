@@ -2952,6 +2952,9 @@ const ALL: Tool[] = [
 			if (asked === undefined) {
 				throw new ToolError('that service is not connected: the person has not approved it');
 			}
+			if (typeof asked !== 'string' && asked.auth !== 'none' && asked.secret === null) {
+				throw new ToolError('that service still has no key: the person adds it in Settings');
+			}
 			const outputs = outputsOf(ctx, provider);
 			const { items, attribution } = await suggest(asked, input.query, {
 				near: nearOf(input.near),

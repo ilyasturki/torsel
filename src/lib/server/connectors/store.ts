@@ -60,7 +60,7 @@ export function publicConnector(row: ConnectorRow): Connector {
 }
 
 // A key is only good where the person first sent it.
-function sameDoor(row: ConnectorRow, spec: ConnectorSpec): boolean {
+export function sameDoor(row: ConnectorRow, spec: ConnectorSpec): boolean {
 	return (
 		new URL(row.url).origin === new URL(spec.url).origin &&
 		row.auth === spec.auth.kind &&
@@ -184,7 +184,9 @@ export async function keyConnector(
 	}, WRITER);
 	return {
 		row: readConnector(db, userId, id) as ConnectorRow,
-		results: results.slice(0, 3).map(({ title, subtitle, values }) => ({ title, subtitle, values })),
+		results: results
+			.slice(0, 3)
+			.map(({ title, subtitle, values }) => ({ title, subtitle, values })),
 		word
 	};
 }

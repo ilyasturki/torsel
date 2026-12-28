@@ -27,6 +27,7 @@
 		if (keying.service === null) return;
 		untrack(() => {
 			openings += 1;
+			busy = false;
 			shown = connectors.find(keying.service ?? '');
 			key = '';
 			problem = '';
@@ -37,17 +38,22 @@
 	async function check(): Promise<void> {
 		const one = shown;
 		if (one === undefined || busy || key.trim() === '') return;
+		const opening = openings;
 		busy = true;
 		problem = '';
 		try {
-			answer = await connectors.setKey(one.id, one.version, key);
+			const taken = await connectors.setKey(one.id, one.version, key);
+			// A sheet opened since is another service's: nothing of this call belongs on it.
+			if (opening === openings) answer = taken;
 		} catch (error) {
 			refusedOffline('lookup', error);
-			problem = error instanceof ApiError ? error.message : '';
 			await connectors.load();
-			shown = connectors.find(one.id) ?? one;
+			if (opening === openings) {
+				problem = error instanceof ApiError ? error.message : '';
+				shown = connectors.find(one.id) ?? one;
+			}
 		} finally {
-			busy = false;
+			if (opening === openings) busy = false;
 		}
 	}
 </script>

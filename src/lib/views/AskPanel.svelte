@@ -396,11 +396,14 @@
 
 	$effect(() => {
 		const draft = shell.draft;
-		if (!open || draft === null || field === undefined) return;
+		if (!open || draft === null) return;
 		untrack(() => {
 			shell.draft = null;
+			// The thread list and a connected tool's conversation have no box to type in.
+			if (assistant.kind === 'tool') newThread();
+			else assistant.listing = false;
+			prompt = editing || prompt.trim() === '' ? draft : `${prompt}\n${draft}`;
 			editing = false;
-			prompt = draft;
 			void tick().then(() => {
 				field?.focus();
 				field?.setSelectionRange(prompt.length, prompt.length);

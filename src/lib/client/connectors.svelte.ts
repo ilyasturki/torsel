@@ -33,7 +33,6 @@ class Connectors {
 		this.put(answer.connector);
 	}
 
-	/** Keeps the key once the service took it, and says what it answered. */
 	public async setKey(
 		id: string,
 		version: number,

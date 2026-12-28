@@ -31,13 +31,14 @@ function failure(problem: PullFailed['problem']): string {
 }
 
 /** What failed, said to the person; a failure of the service is theirs to fix, never a server error. */
-export function refusal(thrown: unknown): Response {
+export function refusal(thrown: unknown, keyed = true): Response {
 	if (thrown instanceof ConnectorRefused) {
 		const message = words.refused[thrown.reason];
 		return json({ problem: thrown.reason, message }, { status: STATUS[thrown.reason] });
 	}
 	if (thrown instanceof PullFailed) {
-		return json({ problem: thrown.problem, message: failure(thrown.problem) }, { status: 422 });
+		const problem = !keyed && thrown.problem === 'auth' ? 'status' : thrown.problem;
+		return json({ problem: thrown.problem, message: failure(problem) }, { status: 422 });
 	}
 	throw thrown;
 }

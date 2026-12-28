@@ -10,7 +10,13 @@ import type { Read } from '../lookup/connector.ts';
 import { PullFailed } from '../sources/fetch.ts';
 import { ConnectorRefused, SPEC, checkedSpec } from './spec.ts';
 import type { Refusal } from './spec.ts';
-import { approvedConnector, listConnectors, publicConnector, saveConnector } from './store.ts';
+import {
+	approvedConnector,
+	listConnectors,
+	publicConnector,
+	sameDoor,
+	saveConnector
+} from './store.ts';
 
 const REFUSALS: Record<Refusal, string> = {
 	url: 'url must be an https link with {{query}} in its path or query string, after the host, or with a body that holds it',
@@ -82,6 +88,12 @@ export function connectorHost(db: Database, userId: string): ConnectorHost {
 				);
 				if (proposal.id !== undefined && revised === undefined) {
 					throw new ConnectorFailure(REFUSALS.gone);
+				}
+				// Saving it would drop the key, with no yes from the person.
+				if (revised !== undefined && revised.secret !== null && !sameDoor(revised, spec)) {
+					throw new ConnectorFailure(
+						'this service holds the person’s key, which only goes where they gave it: leave id out and give another name to propose a new one'
+					);
 				}
 				const row = saveConnector(db, userId, {
 					id: revised?.id,

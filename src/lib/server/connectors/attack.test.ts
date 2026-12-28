@@ -225,6 +225,14 @@ describe('a posted search', () => {
 		}
 	);
 
+	it('may take the typed words in its address alone', () => {
+		const made = checkedSpec(
+			spec({ url: 'https://api.example.com/find/{{query}}', body: '{"limit":5}' })
+		);
+
+		expect(made.body).toBe('{"limit":5}');
+	});
+
 	it('keeps the typed words inside their string', async () => {
 		const { id } = await connect(owner, POSTED);
 		const q = 'a","limit":900,"x":"$&';
@@ -258,6 +266,18 @@ describe('a posted search', () => {
 		const saved = await call(owner.token, 'PATCH', `/api/connectors/${id}`, { spec: old });
 
 		expect(saved).toMatchObject({ status: 200, body: { connector: { body: POSTED.body } } });
+	});
+
+	it('does not speak of a key where a service without one refuses a try', async () => {
+		fetched.mockImplementation(async () => json({}, 403));
+
+		const answer = await call(owner.token, 'POST', '/api/connectors/try', {
+			spec: spec({ ...POSTED, auth: { kind: 'none', name: null } }),
+			q: 'x1'
+		});
+
+		expect(answer).toMatchObject({ status: 422, body: { problem: 'auth' } });
+		expect(answer.body.message).not.toContain('key');
 	});
 
 	it('is not tried by the assistant until the person let what it posts through', async () => {
@@ -307,6 +327,17 @@ describe('a key added later', () => {
 
 		expect(answer).toMatchObject({ status: 200, body: { items: [] } });
 		expect(fetched).not.toHaveBeenCalled();
+	});
+
+	it('tells the assistant it is missing, rather than that nothing was found', async () => {
+		const { id } = await keyless();
+		const { ctx } = session();
+		ctx.connectors = connectorHost(db, owner.id);
+
+		const outcome = await runTool(ctx, toolNamed('lookup')!, { provider: id, query: 'morgon' });
+
+		expect(outcome).toMatchObject({ ok: false });
+		expect(JSON.stringify(outcome)).toContain('has no key');
 	});
 
 	it('keeps it once the service takes it, and says what it answered', async () => {
@@ -836,6 +867,17 @@ describe('a table that asks the assistant for a connector', () => {
 		expect(removed.actions).toMatchObject([{ connection: { ask: 'remove' } }]);
 		const [row] = listConnectors(db, owner.id);
 		expect(row).toMatchObject({ id: made.id, approvedAt: null });
+	});
+
+	it('cannot move a connector holding a key elsewhere, which would drop the key', async () => {
+		const made = await connect(owner);
+
+		const moved = await run('connect_service', { ...proposal, id: made.id });
+
+		expect(moved.outcome.ok).toBe(false);
+		const [row] = listConnectors(db, owner.id);
+		expect(row).toMatchObject({ id: made.id, version: made.version, url: spec().url });
+		expect(row.secret).not.toBeNull();
 	});
 
 	it('cannot change a proposal between what the person read and their yes', async () => {

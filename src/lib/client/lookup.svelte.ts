@@ -45,7 +45,6 @@ function goneSource(field: FieldDef): Source {
 	};
 }
 
-/** Said in place of the suggestions of a service still without its key. */
 function keySource({ id, name }: Connector): Source {
 	return {
 		name,
@@ -100,9 +99,9 @@ export class Outside {
 			const answer =
 				gone() || keyless() !== undefined
 					? null
-				: await request<{ items: Found[]; attribution: string[]; name?: string }>(
-						`/api/lookup?${query(field, area ? 'places' : spec.provider, { q, ...near })}`
-					).catch(() => null);
+					: await request<{ items: Found[]; attribution: string[]; name?: string }>(
+							`/api/lookup?${query(field, area ? 'places' : spec.provider, { q, ...near })}`
+						).catch(() => null);
 			// Refused may mean it was removed from another device since the list was read.
 			if (answer === null && service !== null) await connectors.load();
 			if (asked !== this.asked) return;

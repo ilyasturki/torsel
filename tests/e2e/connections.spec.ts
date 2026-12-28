@@ -379,3 +379,63 @@ test('a change card names the connected service after a reload', async ({
 	await openAsk(page);
 	await expect(card).toContainText('Open Shelves');
 });
+
+test('a key check still running never lands on the sheet of another service', async ({
+	page,
+	context,
+	account
+}) => {
+	const bearer = { auth: { kind: 'bearer' as const, name: null } };
+	propose(account, { name: 'First Shelves', ...bearer });
+	propose(account, { name: 'Other Shelves', ...bearer });
+	for (const { id, version } of await listed(context)) {
+		await context.request.patch(`/api/connectors/${id}`, { data: { approve: version } });
+	}
+	const held = Promise.withResolvers<void>();
+	await page.route('**/api/connectors/*/key', async (route) => {
+		await held.promise;
+		await route.fulfill({ status: 422, json: { problem: 'auth', message: 'Refused' } });
+	});
+	await page.goto('/app/settings');
+	const rows = section(page).getByTestId('connection');
+
+	await press(
+		rows.filter({ hasText: 'First Shelves' }).getByRole('button', { name: 'Add the key' })
+	);
+	const first = page.getByRole('dialog', { name: 'First Shelves' });
+	await first.getByLabel('Your key').fill('sk-first-key');
+	await press(first.getByRole('button', { name: 'Check' }));
+	await page.keyboard.press('Escape');
+	await expect(first).toHaveCount(0);
+	await press(
+		rows.filter({ hasText: 'Other Shelves' }).getByRole('button', { name: 'Add the key' })
+	);
+	const other = page.getByRole('dialog', { name: 'Other Shelves' });
+	await other.getByLabel('Your key').fill('sk-other-key');
+	const reread = page.waitForResponse('**/api/connectors');
+	held.resolve();
+	await reread;
+
+	await expect(other.getByRole('button', { name: 'Check' })).toBeEnabled();
+	await expect(other.getByRole('alert')).toBeEmpty();
+	await expect(other.getByLabel('Your key')).toHaveValue('sk-other-key');
+});
+
+test('asking to connect brings the box back from the thread list, keeping what was typed', async ({
+	page,
+	account
+}) => {
+	void account;
+	await page.goto('/app/settings');
+	const connect = section(page).getByRole('button', { name: 'Connect an API' });
+	const panel = page.locator('aside[aria-label="Ask"]');
+	const box = panel.getByRole('textbox');
+	await press(connect);
+	await box.fill('Half a thought');
+	await press(panel.getByRole('button', { name: 'History' }));
+	await expect(box).toHaveCount(0);
+	if (test.info().project.name === 'phone') await page.keyboard.press('Escape');
+	await press(connect);
+
+	await expect(box).toHaveValue('Half a thought\nConnect Torsel to ');
+});
