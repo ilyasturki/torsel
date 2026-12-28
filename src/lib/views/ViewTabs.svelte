@@ -40,10 +40,15 @@
 	const nameOf = (id: string | undefined): string =>
 		labels[tabs.findIndex((tab) => tab.id === id)] ?? '';
 
+	const tabOf = (id: string | undefined): HTMLElement | undefined =>
+		[...(strip?.querySelectorAll<HTMLElement>('[data-view]') ?? [])].find(
+			(node) => node.dataset.view === id
+		);
+
 	$effect(() => {
 		void labels;
 		void renaming;
-		const node = strip?.querySelector<HTMLElement>(`[data-view="${current}"]`);
+		const node = tabOf(current);
 		if (strip === undefined || !node) {
 			mark = { at: 0, width: 0 };
 			return;
@@ -85,7 +90,7 @@
 		}
 		if (!refocus) return;
 		await tick();
-		strip?.querySelector<HTMLElement>(`[data-view="${view.id}"]`)?.focus();
+		tabOf(view.id)?.focus();
 	}
 
 	function remove(): void {
@@ -104,7 +109,7 @@
 		if (next === undefined) return;
 		event.preventDefault();
 		void goto(tableUrl(next.table, next.id), { reset: false });
-		strip?.querySelector<HTMLElement>(`[data-view="${next.id}"]`)?.focus();
+		tabOf(next.id)?.focus();
 	}
 
 	function select(node: HTMLInputElement): void {

@@ -1,9 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { Dialog } from 'bits-ui';
-
 	import { app } from '#lib/client/app.svelte.ts';
-	import { backLayer } from '#lib/client/back.ts';
 	import { rowsView } from '#lib/client/directory.svelte.ts';
 	import { gridJump } from '#lib/client/grid.svelte.ts';
 	import { tableUrl } from '#lib/client/nav.ts';
@@ -20,8 +17,10 @@
 	import { fieldIcon } from '#lib/ui/field-icons.ts';
 	import Icon, { type IconName } from '#lib/ui/Icon.svelte';
 	import IconButton from '#lib/ui/IconButton.svelte';
+	import Input from '#lib/ui/Input.svelte';
 	import { wide } from '#lib/ui/media.svelte.ts';
 	import Popover from '#lib/ui/Popover.svelte';
+	import Screen from '#lib/ui/Screen.svelte';
 	import { focus } from '#lib/ui/styles.ts';
 
 	import { filteredRows } from './grid.ts';
@@ -232,8 +231,9 @@
 			<IconButton icon="back" label={common.close} variant="ink" onclick={close} />
 		{/if}
 		<!-- svelte-ignore a11y_autofocus -->
-		<input
-			bind:this={box}
+		<Input
+			bare
+			bind:ref={box}
 			bind:value={query}
 			autofocus
 			type="text"
@@ -342,15 +342,7 @@
 		{@render body()}
 	</Popover>
 {:else}
-	<Dialog.Root bind:open={() => true, (open) => !open && close()}>
-		<Dialog.Portal>
-			<Dialog.Content
-				{@attach backLayer(close)}
-				aria-label={words.search}
-				class="fixed inset-0 z-50 flex flex-col bg-raised pt-safe pb-safe outline-none"
-			>
-				{@render body()}
-			</Dialog.Content>
-		</Dialog.Portal>
-	</Dialog.Root>
+	<Screen label={words.search} onclose={close}>
+		{@render body()}
+	</Screen>
 {/if}

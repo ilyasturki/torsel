@@ -491,7 +491,7 @@
 			!event.altKey &&
 			!event.shiftKey &&
 			event.key.toLowerCase() === 'f' &&
-			!(event.target as Element).closest('[role=dialog], [role=menu]')
+			!(event.target as Element).closest('[role=dialog]')
 		) {
 			event.preventDefault();
 			shell.searching = true;
