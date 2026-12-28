@@ -87,6 +87,7 @@ const en = {
 	duplicateRows: (count: number) => (count === 1 ? 'Duplicate row' : `Duplicate ${count} rows`),
 	rowsDuplicated: (count: number) => (count === 1 ? 'Row duplicated' : `${count} rows duplicated`),
 	everyRow: 'All rows',
+	otherRows: 'Other rows',
 	emptyColumns: 'Empty columns',
 	noDate: 'No date',
 	asColumns: 'As columns',
@@ -218,6 +219,7 @@ const fr: typeof en = {
 	rowsDuplicated: (count) =>
 		plural('fr', count, { one: 'Ligne dupliquée', other: '# lignes dupliquées' }),
 	everyRow: 'Toutes les lignes',
+	otherRows: 'Les autres lignes',
 	emptyColumns: 'Colonnes vides',
 	noDate: 'Sans date',
 	asColumns: 'En colonnes',

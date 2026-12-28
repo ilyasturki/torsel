@@ -311,7 +311,7 @@
 		cellValue(row, field, computed);
 
 	let entered = $state.raw<string[]>([]);
-	const entering = $derived(head !== null && (head.row === BLANK || entered.includes(head.row)));
+	const entering = $derived(head !== null && (head.row === BLANK || entered.length > 0));
 	$effect(() => {
 		if (!entering) untrack(() => (entered = []));
 	});
@@ -370,13 +370,25 @@
 		return () => (folding.table = null);
 	});
 
+	const older = $derived(allRows.filter((row) => !entered.includes(row.id)));
+	const newer = $derived(allRows.filter((row) => entered.includes(row.id)));
+
+	const differs = (field: FieldDef, from: Rec, row: Rec): boolean =>
+		JSON.stringify(readCell(row, field) ?? null) !== JSON.stringify(readCell(from, field) ?? null);
+
 	const onceSaid = $derived.by(() => {
-		if (choice.plain) return { same: [], empty: [] };
+		if (choice.plain) return { same: [], empty: [], others: false };
 		const left = (ids: string[]): FieldDef[] =>
 			seen.filter(
 				(field) => ids.includes(field.id) && !choice.kept.includes(field.id) && !held.has(field.id)
 			);
-		return { same: left(wideness.same), empty: left(wideness.empty) };
+		const same = left(wideness.same);
+		const empty = left(wideness.empty).filter((field) =>
+			newer.every((row) => blank(readCell(row, field)))
+		);
+		const others =
+			older.length > 0 && same.some((field) => newer.some((row) => differs(field, older[0], row)));
+		return { same, empty, others };
 	});
 
 	const pairOf = (fold: Fold | undefined): FieldDef[] =>
@@ -1635,6 +1647,9 @@
 			if (isRange) {
 				event.preventDefault();
 				anchor = head;
+			} else if (entered.length > 0) {
+				event.preventDefault();
+				head = anchor = null;
 			}
 		} else if (event.key === 'Delete' || event.key === 'Backspace') {
 			event.preventDefault();
@@ -2737,7 +2752,7 @@
 		<span class={empty ? 'truncate' : 'shrink-0'}>{field.name}</span>
 		{#if !empty}
 			<span class="flex min-w-0 text-ink">
-				<CellValue {field} value={allRows[0] && readCell(allRows[0], field)} stars />
+				<CellValue {field} value={older[0] && readCell(older[0], field)} stars />
 			</span>
 		{/if}
 	</Button>
@@ -2750,7 +2765,7 @@
 			inert={desk}
 		>
 			{#if onceSaid.same.length > 0}
-				<span class="text-ink-3">{words.everyRow}</span>
+				<span class="text-ink-3">{onceSaid.others ? words.otherRows : words.everyRow}</span>
 				{#each onceSaid.same as field (field.id)}{@render onceChip(field, false)}{/each}
 			{/if}
 			{#if onceSaid.empty.length > 0}
@@ -2783,7 +2798,8 @@
 	{:else}
 		<span class="shrink-0 font-semibold text-ink">{@render dated()}</span>
 	{/if}
-	{#each lineSaid.filter((field) => !blank(readCell(row, field))) as field (field.id)}
+	{@const same = newer.filter((added) => readCell(added, day) === date)}
+	{#each lineSaid.filter((field) => !blank(readCell(row, field)) && !same.some( (added) => differs(field, row, added) )) as field (field.id)}
 		{#snippet value()}
 			<span class="text-ink-3">{field.name}</span>
 			<CellValue {field} value={readCell(row, field)} stars />

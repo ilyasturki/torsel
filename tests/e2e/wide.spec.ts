@@ -158,21 +158,37 @@ test.describe('a wide table on a desktop', () => {
 		expect(await columns(page)).toEqual(['Item', 'Units × Price', 'Batch']);
 	});
 
-	test('keeps what it says once while a new row is typed', async ({ page, context, account }) => {
+	async function stays(page: Page, batch: string): Promise<void> {
+		const older = page.getByRole('gridcell', { name: batch, exact: true });
+		const before = await older.boundingBox();
+		await older.click();
+		await expect(older).toHaveAttribute('aria-selected', 'true');
+		expect(await older.boundingBox()).toEqual(before);
+		await expect(header(page, 'Depot')).toHaveCount(0);
+	}
+
+	test('after a new row, moves no cell and states nothing false', async ({
+		page,
+		context,
+		account
+	}) => {
 		void account;
 		await page.goto(await seedStock(context.request, 1));
-		await expect(header(page, 'Depot')).toHaveCount(0);
+		await expect(page.getByText('All rows', { exact: true })).toBeVisible();
 		await page.getByRole('button').filter({ hasText: 'New row' }).last().click();
 		await page.keyboard.type('Salt');
-		await page.keyboard.press('Tab');
+		await page.keyboard.press('Enter');
 		await expect(page.getByText('7 rows')).toBeVisible();
 		await expect(header(page, 'Depot')).toHaveCount(0);
+		await expect(page.getByText('All rows', { exact: true })).toHaveCount(0);
+		await expect(page.getByText('Other rows', { exact: true })).toBeVisible();
 
-		await page.locator('#grid-cell-0-0').click();
+		await stays(page, 'B-3');
+		await page.keyboard.press('Escape');
 		await expect(header(page, 'Depot')).toBeVisible();
 	});
 
-	test('keeps what it says once while an inserted row is typed', async ({
+	test('after an inserted row, moves no cell and states nothing false', async ({
 		page,
 		context,
 		account
@@ -184,8 +200,10 @@ test.describe('a wide table on a desktop', () => {
 		await page.getByRole('menuitem', { name: 'Insert row below' }).click();
 		await expect(page.getByText('7 rows')).toBeVisible();
 		await expect(header(page, 'Depot')).toHaveCount(0);
+		await expect(page.getByText('Other rows', { exact: true })).toBeVisible();
 
-		await page.locator('#grid-cell-0-0').click();
+		await stays(page, 'B-3');
+		await page.keyboard.press('Escape');
 		await expect(header(page, 'Depot')).toBeVisible();
 	});
 
