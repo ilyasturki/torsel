@@ -95,6 +95,10 @@ test.describe('French system languages in a browser whose own locale is en-US', 
 		const published = await page.request.post('/api/publications', {
 			data: { view: weighIns.grid.split('/').at(-1) }
 		});
+		// A published page takes its language from the request.
+		await page.route('**/v/*', (route) =>
+			route.continue({ headers: { ...route.request().headers(), 'accept-language': 'fr-FR' } })
+		);
 		await page.goto(`/v/${((await published.json()) as { token: string }).token}`);
 		await expect(cell(page, '90,7')).toBeVisible();
 		await expect(cell(page, '24 oct.')).toBeVisible();

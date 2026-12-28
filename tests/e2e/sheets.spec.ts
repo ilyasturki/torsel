@@ -270,7 +270,7 @@ test.describe('find and replace', () => {
 		await expect(cell(page, 'heavy bar 145')).toBeVisible();
 	});
 
-	test('opens with Ctrl+F after a menu has closed, not the browser find', async ({
+	test('Ctrl+F after a menu has closed opens the search, not the browser find', async ({
 		page,
 		context,
 		account
@@ -281,8 +281,7 @@ test.describe('find and replace', () => {
 		await columnMenu(page, 'Kg', 'Sort descending');
 		await expect(page.getByRole('menu')).toHaveCount(0);
 		await page.keyboard.press('Control+f');
-		await expect(page.getByRole('textbox', { name: 'Find' })).toBeFocused();
-		await expect(page.getByRole('textbox', { name: 'Replace with' })).toHaveCount(0);
+		await expect(page.getByRole('combobox', { name: 'Search' })).toBeFocused();
 	});
 });
 
@@ -322,7 +321,7 @@ test.describe('duplicate and unhide', () => {
 		}
 		await expectColumns(page, ['Kg']);
 
-		await tableMenu(page, 'Duplicate table');
+		await tableMenu(page, 'Duplicate');
 		await expect(page).toHaveTitle(/Lifts copy/u);
 		await showRows(page);
 		await expect(cell(page, 'belt')).toBeVisible();

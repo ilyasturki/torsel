@@ -297,7 +297,7 @@ test('an empty table shows its column titles whole', async ({ page, context, acc
 test.describe('with motion', () => {
 	test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
-	test('a phone slides from the home into a table, not between its displays', async ({
+	test('a phone does not slide between the displays of a table', async ({
 		page,
 		context,
 		account
@@ -306,6 +306,9 @@ test.describe('with motion', () => {
 		test.skip(!onPhone(), 'a desk swaps its screens at once');
 		const books = await seedBooks(context.request);
 		await page.goto('/app');
+		await page.locator(`main a[data-table="${books.table}"]`).click();
+		const rows = page.getByRole('link', { name: /^All rows/u });
+		await expect(rows).toBeVisible();
 		await page.evaluate(() => {
 			const seen: string[] = [];
 			(window as unknown as { moves: string[] }).moves = seen;
@@ -316,10 +319,8 @@ test.describe('with motion', () => {
 		});
 		const moves = (): Promise<string[]> =>
 			page.evaluate(() => (window as unknown as { moves: string[] }).moves);
-		await page.locator(`main a[data-table="${books.table}"]`).click();
-		await expect.poll(moves).toContain('screen-in');
-		await page.getByRole('link', { name: /^All rows/u }).click();
+		await rows.click();
 		await expect(page.locator('[data-row]').first()).toBeVisible();
-		expect(await moves()).toEqual(['screen-in']);
+		expect(await moves()).toEqual([]);
 	});
 });

@@ -42,13 +42,11 @@ import {
 	columnMenu,
 	editCell,
 	expect,
-	expectListed,
 	freshEmail,
 	mailTo,
 	mailedLink,
 	menuItem,
 	newAccount,
-	openTable,
 	passwordSignIn,
 	pick,
 	seed,
@@ -325,7 +323,10 @@ test('a viewer reads and sorts, with nothing that would be refused', async ({
 	await accept(guest.page);
 	await expect(guest.page.getByRole('link', { name: 'Sets' })).toHaveCount(2);
 	await expectListedByOwner(guest.page, account.email);
-	await openTable(guest.page, `Sets, Shared by ${account.email}`);
+	await guest.page
+		.getByRole('list', { name: `Shared by ${account.email}` })
+		.getByRole('link', { name: 'Sets' })
+		.click();
 	await expect(cell(guest.page, 'Squat')).toBeVisible();
 	await expect(guest.page.getByRole('button', { name: 'Add', exact: true })).toHaveCount(0);
 	await expect(guest.page.getByRole('button', { name: 'Add field' })).toHaveCount(0);
@@ -335,6 +336,7 @@ test('a viewer reads and sorts, with nothing that would be refused', async ({
 		await expect(row).toBeVisible();
 		await expect(row.getByRole('textbox')).toHaveCount(0);
 		await guest.page.keyboard.press('Escape');
+		await expect(row).toHaveCount(0);
 	} else {
 		await cell(guest.page, 'Squat').dblclick();
 		await expect(guest.page.getByRole('gridcell').getByRole('textbox')).toHaveCount(0);
@@ -417,11 +419,10 @@ test('a viewer of a form opens the rows of its history', async ({
 });
 
 async function expectListedByOwner(page: Page, owner: string): Promise<void> {
-	await page.keyboard.press('ControlOrMeta+p');
-	await expectListed(page, 'Sets');
-	await page.keyboard.press('ControlOrMeta+p');
-	await expectListed(page, `Sets, Shared by ${owner}`);
-	await page.keyboard.press('ControlOrMeta+p');
+	for (const name of ['Tables', `Shared by ${owner}`]) {
+		const list = page.getByRole('main').getByRole('list', { name, exact: true });
+		await expect(list.getByRole('link', { name: 'Sets' })).toHaveCount(1);
+	}
 }
 
 /** From a table, the header's search is the way to a table of another space. */

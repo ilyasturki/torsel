@@ -65,8 +65,12 @@ test('the panel starts at the same height on the home, settings and every view',
 		await expect(page.locator('main')).not.toBeEmpty();
 		tops.push(await panelTop(page));
 	}
-	expect(new Set(tops).size, `panel tops ${tops.join(', ')}`).toBe(1);
-	expect(tops[0]).toBeLessThan(80);
+	const [home, settings, ...displays] = tops;
+	expect(settings).toBe(home);
+	expect(home).toBeLessThan(80);
+	expect(new Set(displays).size, `panel tops ${tops.join(', ')}`).toBe(1);
+	// A phone's header has a second line, for the display names.
+	expect(displays[0] - home).toBe(onPhone() ? 44 : 0);
 });
 
 test('each screen of a table opens from its "…"', async ({ page, context, account }) => {

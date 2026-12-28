@@ -372,8 +372,8 @@ test.describe('every type in the row sheet', () => {
 
 		await openRowButtons(page).first().click();
 		const sheet = page.getByRole('dialog');
-		await expect(sheet.getByLabel('Title')).toHaveValue('Dune');
-		await expect(sheet.getByLabel('Notes')).toHaveValue('First line\nSecond line');
+		await expect(sheet.getByLabel('Title', { exact: true })).toHaveValue('Dune');
+		await expect(sheet.getByLabel('Notes', { exact: true })).toHaveValue('First line\nSecond line');
 		await expect(sheet.getByLabel('Year', { exact: true })).toHaveValue('12021');
 		await expect(sheet.getByLabel('Price', { exact: true })).toHaveValue('12.50');
 		await expect(sheet.getByText('€', { exact: true })).toBeVisible();
@@ -398,7 +398,7 @@ test.describe('every type in the row sheet', () => {
 			'aria-pressed',
 			'true'
 		);
-		await expect(sheet.getByLabel('Owned')).toBeChecked();
+		await expect(sheet.getByLabel('Owned', { exact: true })).toBeChecked();
 		await expect(sheet.getByRole('link', { name: 'Open link' })).toHaveAttribute(
 			'href',
 			'https://dunemovie.com'
@@ -412,7 +412,7 @@ test.describe('every type in the row sheet', () => {
 			'tel:+15550102030'
 		);
 
-		await sheet.getByLabel('Notes').fill('Rewritten\non two lines');
+		await sheet.getByLabel('Notes', { exact: true }).fill('Rewritten\non two lines');
 		await sheet.getByLabel('Year', { exact: true }).fill('2021');
 		await sheet.getByLabel('Price', { exact: true }).fill('15');
 		await sheet.getByLabel('Share', { exact: true }).fill('55.5');
@@ -440,15 +440,15 @@ test.describe('every type in the row sheet', () => {
 			'aria-pressed',
 			'true'
 		);
-		await sheet.getByLabel('Site').fill('dune.film');
+		await sheet.getByLabel('Site', { exact: true }).fill('dune.film');
 		await expect(sheet.getByRole('link', { name: 'Open link' })).toHaveAttribute(
 			'href',
 			'https://dune.film'
 		);
-		await sheet.getByLabel('Contact').fill('not an email');
+		await sheet.getByLabel('Contact', { exact: true }).fill('not an email');
 		await expect(sheet.getByRole('link', { name: 'Write an email' })).toHaveCount(0);
-		await sheet.getByLabel('Contact').fill('team@dune.film');
-		await sheet.getByLabel('Contact').press('Enter');
+		await sheet.getByLabel('Contact', { exact: true }).fill('team@dune.film');
+		await sheet.getByLabel('Contact', { exact: true }).press('Enter');
 		await expect(sheet).toHaveCount(0);
 
 		await expect

@@ -211,7 +211,7 @@ test('a sort, from the keyboard, then from the toast', async ({ page }) => {
 test('a view added, then deleted', async ({ page }) => {
 	await newView(page, 'Chart');
 	await expectView(page, 'Chart');
-	await toastButton(page, 'Undo').click();
+	await undo(page);
 	await expectViewListed(page, 'Chart', 0);
 	await redoInToast(page);
 	await expectViewListed(page, 'Chart');
@@ -372,7 +372,7 @@ test('undo puts back the cells still carrying what the step wrote, and says so',
 }) => {
 	void account;
 	await openRowButtons(page).click();
-	await page.getByRole('dialog').getByLabel('Exercise').fill('Bench');
+	await page.getByRole('dialog').getByLabel('Exercise', { exact: true }).fill('Bench');
 	await page.getByRole('dialog').getByLabel('Kg', { exact: true }).fill('120');
 	await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
 	await expect(cell(page, '120')).toBeVisible();

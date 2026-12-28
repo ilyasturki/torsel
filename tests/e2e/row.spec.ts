@@ -82,7 +82,7 @@ test('a row sheet edits in place, each change undoable, and walks the rows', asy
 	await expect(sheet.getByRole('button', { name: 'Save' })).toHaveCount(0);
 
 	await sheet.getByRole('textbox', { name: 'Rating' }).fill('9');
-	await sheet.getByLabel('Title').click();
+	await sheet.getByLabel('Title', { exact: true }).click();
 	await expect(page.getByRole('status')).toContainText('Row changed');
 	await expect(cell(page, '9')).toBeVisible();
 	await expect(sheet).toBeVisible();
@@ -99,7 +99,7 @@ test('a row sheet edits in place, each change undoable, and walks the rows', asy
 	const onward = onPhone() ? 'Previous row' : 'Next row';
 	await sheet.getByRole('button', { name: onward }).click();
 	const next = page.getByRole('dialog', { name: 'Alien' });
-	await expect(next.getByLabel('Title')).toHaveValue('Alien');
+	await expect(next.getByLabel('Title', { exact: true })).toHaveValue('Alien');
 	await expect(next.getByRole('button', { name: onward })).toBeDisabled();
 	await next.getByRole('textbox', { name: 'Rating' }).fill('7');
 	await page.keyboard.press('Escape');
@@ -220,7 +220,10 @@ test('a row deleted elsewhere under its typed sheet is said, not dropped in sile
 	void account;
 	await page.goto(await seedFilms(context.request));
 	await openerOf(page, 'Dune').click();
-	await page.getByRole('dialog', { name: 'Dune' }).getByLabel('Title').fill('Dune, part two');
+	await page
+		.getByRole('dialog', { name: 'Dune' })
+		.getByLabel('Title', { exact: true })
+		.fill('Dune, part two');
 
 	await deletedElsewhere(context.request, 'Dune');
 	await page.evaluate(() => window.dispatchEvent(new Event('online')));
@@ -276,15 +279,16 @@ test('a tick, a searched link and a new row’s photo are saved from the sheet',
 	await page.goto(path);
 	await openRowButtons(page).click();
 	const sheet = page.getByRole('dialog', { name: 'Dishes' });
-	await sheet.getByLabel('Done').click();
-	await sheet.getByLabel('Who').click();
+	await sheet.getByLabel('Done', { exact: true }).click();
+	await sheet.getByLabel('Who', { exact: true }).click();
 	await page.getByRole('combobox').last().fill('Iv');
 	await page.getByRole('option', { name: 'Ivy' }).click();
 	await page.reload();
 	await openRowButtons(page).click();
-	await expect(sheet.getByLabel('Done')).toBeChecked();
-	await expect(sheet.getByLabel('Who')).toHaveValue('Ivy');
+	await expect(sheet.getByLabel('Done', { exact: true })).toBeChecked();
+	await expect(sheet.getByLabel('Who', { exact: true })).toHaveValue('Ivy');
 	await page.keyboard.press('Escape');
+	await expect(sheet).toHaveCount(0);
 
 	await newRowButton(page).click();
 	const added = newRowFields(page);
