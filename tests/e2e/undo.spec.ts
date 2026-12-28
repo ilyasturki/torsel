@@ -247,10 +247,6 @@ test('a table deleted, and a base deleted', async ({ page }) => {
 	await openSettings(page);
 	await home.getByRole('button', { name: /^Money/u }).click();
 	await menuItem(page, 'Delete').click();
-	await page
-		.getByRole('dialog', { name: 'Delete “Money”?' })
-		.getByRole('button', { name: 'Delete' })
-		.click();
 	await page.getByRole('banner').getByRole('link', { name: 'Back' }).click();
 	await expect(lifts).toBeVisible();
 	await expect(money).toHaveCount(0);

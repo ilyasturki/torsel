@@ -704,7 +704,7 @@ test.describe('in fr-FR', () => {
 		void account;
 		const links = await serve(context.request, { '/movies.csv': { body: MOVIES } });
 		await page.goto('/app');
-		await page.getByRole('button', { name: 'Importer', exact: true }).click();
+		await page.getByRole('button', { name: 'Importer un fichier' }).click();
 		const sheet = page.getByRole('dialog');
 		await sheet.getByLabel('Fichier ou lien').fill(links.url('/movies.csv'));
 		await sheet.getByRole('button', { name: 'Continuer' }).click();

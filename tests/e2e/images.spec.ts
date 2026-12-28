@@ -241,6 +241,27 @@ test('a deleted table comes back from Settings with its photo', async ({
 	await expectThumb(page, 'Dune', 1.5);
 });
 
+test('a deleted space comes back with its views and photos', async ({ page, context, account }) => {
+	void account;
+	const films = createBase(new Workspace(), 'Films');
+	const poster = (await upload(context.request, films.id, POSTER)).ref as ImageRef;
+	const movies = await seedFor(context.request, films, [{ ...poster, name: 'dune.jpg' }]);
+	await seed(context.request, (ws, commit) => commit(createBase(ws, 'Other').changes));
+	await page.goto('/app');
+	await page.getByRole('tab', { name: 'Films' }).click();
+	await page.getByRole('button', { name: 'More' }).click();
+	await page.getByRole(onPhone() ? 'button' : 'menuitem', { name: 'Delete' }).click();
+	await expect(page.getByRole('tab', { name: 'Films' })).toHaveCount(0);
+	const sent = page.waitForResponse((response) => response.url().endsWith('/api/sync'));
+	await page.getByRole('button', { name: 'Undo' }).click();
+	await sent;
+
+	await page.goto(movies.grid);
+	await expectThumb(page, 'Dune', 1.5);
+	await page.goto(movies.list);
+	await expect(page.getByRole('main').getByRole('img').first()).toBeVisible();
+});
+
 test('a pasted image lands in the selected cell, and in the row sheet', async ({
 	page,
 	context,

@@ -412,9 +412,20 @@ export async function tableList(page: Page): Promise<Locator> {
 	return list;
 }
 
-/** Goes to a table, or a proposed one, through the header's list. */
+/** A home with spaces is headed by their names: its own lines are the list there. */
+async function homeLines(page: Page, name: string | RegExp): Promise<Locator | null> {
+	const banner = page.getByRole('banner');
+	const spaces = banner.getByRole('tablist', { name: /^(Spaces|Espaces)$/u });
+	await expect(spaces.or(banner.getByRole('heading').getByRole('button'))).toBeVisible();
+	if (!(await spaces.isVisible())) return null;
+	const title = page.getByTitle(name, { exact: true });
+	return page.getByRole('main').locator('a[data-home-row]').filter({ has: title });
+}
+
+/** Goes to a table, or a proposed one, through the home's line or the header's list. */
 export async function openTable(page: Page, name: string): Promise<void> {
-	await listedTables(await tableList(page), name).click();
+	const line = await homeLines(page, name);
+	await (line ?? listedTables(await tableList(page), name)).click();
 }
 
 // A table of another space is listed with that space's name after its own.
@@ -423,8 +434,10 @@ const listedTables = (list: Locator, name: string): Locator =>
 		name: new RegExp(`^${RegExp.escape(name)}(, (?!Shared)[^,]+)?$`, 'u')
 	});
 
-/** The header's list holds `name` `count` times; the list closes again after. */
+/** The home or the header's list holds `name` `count` times; the list closes again after. */
 export async function expectListed(page: Page, name: string | RegExp, count = 1): Promise<void> {
+	const lines = await homeLines(page, name);
+	if (lines !== null) return expect(lines).toHaveCount(count);
 	const list = await tableList(page);
 	await expect(
 		typeof name === 'string' ? listedTables(list, name) : list.getByRole('option', { name })

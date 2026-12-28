@@ -65,7 +65,7 @@ test('a phone with no server stays silent and keeps its data', async ({ page }) 
 	await page.goto('/app');
 	await expect(page.getByText(home.en.noTablesApp, { exact: true })).toBeVisible();
 	const main = page.locator('main');
-	await expect(main.getByRole('link')).toHaveText([home.en.signIn, shell.en.settings]);
+	await expect(main.getByRole('link')).toHaveText([home.en.signIn]);
 	await expect(main.getByRole('link').first()).toHaveAttribute('href', '/app/login?to=%2Fapp');
 	await expect(main.getByRole('button')).toHaveText([home.en.newTable, home.en.importFile]);
 	await page.getByRole('button', { name: 'New table' }).first().click();

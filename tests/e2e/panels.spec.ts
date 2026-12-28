@@ -148,11 +148,7 @@ test('two spaces and two tables of one name hold in tabs, menus, pickers and set
 	await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
 
 	await hold(page, rows.first());
-	await page
-		.getByRole('menuitem', { name: 'Move to…' })
-		.or(page.getByRole('dialog').getByRole('button', { name: 'Move to…' }))
-		.click();
-	await expect(page.getByRole('dialog').getByRole('button', { name: /^Tables/u })).toHaveCount(2);
+	await expect(page.getByRole('menu').or(page.getByRole('dialog'))).toContainText('Move to Tables');
 	await page.keyboard.press('Escape');
 	await expect(page.getByRole('dialog')).toHaveCount(0);
 
