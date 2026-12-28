@@ -252,6 +252,42 @@ test('a new account gets the examples once, with their photos', async ({ page, c
 	await phone.context().close();
 });
 
+test('a new account on a device that held another gets the examples', async ({ page }) => {
+	const account = newAccount(undefined, true);
+	const signOutThenInAs = async (next: { email: string }) => {
+		await page.goto('/app/settings');
+		await page.getByRole('button', { name: 'Sign out' }).click();
+		await page.getByRole('link', { name: 'Sign in', exact: true }).click();
+		await codeSignIn(page, next);
+		await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+	};
+	const first = newAccount();
+	await signInByForm(page, first);
+	await seed(page.request, (ws, commit) => {
+		const base = createBase(ws, 'Mine');
+		commit(base.changes);
+		commit(createTable(ws, base.id, 'Lifts', [{ name: 'Name', type: 'text' }], () => []).changes);
+	});
+	await page.goto('/app');
+	await expect(listed(page)).toHaveText([/Lifts/u]);
+
+	await signOutThenInAs(account);
+	await page.goto('/app');
+	await expect(listed(page)).toHaveCount(TABLES);
+	await expect(listed(page).filter({ hasText: 'Lifts' })).toHaveCount(0);
+	await expect.poll(async () => (await tablesOf(page.request)).length).toBe(TABLES);
+
+	await signOutThenInAs(first);
+	await page.goto('/app');
+	await expect(listed(page)).toHaveText([/Lifts/u]);
+	expect(await tablesOf(page.request)).toEqual(['Lifts']);
+
+	await signOutThenInAs(account);
+	await page.goto('/app');
+	await expect(listed(page)).toHaveCount(TABLES);
+	expect(await tablesOf(page.request)).toHaveLength(TABLES);
+});
+
 test('what was changed before signing up is in the new account', async ({ page, context }) => {
 	await opened(page);
 	await addRoom(page, 'Cellar');

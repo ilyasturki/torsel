@@ -174,12 +174,14 @@ describe('handOver', () => {
 	});
 
 	it('empties the store for the new owner once everything has', async () => {
-		await save(db, [entry('a', false)], { cursor: { watermark: 9 }, owner: 'one' });
+		await save(db, [entry('a', false)], { cursor: { watermark: 9 }, syncedAt: 1, owner: 'one' });
 
 		expect(await handOver(db, 'two')).toBe(true);
 
 		expect(await records()).toEqual([]);
 		expect(await readMeta(db, 'cursor')).toBeUndefined();
+		// Left, the new owner's first sync would not ask whether the account is new.
+		expect(await readMeta(db, 'syncedAt')).toBeUndefined();
 		expect(await readMeta(db, 'owner')).toBe('two');
 	});
 });
