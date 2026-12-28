@@ -48,6 +48,7 @@
 	<button
 		type="button"
 		data-repeats
+		tabindex={-1}
 		class={side}
 		aria-label={words.minus(label)}
 		onclick={() => press(-1)}
@@ -77,6 +78,7 @@
 	<button
 		type="button"
 		data-repeats
+		tabindex={-1}
 		class={side}
 		aria-label={words.plus(label)}
 		onclick={() => press(1)}
