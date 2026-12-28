@@ -1,4 +1,5 @@
 import names from '../../src/lib/i18n/names.ts';
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import type { APIRequestContext, Page } from '@playwright/test';
@@ -28,6 +29,7 @@ import {
 	newRowFields,
 	openAsk,
 	RETRY_RESET,
+	ROOT,
 	seed,
 	serveBuild,
 	signIn,
@@ -489,6 +491,34 @@ test.describe('what the server refuses', () => {
 
 		expect(answer.status()).toBe(400);
 		expect(await answer.json()).toMatchObject({ message: 'email is not a valid address' });
+	});
+
+	test('an administrator signs out a lost device, and the account stays', async ({ request }) => {
+		const account = newAccount();
+		await askMail(request, account.email);
+		const { code } = await mailTo(account.email);
+		const signedIn = await post(request, '/api/auth/verify-code', {
+			email: account.email,
+			code,
+			client: 'device',
+			label: 'Phone'
+		});
+		const { token } = await signedIn.json();
+		const listed = () =>
+			request.get('/api/auth/tokens', {
+				...RETRY_RESET,
+				headers: { authorization: `Bearer ${token}` }
+			});
+		expect((await listed()).status()).toBe(200);
+
+		const revoked = spawnSync('node', ['scripts/account.ts', 'revoke', account.email], {
+			cwd: ROOT,
+			env: { ...process.env, DATABASE_PATH: test.info().project.metadata.database }
+		});
+
+		expect(revoked.status).toBe(0);
+		expect((await listed()).status()).toBe(401);
+		expect(stored(account)).toBeDefined();
 	});
 
 	test('mails are capped per address, with or without an account', async ({ request }) => {

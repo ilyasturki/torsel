@@ -5,7 +5,8 @@ import {
 	deleteUser,
 	emailProblem,
 	findUserByEmail,
-	listUsers
+	listUsers,
+	revokeOtherTokens
 } from '../src/lib/server/auth/accounts.ts';
 import { getDatabase } from '../src/lib/server/db/client.ts';
 import { databasePath } from '../src/lib/server/db/config.ts';
@@ -22,6 +23,7 @@ function usage(): never {
 			'usage:',
 			'  account create <email>            create an account, which signs in by emailed code',
 			'  account list                      list accounts',
+			'  account revoke <email>            sign an account out everywhere, for a lost device',
 			'  account delete <email> [--yes]    delete an account and every credential it owns',
 			'',
 			'  --yes           confirm a delete with no terminal to ask at, for a script'
@@ -62,6 +64,17 @@ if (command === 'create') {
 			console.log(`${user.email}  ${user.id}  created ${user.createdAt.toISOString()}`);
 		}
 	}
+} else if (command === 'revoke') {
+	if (argument === undefined) {
+		usage();
+	}
+
+	const user = findUserByEmail(db, argument);
+	if (user === undefined) {
+		fail(`no account for ${argument}`);
+	}
+
+	console.log(`revoked ${revokeOtherTokens(db, user.id, null)} credentials of ${user.email}`);
 } else if (command === 'delete') {
 	if (argument === undefined) {
 		usage();

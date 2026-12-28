@@ -36,7 +36,7 @@ import type { FakeStep, FakeSuggestion, FakeTitle } from './fake-anthropic.ts';
 
 export type Account = { email: string };
 
-const ROOT = join(import.meta.dirname, '../..');
+export const ROOT = join(import.meta.dirname, '../..');
 
 // Node drops a connection idle for 5s and a loaded machine can reuse it just then; maxRetries only retries that ECONNRESET.
 export const RETRY_RESET = { maxRetries: 3 };

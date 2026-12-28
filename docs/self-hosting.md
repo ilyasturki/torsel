@@ -32,6 +32,8 @@ services.torsel = {
 };
 ```
 
+A lost or stolen device is signed out, with every other session, token and connected app, by `sudo torsel-account revoke you@example.com` (`bun run account:revoke` without Nix).
+
 People sign in with a code sent by email, or with Google. Without a Brevo key the mail goes to the journal, code and link included. Google's redirect URI is `<origin>/api/auth/google`.
 
 ## The assistant
