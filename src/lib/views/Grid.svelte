@@ -3,7 +3,6 @@
 	import { flushSync, onDestroy, onMount, tick, untrack } from 'svelte';
 
 	import { app } from '#lib/client/app.svelte.ts';
-	import { backLayer } from '#lib/client/back.ts';
 	import { fillColumn } from '#lib/client/autofill.svelte.ts';
 	import { fresh, lightUp } from '#lib/client/assistant.svelte.ts';
 	import { dropDraft, readDraft, writeDraft } from '#lib/client/drafts.ts';
@@ -69,7 +68,6 @@
 	import CalendarPopover from '#lib/ui/CalendarPopover.svelte';
 	import Drawer from '#lib/ui/Drawer.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
-	import Dialog from '#lib/ui/Dialog.svelte';
 	import IconButton from '#lib/ui/IconButton.svelte';
 	import { nextChoice, rowTint, scaleStep } from '#lib/ui/colors.ts';
 	import Icon from '#lib/ui/Icon.svelte';
@@ -451,13 +449,8 @@
 		})
 	);
 	const blocks = $derived(blocksOf(seen, wideness));
-	const facing = $derived(
-		blocks.map((block) => block.filter((field) => field.id !== look?.title?.id))
-	);
 	const stands = $derived(folds && wide.current && !choice.plain);
-	const desk = $derived(
-		wide.current && ((rowOpen && beside) || (comparing && compared.length > 1))
-	);
+	const desk = $derived(wide.current && rowOpen && beside);
 
 	let stood = false;
 	$effect(() => {
@@ -482,26 +475,14 @@
 	}
 
 	function pick(id: string): void {
-		const from =
-			picked.length === 0 && rowOpen && beside && rowId !== null && rowId !== id ? [rowId] : picked;
+		const reading = picked.length === 0 && desk && rowId !== null && rowId !== id;
+		const from = reading && rowId !== null ? [rowId] : picked;
 		picked = from.includes(id) ? without(from, id) : [...from, id];
-		if (!wide.current) return;
-		if (picked.length > 1) {
+		if (picked.length === 0) comparing = false;
+		// Ticked beside an open row, two rows are compared at once.
+		if (desk && picked.length > 1) {
 			rowOpen = false;
 			comparing = true;
-		} else if (comparing) {
-			leaveOut();
-		}
-	}
-
-	/** One row left to compare is a row to read. */
-	function leaveOut(): void {
-		const [last] = picked;
-		stopComparing();
-		if (last !== undefined && wide.current) {
-			beside = true;
-			rowId = last;
-			rowOpen = true;
 		}
 	}
 
@@ -3582,15 +3563,14 @@
 		onkeydown={(event) => {
 			if (!desk || event.key !== 'Escape' || event.defaultPrevented) return;
 			event.preventDefault();
-			if (comparing) stopComparing();
-			else rowOpen = false;
+			rowOpen = false;
 		}}
 	>
 		{#if desk}
 			<RowIndex
 				title={look?.title?.name ?? ''}
 				{rows}
-				current={comparing ? null : rowId}
+				current={rowId}
 				{picked}
 				{said}
 				onopen={openRow}
@@ -3606,35 +3586,18 @@
 			blocks={folds ? blocks.map((block) => block.map((field) => field.id)) : undefined}
 			onadded={unfoldFor}
 		/>
-		{#if desk && comparing}
-			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-			<div
-				role="region"
-				aria-label={words.rows(compared.length)}
-				tabindex={-1}
-				class="flex min-w-0 flex-1 flex-col bg-raised outline-none"
-				{@attach (node) => node.focus({ preventScroll: true })}
-				{@attach backLayer(stopComparing)}
-			>
-				<div class="flex shrink-0 items-center gap-2 border-b border-rule-strong py-1 pr-3 pl-2">
-					<IconButton icon="arrow-left" label={words.backToList} onclick={stopComparing} />
-					<h2 class="min-w-0 flex-1 truncate text-title font-semibold tight">
-						{words.rows(compared.length)}
-					</h2>
-				</div>
-				<div class="min-h-0 flex-1 overflow-y-auto">
-					<RowCompare
-						rows={compared}
-						blocks={facing}
-						read={readCell}
-						{said}
-						onopen={openRow}
-						ondrop={pick}
-					/>
-				</div>
-			</div>
-		{/if}
 	</div>
+	{#if comparing && compared.length > 0}
+		<RowCompare
+			{tableId}
+			rows={compared}
+			fields={seen}
+			title={look?.title}
+			name={(row) => said(row).name}
+			ondrop={pick}
+			onclose={() => (comparing = false)}
+		/>
+	{/if}
 	{#if !desk && picked.length > 0}
 		<div
 			class="flex shrink-0 items-center gap-2 p-2 sm:absolute sm:bottom-4 sm:left-1/2 sm:z-40 sm:-translate-x-1/2 sm:rounded-panel sm:bg-float sm:shadow-float {ticking
@@ -3822,26 +3785,6 @@
 			{/if}
 		</Drawer>
 	{/if}
-{/if}
-{#if !wide.current}
-	<Dialog
-		bind:open={() => comparing && compared.length > 1, (open) => !open && stopComparing()}
-		title={words.rows(compared.length)}
-		screen
-		wide
-		readFirst
-	>
-		<div class="-mx-4">
-			<RowCompare
-				rows={compared}
-				blocks={facing}
-				read={readCell}
-				{said}
-				onopen={openRow}
-				ondrop={pick}
-			/>
-		</div>
-	</Dialog>
 {/if}
 {#if shared !== null}
 	{@const { field, value, rows: list, anchor: from } = shared}
