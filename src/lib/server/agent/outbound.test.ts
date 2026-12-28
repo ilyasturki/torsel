@@ -16,7 +16,7 @@ import { png } from '../images/pixels.fixture.test.ts';
 import type { McpCaller } from './mcp.ts';
 import { execute } from './mcp.ts';
 import { callTool } from './mcp.fixture.test.ts';
-import { approveReach, foundBy, reachFor, withdrawReach, wrote } from './outbound.ts';
+import { approveReach, foundBy, reachFor, tryAddress, withdrawReach, wrote } from './outbound.ts';
 import {
 	appendMessages,
 	createThread,
@@ -362,6 +362,15 @@ describe('an address the model chose', () => {
 		expect(added.isError, added.text).toBeFalsy();
 		expect(hits.toSorted()).toEqual(['/a.png', '/b.png']);
 	});
+});
+
+it('a try shows a query named body beside the body it posts', () => {
+	const spec = {
+		url: 'https://api.example.com/find?body=hidden&q={{query}}',
+		body: '{"q":"{{query}}"}'
+	};
+	const shown = new URL(tryAddress(spec as Parameters<typeof tryAddress>[0], 'oats'));
+	expect(shown.searchParams.getAll('body')).toEqual(['hidden', '{"q":"oats"}']);
 });
 
 describe('a web page', () => {

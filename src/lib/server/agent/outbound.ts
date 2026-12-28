@@ -223,7 +223,7 @@ export function tryAddress({ url, body }: ConnectorSpec, word: string): string {
 	const sent = sentUrl(url, word);
 	if (body === null) return sent;
 	const out = new URL(sent);
-	out.searchParams.set('body', sentBody(body, word));
+	out.searchParams.append('body', sentBody(body, word));
 	return out.href;
 }
 
