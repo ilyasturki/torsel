@@ -548,12 +548,15 @@ test.describe('adding and correcting rows', () => {
 		await page.getByRole('button', { name: 'Add', exact: true }).click();
 		await expect(page.getByText('3 rows')).toBeVisible();
 
+		// Squat stays picked for the next set, and the log on it.
 		const log = page.getByRole('listitem');
-		await expect(log).toHaveCount(3);
+		await expect(log).toHaveCount(2);
 		await expect(log.first()).toContainText('Today');
 		await expect(log.first()).toContainText('102.5');
 		await expect(log.nth(1)).toContainText('Oct 22');
 		await expect(log.nth(1)).toContainText('100');
+		await page.getByRole('button', { name: 'Show all' }).click();
+		await expect(log).toHaveCount(3);
 	});
 });
 
