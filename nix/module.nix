@@ -104,7 +104,7 @@ in
         XFF_DEPTH and PROTOCOL_HEADER together. Only the last
         `trustedProxyHops` entries of x-forwarded-for are believed, so leaving
         this above zero on a directly exposed instance lets callers bypass the
-        login throttle.
+        sign-in rate limits.
       '';
     };
 
@@ -217,7 +217,7 @@ in
     warnings = lib.optional (cfg.trustedProxyHops > 0 && !lib.elem cfg.host loopbackHosts) ''
       services.torsel binds ${cfg.host} with trustedProxyHops = ${toString cfg.trustedProxyHops}.
       If nothing proxies this instance, the client address is whatever the caller
-      puts in x-forwarded-for, and the login throttle can be bypassed at will.
+      puts in x-forwarded-for, and the sign-in rate limits can be bypassed at will.
       Set trustedProxyHops = 0 for a directly-exposed instance.
     '';
 

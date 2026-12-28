@@ -39,7 +39,6 @@
 		readFirst?: boolean;
 		/** Takes the whole phone screen, closed from the top left. */
 		screen?: boolean;
-		/** A step before this one, one arrow away. */
 		onback?: () => void;
 		onsubmit?: () => void;
 		/** Called as the sheet hands focus back to what opened it; preventing it keeps focus where an action put it. */
