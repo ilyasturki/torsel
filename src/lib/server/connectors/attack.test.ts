@@ -388,6 +388,16 @@ describe('a key added later', () => {
 
 		expect(answer.body.results).toMatchObject([{ title: 'for …' }]);
 	});
+
+	it('is hidden where a next-page link echoes it encoded', async () => {
+		const key = 'abc+def/ghi==';
+		const next = `?apikey=${encodeURIComponent(key)}&page=2`;
+		fetched.mockImplementation(async () => json({ results: [{ name: next }] }));
+
+		const read = await search(spec({ auth: { kind: 'query', name: 'apikey' } }), key, 'kind');
+
+		expect(read.results[0].title).toBe('?apikey=…&page=2');
+	});
 });
 
 describe('a key outside its place', () => {

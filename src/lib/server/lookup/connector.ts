@@ -49,9 +49,16 @@ const httpsOnly: typeof guardedFetch = async (url, request) => {
 // A service that echoes its request would hand the key to the screen.
 function scrubbed(body: Buffer, secret: string | null): Buffer {
 	if (secret === null || secret.length < 8) return body;
-	const escaped = JSON.stringify(secret).slice(1, -1);
+	const forms = [
+		secret,
+		JSON.stringify(secret).slice(1, -1),
+		encodeURIComponent(secret.toWellFormed()),
+		new URLSearchParams({ k: secret }).toString().slice(2)
+	];
 	const text = body.toString('utf8');
-	return Buffer.from(text.replaceAll(secret, '…').replaceAll(escaped, '…'));
+	const clean = forms.reduce((out, form) => out.replaceAll(form, '…'), text);
+	// An answer without the key keeps its own bytes.
+	return clean === text ? body : Buffer.from(clean);
 }
 
 /** The texts at a dotted path; a list on the way gives each of its entries, or the one numbered. */
