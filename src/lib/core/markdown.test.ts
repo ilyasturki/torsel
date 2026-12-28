@@ -23,7 +23,7 @@ describe('parseMarkdown', () => {
 		expect(blocks.map((block) => block.kind)).toEqual(['paragraph', 'heading', 'list', 'list']);
 		expect(blocks[0]).toEqual({
 			kind: 'paragraph',
-			inline: [{ kind: 'text', text: 'Done. All good.' }]
+			inline: [{ kind: 'text', text: 'Done.\nAll good.' }]
 		});
 		expect(blocks[2]).toMatchObject({ ordered: false });
 		expect(blocks[3]).toMatchObject({ ordered: true });

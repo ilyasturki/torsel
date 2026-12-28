@@ -963,3 +963,46 @@ test('with no key on the server there is no entry at all, and the app still work
 	await expect(page.getByRole('button', { name: /^Ask/u })).toHaveCount(0);
 	await expect(panel(page)).toHaveCount(0);
 });
+
+for (const [locale, ui] of [
+	['en-US', { button: 'Ask', composer: 'Ask, log, fix', send: 'Send' }],
+	['fr-FR', { button: 'Demander', composer: 'Demande, note, corrige', send: 'Envoyer' }]
+] as const) {
+	test.describe(`the chat in ${locale}`, () => {
+		test.use({ locale });
+
+		test('a reply keeps its line breaks, and Escape on a message’s menu leaves the panel open', async ({
+			page,
+			context,
+			account
+		}) => {
+			void account;
+			const { table } = await seedLifts(context.request);
+			const key = await script(context.request, [
+				{ blocks: [{ type: 'text', text: 'Bench: **80 kg,\neight** reps.\nSquat: 100 kg.' }] }
+			]);
+			await page.goto(tablePath(table));
+			await tapAsk(page, ui.button);
+			const chat = page.locator(`aside[aria-label="${ui.button}"]`);
+			await chat.getByPlaceholder(ui.composer).fill(`${key} what did I lift`);
+			await chat.getByRole('button', { name: ui.send, exact: true }).click();
+			const reply = thread(page).locator('p', { hasText: 'Squat' });
+			await expect(reply).toBeVisible();
+			await page.screenshot({ path: test.info().outputPath('reply.png') });
+			// toHaveText folds line breaks into spaces: the rendered text is read as it is.
+			expect(await reply.innerText()).toBe('Bench: 80 kg,\neight reps.\nSquat: 100 kg.');
+			await expect(reply.locator('strong')).toHaveCount(1);
+
+			const asked = thread(page).getByText('what did I lift');
+			if (isPhone()) await asked.dispatchEvent('contextmenu');
+			else await asked.click({ button: 'right' });
+			const menu = page.getByRole('menu');
+			await expect(menu).toBeVisible();
+			await page.keyboard.press('Escape');
+			await expect(menu).toHaveCount(0);
+			await expect(chat).toBeVisible();
+			await page.keyboard.press('Escape');
+			await expect(chat).toBeHidden();
+		});
+	});
+}

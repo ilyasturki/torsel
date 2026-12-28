@@ -23,7 +23,7 @@
 		{#if block.kind === 'heading'}
 			<p class="font-semibold">{@render inline(block.inline)}</p>
 		{:else if block.kind === 'paragraph'}
-			<p>{@render inline(block.inline)}</p>
+			<p class="whitespace-pre-line">{@render inline(block.inline)}</p>
 		{:else if block.kind === 'list'}
 			<svelte:element
 				this={block.ordered ? 'ol' : 'ul'}

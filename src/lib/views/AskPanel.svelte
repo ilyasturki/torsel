@@ -475,6 +475,8 @@
 
 	function onkeydown(event: KeyboardEvent): void {
 		if (!open) return;
+		// A menu or popover over the panel has taken this Escape.
+		if (event.key === 'Escape' && event.defaultPrevented) return;
 		const option = picks(event);
 		if (option !== undefined) {
 			event.preventDefault();

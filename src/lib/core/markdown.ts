@@ -7,7 +7,7 @@ export type MarkdownBlock =
 	| { kind: 'code'; text: string }
 	| { kind: 'table'; head: Inline[][]; rows: Inline[][][] };
 
-const INLINE = /(\*\*[^*\n]+\*\*|`[^`\n]+`|\*[^*\s][^*\n]*\*)/u;
+const INLINE = /(\*\*[^*]+\*\*|`[^`\n]+`|\*[^*\s][^*\n]*\*)/u;
 
 export function parseInline(text: string): Inline[] {
 	return text
@@ -96,7 +96,7 @@ export function parseMarkdown(source: string): MarkdownBlock[] {
 				paragraph.push(lines[at].trim());
 				at += 1;
 			}
-			out.push({ kind: 'paragraph', inline: parseInline(paragraph.join(' ')) });
+			out.push({ kind: 'paragraph', inline: parseInline(paragraph.join('\n')) });
 		}
 	}
 
