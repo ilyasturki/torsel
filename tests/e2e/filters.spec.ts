@@ -262,10 +262,12 @@ test('a column totals the shown rows from its menu, and the totals row takes it 
 	if (!isPhone()) await expect(total).toHaveAttribute('title', 'Sum of Kg');
 	if (isPhone()) await page.keyboard.press('Escape');
 
-	await openColumnMenu(page, 'Exercise');
-	if (!isPhone()) await page.getByRole('menuitem', { name: 'Filter' }).click();
-	await page.getByRole('textbox', { name: 'Filter Exercise' }).fill('bench');
-	await page.keyboard.press('Enter');
+	await columnMenu(page, 'Exercise', 'Filter');
+	const rules = page.getByRole('dialog', { name: 'Filter and sort' });
+	await rules.getByRole('combobox', { name: 'Condition' }).click();
+	await page.getByRole('option', { name: 'contains', exact: true }).click();
+	await rules.getByRole('textbox', { name: 'Value' }).fill('bench');
+	await rules.getByRole('textbox', { name: 'Value' }).press('Enter');
 	await expect(total).toHaveText(/165/u);
 	await closeSheets(page);
 

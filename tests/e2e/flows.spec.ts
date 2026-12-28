@@ -45,7 +45,6 @@ import {
 	gridOnly,
 	editCell,
 	openAddField,
-	openColumnMenu,
 	screens,
 	dropFile,
 	tableMenu

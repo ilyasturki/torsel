@@ -26,7 +26,6 @@ import {
 	toastButton,
 	newRowButton,
 	openAddField,
-	openColumnMenu,
 	newRowFields,
 	showRows
 } from './harness.ts';
@@ -1189,10 +1188,13 @@ test.describe('sorting', () => {
 		const nth = (grid: number, phone: number): Locator =>
 			isPhone() ? lines(page).nth(phone) : at(page, grid, 0);
 
-		await openColumnMenu(page, 'Name');
-		if (!isPhone()) await page.getByRole('menuitem', { name: 'Filter' }).click();
-		await page.getByRole('textbox', { name: 'Filter Name' }).fill('row 2');
-		await page.keyboard.press('Enter');
+		await columnMenu(page, 'Name', 'Filter');
+		const rules = page.getByRole('dialog', { name: 'Filter and sort' });
+		await rules.getByRole('combobox', { name: 'Condition' }).click();
+		await page.getByRole('option', { name: 'contains', exact: true }).click();
+		await rules.getByRole('textbox', { name: 'Value' }).fill('row 2');
+		await rules.getByRole('textbox', { name: 'Value' }).press('Enter');
+		await closeSheets(page);
 
 		const said = page.locator('[data-rules="filter"]');
 		await expect(said).toHaveText(/Name\s*contains "row 2"/u);
