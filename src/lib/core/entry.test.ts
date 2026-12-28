@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { defaultMatch } from './actions.ts';
-import { entryPlan, nextLine, repeats } from './entry.ts';
+import { entryPlan, nextLine, repeats, slots } from './entry.ts';
 import type { FieldDef, Rec, Value } from './model.ts';
 
 const field = (id: string): FieldDef => ({ id, name: id, type: 'choice' }) as FieldDef;
@@ -54,6 +54,25 @@ describe('entry plan', () => {
 
 		expect(lines([third])).toEqual([null, null, 13]);
 		expect(lines([third, unnumbered, first])).toEqual([11, 14, 13]);
+		// An extra set keeps its own line, even with planned lines still free.
+		const fifth = at(set('2026-11-04', 'push b', 'bench', 15), 5);
+		expect(lines([fifth, third])).toEqual([null, null, 13, 15]);
+	});
+
+	it('files a row without a number under the line it was added on', () => {
+		const past = [6, 7, 8].map((reps) => set('2026-05-07', 'push b', 'bench', reps));
+		const third = set('2026-11-04', 'push b', 'bench', 13);
+		const first = set('2026-11-04', 'push b', 'bench', 11);
+		const lines = entryPlan([...past, third, first], {
+			group: session,
+			value: 'push b',
+			items: [exercise],
+			placed: { [third.id]: past[2].id, [first.id]: past[0].id },
+			dayOf: (row) => String(row.data.day),
+			today: '2026-11-04',
+			done: () => true
+		})?.groups[0].lines.map((line) => line.logged?.data.reps ?? null);
+		expect(lines).toEqual([11, null, 13]);
 	});
 
 	const may = [
@@ -93,6 +112,29 @@ describe('entry plan', () => {
 	it('is none when the first key was never done before today', () => {
 		expect(plan([...may, planned], 'legs a')).toBeNull();
 		expect(plan([planned])).toBeNull();
+	});
+});
+
+describe('the lines of a day', () => {
+	const row = (id: string): Rec => ({ id }) as Rec;
+	const filled = (numbers: (number | undefined)[]) =>
+		Array.from(
+			slots(
+				numbers.map((_, index) => row(String(index))),
+				(found) => numbers[Number(found.id)]
+			),
+			(found) => found?.id ?? null
+		);
+
+	it('puts each row on its own line, in whatever order they came', () => {
+		expect(filled([2, 1])).toEqual(['1', '0']);
+		expect(filled([3, 1, 2])).toEqual(['1', '2', '0']);
+		expect(filled([5])).toEqual([null, null, null, null, '0']);
+	});
+
+	it('gives a row with no line, or a taken or absurd one, the first left free', () => {
+		expect(filled([2, undefined, 2])).toEqual(['1', '0', '2']);
+		expect(filled([1e9, 0, 1.5])).toEqual(['0', '1', '2']);
 	});
 });
 

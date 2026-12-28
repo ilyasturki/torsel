@@ -100,20 +100,35 @@ export function counterField(
 	rows: Rec[],
 	dayOf: (row: Rec) => string
 ): FieldDef | undefined {
+	const latest = rows.reduce((day, row) => (dayOf(row) > day ? dayOf(row) : day), '');
 	return fields.find((field) => {
 		if (field.type !== 'number') return false;
 		const groups = new Map<string, Value[]>();
+		const latestKeys = new Set<string>();
 		for (const row of rows) {
 			const value = row.data[field.id];
 			if (blank(value)) continue;
 			const key = JSON.stringify([dayOf(row), ...keys.map((other) => row.data[other.id])]);
 			groups.set(key, [...(groups.get(key) ?? []), value ?? null]);
+			if (dayOf(row) === latest) latestKeys.add(key);
 		}
-		const several = [...groups.values()].filter((values) => values.length > 1);
-		const counted = several.filter((values) =>
-			values.toSorted((a, b) => Number(a) - Number(b)).every((value, at) => value === at + 1)
-		);
-		return several.length > 1 && counted.length >= several.length * 0.8;
+		let several = 0;
+		let counted = 0;
+		let gapped = 0;
+		for (const [key, values] of groups) {
+			if (values.length < 2) continue;
+			several += 1;
+			const sorted = values.map(Number).sort((a, b) => a - b);
+			if (sorted.every((value, at) => value === at + 1)) counted += 1;
+			// Lines may be logged in any order: a day under way has gaps.
+			else if (
+				latestKeys.has(key) &&
+				sorted.every((value, at) => Number.isInteger(value) && value > (sorted[at - 1] ?? 0))
+			) {
+				gapped += 1;
+			}
+		}
+		return several > 1 && counted > 0 && counted >= (several - gapped) * 0.8;
 	});
 }
 

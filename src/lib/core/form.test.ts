@@ -73,6 +73,11 @@ describe('a number that counts the rows of a day', () => {
 		expect(counterField([reps, set], [exercise], logged, day)).toBe(set);
 	});
 
+	it('stays found while the latest day is logged out of order', () => {
+		const later = [2, 3].map((s) => row({ day: '2026-02-01', exercise: 'e1', set: s, reps: 9 }));
+		expect(counterField([reps, set], [exercise], [...logged, ...later], day)).toBe(set);
+	});
+
 	it('gives the number after the highest', () => {
 		expect(nextCount(set, logged.slice(0, 3))).toBe(4);
 		expect(nextCount(set, [])).toBe(1);
