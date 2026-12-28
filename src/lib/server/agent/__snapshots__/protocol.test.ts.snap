@@ -2258,11 +2258,50 @@ exports[`lists the same tools in every era 1`] = `
       "openWorldHint": false,
       "readOnlyHint": false,
     },
-    "description": "Renames a field, or changes its type, format, choices, formula or description. A new type or scale converts every value; \`lost\` counts those it cannot hold, now empty. A field becoming image fetches the image each link in its values names.",
+    "description": "Renames a field, or changes its type, format, choices, formula or description; rename_choices and add_choices change a choice without sending the list. A new type or scale converts every value; \`lost\` counts those it cannot hold, now empty. A field becoming image fetches the image each link in its values names.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
       "properties": {
+        "add_choices": {
+          "description": "choices to add at the end; instead of choices",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string",
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "color": {
+                    "enum": [
+                      "gray",
+                      "orange",
+                      "amber",
+                      "green",
+                      "teal",
+                      "blue",
+                      "violet",
+                      "pink",
+                      "red",
+                    ],
+                    "type": "string",
+                  },
+                  "name": {
+                    "minLength": 1,
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "name",
+                  "color",
+                ],
+                "type": "object",
+              },
+            ],
+          },
+          "type": "array",
+        },
         "base": {
           "description": "name or id of the base; leave out when there is only one",
           "type": "string",
@@ -2440,6 +2479,17 @@ exports[`lists the same tools in every era 1`] = `
         "name": {
           "minLength": 1,
           "type": "string",
+        },
+        "rename_choices": {
+          "additionalProperties": {
+            "minLength": 1,
+            "type": "string",
+          },
+          "description": "old name to new, rows and view filters following; instead of choices",
+          "propertyNames": {
+            "type": "string",
+          },
+          "type": "object",
         },
         "result": {
           "description": "formula: how its result reads; percent reads the result as points, 25 for 25%; automatic when left out",

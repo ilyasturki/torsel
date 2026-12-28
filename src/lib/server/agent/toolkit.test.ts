@@ -1844,6 +1844,42 @@ describe('what a week of use turned up', () => {
 		expect(again).toEqual({ error: expect.stringContaining('nothing was changed') });
 	});
 
+	it('renames and adds choices without being sent the whole list', async () => {
+		const { call, target } = await meals();
+		const change = { ...target, field: 'Meal' };
+
+		expect(
+			await call('update_field', {
+				...change,
+				rename_choices: { diner: 'Souper' },
+				add_choices: ['Goûter', 'petit dejeuner']
+			})
+		).toMatchObject({ renamed_choices: { Dîner: 'Souper' } });
+
+		const { tables } = (await call('describe_base', { base: 'Food' })) as {
+			tables: { fields: { name: string; choices?: { name: string }[] }[] }[];
+		};
+		const meal = tables[0].fields.find((field) => field.name === 'Meal');
+		expect(meal?.choices?.map((choice) => choice.name)).toEqual([
+			'Souper',
+			'Petit-déjeuner',
+			'Francaise',
+			'Goûter'
+		]);
+		const read = await call('query', { base: 'Food', sql: 'select "Meal" from "Meals"' });
+		expect(read).toMatchObject({ rows: [['Souper']] });
+
+		expect(await call('update_field', { ...change, rename_choices: { Brunch: 'Lunch' } })).toEqual({
+			error: expect.stringContaining('no choice "Brunch"')
+		});
+		expect(await call('update_field', { ...change, rename_choices: { Souper: 'goûter' } })).toEqual(
+			{ error: expect.stringContaining('is a choice already') }
+		);
+		expect(
+			await call('update_field', { ...change, choices: ['Souper'], add_choices: ['x'] })
+		).toEqual({ error: expect.stringContaining('give choices, or') });
+	});
+
 	it('refuses to answer updated when nothing changes', async () => {
 		const { call, actions, target, row } = await meals();
 		await call('create_view', { ...target, name: 'All', type: 'grid' });

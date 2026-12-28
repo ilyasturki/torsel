@@ -94,4 +94,36 @@ describe('the chat', () => {
 		);
 		expect(tools).not.toContain('add_photo');
 	});
+
+	// The one failed conversation: exercises to add and rename, then "where is the list?".
+	it('adds and renames choices without resending them, and shows the table asked about', async () => {
+		const results = await chat.say('more exercises, and where can I see them?', [
+			use('toolu_day', 'add_field', {
+				table: 'Lifts',
+				name: 'Day',
+				type: 'choice',
+				choices: ['Push', 'Raise']
+			}),
+			use('toolu_more', 'update_field', {
+				table: 'Lifts',
+				field: 'Day',
+				rename_choices: { Raise: 'Dumbbell Raise' },
+				add_choices: ['Legs']
+			}),
+			use('toolu_show', 'open', { table: 'Lifts' })
+		]);
+		expect(results.map((result) => result.isError)).toEqual([false, false, false]);
+		expect(results[1].action?.changes).toEqual(
+			expect.arrayContaining([
+				expect.objectContaining({
+					set: expect.objectContaining({
+						choices: ['Push', 'Dumbbell Raise', 'Legs'].map((name) =>
+							expect.objectContaining({ name })
+						)
+					})
+				})
+			])
+		);
+		expect(results[2].effect).toMatchObject({ kind: 'open' });
+	});
 });

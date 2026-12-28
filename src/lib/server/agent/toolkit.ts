@@ -507,6 +507,41 @@ function choicesOf(
 	return choices;
 }
 
+/** The field's own list with some spelled anew and some added, so it need not be sent back whole. */
+function editedChoices(
+	previous: Choice[],
+	rename: Record<string, string>,
+	add: ChoiceInput[],
+	renamed: Map<string, string>
+): Choice[] {
+	const choices = [...previous];
+	const names = () => choices.map((choice) => choice.name);
+	for (const [from, to] of Object.entries(rename)) {
+		const name = to.trim();
+		const old = names().includes(from) ? from : matchChoice(names(), from);
+		if (old === undefined) {
+			if (names().includes(name)) continue;
+			throw new ToolError(`no choice "${from}" (${names().join(', ')})`);
+		}
+		const taken = matchChoice(
+			names().filter((other) => other !== old),
+			name
+		);
+		if (taken !== undefined) throw new ToolError(`"${taken}" is a choice already`);
+		const at = names().indexOf(old);
+		choices[at] = { ...choices[at], name };
+		if (old !== name) renamed.set(old, name);
+	}
+	for (const item of add) {
+		const name = (typeof item === 'string' ? item : item.name).trim();
+		if (matchChoice(names(), name) !== undefined) continue;
+		choices.push(
+			typeof item === 'string' ? nextChoice(choices, name) : { name, color: item.color }
+		);
+	}
+	return choices;
+}
+
 function storedFormula(
 	ws: Workspace,
 	tableId: string,
@@ -2195,7 +2230,7 @@ const ALL: Tool[] = [
 		name: 'update_field',
 		title: TITLES.update_field,
 		description:
-			'Renames a field, or changes its type, format, choices, formula or description. A new type or scale converts every value; `lost` counts those it cannot hold, now empty. A field becoming image fetches the image each link in its values names.',
+			'Renames a field, or changes its type, format, choices, formula or description; rename_choices and add_choices change a choice without sending the list. A new type or scale converts every value; `lost` counts those it cannot hold, now empty. A field becoming image fetches the image each link in its values names.',
 		kind: 'write',
 		destructive: true,
 		idempotent: true,
@@ -2210,6 +2245,11 @@ const ALL: Tool[] = [
 			choices: CHOICES.optional().describe(
 				`every choice, in order: a name, or {name, color} to set its colour (${DATA_COLORS.join(', ')}); a name alone keeps the colour it has; one matching an existing choice whatever its case, accents, hyphens or spacing is that choice, and a new spelling renames it, rows and view filters included; one left out is removed`
 			),
+			rename_choices: z
+				.record(z.string(), z.string().min(1))
+				.optional()
+				.describe('old name to new, rows and view filters following; instead of choices'),
+			add_choices: CHOICES.optional().describe('choices to add at the end; instead of choices'),
 			formula: z.string().optional(),
 			description: z.string().optional(),
 			fill: z
@@ -2252,6 +2292,8 @@ const ALL: Tool[] = [
 				type?: FieldDef['type'];
 				target?: string;
 				choices?: ChoiceInput[];
+				rename_choices?: Record<string, string>;
+				add_choices?: ChoiceInput[];
 				formula?: string;
 				description?: string;
 				fill?: { prompt: string; web?: boolean; new_rows?: boolean } | null;
@@ -2280,8 +2322,19 @@ const ALL: Tool[] = [
 			const renamed = new Map<string, string>();
 			// A field retyped away from choices keeps its old list: nothing in it is there to rename.
 			const previous = hasChoices(field.type) ? field.choices : [];
-			const choices =
+			let choices =
 				input.choices === undefined ? undefined : choicesOf(input.choices, previous, renamed);
+			if (input.rename_choices !== undefined || input.add_choices !== undefined) {
+				if (choices !== undefined)
+					throw new ToolError('give choices, or rename_choices and add_choices');
+				if (!hasChoices(type)) throw new ToolError(`"${field.name}" has no choices`);
+				choices = editedChoices(
+					previous,
+					input.rename_choices ?? {},
+					input.add_choices ?? [],
+					renamed
+				);
+			}
 			if (renamed.size > 0 && type !== field.type)
 				throw new ToolError('rename choices and change the type in two calls');
 			if (renamed.size > 0 && hasPath(ctx.ws.get(field.id)))
