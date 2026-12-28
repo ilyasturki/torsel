@@ -835,7 +835,7 @@
 				<tbody>
 					{#each order.lines as { id }, r (id)}
 						{@const field = lines[r]}
-						<tr data-line={field.name} data-differs={merged[r] ? undefined : ''}>
+						<tr data-line={field.name}>
 							<th
 								scope="row"
 								class="sticky left-0 z-10 w-32 max-w-32 min-w-32 truncate border-r border-b border-r-rule-strong border-b-rule bg-band px-3 text-sm font-medium text-ink-3 max-sm:w-28 max-sm:max-w-28 max-sm:min-w-28"
