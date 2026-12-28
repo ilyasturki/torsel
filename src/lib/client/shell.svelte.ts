@@ -25,6 +25,7 @@ export const shell = $state({
 	addingField: false,
 	rules: null as 'filter' | 'colors' | null,
 	switching: false,
+	searching: false,
 	renamingTable: null as string | null,
 	/** A table just made, whose name is typed in its title, and the step that made it. */
 	namingTable: null as { table: string; step: number | undefined } | null,

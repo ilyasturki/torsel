@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { tick as rendered, untrack } from 'svelte';
 
 	import { app } from '#lib/client/app.svelte.ts';
@@ -318,7 +319,8 @@
 {/snippet}
 
 <div class="flex min-h-0 flex-1 flex-col">
-	{#if !searching && all.length > 0}
+	<!-- The app searches from its header: only a published page needs a box here. -->
+	{#if !searching && all.length > 0 && !page.route.id?.startsWith('/app')}
 		<div class="flex shrink-0 items-center gap-1 border-b border-rule px-4 py-2">
 			<Input
 				class="min-w-0 flex-1"

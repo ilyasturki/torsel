@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { mergeProps } from '#lib/ui/props.ts';
 	import { flushSync, onDestroy, onMount, tick, untrack } from 'svelte';
 
@@ -133,7 +134,6 @@
 	import type { Suggestion } from './Suggest.svelte';
 	import SuggestList from './SuggestList.svelte';
 	import CellOffer from './CellOffer.svelte';
-	import ColumnFinder from './ColumnFinder.svelte';
 	import { choiceOf, choose } from './wide-choice.svelte.ts';
 	import {
 		blank,
@@ -579,6 +579,9 @@
 
 	const readOnly = $derived(app.readOnly);
 
+	/** A published page has no shell around it to search from. */
+	const inApp = $derived(page.route.id?.startsWith('/app') === true);
+
 	const owned = $derived.by(() => {
 		void app.version;
 		return app.owns(tableId);
@@ -924,6 +927,27 @@
 		select(rows.length, Math.max(0, first));
 		table?.focus({ preventScroll: true });
 	}
+
+	$effect(() => {
+		const jump = gridJump.reveal;
+		if (jump === null || jump.table !== tableId) return;
+		if (wide.current && scroller === undefined) return;
+		untrack(() => {
+			gridJump.reveal = null;
+			const { field, row } = jump;
+			if (wide.current) {
+				showColumn(field);
+				const c = fieldIndex.get(field) ?? 0;
+				if (row !== undefined) select(rowIndex.get(row) ?? 0, c);
+				else if (rows.length > 0) {
+					select(rows.length - 1, c);
+					select(0, c, true);
+				}
+				table?.focus({ preventScroll: true });
+			}
+			if (row !== undefined) lightUp([row]);
+		});
+	});
 
 	function openFieldMenu(id: string): void {
 		menuField = id;
@@ -2546,7 +2570,9 @@
 	function onwindowkeydown(event: KeyboardEvent): void {
 		const command = event.metaKey || event.ctrlKey;
 		const key = event.key.toLowerCase();
-		if (!command || event.altKey || event.shiftKey || (key !== 'f' && key !== 'h')) return;
+		// In the app, Ctrl F is the search panel's.
+		if (!command || event.altKey || event.shiftKey || (key !== 'h' && (key !== 'f' || inApp)))
+			return;
 		if (!(event.target instanceof Element) || !findable(event.target)) return;
 		event.preventDefault();
 		commitDraft({ leaving: true });
@@ -3573,19 +3599,6 @@
 </div>
 
 <svelte:window onkeydown={onwindowkeydown} />
-
-{#if gridJump.finder !== null}
-	<ColumnFinder
-		anchor={gridJump.finder}
-		fields={seen}
-		rows={allRows}
-		{computed}
-		layout={wideness}
-		date={lineDate}
-		onpick={showColumn}
-		onclose={() => (gridJump.finder = null)}
-	/>
-{/if}
 
 <GridColumnMenu
 	bind:open={menuOpen}

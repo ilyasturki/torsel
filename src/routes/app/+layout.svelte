@@ -70,6 +70,7 @@
 	import Toast from '#lib/views/Toast.svelte';
 	import RulesButton from '#lib/views/RulesButton.svelte';
 	import RulesEditor from '#lib/views/RulesEditor.svelte';
+	import SearchPanel from '#lib/views/SearchPanel.svelte';
 	import Drawer from '#lib/ui/Drawer.svelte';
 	import { rules as ruleWords } from '#lib/i18n/rules.ts';
 
@@ -403,6 +404,7 @@
 	let menuOpen = $state(false);
 	let menuAnchor = $state<HTMLElement | null>(null);
 	let menuPlace = $state<HTMLElement>();
+	let searchPlace = $state<HTMLElement>();
 	let rulesSheet = $state<Rules | null>(null);
 	let rulesShown = $state<Rules>('filter');
 	let rulesPanel = $state<HTMLElement | null>(null);
@@ -480,7 +482,19 @@
 			panelFor = null;
 		} else if (command && !event.altKey && event.key.toLowerCase() === 'p') {
 			event.preventDefault();
-			shell.switching = !shell.switching;
+			if (table === undefined) shell.switching = !shell.switching;
+			else shell.searching = !shell.searching;
+		} else if (
+			table !== undefined &&
+			command &&
+			!typing &&
+			!event.altKey &&
+			!event.shiftKey &&
+			event.key.toLowerCase() === 'f' &&
+			!(event.target as Element).closest('[role=dialog], [role=menu]')
+		) {
+			event.preventDefault();
+			shell.searching = true;
 		} else if (!typing && command && event.key.toLowerCase() === 'z' && !event.shiftKey) {
 			event.preventDefault();
 			undoChange();
@@ -665,6 +679,14 @@
 									choose(folding.table ?? '', { plain: !choiceOf(folding.table ?? '').plain })}
 							/>
 						{/if}
+						<span bind:this={searchPlace} class="contents">
+							<IconButton
+								icon="search"
+								label={viewWords.search}
+								variant="ink"
+								onclick={() => (shell.searching = true)}
+							/>
+						</span>
 						{#if view !== undefined && view.type !== 'entry'}
 							<IconButton
 								icon="filter"
@@ -822,6 +844,13 @@
 			>
 				<RulesEditor viewId={view.id} kind={rulesShown} />
 			</Drawer>
+		{/if}
+		{#if shell.searching}
+			<SearchPanel
+				tableId={table.id}
+				{view}
+				anchor={searchPlace?.querySelector('button') ?? null}
+			/>
 		{/if}
 		<RowSheet bind:open={shell.newRow} tableId={newRowTable ?? table.id} />
 		<RowSheet bind:open={resuming} tableId={resumed?.table ?? table.id} rowId={resumed?.row} />
