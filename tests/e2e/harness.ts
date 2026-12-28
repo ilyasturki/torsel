@@ -39,7 +39,10 @@ const ROOT = join(import.meta.dirname, '../..');
 // Node drops a connection idle for 5s and a loaded machine can reuse it just then; maxRetries only retries that ECONNRESET.
 export const RETRY_RESET = { maxRetries: 3 };
 
-export function newAccount(database: string = base.info().project.metadata.database): Account {
+export function newAccount(
+	database: string = base.info().project.metadata.database,
+	fresh = false
+): Account {
 	const account = { email: `${randomUUID()}@e2e.test`, password: PASSWORD };
 	const created = spawnSync('node', ['scripts/account.ts', 'create', account.email], {
 		cwd: ROOT,
@@ -49,6 +52,15 @@ export function newAccount(database: string = base.info().project.metadata.datab
 	});
 	if (created.status !== 0) {
 		throw new Error(`could not create an account: ${created.stderr}`);
+	}
+	if (!fresh) {
+		// Last week's: a new one is sent the examples.
+		const db = new DatabaseSync(database, { timeout: 10_000 });
+		db.prepare('update users set created_at = ? where email = ?').run(
+			Date.now() - 7 * 24 * 60 * 60 * 1000,
+			account.email
+		);
+		db.close();
 	}
 	return account;
 }
@@ -670,6 +682,7 @@ export function watchErrors(page: Page, errors: string[]): void {
 }
 
 type Fixtures = {
+	examples: boolean;
 	account: Account;
 	pageErrors: string[];
 };
@@ -679,6 +692,16 @@ export const test = base.extend<Fixtures>({
 	// oxlint-disable-next-line no-empty-pattern
 	extraHTTPHeaders: async ({}, use, info) => {
 		await use(info.project.name === 'app' ? {} : { 'x-forwarded-for': newAddress() });
+	},
+	examples: [false, { option: true }],
+	// Specs start on an empty device, as one whose examples were removed.
+	context: async ({ context, examples }, use) => {
+		if (!examples) {
+			await context.addInitScript(() => {
+				if (location.protocol !== 'about:') localStorage.setItem('torsel.examples', 'removed');
+			});
+		}
+		await use(context);
 	},
 	account: async ({ context }, use) => {
 		const account = newAccount();

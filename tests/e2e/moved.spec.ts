@@ -770,6 +770,20 @@ moving(
 	}
 );
 
+moving.describe('with the examples', () => {
+	moving.use({ examples: true });
+
+	moving('untouched examples are not told as tables only there', async ({ page, site }) => {
+		await site.move();
+		await page.goto(`${site.former}/app`);
+		await expect(page.getByRole('tab', { name: 'Discover' })).toBeVisible();
+		// The notice comes with the launch's own store checks, which a reload runs again.
+		await page.reload();
+		await expect(page.getByRole('tab', { name: 'Discover' })).toBeVisible();
+		await expect(page.getByText('Your tables are only here')).toHaveCount(0);
+	});
+});
+
 moving.describe('in French', () => {
 	moving.use({ locale: 'fr-FR' });
 

@@ -1,4 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { setDefaultAutoSelectFamilyAttemptTimeout } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -6,8 +7,9 @@ import { parseArgs } from 'node:util';
 
 import { createServer } from 'vite';
 
-import { approveCards, mcp, post } from './discover/client.ts';
-import { make } from './discover/make.ts';
+import type { ImageRef } from '../src/lib/core/images.ts';
+
+import { post } from './discover/client.ts';
 import { account, seed } from './sample.ts';
 
 const { values } = parseArgs({
@@ -42,6 +44,54 @@ const server = await createServer({
 await server.listen();
 server.printUrls();
 
+/** The examples a new account's first device sends it, sent here as that device would. */
+async function addExamples(origin: string, token: string): Promise<void> {
+	// Through Vite: Node alone cannot strip what these modules use of TypeScript.
+	const load = async <T>(path: string) => (await server.ssrLoadModule(path)) as T;
+	const { discoverChanges, DISCOVER } = await load<typeof import('../src/lib/discover/build.ts')>(
+		'/src/lib/discover/build.ts'
+	);
+	const { default: names } =
+		await load<typeof import('../src/lib/i18n/names.ts')>('/src/lib/i18n/names.ts');
+	const { SEEDED } = await load<typeof import('../src/lib/core/clock.ts')>('/src/lib/core/clock.ts');
+	const { imagesValue } =
+		await load<typeof import('../src/lib/core/images.ts')>('/src/lib/core/images.ts');
+	const { pushBatch } =
+		await load<typeof import('../src/lib/core/protocol.ts')>('/src/lib/core/protocol.ts');
+	const { Workspace } =
+		await load<typeof import('../src/lib/core/workspace.ts')>('/src/lib/core/workspace.ts');
+
+	const send = async (changes: ReturnType<typeof discoverChanges>) => {
+		const ws = new Workspace();
+		for (const change of changes) ws.stamp(change, SEEDED);
+		for (let left = [...ws.records.values()]; left.length > 0; ) {
+			const push = pushBatch(left);
+			await post(`${origin}/api/sync`, { watermark: 0, push }, token);
+			left = left.slice(push.length);
+		}
+	};
+	// A photo goes to a space the server has.
+	await send(discoverChanges('en', names.en, {}).filter(({ kind }) => kind === 'base'));
+	const folder = new URL('../src/lib/discover/pictures/', import.meta.url);
+	const pictures = await Promise.all(
+		readdirSync(folder)
+			.filter((file) => file.endsWith('.webp'))
+			.map(async (file) => {
+				const bytes = readFileSync(new URL(file, folder));
+				const id = createHash('sha256').update(bytes).digest('hex');
+				const answer = await fetch(
+					`${origin}/api/blobs/${DISCOVER}/${id}?size=${bytes.length}&offset=0`,
+					{ method: 'POST', headers: { authorization: `Bearer ${token}` }, body: bytes }
+				);
+				if (!answer.ok) throw new Error(`${file}: ${answer.status} ${await answer.text()}`);
+				const { ref } = (await answer.json()) as { ref: ImageRef };
+				return [file.slice(0, -'.webp'.length), imagesValue([ref])] as const;
+			})
+	);
+	const all = discoverChanges('en', names.en, Object.fromEntries(pictures));
+	await send(all.filter(({ kind }) => kind !== 'base'));
+}
+
 if (!own) {
 	const { createUser } = await import('../src/lib/server/auth/accounts.ts');
 	const { issueEmailToken } = await import('../src/lib/server/auth/email-tokens.ts');
@@ -56,22 +106,10 @@ if (!own) {
 	const login = await post(`${origin}/api/auth/login`, {
 		...account,
 		client: 'device',
-		label: 'Discover'
+		label: 'Examples'
 	});
 	const { token: device } = (await login.json()) as { token: string };
-	const { waiting, problems } = await make(mcp(origin, device), 'en', {
-		record: join(work, 'discover.json'),
-		approve: () => approveCards(origin, device)
-	});
-	if (waiting !== null) {
-		const approval = await fetch(`${origin}/api/connectors/${waiting}`, {
-			method: 'PATCH',
-			headers: { 'content-type': 'application/json', authorization: `Bearer ${device}` },
-			body: JSON.stringify({ approve: 1 })
-		});
-		if (!approval.ok) problems.push(`connection not approved: ${approval.status}`);
-	}
-	for (const problem of problems) console.warn(problem);
+	await addExamples(origin, device);
 
 	const { token } = issueEmailToken(db, user.id, 'login');
 	console.log(`

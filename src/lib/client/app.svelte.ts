@@ -4,7 +4,7 @@ import { chartSetup } from '../core/actions.ts';
 import type { ChartData } from '../core/chart.ts';
 import { chartData, rowsAt, spanValue } from '../core/chart.ts';
 import type { Clock } from '../core/clock.ts';
-import { Hlc, clockOffset, setClockOffset, wallTime } from '../core/clock.ts';
+import { SEEDED, Hlc, clockOffset, setClockOffset, wallTime } from '../core/clock.ts';
 import type { EngineLimits, MemoryEngine } from '../core/engine.ts';
 import { loadEngine } from '../core/engine.ts';
 import { imagesIn } from '../core/images.ts';
@@ -325,9 +325,18 @@ class TorselApp {
 		return this.actor.readOnly === true;
 	}
 
+	/** What the person would lose: the examples as they came are not it. */
+	private countPending(): number {
+		let count = 0;
+		for (const id of this.dirty) {
+			if (latestClock(this.ws.get(id)) !== SEEDED) count += 1;
+		}
+		return count;
+	}
+
 	private bump(changed = true): void {
 		this.version += 1;
-		this.pending = this.dirty.size;
+		this.pending = this.countPending();
 		if (changed) {
 			this.onChange?.();
 		}
@@ -556,6 +565,28 @@ class TorselApp {
 		}
 		void this.persist();
 		this.bump();
+	}
+
+	/** Adds records no one made: stamped too early to win over any change of them, and in no undo. */
+	public async plant(changes: Change[]): Promise<void> {
+		for (const change of changes) {
+			if (this.ws.get(change.id) !== undefined) continue;
+			const { rec } = this.ws.stamp(change, SEEDED);
+			this.unsaved.add(rec.id);
+			this.dirty.add(rec.id);
+		}
+		const saved = this.persist();
+		this.bump();
+		await saved;
+	}
+
+	/** Forgets records the server was never sent, as though this device had not made them. */
+	public async unplant(ids: string[]): Promise<void> {
+		this.forget(ids);
+		for (const id of ids) this.gone.add(id);
+		const saved = this.persist();
+		this.bump(false);
+		await saved;
 	}
 
 	public apply(
@@ -864,7 +895,7 @@ class TorselApp {
 		this.unsavedMeta.set('syncedAt', Date.now());
 		const saved = this.persist();
 		this.version += changed ? 1 : 0;
-		this.pending = this.dirty.size;
+		this.pending = this.countPending();
 		await saved;
 		return { gone, ...taken };
 	}

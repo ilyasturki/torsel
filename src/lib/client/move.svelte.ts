@@ -85,7 +85,7 @@ export async function considerOnlyHere(): Promise<void> {
 	// An account's store has its tables there already: only what was not sent is here alone.
 	else if (owned) {
 		move.onlyHere = words.changesOnlyHere(Math.max(1, app.pending + outbox.waiting));
-	} else move.onlyHere = words.tablesOnlyHere;
+	} else move.onlyHere = app.pending > 0 ? words.tablesOnlyHere : null;
 }
 
 export function toldOnlyHere(): void {

@@ -17,6 +17,7 @@ import {
 import { hideDrafts, storedKeys } from './drafts.ts';
 import type { TakenBack, Unsent } from './app.svelte.ts';
 import { app } from './app.svelte.ts';
+import { keepRemoval, settleExamples } from './examples.ts';
 import { countOutbox, flushOutbox, retryMissing } from './images.svelte.ts';
 import type { Account } from './auth.ts';
 import { logout, session } from './auth.ts';
@@ -212,8 +213,11 @@ async function rounds(taken: TakenBack): Promise<void> {
 	let checked = false;
 	let room = Infinity;
 	let round = 0;
+	// A store's first request only asks: what it sends of the examples depends on the account.
+	await readCursors();
+	let first = cursor.watermark === 0;
 	while (round < ROUNDS) {
-		const push = pushBatch(sendable()).slice(0, room);
+		const push = first ? [] : pushBatch(sendable()).slice(0, room);
 		await readCursors();
 		for (const base of found) shares[base] ??= { watermark: 0 };
 		const named = Object.keys(shares);
@@ -221,7 +225,13 @@ async function rounds(taken: TakenBack): Promise<void> {
 		const asked = Date.now();
 		const response = await request<SyncAnswer>('/api/sync', {
 			method: 'POST',
-			body: { ...cursors(), ...holding(), push, now: checked ? undefined : wallTime() },
+			body: {
+				...cursors(),
+				...holding(),
+				...(first && { first }),
+				push,
+				now: checked ? undefined : wallTime()
+			},
 			timeout: ANSWER_WAIT_MS
 		}).catch((error: unknown) => {
 			if (error instanceof ApiError && error.status === 413 && push.length > 0) return null;
@@ -242,6 +252,7 @@ async function rounds(taken: TakenBack): Promise<void> {
 			continue;
 		}
 
+		if (first) await settleExamples(response);
 		const settled = await app.settle(accepted(push, response.rejected), response, named);
 		await readCursors();
 		whole ||= Boolean(response.whole);
@@ -255,9 +266,10 @@ async function rounds(taken: TakenBack): Promise<void> {
 			.map(({ base }) => base.id)
 			.filter((base) => !named.includes(base));
 
-		if (sendable().length === 0 && found.length === 0) {
+		if (!first && sendable().length === 0 && found.length === 0) {
 			break;
 		}
+		first = false;
 	}
 	if (whole || taken.gone.length + taken.readOnly.length > 0) await sendImages();
 }
@@ -323,7 +335,8 @@ function changedAccount(): void {
 
 /** What fits of the unsent changes goes now, in a request that outlives the page. */
 export function sendOnLeaving(): void {
-	if (!started || blocked || !me.account) {
+	// Before its first answer, a store may hold examples this account is not to get.
+	if (!started || blocked || !me.account || cursor.watermark === 0) {
 		return;
 	}
 	const push: Rec[] = [];
@@ -608,6 +621,7 @@ export async function signOut(leaveFor?: string): Promise<boolean> {
 }
 
 export function eraseDevice(): Promise<void> {
+	keepRemoval();
 	forgetKeys();
 	return app.reset(['owner', SIGNED_IN, EMAIL, 'thread', 'syncedAt']);
 }

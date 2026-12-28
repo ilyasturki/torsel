@@ -249,6 +249,7 @@ const OUTSIDE = new Set([
 	'src/lib/site/seo.ts',
 	'src/lib/site/site.ts',
 	'src/lib/i18n',
+	'src/lib/discover',
 	'src/routes/llms.txt',
 	'src/routes/robots.txt',
 	'src/routes/sitemap.xml'

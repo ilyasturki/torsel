@@ -1,10 +1,22 @@
-/** « Découvrir »: a house and its year, as the calls that make it. Invented people, dates counted from today. */
+import type { FieldSpec } from '../core/actions.ts';
+import type { Choice, FieldType, FormatKey, ViewType } from '../core/model.ts';
+
+/** « Découvrir »: a house and its year. Invented people, dates counted from today. */
 
 export type Lang = 'en' | 'fr';
 
 type Row = Record<string, unknown>;
-type Field = { name: string; type: string } & Record<string, unknown>;
-type View = { name: string; type: string; config: Record<string, unknown> };
+type Field = {
+	name: string;
+	type: FieldType;
+	choices?: (string | Choice)[];
+	/** The linked table, by name. */
+	target?: string;
+	/** A formula over field and table names. */
+	formula?: string;
+} & Partial<Pick<FieldSpec, FormatKey>>;
+/** `config` names fields and tables; `source` is a form's list of options. */
+type View = { name?: string; type: ViewType; config?: Record<string, unknown> };
 
 export type Table = {
 	name: string;
@@ -12,16 +24,15 @@ export type Table = {
 	/** Added once every table exists: they read other tables. */
 	computed?: Field[];
 	rows: Row[];
-	/** Drops the table's form, so a phone opens its rows. */
-	noForm?: boolean;
 	/** The field holding each row's picture, by the row's first value. */
 	pictures?: { field: string; files: Record<string, string> };
+	/** The first is what opens: a phone opens the form of a table that has one. */
 	views: View[];
-	/** The view that opens first, by name. */
-	first?: string;
 };
 
-export const SPACE = { en: 'Discover', fr: 'Découvrir' };
+export const SPACE = { en: 'Discover', fr: 'Découvrir' } as const;
+
+const OWN_SPACE = { en: 'My tables', fr: 'Mes tables' };
 
 export function discover(lang: Lang, today = new Date()) {
 	const t = (en: string, fr: string) => (lang === 'fr' ? fr : en);
@@ -48,8 +59,7 @@ export function discover(lang: Lang, today = new Date()) {
 		chores: t('Chores', 'Tâches'),
 		log: t('Housework', 'Ménage'),
 		plants: t('Plants', 'Plantes'),
-		power: t('Electricity', 'Électricité'),
-		holidays: t('Public holidays', 'Jours fériés')
+		power: t('Electricity', 'Électricité')
 	};
 
 	const name = t('Name', 'Nom');
@@ -101,7 +111,6 @@ export function discover(lang: Lang, today = new Date()) {
 
 	const rooms: Table = {
 		name: n.rooms,
-		noForm: true,
 		fields: [
 			{ name, type: 'text' },
 			{ name: photo, type: 'image' },
@@ -138,13 +147,13 @@ export function discover(lang: Lang, today = new Date()) {
 			}
 		},
 		views: [
+			{ type: 'grid' },
 			{
 				name: t('Cards', 'Fiches'),
 				type: 'list',
 				config: { group: null, title: name, cover: photo, show: [surface, spent, n.projects] }
 			}
-		],
-		first: t('Cards', 'Fiches')
+		]
 	};
 
 	const groceries = t('Groceries', 'Courses');
@@ -240,7 +249,6 @@ export function discover(lang: Lang, today = new Date()) {
 		rows: expenses,
 		views: [
 			{
-				name: 'Grid',
 				type: 'grid',
 				config: {
 					group: category,
@@ -248,7 +256,7 @@ export function discover(lang: Lang, today = new Date()) {
 					sort: [{ field: day, dir: 'desc' }]
 				}
 			},
-			{ name: 'Entry', type: 'entry', config: { match: [category], daily: [paidBy], keep: false } },
+			{ type: 'entry', config: { match: [category], daily: [paidBy], keep: false } },
 			{
 				name: t('Per month', 'Par mois'),
 				type: 'chart',
@@ -303,7 +311,7 @@ export function discover(lang: Lang, today = new Date()) {
 			...(at % 2 === 0 ? { [website]: `https://example.com/artisan-${at + 1}` } : {}),
 			...(ago === null ? {} : { [t('Last visit', 'Dernier passage')]: date(ago) })
 		})),
-		views: []
+		views: [{ type: 'grid' }]
 	};
 
 	const [idea, planned, doing, done] = [
@@ -344,7 +352,6 @@ export function discover(lang: Lang, today = new Date()) {
 	];
 	const projects: Table = {
 		name: n.projects,
-		noForm: true,
 		fields: [
 			{ name: project, type: 'text' },
 			{ name: room, type: 'link', target: n.rooms },
@@ -386,7 +393,6 @@ export function discover(lang: Lang, today = new Date()) {
 		})),
 		views: [
 			{
-				name: 'Grid',
 				type: 'grid',
 				config: {
 					colors: [{ when: { field: left, op: 'lt', value: 0 }, color: 'red' }, { choices: state }],
@@ -425,7 +431,6 @@ export function discover(lang: Lang, today = new Date()) {
 	];
 	const chores: Table = {
 		name: n.chores,
-		noForm: true,
 		fields: [
 			{ name: chore, type: 'text' },
 			{ name: room, type: 'link', target: n.rooms },
@@ -454,7 +459,6 @@ export function discover(lang: Lang, today = new Date()) {
 		})),
 		views: [
 			{
-				name: 'Grid',
 				type: 'grid',
 				config: {
 					sort: [{ field: next, dir: 'asc' }],
@@ -492,8 +496,8 @@ export function discover(lang: Lang, today = new Date()) {
 		],
 		rows: doneRows.sort((a, b) => b.ago - a.ago).map(({ row }) => row),
 		views: [
+			{ type: 'grid', config: { sort: [{ field: day, dir: 'desc' }] } },
 			{
-				name: 'Entry',
 				type: 'entry',
 				config: {
 					daily: [who],
@@ -505,8 +509,7 @@ export function discover(lang: Lang, today = new Date()) {
 						starts: [{ field: minutes, from: minutes }]
 					}
 				}
-			},
-			{ name: 'Grid', type: 'grid', config: { sort: [{ field: day, dir: 'desc' }] } }
+			}
 		]
 	};
 
@@ -585,10 +588,8 @@ export function discover(lang: Lang, today = new Date()) {
 			)
 		]
 	];
-	const forNeighbours = t('For the neighbours', 'Pour les voisins');
 	const plants: Table = {
 		name: n.plants,
-		noForm: true,
 		fields: [
 			{ name, type: 'text' },
 			{ name: photo, type: 'image' },
@@ -620,12 +621,6 @@ export function discover(lang: Lang, today = new Date()) {
 		},
 		views: [
 			{
-				name: forNeighbours,
-				type: 'list',
-				config: { group: null, title: name, cover: photo, show: [room, nextWater] }
-			},
-			{
-				name: 'Grid',
 				type: 'grid',
 				config: {
 					colors: [
@@ -635,9 +630,13 @@ export function discover(lang: Lang, today = new Date()) {
 						}
 					]
 				}
+			},
+			{
+				name: t('For the neighbours', 'Pour les voisins'),
+				type: 'list',
+				config: { group: null, title: name, cover: photo, show: [room, nextWater] }
 			}
-		],
-		first: forNeighbours
+		]
 	};
 
 	const readings: Row[] = [];
@@ -672,9 +671,7 @@ export function discover(lang: Lang, today = new Date()) {
 		],
 		rows: readings,
 		views: [
-			{ name: 'Entry', type: 'entry', config: { keep: false } },
 			{
-				name: 'Grid',
 				type: 'grid',
 				config: {
 					sort: [{ field: day, dir: 'desc' }],
@@ -682,6 +679,7 @@ export function discover(lang: Lang, today = new Date()) {
 					totals: { [used]: 'sum', [cost]: 'sum' }
 				}
 			},
+			{ type: 'entry', config: { keep: false } },
 			{
 				name: t('Trend', 'Tendance'),
 				type: 'chart',
@@ -692,40 +690,7 @@ export function discover(lang: Lang, today = new Date()) {
 
 	return {
 		space: SPACE[lang],
-		tables: [rooms, budget, tradespeople, projects, chores, log, plants, power],
-		suggestions: {
-			table: n.plants,
-			field: name,
-			fill: latin,
-			service: {
-				name: 'iNaturalist',
-				url: `https://api.inaturalist.org/v1/taxa/autocomplete?q={{query}}&locale=${lang}&taxon_id=47126&rank=species`,
-				items: 'results',
-				title: 'preferred_common_name',
-				subtitle: 'name',
-				values: [{ name: latin, path: 'name', type: 'text' }],
-				try: t('basil', 'basilic')
-			}
-		},
-		assistant: {
-			table: n.plants,
-			field: tip,
-			prompt: t(
-				`Two short sentences of care advice for this houseplant: {${name}} ({${latin}}).`,
-				`Deux phrases courtes de conseils d’entretien pour cette plante : {${name}} ({${latin}}).`
-			)
-		},
-		places: { table: n.trades, field: name, address },
-		source: {
-			name: n.holidays,
-			url: 'https://date.nager.at/api/v3/NextPublicHolidays/FR',
-			key: 'date',
-			every: 'day',
-			missing: 'keep',
-			fields: [
-				{ from: lang === 'fr' ? 'localName' : 'name', name: t('Holiday', 'Jour'), type: 'text' },
-				{ from: 'date', name: day, type: 'date' }
-			]
-		}
+		own: OWN_SPACE[lang],
+		tables: [rooms, budget, tradespeople, projects, chores, log, plants, power]
 	};
 }

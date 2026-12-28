@@ -4,6 +4,7 @@
 	import { app } from '#lib/client/app.svelte.ts';
 	import { assistant } from '#lib/client/assistant.svelte.ts';
 	import { authConfig } from '#lib/client/auth.ts';
+	import { removeExamples } from '#lib/client/examples.ts';
 	import { HOME, SETTINGS, tableUrl } from '#lib/client/nav.ts';
 	import { hold } from '#lib/client/hold.ts';
 	import { lastTable } from '#lib/client/place.ts';
@@ -17,6 +18,7 @@
 	import { lastEntry, tableFigure } from '#lib/core/figure.ts';
 	import { nameTaken } from '#lib/core/names.ts';
 	import { signInPath } from '#lib/core/return-path.ts';
+	import { DISCOVER } from '#lib/discover/build.ts';
 	import { assistant as said } from '#lib/i18n/assistant.ts';
 	import { common } from '#lib/i18n/common.ts';
 	import { home as words } from '#lib/i18n/home.ts';
@@ -239,6 +241,11 @@
 		<div class="border-b border-rule text-ink-3">
 			<Row icon="plus" onclick={() => startTable(space)}>{words.newTable}</Row>
 		</div>
+		{#if space === DISCOVER}
+			<div class="border-b border-rule text-ink-3">
+				<Row onclick={removeExamples}><span class="pl-7">{words.removeExamples}</span></Row>
+			</div>
+		{/if}
 		{#each shared as group (group.id)}
 			<h2
 				class="truncate border-b border-rule px-4 pt-6 pb-2 text-sm text-ink-3"

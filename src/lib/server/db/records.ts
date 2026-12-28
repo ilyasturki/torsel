@@ -5,7 +5,7 @@ import { and, count, eq, gt, inArray, max, ne, sql } from 'drizzle-orm';
 
 import type { Actor, Lookup } from '../../core/access.ts';
 import { canWrite, lockedKeys } from '../../core/access.ts';
-import { Hlc, MAX_AHEAD_MS, parseClock } from '../../core/clock.ts';
+import { Hlc, MAX_AHEAD_MS, SEEDED, parseClock } from '../../core/clock.ts';
 import { stampAll } from '../../core/diff.ts';
 import { latestClock, merge, sameRec } from '../../core/merge.ts';
 import type { Change, Kind, Rec } from '../../core/model.ts';
@@ -46,7 +46,7 @@ import { invitationsOf, sharedOutBy } from '../shares/invitations.ts';
 import { track } from '../track.ts';
 import type { Database } from './client.ts';
 import { WRITER } from './client.ts';
-import { blobs, records, syncMarks } from './schema.ts';
+import { blobs, records, syncMarks, users } from './schema.ts';
 import type { Executor } from './seq.ts';
 import { claimSeq } from './seq.ts';
 
@@ -471,6 +471,19 @@ function trackCreated(actor: Actor, created: Kind[]): void {
 	}
 }
 
+const NEW_ACCOUNT_MS = 24 * 60 * 60 * 1000;
+
+function isNewAccount(tx: Executor, userId: string): true | undefined {
+	const user = tx
+		.select({ createdAt: users.createdAt })
+		.from(users)
+		.where(eq(users.id, userId))
+		.get();
+	if (user === undefined || Date.now() - user.createdAt.getTime() > NEW_ACCOUNT_MS) return;
+	const one = tx.select({ seq: records.seq }).from(records).where(eq(records.userId, userId));
+	return one.limit(1).get() === undefined ? true : undefined;
+}
+
 function markOf(tx: Executor, userId: string, seq: number): string | undefined {
 	return tx
 		.select({ mark: syncMarks.mark })
@@ -564,6 +577,8 @@ export function syncExchange(db: Database, actor: Actor, request: RawSyncRequest
 	const rejected = [...request.push.keys()].filter((at) => !isRec(request.push[at]));
 	const response = db.transaction((tx) => {
 		const router = new Router(tx, actor);
+		// Read before the push is merged. An older account keeps what it has, even nothing.
+		const newAccount = request.first ? isNewAccount(tx, actor.user) : undefined;
 		const out = new Map<string, Rec>();
 		const refused: Refusal[] = [];
 		const pushed = new Map(push.map((rec) => [rec.id, rec]));
@@ -576,7 +591,8 @@ export function syncExchange(db: Database, actor: Actor, request: RawSyncRequest
 				deleted.push(merged.rec);
 			}
 
-			if (merged.created) {
+			// The examples are not something the person made.
+			if (merged.created && latestClock(incoming) !== SEEDED) {
 				created.push(incoming.kind);
 			}
 			if (merged.refused.length > 0) {
@@ -638,7 +654,8 @@ export function syncExchange(db: Database, actor: Actor, request: RawSyncRequest
 			whole: followed ? null : { images: storedImages(tx, actor.user) },
 			...((shared.length > 0 || request.shares !== undefined) && { shared }),
 			...(invitations.length > 0 && { invitations }),
-			...(sharedOut.length > 0 && { sharedOut })
+			...(sharedOut.length > 0 && { sharedOut }),
+			...(newAccount && { newAccount })
 		};
 	}, WRITER);
 	trackCreated(actor, created);

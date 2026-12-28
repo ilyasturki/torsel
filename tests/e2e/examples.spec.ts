@@ -1,0 +1,290 @@
+import type { APIRequestContext, BrowserContext, Page } from '@playwright/test';
+
+import { DELETED, type Rec } from '../../src/lib/core/model.ts';
+import {
+	cell,
+	expect,
+	nameTable,
+	newAccount,
+	newRowButton,
+	newRowFields,
+	passwordSignIn,
+	signIn,
+	test,
+	untilReloaded
+} from './harness.ts';
+
+test.use({ examples: true });
+
+const TABLES = 8;
+
+const main = (page: Page) => page.getByRole('main');
+
+const listed = (page: Page) => main(page).getByRole('list', { name: 'Tables' }).getByRole('link');
+
+const space = (page: Page, name: string) => page.getByRole('tab', { name, exact: true });
+
+const remove = (page: Page) => page.getByRole('button', { name: 'Remove these examples' });
+
+async function opened(page: Page): Promise<void> {
+	await page.goto('/app');
+	await expect(listed(page)).toHaveCount(TABLES);
+}
+
+async function onServer(request: APIRequestContext): Promise<Rec[]> {
+	const answer = await request.post('/api/sync', { data: { watermark: 0, push: [] } });
+	const { records } = (await answer.json()) as { records: Rec[] };
+	// A deleted space keeps its tables.
+	const gone = new Set(records.filter((rec) => rec.data[DELETED]).map((rec) => rec.id));
+	return records.filter((rec) => !gone.has(rec.id) && !gone.has(rec.base));
+}
+
+/** The names of the account's spaces, and of its tables. */
+async function held(request: APIRequestContext) {
+	const records = await onServer(request);
+	const named = (kind: Rec['kind']) =>
+		records
+			.filter((rec) => rec.kind === kind)
+			.map((rec) => rec.data.name as string)
+			.sort();
+	return { spaces: named('base'), tables: named('table') };
+}
+
+async function tablesOf(request: APIRequestContext) {
+	return (await held(request)).tables;
+}
+
+async function signInByForm(page: Page, account: { email: string; password: string }) {
+	await page.goto('/app/login');
+	await passwordSignIn(page, account);
+	await page.waitForURL(/\/app$/u);
+}
+
+async function otherDevice(context: BrowserContext): Promise<Page> {
+	const device = await context.browser()!.newContext(test.info().project.use);
+	return device.newPage();
+}
+
+async function erase(page: Page): Promise<void> {
+	await page.goto('/app/settings');
+	await page.getByRole('button', { name: 'Erase this device' }).click();
+	const confirm = /^Erase (for good|this device)$/u;
+	await untilReloaded(page, () =>
+		page.getByRole('dialog').getByRole('button', { name: confirm }).click()
+	);
+}
+
+async function addRoom(page: Page, name: string): Promise<void> {
+	await listed(page).filter({ hasText: 'Rooms' }).click();
+	await newRowButton(page).click();
+	const fields = newRowFields(page);
+	await fields.getByLabel('Name').fill(name);
+	// The photo column has an « Add » of its own, above the sheet's.
+	await fields.getByRole('button', { name: 'Add', exact: true }).last().click();
+	await expect(cell(page, name)).toBeVisible();
+	await page.goto('/app');
+}
+
+test('a device without an account opens on the examples, beside a space of its own', async ({
+	page,
+	baseURL
+}) => {
+	const outside: string[] = [];
+	page.on('request', (request) => {
+		const url = request.url();
+		// The app's own audience count is not the examples'.
+		const ours = url.startsWith(baseURL!) || url.startsWith('https://analytics.');
+		if (url.startsWith('http') && !ours) outside.push(url);
+	});
+
+	await opened(page);
+	await expect(space(page, 'Discover')).toHaveAttribute('aria-selected', 'true');
+
+	await listed(page).filter({ hasText: 'Rooms' }).click();
+	await expect(cell(page, 'Living room')).toBeVisible();
+	await expect(main(page).locator('img').first()).not.toHaveJSProperty('naturalWidth', 0);
+
+	await page.goto('/app');
+	await space(page, 'My tables').click();
+	await expect(listed(page)).toHaveCount(0);
+	await expect(remove(page)).toHaveCount(0);
+	expect(outside).toEqual([]);
+});
+
+test.describe('in French', () => {
+	test.use({ locale: 'fr-FR' });
+
+	test('the examples are in French', async ({ page }) => {
+		await opened(page);
+		await expect(space(page, 'Découvrir')).toHaveAttribute('aria-selected', 'true');
+		await expect(space(page, 'Mes tables')).toBeVisible();
+		await listed(page).filter({ hasText: 'Pièces' }).click();
+		await expect(cell(page, 'Salon')).toBeVisible();
+		await page.goto('/app');
+		await expect(page.getByRole('button', { name: 'Retirer ces exemples' })).toBeVisible();
+	});
+});
+
+test('the landing page’s try button leads to the examples', async ({ page }) => {
+	await page.goto('/');
+	await page.getByRole('link', { name: /^Try /u }).first().click();
+	await expect(listed(page)).toHaveCount(TABLES);
+});
+
+test('the examples are removed at once, can be taken back, and stay removed', async ({ page }) => {
+	await opened(page);
+	await remove(page).click();
+	await expect(space(page, 'Discover')).toHaveCount(0);
+	await page.getByRole('button', { name: 'Undo' }).click();
+	await expect(listed(page)).toHaveCount(TABLES);
+
+	await remove(page).click();
+	await expect(space(page, 'Discover')).toHaveCount(0);
+	await page.reload();
+	await expect(main(page).getByRole('button', { name: 'New table' })).toBeVisible();
+	await expect(listed(page)).toHaveCount(0);
+
+	// Erasing the device brings nothing back either.
+	await erase(page);
+	await page.goto('/app');
+	await expect(main(page).getByText('No tables yet', { exact: false })).toBeVisible();
+});
+
+test('a table of one’s own made among the examples outlives them', async ({ page }) => {
+	await opened(page);
+	await page.getByRole('button', { name: 'New table' }).first().click();
+	await nameTable(page);
+	await page.goto('/app');
+	await expect(listed(page)).toHaveCount(TABLES + 1);
+
+	await remove(page).click();
+	await expect(listed(page)).toHaveCount(1);
+	await expect(listed(page)).toContainText('Table 1');
+	await page.reload();
+	await expect(listed(page)).toHaveCount(1);
+});
+
+test('once removed from an account, they come back on none of its devices', async ({
+	page,
+	context
+}) => {
+	const account = newAccount(undefined, true);
+	await signIn(context, account);
+	await opened(page);
+	await expect.poll(async () => (await tablesOf(context.request)).length).toBe(TABLES);
+	await remove(page).click();
+	await expect.poll(() => tablesOf(context.request)).toEqual([]);
+
+	const phone = await otherDevice(context);
+	await opened(phone);
+	await signInByForm(phone, account);
+	await expect(main(phone).getByText('No tables yet', { exact: false })).toBeVisible();
+	await phone.reload();
+	await expect(main(phone).getByText('No tables yet', { exact: false })).toBeVisible();
+	expect(await tablesOf(context.request)).toEqual([]);
+	await phone.context().close();
+});
+
+test('a device where they were removed gives none to the account made on it', async ({ page }) => {
+	await opened(page);
+	await remove(page).click();
+	await erase(page);
+	await signInByForm(page, newAccount(undefined, true));
+
+	await expect(main(page).getByText('No tables yet', { exact: false })).toBeVisible();
+	expect(await tablesOf(page.request)).toEqual([]);
+});
+
+test('a new account gets the examples once, with their photos', async ({ page, context }) => {
+	const account = newAccount(undefined, true);
+	await signIn(context, account);
+	await opened(page);
+
+	await expect.poll(async () => (await tablesOf(context.request)).length).toBe(TABLES);
+	expect((await held(context.request)).spaces).toEqual(['Discover', 'My tables']);
+	const rows = (await onServer(context.request)).filter((rec) => rec.kind === 'row');
+	// An image cell is the one list of objects with an id.
+	const photo = rows
+		.flatMap((rec) => Object.values(rec.data))
+		.flatMap((value) => (Array.isArray(value) ? (value as { id?: string }[]) : []))
+		.find(({ id }) => id !== undefined)!;
+	await expect
+		.poll(async () => (await context.request.get(`/api/blobs/b_discover/${photo.id}`)).status())
+		.toBe(200);
+
+	const phone = await otherDevice(context);
+	await signInByForm(phone, account);
+	await expect(listed(phone)).toHaveCount(TABLES);
+	expect(await tablesOf(context.request)).toHaveLength(TABLES);
+	await phone.context().close();
+});
+
+test('what was changed before signing up is in the new account', async ({ page, context }) => {
+	await opened(page);
+	await addRoom(page, 'Cellar');
+	await signInByForm(page, newAccount(undefined, true));
+
+	await expect.poll(async () => (await tablesOf(page.request)).length).toBe(TABLES);
+	const rows = (await onServer(page.request)).filter((rec) => rec.kind === 'row');
+	expect(rows.some((rec) => Object.values(rec.data).includes('Cellar'))).toBe(true);
+	await expect(listed(page)).toHaveCount(TABLES);
+	await context.close();
+});
+
+test('an account that already existed gets none of them', async ({ page }) => {
+	const account = newAccount();
+	await opened(page);
+	await signInByForm(page, account);
+
+	await expect(main(page).getByText('No tables yet', { exact: false })).toBeVisible();
+	await page.reload();
+	await expect(main(page).getByText('No tables yet', { exact: false })).toBeVisible();
+	expect(await held(page.request)).toEqual({ spaces: [], tables: [] });
+});
+
+test('an account that already existed gets the examples that were changed, and those alone', async ({
+	page
+}) => {
+	const account = newAccount();
+	await opened(page);
+	await addRoom(page, 'Cellar');
+	await signInByForm(page, account);
+
+	await expect.poll(() => tablesOf(page.request)).toEqual(['Rooms']);
+	await expect(listed(page)).toHaveCount(1);
+});
+
+test('only a new and empty account is said to be new', async ({ context }) => {
+	const isNew = async () => {
+		const answer = await context.request.post('/api/sync', {
+			data: { watermark: 0, push: [], first: true }
+		});
+		return ((await answer.json()) as { newAccount?: true }).newAccount === true;
+	};
+	await signIn(context, newAccount());
+	expect(await isNew()).toBe(false);
+	await signIn(context, newAccount(undefined, true));
+	expect(await isNew()).toBe(true);
+	const base = { id: 'b_home', kind: 'base', base: 'b_home', parent: '' };
+	const push = [{ ...base, data: { name: 'Mine' }, clocks: { name: '000000001.0000.spec' } }];
+	await context.request.post('/api/sync', { data: { watermark: 0, push } });
+	expect(await isNew()).toBe(false);
+});
+
+test.describe('with no network', () => {
+	test.use({ serviceWorkers: 'allow' });
+
+	test('a device opens on the examples and their photos', async ({ page, context }) => {
+		// Only the app's code is kept on the device first: the examples are made with no network.
+		await page.goto('/');
+		await page.evaluate(() => localStorage.setItem('torsel.examples', 'removed'));
+		await page.goto('/app');
+		await page.evaluate(() => navigator.serviceWorker.ready);
+		await context.setOffline(true);
+		await page.evaluate(() => localStorage.removeItem('torsel.examples'));
+		await opened(page);
+		await listed(page).filter({ hasText: 'Rooms' }).click();
+		await expect(cell(page, 'Living room')).toBeVisible();
+		await expect(main(page).locator('img').first()).not.toHaveJSProperty('naturalWidth', 0);
+	});
+});

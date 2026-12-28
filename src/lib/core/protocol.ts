@@ -12,6 +12,8 @@ export type SyncRequest = Cursor & {
 	owner?: string;
 	// By shared base, how far this device has seen each; left out when it holds none.
 	shares?: Record<string, Cursor>;
+	// A store's first request: only then is the account said to be new.
+	first?: true;
 };
 
 /** A shared table the account said yes to: with its records when the request named it. */
@@ -52,6 +54,8 @@ export type SyncResponse = Cursor & {
 	invitations?: Invitation[];
 	// The account's own tables that someone else can open; left out when there is none.
 	sharedOut?: string[];
+	// The account is new and has no record: the device sends it the examples.
+	newAccount?: true;
 };
 
 export const MAX_PUSH = 1000;

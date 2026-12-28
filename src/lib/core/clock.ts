@@ -12,6 +12,9 @@ export function formatClock(at: number, counted: number, node: string): Clock {
 	return `${wall.toString(36).padStart(WALL_WIDTH, '0')}.${count.toString(36).padStart(COUNT_WIDTH, '0')}.${node}`;
 }
 
+// The stamp of the examples a device or account starts with: any change of them is later.
+export const SEEDED = formatClock(1, 0, 'discover');
+
 export function parseClock(clock: Clock): { wall: number; count: number; node: string } {
 	const [wall = '0', count = '0', node = ''] = clock.split('.');
 
