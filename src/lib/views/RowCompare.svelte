@@ -685,6 +685,7 @@
 	{@const row = rows[c]}
 	{@const value = read(row, field)}
 	{@const lead = field.id === order.lead?.id}
+	{@const whole = lead && !wide.current}
 	{@const inRange =
 		box !== null &&
 		r >= box.top &&
@@ -699,8 +700,10 @@
 		class="relative h-cell border-r border-b border-r-rule-col border-b-rule p-0 {shared
 			? ''
 			: rows.length > 6
-				? 'w-38 max-w-38 min-w-38 max-sm:w-30 max-sm:max-w-30 max-sm:min-w-30'
-				: 'w-48 max-w-48 min-w-48 max-sm:w-30 max-sm:max-w-30 max-sm:min-w-30'} {lead
+				? 'w-38 max-w-38 min-w-38'
+				: 'w-48 max-w-48 min-w-48'} {shared
+			? ''
+			: 'max-sm:w-(--col) max-sm:max-w-(--col) max-sm:min-w-(--col)'} {lead
 			? 'bg-band font-semibold'
 			: ''}"
 		onpointerdown={(event) => onpointerdown(event, r, c)}
@@ -710,7 +713,7 @@
 		{ondblclick}
 	>
 		<div
-			class="absolute inset-0 flex items-center gap-1 px-3 {shared
+			class="flex items-center gap-1 px-3 {whole ? 'min-h-cell py-1' : 'absolute inset-0'} {shared
 				? 'justify-center'
 				: 'overflow-hidden'} {!shared && !lead && isNumeric(field.type) && field.type !== 'rating'
 				? 'justify-end'
@@ -724,7 +727,13 @@
 					{@render content(field, value)}
 				</span>
 			{:else}
-				<span class="flex min-w-0 {lead ? 'flex-1' : ''}">{@render content(field, value)}</span>
+				<span class="flex min-w-0 {lead ? 'flex-1' : ''}">
+					{#if whole && field.type === 'text' && value}
+						<span class="line-clamp-6 min-w-0 wrap-anywhere hyphens-auto">{value}</span>
+					{:else}
+						{@render content(field, value)}
+					{/if}
+				</span>
 				{#if lead && rows.length > 1}
 					<IconButton
 						icon="x"
@@ -821,7 +830,8 @@
 				aria-label={words.rows(rows.length)}
 				aria-activedescendant={headId}
 				onfocus={() => head === null && select(0, 0)}
-				class="w-max border-separate border-spacing-0 text-left text-cell tabular-nums outline-none select-none {focus}"
+				style:--rows={rows.length}
+				class="w-max border-separate border-spacing-0 text-left text-cell tabular-nums outline-none select-none [--col:max(7.5rem,calc((100vw-7rem)/var(--rows)))] {focus}"
 			>
 				<tbody>
 					{#each order.lines as { id }, r (id)}
