@@ -74,7 +74,7 @@ function broken(page: Page): string[] {
 }
 
 const signIn = (page: Page): Locator =>
-	page.getByRole('main').getByRole('link', { name: /^(Sign in|Se connecter)$/u });
+	page.getByRole('link', { name: /^(Sign in|Se connecter)$/u });
 
 test('signed out, the empty home offers to sign in and says what an account brings', async ({
 	page
