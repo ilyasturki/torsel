@@ -200,14 +200,13 @@
 		<ul aria-label={shellWords.tables}>
 			{@render lines(own, true)}
 		</ul>
-		{#if space === DISCOVER}
-			<div class="border-b border-rule text-ink-3">
-				<Row onclick={removeExamples}>{words.removeExamples}</Row>
-			</div>
-		{/if}
 		<div class="flex flex-wrap gap-2 px-4 py-3">
 			<Button onclick={() => startTable(space)}><Icon name="plus" />{words.newTable}</Button>
-			<Button onclick={() => (shell.importing = { into: null })}>{words.importFile}</Button>
+			{#if space === DISCOVER}
+				<Button onclick={removeExamples}>{words.removeExamples}</Button>
+			{:else}
+				<Button onclick={() => (shell.importing = { into: null })}>{words.importFile}</Button>
+			{/if}
 		</div>
 	{/if}
 	{#each shared as group (group.id)}
