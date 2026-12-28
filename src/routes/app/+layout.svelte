@@ -707,7 +707,7 @@
 				</div>
 			{/if}
 			{#if !wide.current}
-				<div data-reveal class="flex min-w-0 flex-col items-start gap-1 pt-1 pb-1 empty:hidden">
+				<div data-reveal class="flex min-w-0 flex-col items-start gap-1 py-1 not-has-[*]:hidden">
 					<SyncStatus />
 					{#if view !== undefined}
 						<RulesButton {view} onclick={() => openRules('filter')} />

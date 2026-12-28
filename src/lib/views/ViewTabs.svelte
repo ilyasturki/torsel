@@ -6,7 +6,7 @@
 	import { app } from '#lib/client/app.svelte.ts';
 	import { hold } from '#lib/client/hold.ts';
 	import { tableUrl } from '#lib/client/nav.ts';
-	import { applyWithUndo, showToast } from '#lib/client/toast.svelte.ts';
+	import { showToast } from '#lib/client/toast.svelte.ts';
 	import { deleteRecords, updateRecord } from '#lib/core/actions.ts';
 	import type { ViewDef } from '#lib/core/model.ts';
 	import { common } from '#lib/i18n/common.ts';
@@ -81,7 +81,7 @@
 			(label !== '' || !isUnnamed(view))
 		) {
 			const name = label === '' ? names.views[view.type] : label;
-			applyWithUndo(updateRecord(app.ws, view.id, { name }), words.changed(name));
+			app.apply(updateRecord(app.ws, view.id, { name }), words.changed(name));
 		}
 		if (!refocus) return;
 		await tick();

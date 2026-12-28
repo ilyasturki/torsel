@@ -1,9 +1,8 @@
 <script lang="ts">
 	import { app } from '#lib/client/app.svelte.ts';
-	import { applyWithUndo } from '#lib/client/toast.svelte.ts';
 	import { updateRecord } from '#lib/core/actions.ts';
 	import type { ColorRule, Condition } from '#lib/core/conditions.ts';
-	import { sortsOf, type Change, type SortKey, type Value } from '#lib/core/model.ts';
+	import { sortsOf, type SortKey, type Value } from '#lib/core/model.ts';
 	import { grid as gridWords } from '#lib/i18n/grid.ts';
 	import { rules as words } from '#lib/i18n/rules.ts';
 
@@ -18,21 +17,18 @@
 		return app.ws.view(viewId);
 	});
 
-	/** The panel shows what it just did: only taking everything off says so. */
-	const quietly = (changes: Change[], label: string) => app.apply(changes, label);
-
+	/** No toast: the sheet shows what it just did. */
 	function save(
 		key: 'filters' | 'sort' | 'colors',
 		next: Condition[] | SortKey[] | ColorRule[],
-		label: string,
-		apply: (changes: Change[], label: string) => unknown = applyWithUndo
+		label: string
 	): void {
 		// No list and an empty one show the same view: nothing to write.
 		if (view === undefined || JSON.stringify(next) === JSON.stringify(view.config[key] ?? [])) {
 			return;
 		}
 		const config = JSON.parse(JSON.stringify({ ...view.config, [key]: next })) as Value;
-		apply(updateRecord(app.ws, view.id, { config }), label);
+		app.apply(updateRecord(app.ws, view.id, { config }), label);
 	}
 </script>
 
@@ -43,18 +39,18 @@
 				tableId={view.table}
 				filters={view.config.filters ?? []}
 				onchange={(filters: Condition[]) =>
-					filters.length === 0
-						? save('filters', filters, words.filtersCleared)
-						: save('filters', filters, words.filtersChanged, quietly)}
+					save(
+						'filters',
+						filters,
+						filters.length === 0 ? words.filtersCleared : words.filtersChanged
+					)}
 			/>
 			<hr class="-mx-3 border-rule max-sm:-mx-4" />
 			<SortList
 				tableId={view.table}
 				sorts={sortsOf(view.config)}
 				onchange={(sorts: SortKey[]) =>
-					sorts.length === 0
-						? save('sort', sorts, gridWords.sortCleared)
-						: save('sort', sorts, gridWords.sortChanged, quietly)}
+					save('sort', sorts, sorts.length === 0 ? gridWords.sortCleared : gridWords.sortChanged)}
 			/>
 		</div>
 	{:else}

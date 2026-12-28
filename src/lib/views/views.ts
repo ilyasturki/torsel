@@ -2,7 +2,6 @@ import { goto } from '$app/navigation';
 
 import { app } from '#lib/client/app.svelte.ts';
 import { tableUrl } from '#lib/client/nav.ts';
-import { applyWithUndo } from '#lib/client/toast.svelte.ts';
 import { chartSetup, createView } from '#lib/core/actions.ts';
 import { isDated, type FieldDef, type ViewDef, type ViewType } from '#lib/core/model.ts';
 import { isUnnamed, names, screens, viewName } from '#lib/i18n/names.ts';
@@ -56,6 +55,6 @@ export function addView(tableId: string, type: ViewType): void {
 	const cover = app.ws.fields(tableId).find((field) => field.type === 'image');
 	const config = type === 'list' && cover !== undefined ? { cover: cover.id } : {};
 	const { id, changes } = createView(app.ws, tableId, { name, type, config });
-	applyWithUndo(changes, words.added(screens[type]));
+	app.apply(changes, words.added(screens[type]));
 	void goto(tableUrl(tableId, id));
 }
