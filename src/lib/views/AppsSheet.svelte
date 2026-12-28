@@ -234,7 +234,7 @@
 	<div class="flex flex-col gap-4">
 		{#if reachable}
 			<Segmented
-				class="max-w-none"
+				class="max-w-none max-sm:auto-cols-auto"
 				label={words.apps}
 				items={(['claude', 'chatgpt', 'gemini', 'other'] as const).map((id) => ({
 					id,
