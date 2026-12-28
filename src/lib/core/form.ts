@@ -93,43 +93,41 @@ export function stepOf(field: FieldDef, rows: Rec[]): number {
 	return share(1) >= 0.9 ? 1 : 0.1;
 }
 
-/** A number that counts 1, 2, 3 among the rows of one day and `keys`: a set, a serving. */
+/** A number that counts the rows of one day and `keys`: a set, a serving. Any of them may be skipped. */
 export function counterField(
 	fields: FieldDef[],
 	keys: FieldDef[],
 	rows: Rec[],
 	dayOf: (row: Rec) => string
 ): FieldDef | undefined {
-	const latest = rows.reduce((day, row) => (dayOf(row) > day ? dayOf(row) : day), '');
-	return fields.find((field) => {
-		if (field.type !== 'number') return false;
-		const groups = new Map<string, Value[]>();
-		const latestKeys = new Set<string>();
+	let found: FieldDef | undefined;
+	let closest = Infinity;
+	for (const field of fields) {
+		if (field.type !== 'number') continue;
+		const groups = new Map<string, number[]>();
 		for (const row of rows) {
 			const value = row.data[field.id];
 			if (blank(value)) continue;
 			const key = JSON.stringify([dayOf(row), ...keys.map((other) => row.data[other.id])]);
-			groups.set(key, [...(groups.get(key) ?? []), value ?? null]);
-			if (dayOf(row) === latest) latestKeys.add(key);
+			groups.set(key, [...(groups.get(key) ?? []), Number(value)]);
 		}
-		let several = 0;
-		let counted = 0;
-		let gapped = 0;
-		for (const [key, values] of groups) {
-			if (values.length < 2) continue;
-			several += 1;
-			const sorted = values.map(Number).sort((a, b) => a - b);
-			if (sorted.every((value, at) => value === at + 1)) counted += 1;
-			// Lines may be logged in any order: a day under way has gaps.
-			else if (
-				latestKeys.has(key) &&
-				sorted.every((value, at) => Number.isInteger(value) && value > (sorted[at - 1] ?? 0))
-			) {
-				gapped += 1;
-			}
-		}
-		return several > 1 && counted > 0 && counted >= (several - gapped) * 0.8;
-	});
+		const several = [...groups.values()].filter((values) => values.length > 1);
+		// A lone pair says too little.
+		if (several.length < 2 && !((several[0]?.length ?? 0) > 2)) continue;
+		// How far past its size each counting group reaches: reps and weights reach far.
+		const reaches = several.flatMap((values) => {
+			const sorted = values.toSorted((a, b) => a - b);
+			const reach = sorted[sorted.length - 1] - sorted.length;
+			const counts = sorted.every(
+				(value, at) => Number.isInteger(value) && value > (sorted[at - 1] ?? 0)
+			);
+			return counts && reach <= 2 ? [reach] : [];
+		});
+		if (reaches.length < several.length * 0.8) continue;
+		const mean = reaches.reduce((sum, reach) => sum + reach, 0) / reaches.length;
+		if (mean < closest) [found, closest] = [field, mean];
+	}
+	return found;
 }
 
 export function nextCount(counter: FieldDef, rows: Rec[]): number {

@@ -53,7 +53,14 @@ function filled(
 }
 
 /** Four planned sets of a lift, logged with or without a column numbering them. */
-function seedLifts(request: APIRequestContext, numbered: boolean) {
+function seedLifts(
+	request: APIRequestContext,
+	numbered: boolean,
+	past = [
+		[1, 2, 3, 4],
+		[1, 2, 3, 4]
+	]
+) {
 	return seed(request, (ws, commit) => {
 		const base = createBase(ws, 'Gym');
 		commit(base.changes);
@@ -82,8 +89,8 @@ function seedLifts(request: APIRequestContext, numbered: boolean) {
 				{ name: 'Kg', type: 'number' },
 				...(numbered ? [{ name: 'Set', type: 'number' } as const] : [])
 			],
-			['2026-01-04', '2026-01-05'].flatMap((day) =>
-				[1, 2, 3, 4].map((set) => [day, 'Row', 40 + set, ...(numbered ? [set] : [])])
+			past.flatMap((sets, day) =>
+				sets.map((set) => [`2026-01-0${day + 4}`, 'Row', 40 + set, ...(numbered ? [set] : [])])
 			)
 		);
 		const [, lift, kg, set] = log.fieldIds;
@@ -155,6 +162,34 @@ test('sets logged out of order each stand on the line tapped, also after a reloa
 	await press(button(page, 'Add set 1'));
 	await expect.poll(async () => (await kept()).length).toBe(4);
 	await expect(line(page, 1).getByRole('img', { name: 'Logged' })).toBeVisible();
+});
+
+test('a set skipped on a past day leaves the numbers as set numbers', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const seeded = await seedLifts(context.request, true, [
+		[1, 2, 3, 4],
+		[2, 3, 4]
+	]);
+	await page.goto(seeded.path);
+	await press(line(page, 2));
+	await box(page, 'Kg').fill('52');
+	await press(button(page, 'Add set 2'));
+	await expect
+		.poll(async () => (await logged(context, seeded.table)).map((data) => data[seeded.set!]))
+		.toEqual([2]);
+
+	await page.reload();
+	await expect(page.getByTestId('entry-line')).toHaveCount(4);
+	await expect(line(page, 2)).toContainText('52');
+	await expect(line(page, 1)).not.toContainText('52');
+	// A number that is not the set's is read with the weight: « 42 × 2 ».
+	await expect(page.getByTestId('entry-line').filter({ hasText: '×' })).toHaveCount(0);
+	await expect(box(page, 'Set')).toHaveCount(0);
+	await expect(button(page, 'Add set 1')).toBeVisible();
 });
 
 test('with no column numbering them, a set stays on the line it was added under', async ({

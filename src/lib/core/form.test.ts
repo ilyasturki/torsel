@@ -78,6 +78,112 @@ describe('a number that counts the rows of a day', () => {
 		expect(counterField([reps, set], [exercise], [...logged, ...later], day)).toBe(set);
 	});
 
+	const history = (...days: [number[], number[]][]): Rec[] =>
+		days.flatMap(([sets, done], d) =>
+			sets.map((s, at) =>
+				row({ day: `d${d}`, exercise: 'squat', set: s, reps: done[at] }, `${d}.${at}`)
+			)
+		);
+	const found = (rows: Rec[]) => counterField([reps, set], [exercise], rows, day);
+
+	it('holds when a past day skipped a set', () => {
+		expect(
+			found(
+				history(
+					[
+						[1, 2, 3, 4],
+						[12, 12, 10, 8]
+					],
+					[
+						[2, 3, 4],
+						[12, 12, 12]
+					]
+				)
+			)
+		).toBe(set);
+	});
+
+	it('holds when most days have gaps', () => {
+		const gaps: [number[], number[]][] = [
+			[
+				[2, 3],
+				[8, 8]
+			],
+			[
+				[1, 3, 4],
+				[8, 8, 6]
+			],
+			[
+				[2, 4],
+				[9, 9]
+			],
+			[
+				[1, 2],
+				[8, 8]
+			]
+		];
+		expect(found(history(...gaps))).toBe(set);
+	});
+
+	it('holds on one single past day, its first set removed', () => {
+		expect(
+			found(
+				history([
+					[2, 3, 4],
+					[12, 12, 12]
+				])
+			)
+		).toBe(set);
+		// Reps that count too reach further than the set numbers do.
+		expect(
+			found(
+				history([
+					[2, 3, 4],
+					[3, 4, 5]
+				])
+			)
+		).toBe(set);
+	});
+
+	it('holds on days all counted from 1', () => {
+		expect(
+			found(
+				history(
+					[
+						[1, 2, 3],
+						[5, 5, 4]
+					],
+					[
+						[1, 2],
+						[5, 6]
+					]
+				)
+			)
+		).toBe(set);
+	});
+
+	it('is not reps or weights that happen to rise', () => {
+		const rising = history(
+			[
+				[8, 10, 12],
+				[20, 25, 30]
+			],
+			[
+				[8, 10, 12],
+				[20, 25, 30]
+			]
+		);
+		expect(found(rising)).toBeUndefined();
+		expect(
+			found(
+				history([
+					[8, 10, 12],
+					[5, 5, 5]
+				])
+			)
+		).toBeUndefined();
+	});
+
 	it('gives the number after the highest', () => {
 		expect(nextCount(set, logged.slice(0, 3))).toBe(4);
 		expect(nextCount(set, [])).toBe(1);
