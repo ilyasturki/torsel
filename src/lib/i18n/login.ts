@@ -42,7 +42,7 @@ const fr: typeof en = {
 	google: 'Continuer avec Google',
 	connectServer: 'Connecter un serveur',
 	serverIntro: 'Ton compte est sur un serveur. Saisis son adresse pour te connecter.',
-	signInOrUp: 'Connecte-toi ou crée un compte',
+	signInOrUp: 'Connexion ou inscription',
 	server: (address) => `Serveur : ${address}`,
 	change: 'Changer',
 	email: 'Email',
