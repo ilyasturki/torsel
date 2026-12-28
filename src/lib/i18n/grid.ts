@@ -218,7 +218,7 @@ const fr: typeof en = {
 	copyValue: 'Copier',
 	fillsCells: (count) => `remplit les ${count} cases`,
 	sharedChanged: (name, count) =>
-		`${name} : ${plural('fr', count, { one: '1 ligne', other: '# lignes' })}`,
+		`${name} : ${plural('fr', count, { one: '1 ligne', other: '# lignes' })}`,
 	ticked: (count) => plural('fr', count, { one: '1 ligne', other: '# lignes' }),
 	find: 'Rechercher',
 	replaceWith: 'Remplacer par',
