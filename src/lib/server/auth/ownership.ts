@@ -9,6 +9,9 @@ import { findUserByEmail, insertUser, normalizeEmail } from './accounts.ts';
 /** `created`: this proof turned a claim into an account, which happens once per user. */
 type Proof = { user: User; created: boolean };
 
+// Whoever typed the password of an unproven address may never have read its mail.
+const firstProof = () => ({ emailVerifiedAt: new Date(), passwordHash: null });
+
 export function proveAddress(db: Database, userId: string): Proof | null {
 	return db.transaction((tx) => {
 		const row = tx.select().from(users).where(eq(users.id, userId)).get();
@@ -19,12 +22,7 @@ export function proveAddress(db: Database, userId: string): Proof | null {
 			return { user: row, created: false };
 		}
 
-		const user = tx
-			.update(users)
-			.set({ emailVerifiedAt: new Date() })
-			.where(eq(users.id, row.id))
-			.returning()
-			.get();
+		const user = tx.update(users).set(firstProof()).where(eq(users.id, row.id)).returning().get();
 
 		return { user, created: true };
 	}, WRITER);
@@ -55,7 +53,7 @@ export function googleAccount(
 
 			const user = tx
 				.update(users)
-				.set({ googleSub: sub, emailVerifiedAt: found.emailVerifiedAt ?? new Date() })
+				.set({ googleSub: sub, ...(found.emailVerifiedAt === null && firstProof()) })
 				.where(eq(users.id, found.id))
 				.returning()
 				.get();

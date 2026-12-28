@@ -228,7 +228,7 @@ test.describe('the sheet', () => {
 		await page.context().clearCookies();
 		const db = new DatabaseSync(test.info().project.metadata.database, { timeout: 30_000 });
 		db.prepare('update users set password_hash = ?, email_verified_at = null where email = ?').run(
-			'kept-as-it-was',
+			'typed-by-a-stranger',
 			account.email
 		);
 		db.close();
@@ -238,7 +238,7 @@ test.describe('the sheet', () => {
 		await codeSignIn(page, account);
 
 		await expect(page.getByRole('link', { name: 'Lifts' }).first()).toBeVisible();
-		expect(stored(account)?.password_hash).toBe('kept-as-it-was');
+		expect(stored(account)?.password_hash).toBeNull();
 	});
 
 	test('the address is one field that password managers and keyboards know', async ({ page }) => {

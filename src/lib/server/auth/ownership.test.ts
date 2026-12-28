@@ -29,13 +29,22 @@ function unproven(): string {
 }
 
 describe('proveAddress', () => {
-	it('confirms the address and leaves a stored password hash alone', () => {
+	it('confirms the address and drops the password nobody proved was the owner’s', () => {
 		const userId = unproven();
 
 		const proof = proveAddress(db, userId);
 
 		expect(proof?.user.emailVerifiedAt).not.toBeNull();
-		expect(findUserByEmail(db, EMAIL)).toMatchObject({ id: userId, passwordHash: HASH });
+		expect(findUserByEmail(db, EMAIL)).toMatchObject({ id: userId, passwordHash: null });
+	});
+
+	it('leaves the password of an address already proven', () => {
+		const userId = unproven();
+		db.update(users).set({ emailVerifiedAt: new Date() }).where(eq(users.id, userId)).run();
+
+		proveAddress(db, userId);
+
+		expect(findUserByEmail(db, EMAIL)?.passwordHash).toBe(HASH);
 	});
 
 	it('counts an account as created on its first proof only', () => {
@@ -83,7 +92,7 @@ describe('googleAccount', () => {
 		expect(result).toMatchObject({ outcome: 'signed-in', user: { id: owner.id } });
 	});
 
-	it('confirms an unproven account and leaves its stored password hash alone', () => {
+	it('confirms an unproven account and drops its password', () => {
 		const userId = unproven();
 
 		expect(googleAccount(db, EMAIL, 'g1', true)).toMatchObject({
@@ -91,6 +100,15 @@ describe('googleAccount', () => {
 			user: { id: userId },
 			created: true
 		});
+		expect(findUserByEmail(db, EMAIL)?.passwordHash).toBeNull();
+	});
+
+	it('leaves the password of a proven account it links', () => {
+		const userId = unproven();
+		db.update(users).set({ emailVerifiedAt: new Date() }).where(eq(users.id, userId)).run();
+
+		googleAccount(db, EMAIL, 'g1', true);
+
 		expect(findUserByEmail(db, EMAIL)?.passwordHash).toBe(HASH);
 	});
 
