@@ -2364,7 +2364,7 @@
 		table?.focus({ preventScroll: true });
 	}
 
-	let openedAt = 0;
+	let openedAt = -Infinity;
 
 	// The first click opens a modal menu, so no `dblclick` reaches the header.
 	function renameOnSecondClick(event: PointerEvent): void {
