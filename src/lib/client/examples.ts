@@ -20,7 +20,6 @@ const seeded = (rec: Rec): boolean => Object.values(rec.clocks).includes(SEEDED)
 
 const removed = (): boolean => app.ws.get(DISCOVER)?.data[DELETED] === true;
 
-/** Before this device is erased: once removed, it gets none again. */
 export function keepRemoval(): void {
 	if (removed()) localStorage.setItem(REMOVED, 'removed');
 }
@@ -45,7 +44,6 @@ async function plant(queue: boolean, wanted: () => Promise<boolean>): Promise<vo
 	});
 }
 
-/** A device no account ever had, with nothing on it, starts with the examples. */
 export async function seedDevice(): Promise<void> {
 	await plant(false, async () => {
 		const db = await app.store();
@@ -102,7 +100,6 @@ export async function settleExamples({ newAccount, records }: SyncResponse): Pro
 	if (lastSpace() === DISCOVER) visitSpace('');
 }
 
-/** Takes the examples' space away, undoably; the tables the person made in it go to one of their own. */
 export function removeExamples(): void {
 	const { ws } = app;
 	const theirs = ws.tables(DISCOVER).filter(({ id }) => !seeded(ws.get(id)!));

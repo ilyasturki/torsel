@@ -12,7 +12,6 @@ import { discover, type Lang, type Table } from './data.ts';
 export const DISCOVER = 'b_discover';
 export const OWN = 'b_home';
 
-/** The examples and an empty space of one's own beside them, to be stamped with `SEEDED`. */
 export function discoverChanges(
 	lang: Lang,
 	names: DefaultNames,
@@ -107,7 +106,6 @@ export function discoverChanges(
 const ONE = ['group', 'title', 'cover', 'x', 'y'];
 const MANY = ['fields', 'show', 'match', 'daily'];
 
-/** A view's settings with every field and table named in them turned into its id. */
 function configOf(
 	ws: Workspace,
 	table: string,

@@ -44,7 +44,6 @@ const server = await createServer({
 await server.listen();
 server.printUrls();
 
-/** The examples a new account's first device sends it, sent here as that device would. */
 async function addExamples(origin: string, token: string): Promise<void> {
 	// Through Vite: Node alone cannot strip what these modules use of TypeScript.
 	const load = async <T>(path: string) => (await server.ssrLoadModule(path)) as T;

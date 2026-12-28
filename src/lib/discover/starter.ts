@@ -27,7 +27,6 @@ async function picture(path: string, url: string) {
 	return { file: path.slice(path.lastIndexOf('/') + 1, -'.webp'.length), ref, blob };
 }
 
-/** The records of a new device or account, and the photos they show. */
 export async function starter(lang: Lang) {
 	const images = await Promise.all(
 		Object.entries(inline).map(([path, url]) => picture(path, url))
