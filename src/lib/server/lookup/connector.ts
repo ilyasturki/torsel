@@ -1,7 +1,7 @@
 /** A search on a service the account connected: one request, its JSON read by the connector's paths. */
 import { createHash } from 'node:crypto';
 
-import type { ConnectorSpec, ConnectorValue } from '../../core/connector.ts';
+import type { ConnectorSpec, ConnectorValue, Sample } from '../../core/connector.ts';
 import { sentBody, sentUrl } from '../../core/connector.ts';
 import type { Item } from '../../core/lookup.ts';
 import { serviceFixture } from '../config.ts';
@@ -22,6 +22,10 @@ export type Result = { id: string; title: string; subtitle: string; values: Item
 
 // `paths` is what the results hold, to tell whoever wrote a wrong one.
 export type Read = { results: Result[]; paths: string[] };
+
+export function samples({ results }: Read): Sample[] {
+	return results.slice(0, 3).map(({ title, subtitle, values }) => ({ title, subtitle, values }));
+}
 
 /** What the key is sealed for: this account's connector, so it opens nowhere else. */
 export function sealedFor(userId: string, id: string): string {

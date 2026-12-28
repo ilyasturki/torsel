@@ -3,6 +3,7 @@ import { json } from '@sveltejs/kit';
 import { keepingBody, limited, refusal, tryBody } from '#lib/server/connectors/http.ts';
 import { readConnector, tryConnector } from '#lib/server/connectors/store.ts';
 import { getDatabase } from '#lib/server/db/client.ts';
+import { samples } from '#lib/server/lookup/connector.ts';
 import { readJsonBody } from '#lib/server/http/body.ts';
 import { requireCredential } from '#lib/server/http/guards.ts';
 
@@ -21,11 +22,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		keyed = spec.auth.kind !== 'none';
 		const read = await tryConnector(getDatabase(), user.id, spec, q, { id, secret });
 		return json({
-			results: read.results.slice(0, 3).map(({ title, subtitle, values }) => ({
-				title,
-				subtitle,
-				values
-			})),
+			results: samples(read),
 			paths: read.paths
 		});
 	} catch (thrown) {

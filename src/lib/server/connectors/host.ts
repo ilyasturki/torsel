@@ -5,7 +5,7 @@ import { problemText } from '../agent/source-tools.ts';
 import { inputProblem } from '../agent/toolkit.ts';
 import type { Database } from '../db/client.ts';
 import { overLookupLimit } from '../lookup/index.ts';
-import { search } from '../lookup/connector.ts';
+import { search, samples } from '../lookup/connector.ts';
 import type { Read } from '../lookup/connector.ts';
 import { PullFailed } from '../sources/fetch.ts';
 import { ConnectorRefused, SPEC, checkedSpec } from './spec.ts';
@@ -49,11 +49,7 @@ async function tried(proposal: Proposal, reachable: (spec: ConnectorSpec) => Pro
 			return { spec, results: [], needsKey: true, tried: true };
 		throw new ConnectorFailure(problemText(error.problem));
 	}
-	const results = read.results.slice(0, 3).map(({ title, subtitle, values }) => ({
-		title,
-		subtitle,
-		values
-	}));
+	const results = samples(read);
 	if (results.length === 0) {
 		throw new ConnectorFailure(
 			read.paths.length === 0

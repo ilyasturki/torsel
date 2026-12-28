@@ -63,19 +63,11 @@ export function sentUrl(url: string, words: string): string {
 	return url.replaceAll(QUERY_SLOT, encodeURIComponent(words.toWellFormed()));
 }
 
-function mapped(value: unknown, leaf: (value: unknown) => unknown): unknown {
-	if (Array.isArray(value)) return value.map((one) => mapped(one, leaf));
-	if (typeof value !== 'object' || value === null) return leaf(value);
-	return Object.fromEntries(Object.entries(value).map(([key, one]) => [key, mapped(one, leaf)]));
-}
-
 /** The JSON body as a search sends it: the words go inside strings only, so they stay words. */
 export function sentBody(body: string, words: string): string {
 	const typed = words.toWellFormed();
-	return JSON.stringify(
-		mapped(JSON.parse(body), (value) =>
-			typeof value === 'string' ? value.replaceAll(QUERY_SLOT, () => typed) : value
-		)
+	return JSON.stringify(JSON.parse(body), (_, value: unknown) =>
+		typeof value === 'string' ? value.replaceAll(QUERY_SLOT, () => typed) : value
 	);
 }
 

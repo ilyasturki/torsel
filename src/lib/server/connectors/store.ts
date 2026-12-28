@@ -7,7 +7,7 @@ import type { Database } from '../db/client.ts';
 import { WRITER } from '../db/client.ts';
 import { connectors } from '../db/schema.ts';
 import type { ConnectorRow } from '../db/schema.ts';
-import { search, sealedFor, specOf } from '../lookup/connector.ts';
+import { samples, search, sealedFor, specOf } from '../lookup/connector.ts';
 import { PullFailed } from '../sources/fetch.ts';
 import { open, seal } from '../sources/secrets.ts';
 import { ConnectorRefused } from './spec.ts';
@@ -174,7 +174,7 @@ export async function keyConnector(
 	};
 	const row = asked();
 	const word = row.example ?? row.name;
-	const { results } = await search(specOf(row), secret, word);
+	const read = await search(specOf(row), secret, word);
 	db.transaction((tx) => {
 		asked();
 		tx.update(connectors)
@@ -184,9 +184,7 @@ export async function keyConnector(
 	}, WRITER);
 	return {
 		row: readConnector(db, userId, id) as ConnectorRow,
-		results: results
-			.slice(0, 3)
-			.map(({ title, subtitle, values }) => ({ title, subtitle, values })),
+		results: samples(read),
 		word
 	};
 }

@@ -80,14 +80,12 @@ export class Outside {
 			return;
 		}
 		this.timer = setTimeout(async () => {
-			const listed = (): Connector | undefined =>
-				service === null ? undefined : connectors.find(service);
 			const keyless = (): Connector | undefined => {
-				const one = listed();
-				return one !== undefined && one.approved && missesKey(one) ? one : undefined;
+				const one = service === null ? undefined : connectors.find(service);
+				return one?.approved && missesKey(one) ? one : undefined;
 			};
 			// Read again where the list says no key: it may have been added from another device.
-			if (service !== null && (listed() === undefined || keyless() !== undefined)) {
+			if (service !== null && (connectors.find(service) === undefined || keyless() !== undefined)) {
 				await connectors.load();
 			}
 			const near: Record<string, string> = area
