@@ -8,6 +8,14 @@ export function isLocale(value: unknown): value is Locale {
 	return typeof value === 'string' && (LOCALES as readonly string[]).includes(value);
 }
 
+/** The cookie that keeps the language picked in the site's footer, over the browser's. */
+export const LANG_COOKIE = 'lang';
+
+export function chosenLocale(cookies: string | null): Locale | undefined {
+	const value = new RegExp(`(?:^|;)\\s*${LANG_COOKIE}=([^;]*)`, 'u').exec(cookies ?? '')?.[1];
+	return isLocale(value) ? value : undefined;
+}
+
 /** The first tag whose language is supported: `fr-CA` gives `fr`, `de-DE` is skipped. */
 export function pickLocale(tags: readonly string[]): Locale {
 	for (const tag of tags) {
@@ -35,7 +43,8 @@ export function formatTag(tags: readonly string[], language: Locale): string {
 	const valid = tags.flatMap((tag) => canonical(tag) ?? []);
 	const own = valid.find((tag) => tag.split('-')[0].toLowerCase() === language);
 	if (own !== undefined) return own;
-	if (language === BASE_LOCALE && valid.length > 0) return valid[0];
+	if (language === BASE_LOCALE && valid.length > 0 && pickLocale(valid) === language)
+		return valid[0];
 	const region = new Intl.Locale(language).maximize().region;
 	return region === undefined ? language : `${language}-${region}`;
 }

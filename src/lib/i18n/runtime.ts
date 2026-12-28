@@ -1,4 +1,11 @@
-import { BASE_LOCALE, formatTag, isLocale, pickLocale, type Locale } from './locale.ts';
+import {
+	BASE_LOCALE,
+	chosenLocale,
+	formatTag,
+	isLocale,
+	pickLocale,
+	type Locale
+} from './locale.ts';
 
 const browser = typeof document !== 'undefined';
 
@@ -6,7 +13,9 @@ const browser = typeof document !== 'undefined';
 const pageLocale: Locale | undefined =
 	browser && isLocale(document.documentElement.lang) ? document.documentElement.lang : undefined;
 
-const systemLocale: Locale = browser ? pickLocale(navigator.languages) : BASE_LOCALE;
+const systemLocale: Locale = browser
+	? (chosenLocale(document.cookie) ?? pickLocale(navigator.languages))
+	: BASE_LOCALE;
 
 let serverLocale: (() => Locale | undefined) | null = null;
 let serverTags: (() => readonly string[] | undefined) | null = null;

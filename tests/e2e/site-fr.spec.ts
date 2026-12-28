@@ -12,7 +12,30 @@ test('a french browser stays on the english page and finds french in the footer'
 	});
 	expect(response.status()).toBe(200);
 	expect(response.headers()['set-cookie']).toBeUndefined();
-	expect(await response.text()).toContain('href="/fr/privacy" hreflang="fr" lang="fr">Français</a');
+	expect(await response.text()).toContain(
+		'href="/fr/privacy?lang=fr" hreflang="fr" lang="fr" data-sveltekit-reload="">Français</a'
+	);
+});
+
+test('the home follows the visitor’s language, and never caches one for another', async ({
+	request
+}) => {
+	const ask = (path: string, headers: Record<string, string>) =>
+		request.get(path, { ...RETRY_RESET, headers, maxRedirects: 0 });
+	const french = await ask('/?ref=x', { 'accept-language': 'fr-FR,fr;q=0.9,en;q=0.8' });
+	expect(french.status()).toBe(302);
+	expect(french.headers()['location']).toBe('/fr?ref=x');
+	const chosen = await ask('/', { 'accept-language': 'fr', cookie: 'lang=en' });
+	const german = await ask('/', { 'accept-language': 'de-DE,de;q=0.9' });
+	for (const english of [chosen, german]) {
+		expect(english.status()).toBe(200);
+		expect(await english.text()).toContain('<html lang="en"');
+	}
+	for (const answer of [french, chosen, german]) {
+		expect(answer.headers()['vary']).toContain('accept-language');
+		expect(answer.headers()['vary']).toContain('cookie');
+		expect(answer.headers()['cache-control']).toBe('private, no-cache');
+	}
 });
 
 test('the french home names its language, its twin and its own card', async ({ request }) => {
@@ -67,6 +90,28 @@ test.describe('in french', () => {
 			'href',
 			'/fr/privacy'
 		);
+	});
+
+	test('the language chosen in the footer is kept, on the site and in the app', async ({
+		page
+	}) => {
+		const headline = (name: string) => page.getByRole('heading', { level: 1, name });
+		const other = (name: string) => page.getByRole('contentinfo').getByRole('link', { name });
+		await page.goto('/');
+		await expect(page).toHaveURL(/\/fr$/u);
+		await expect(headline('L’app qui te manque, en une phrase.')).toBeVisible();
+		await other('English').click();
+		await expect(headline('The app you’re missing, in one sentence.')).toBeVisible();
+		await page.goto('/');
+		await expect(headline('The app you’re missing, in one sentence.')).toBeVisible();
+		await page.goto('/app/login');
+		await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+		await expect(page.getByRole('link', { name: 'terms' })).toHaveAttribute('href', '/terms');
+		await page.goto('/');
+		await other('Français').click();
+		await expect(headline('L’app qui te manque, en une phrase.')).toBeVisible();
+		await page.goto('/');
+		await expect(page).toHaveURL(/\/fr$/u);
 	});
 
 	test('the footer switches language on the same page', async ({ page }) => {

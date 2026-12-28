@@ -181,6 +181,12 @@ test('an API error follows the language the request asks for', async ({ request 
 	expect(french.status()).toBe(401);
 	expect(await french.json()).toMatchObject({ message: errors.fr.wrongLogin });
 
+	const chosen = await request.post('/api/auth/login', {
+		data: bad,
+		headers: { 'accept-language': 'fr-FR,fr;q=0.9', cookie: 'lang=en' }
+	});
+	expect(await chosen.json()).toMatchObject({ message: errors.en.wrongLogin });
+
 	// Playwright's request fixture sends no Accept-Language, whatever the context's locale.
 	const plain = await request.post('/api/auth/login', { data: bad });
 	expect(await plain.json()).toMatchObject({ message: errors.en.wrongLogin });
