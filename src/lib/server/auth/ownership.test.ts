@@ -88,7 +88,8 @@ describe('googleAccount', () => {
 
 		expect(googleAccount(db, EMAIL, 'g1', true)).toMatchObject({
 			outcome: 'signed-in',
-			user: { id: userId }
+			user: { id: userId },
+			created: true
 		});
 		expect(findUserByEmail(db, EMAIL)?.passwordHash).toBe(HASH);
 	});

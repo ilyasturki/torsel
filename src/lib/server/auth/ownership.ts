@@ -59,7 +59,7 @@ export function googleAccount(
 				.where(eq(users.id, found.id))
 				.returning()
 				.get();
-			return { outcome: 'signed-in', user, created: false };
+			return { outcome: 'signed-in', user, created: found.emailVerifiedAt === null };
 		}
 
 		if (!signUpOpen) {

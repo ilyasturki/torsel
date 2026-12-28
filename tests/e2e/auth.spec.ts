@@ -482,6 +482,15 @@ test.describe('what the server refuses', () => {
 		expect((await tryCode(request, account.email, code)).status()).toBe(401);
 	});
 
+	test('an address that no mail can reach is refused, not answered as sent', async ({
+		request
+	}) => {
+		const answer = await askMail(request, 'sam@gmail');
+
+		expect(answer.status()).toBe(400);
+		expect(await answer.json()).toMatchObject({ message: 'email is not a valid address' });
+	});
+
 	test('mails are capped per address, with or without an account', async ({ request }) => {
 		for (const email of [newAccount().email, freshEmail()]) {
 			for (let sent = 0; sent < 3; sent += 1) {

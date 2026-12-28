@@ -1,4 +1,4 @@
-import { json } from '@sveltejs/kit';
+import { error, json } from '@sveltejs/kit';
 
 import {
 	emailProblem,
@@ -20,12 +20,16 @@ export const POST: RequestHandler = async ({ request, url, getClientAddress }) =
 
 	enforce(LIMITS.link, getClientAddress(), email);
 
+	const problem = emailProblem(email);
+	if (problem !== undefined) {
+		error(400, problem);
+	}
+
 	const db = getDatabase();
 	const open = signUpOpen();
 	const user =
-		emailProblem(email) === undefined
-			? (findUserByEmail(db, email) ?? (open ? insertUser(db, { email }) : undefined))
-			: undefined;
+		findUserByEmail(db, email) ??
+		(open ? db.transaction((tx) => insertUser(tx, { email })) : undefined);
 
 	if (user !== undefined) {
 		const sent = sendSignInMail(
