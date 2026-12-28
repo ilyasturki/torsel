@@ -3,7 +3,7 @@
 	import { assistant } from '#lib/client/assistant.svelte.ts';
 	import { authConfig } from '#lib/client/auth.ts';
 	import { removeExamples } from '#lib/client/examples.ts';
-	import { HOME, tableUrl } from '#lib/client/nav.ts';
+	import { tableUrl } from '#lib/client/nav.ts';
 	import { hold } from '#lib/client/hold.ts';
 	import { lastTable } from '#lib/client/place.ts';
 	import { reach } from '#lib/client/reach.ts';
@@ -18,10 +18,6 @@
 		typing
 	} from '#lib/client/space.svelte.ts';
 	import { currentDay } from '#lib/client/today.svelte.ts';
-	import { applyWithUndo, showToast } from '#lib/client/toast.svelte.ts';
-	import { updateRecord } from '#lib/core/actions.ts';
-	import { lastEntry, tableFigure } from '#lib/core/figure.ts';
-	import { nameTaken } from '#lib/core/names.ts';
 	import { DISCOVER } from '#lib/discover/ids.ts';
 	import { home as words } from '#lib/i18n/home.ts';
 	import { share as shareWords } from '#lib/i18n/share.ts';
