@@ -40,6 +40,8 @@ export type Connector = ConnectorSpec & {
 	host: string;
 	hasKey: boolean;
 	approved: boolean;
+	/** Waits again after having been approved: the card says it changes a connected service. */
+	revises: boolean;
 	/** The word it was tried with, and what came back. */
 	example: string | null;
 	sample: Sample[];
@@ -61,6 +63,12 @@ export function missesKey({ auth, hasKey }: Connector): boolean {
 /** The address as a search sends it, with the typed words in its slot. */
 export function sentUrl(url: string, words: string): string {
 	return url.replaceAll(QUERY_SLOT, encodeURIComponent(words.toWellFormed()));
+}
+
+/** Where a search goes, as a person reads it: the typed words' slot as an ellipsis. */
+export function askedAddress(url: string): string {
+	const { host, pathname } = new URL(url.replaceAll(QUERY_SLOT, SLOT_WORD));
+	return `${host}${pathname === '/' ? '' : pathname.replaceAll(SLOT_WORD, '…')}`;
 }
 
 /** The JSON body as a search sends it: the words go inside strings only, so they stay words. */

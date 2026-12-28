@@ -462,7 +462,8 @@ export const connectors = sqliteTable(
 			.$type<ConnectorAuth['kind']>(),
 		authName: text('auth_name'),
 		secret: text('secret'),
-		hint: text('hint'),
+		// Set while a change to a service once approved waits again; the column keeps its unused name.
+		revises: text('hint'),
 		example: text('example'),
 		sample: text('sample', { mode: 'json' }).notNull().$type<Sample[]>(),
 		// Null until the person approved it: nothing is searched on it before.

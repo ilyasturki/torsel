@@ -53,6 +53,7 @@ export function publicConnector(row: ConnectorRow): Connector {
 		host: new URL(row.url).host,
 		hasKey: kept,
 		approved: row.approvedAt !== null,
+		revises: row.revises !== null,
 		example: row.example,
 		sample: row.sample,
 		version: row.version
@@ -118,6 +119,7 @@ export function saveConnector(db: Database, userId: string, saved: Saved): Conne
 			example: saved.example,
 			sample: saved.sample,
 			approvedAt: approved ? new Date() : null,
+			revises: !approved && (old?.approvedAt || old?.revises) ? 'yes' : null,
 			version: (old?.version ?? 0) + 1
 		};
 		if (old === undefined) {
@@ -148,7 +150,7 @@ export function approveConnector(
 				? sealed(userId, id, secret)
 				: row.secret;
 		tx.update(connectors)
-			.set({ secret: key, approvedAt: new Date(), version: row.version + 1 })
+			.set({ secret: key, approvedAt: new Date(), revises: null, version: row.version + 1 })
 			.where(own(userId, id))
 			.run();
 		return tx.select().from(connectors).where(own(userId, id)).get() as ConnectorRow;

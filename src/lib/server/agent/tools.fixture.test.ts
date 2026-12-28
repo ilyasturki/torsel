@@ -125,6 +125,7 @@ export const DRINKS: Connector = {
 	auth: { kind: 'none', name: null },
 	hasKey: false,
 	approved: true,
+	revises: false,
 	example: 'mojito',
 	sample: [],
 	version: 1

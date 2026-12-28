@@ -24,7 +24,11 @@ const en = {
 	sends: (host: string, keyed: boolean) =>
 		`What you type in the field goes to ${host}${keyed ? ', with your key' : ''}.`,
 	along: (values: string) => `Always sent along: ${values}`,
-	nothing: 'No result',
+	changes: 'This changes a service already connected.',
+	asks: (address: string, posted: boolean, key: 'saved' | 'own' | null) =>
+		`From now on, what you type is ${posted ? 'sent to' : 'looked up at'} ${address}${key === null ? '' : key === 'saved' ? ', with your saved key' : ', with your key'}.`,
+	noResult: (word: string) =>
+		`For “${word}”, the service answered without any result. Your key may be wrong.`,
 	problems: {
 		auth: 'The service refuses this key',
 		silent: 'The service doesn’t answer',
@@ -66,7 +70,11 @@ const fr: typeof en = {
 	sends: (host, keyed) =>
 		`Ce que tu tapes dans le champ part chez ${host}${keyed ? ', avec ta clé' : ''}.`,
 	along: (values) => `Toujours envoyé avec : ${values}`,
-	nothing: 'Aucun résultat',
+	noResult: (word) =>
+		`Pour « ${word} », le service a répondu sans aucun résultat. Ta clé est peut-être fausse.`,
+	changes: 'Modifie un service déjà branché.',
+	asks: (address, posted, key) =>
+		`Désormais, ce que tu tapes est ${posted ? 'envoyé à' : 'cherché sur'} ${address}${key === null ? '' : key === 'saved' ? ', avec ta clé enregistrée' : ', avec ta clé'}.`,
 	problems: {
 		auth: 'Le service refuse cette clé',
 		silent: 'Le service ne répond pas',

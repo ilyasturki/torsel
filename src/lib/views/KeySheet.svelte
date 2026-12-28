@@ -71,13 +71,15 @@
 	>
 		{#if answer !== null}
 			<div class="flex flex-col gap-2" role="status">
-				<p class="flex items-center gap-2 font-medium">
-					<Icon name="check" />{words.keyWorks}
-				</p>
-				<p class="text-sm break-words text-ink-3">{words.answered(answer.word)}</p>
 				{#if answer.results.length === 0}
-					<p>{words.nothing}</p>
+					<p class="flex gap-2 break-words">
+						<Icon name="warn" class="mt-1 size-4 shrink-0 text-warn" />{words.noResult(answer.word)}
+					</p>
 				{:else}
+					<p class="flex items-center gap-2 font-medium">
+						<Icon name="check" />{words.keyWorks}
+					</p>
+					<p class="text-sm break-words text-ink-3">{words.answered(answer.word)}</p>
 					<ConnectionResults results={answer.results} />
 				{/if}
 			</div>

@@ -21,8 +21,50 @@ const press = (target: Locator): Promise<void> =>
 
 const URL_TEMPLATE = 'https://api.example.com/search?q={{query}}';
 
-const section = (page: Page): Locator =>
-	page.locator('section', { has: page.getByRole('heading', { name: 'Connections' }) });
+const section = (page: Page, heading = 'Connections'): Locator =>
+	page.locator('section', { has: page.getByRole('heading', { name: heading }) });
+
+const SCREEN = {
+	en: {
+		locale: 'en-US',
+		heading: 'Connections',
+		connect: 'Connect an API',
+		ask: 'Ask',
+		draft: 'Connect Torsel to ',
+		send: 'Send',
+		addKey: 'Add the key',
+		yourKey: 'Your key',
+		check: 'Check',
+		works: 'Your key works',
+		empty: 'For “dune”, the service answered without any result. Your key may be wrong.',
+		done: 'Done',
+		saved: 'Key saved',
+		changes: 'This changes a service already connected.',
+		looked: (at: string) =>
+			`From now on, what you type is looked up at ${at}, with your saved key.`,
+		posted: (at: string) => `From now on, what you type is sent to ${at}, with your saved key.`
+	},
+	fr: {
+		locale: 'fr-FR',
+		heading: 'Connexions',
+		connect: 'Brancher une API',
+		ask: 'Demander',
+		draft: 'Connecte Torsel à ',
+		send: 'Envoyer',
+		addKey: 'Ajouter la clé',
+		yourKey: 'Ta clé',
+		check: 'Vérifier',
+		works: 'Ta clé marche',
+		empty: 'Pour « dune », le service a répondu sans aucun résultat. Ta clé est peut-être fausse.',
+		done: 'Terminé',
+		saved: 'Clé enregistrée',
+		changes: 'Modifie un service déjà branché.',
+		looked: (at: string) =>
+			`Désormais, ce que tu tapes est cherché sur ${at}, avec ta clé enregistrée.`,
+		posted: (at: string) =>
+			`Désormais, ce que tu tapes est envoyé à ${at}, avec ta clé enregistrée.`
+	}
+};
 
 /** A proposal as the assistant leaves one: tried, not yet approved. `id` revises it. */
 function propose(account: Account, over: Partial<ConnectorSpec> = {}, id?: string): void {
@@ -65,7 +107,8 @@ async function listed(
 async function serve(
 	context: BrowserContext,
 	path: string,
-	need: { header: string; value: string }
+	need: { header: string; value: string },
+	answer: unknown = { results: [{ name: 'Dune' }, { name: 'Dune Messiah' }] }
 ): Promise<{ url: string; hits: () => Promise<FakeHit[]> }> {
 	const sources = process.env.TORSEL_TEST_SOURCES ?? '';
 	const owner = `shelf-${crypto.randomUUID()}`;
@@ -73,7 +116,7 @@ async function serve(
 		data: {
 			[path]: {
 				type: 'application/json',
-				body: JSON.stringify({ results: [{ name: 'Dune' }, { name: 'Dune Messiah' }] }),
+				body: JSON.stringify(answer),
 				need
 			}
 		}
@@ -86,19 +129,24 @@ async function serve(
 }
 
 /** From the settings: the assistant proposes what the person asked for, and they approve its card. */
-async function connectByAsking(page: Page, input: Record<string, unknown>, url: string) {
+async function connectByAsking(
+	page: Page,
+	input: Record<string, unknown>,
+	url: string,
+	ui = SCREEN.en
+) {
 	const key = await script(page.request, [
 		{ blocks: [{ type: 'tool', id: 'toolu_link', name: 'connect_service', input }] },
 		{ blocks: [{ type: 'text', text: 'Approve it on the card.' }] }
 	]);
 	await page.goto('/app/settings');
-	await press(section(page).getByRole('button', { name: 'Connect an API' }));
-	const panel = page.locator('aside[aria-label="Ask"]');
+	await press(section(page, ui.heading).getByRole('button', { name: ui.connect }));
+	const panel = page.locator(`aside[aria-label="${ui.ask}"]`);
 	const box = panel.getByRole('textbox');
-	await expect(box).toHaveValue('Connect Torsel to ');
+	await expect(box).toHaveValue(ui.draft);
 	await expect(box).toBeFocused();
 	await box.pressSequentially(`${url} ${key}`);
-	await press(panel.getByRole('button', { name: 'Send', exact: true }));
+	await press(panel.getByRole('button', { name: ui.send, exact: true }));
 	await expect(panel.getByText('Approve it on the card.')).toBeVisible();
 	return panel.getByTestId('connection-ask');
 }
@@ -439,3 +487,84 @@ test('asking to connect brings the box back from the thread list, keeping what w
 
 	await expect(box).toHaveValue('Half a thought\nConnect Torsel to ');
 });
+
+for (const [language, ui] of Object.entries(SCREEN)) {
+	test.describe(`in ${language}`, () => {
+		test.use({ locale: ui.locale });
+
+		test('a key that brings no result is never said to work, and is kept', async ({
+			page,
+			context,
+			account
+		}) => {
+			const shelf = await serve(
+				context,
+				'/search',
+				{ header: 'authorization', value: 'Bearer sk-wrong-key' },
+				{ results: [], message: 'Invalid API key' }
+			);
+			propose(account, {
+				url: `${shelf.url}?q={{query}}`,
+				auth: { kind: 'bearer', name: null }
+			});
+			const [waiting] = await listed(context);
+			await context.request.patch(`/api/connectors/${waiting.id}`, {
+				data: { approve: waiting.version }
+			});
+			await page.goto('/app/settings');
+			await press(section(page, ui.heading).getByRole('button', { name: ui.addKey }));
+			const sheet = page.getByRole('dialog', { name: 'Open Shelves' });
+			await sheet.getByLabel(ui.yourKey).fill('sk-wrong-key');
+			await press(sheet.getByRole('button', { name: ui.check }));
+			await expect(sheet.getByRole('status')).toBeVisible();
+			await page.screenshot({ path: test.info().outputPath('sheet-empty.png') });
+
+			await expect(sheet.getByRole('status')).toHaveText(ui.empty);
+			await expect(sheet).not.toContainText(ui.works);
+			await press(sheet.getByRole('button', { name: ui.done }));
+			await expect(section(page, ui.heading).getByTestId('connection')).toContainText(ui.saved);
+		});
+
+		test('a connected service the assistant changes says so, and where the saved key goes', async ({
+			page,
+			context,
+			account
+		}) => {
+			const shelf = await serve(context, '/search', {
+				header: 'authorization',
+				value: 'Bearer sk-right-key'
+			});
+			const auth = { kind: 'bearer' as const, name: null };
+			propose(account, { url: `${shelf.url}?q={{query}}`, auth });
+			const [waiting] = await listed(context);
+			await context.request.patch(`/api/connectors/${waiting.id}`, {
+				data: { approve: waiting.version }
+			});
+			const keyed = await context.request.post(`/api/connectors/${waiting.id}/key`, {
+				data: { version: waiting.version + 1, secret: 'sk-right-key' }
+			});
+			expect(keyed.ok()).toBe(true);
+
+			const moved = shelf.url.replace('/search', '/elsewhere');
+			const asked = moved.replace('https://', '');
+			const change = { id: waiting.id, name: 'Open Shelves', title: 'name', try: 'dune' };
+			const card = await connectByAsking(
+				page,
+				{ ...change, auth: { kind: 'bearer' }, url: `${moved}?q={{query}}` },
+				moved,
+				ui
+			);
+			await expect(card).toBeVisible();
+			await page.screenshot({ path: test.info().outputPath('card-change.png') });
+			await expect(card).toContainText(ui.changes);
+			await expect(card).toContainText(ui.looked(asked));
+
+			// Changed again before any yes: still a change, now posted.
+			propose(account, { url: moved, body: '{"q":"{{query}}"}', auth }, waiting.id);
+			await page.reload();
+			const row = section(page, ui.heading).getByTestId('connection-ask');
+			await expect(row).toContainText(ui.changes);
+			await expect(row).toContainText(ui.posted(asked));
+		});
+	});
+}
