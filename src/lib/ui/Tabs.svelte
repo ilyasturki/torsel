@@ -96,6 +96,8 @@
 		const show = () => node.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 		const sized = new ResizeObserver(show);
 		sized.observe(node.parentElement ?? node);
+		// A late font widens the names without resizing the row.
+		void document.fonts.ready.then(show);
 		return () => sized.disconnect();
 	};
 </script>

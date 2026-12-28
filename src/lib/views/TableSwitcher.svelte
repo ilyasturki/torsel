@@ -164,7 +164,7 @@
 					{...mergeProps(props, popover)}
 					type="button"
 					class={quiet
-						? 'sr-only'
+						? 'pointer-events-none sr-only'
 						: `-mx-1.5 flex h-control min-w-0 items-center gap-1 rounded-box px-1.5 text-title font-semibold transition-colors motion hover:bg-tint aria-expanded:bg-tint ${focus}`}
 					tabindex={quiet ? -1 : undefined}
 					aria-hidden={quiet ? 'true' : undefined}

@@ -112,7 +112,12 @@
 					if (naming) shell.addingField = true;
 					else void refocus();
 				} else if (event.key === 'Escape') {
-					editing = false;
+					if (naming) {
+						draft = '';
+						commit();
+					} else {
+						editing = false;
+					}
 					void refocus();
 				}
 			}}

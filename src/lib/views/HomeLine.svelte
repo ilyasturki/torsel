@@ -150,7 +150,9 @@
 		<span class="min-w-0 truncate max-sm:max-w-2/3 max-sm:shrink-0">{@render where()}</span>
 	{/if}
 	<span class="truncate text-ink-3 max-sm:hidden">{last ? dayWord(last.day) : ''}</span>
-	<span class="flex min-w-0 items-center gap-7 overflow-hidden mask-r-from-[calc(100%-2rem)] max-sm:hidden">
+	<span
+		class="flex min-w-0 items-center gap-7 overflow-hidden mask-r-from-[calc(100%-2rem)] max-sm:hidden"
+	>
 		{#each cells as cell (cell.field.id)}
 			<span class="flex max-w-64 shrink-0 items-center gap-1">
 				{#if cell.field.type === 'choice'}
