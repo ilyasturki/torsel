@@ -262,6 +262,7 @@ test.describe('the sheet', () => {
 
 		await page.getByRole('button', { name: 'Back', exact: true }).click();
 		await expect(page.getByLabel('Email')).toHaveValue(account.email);
+		await expect(page.getByLabel('Email')).toBeFocused();
 
 		const code = await askCode(page, account.email);
 		await codeBox(page).pressSequentially(code);

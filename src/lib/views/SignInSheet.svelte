@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -57,6 +57,7 @@
 	let problem = $state('');
 	let busy = $state(false);
 	let sentAgain = $state(false);
+	let fields: HTMLElement | undefined = $state();
 
 	$effect.pre(() => {
 		if (!open) return;
@@ -120,7 +121,14 @@
 		problem = '';
 		code = '';
 		sentAgain = false;
-		step = 'email';
+		void move('email');
+	}
+
+	// The control that was pressed goes with its step, which would leave focus on the close button.
+	async function move(next: 'server' | 'email'): Promise<void> {
+		step = next;
+		await tick();
+		fields?.querySelector('input')?.focus();
 	}
 
 	function legalHref(path: string): string {
@@ -144,12 +152,12 @@
 	onback={step === 'code' || (step === 'server' && base !== null) ? back : undefined}
 >
 	{#if step === 'server'}
-		<div class="flex flex-col gap-3">
+		<div class="flex flex-col gap-3" bind:this={fields}>
 			<p class="text-ink-3">{words.serverIntro}</p>
 			<ServerForm
 				onconnected={(address) => {
 					base = address;
-					step = 'email';
+					void move('email');
 				}}
 			/>
 		</div>
@@ -168,7 +176,7 @@
 			<Button disabled={busy} onclick={() => void send()}>{words.sendAgain}</Button>
 		</div>
 	{:else}
-		<div class="flex flex-col gap-3">
+		<div class="flex flex-col gap-3" bind:this={fields}>
 			{#if target.startsWith(INVITATION)}<p class="text-ink-3">{shareWords.signInFor}</p>{/if}
 			{#if !inApp && config?.google}
 				<a class="{linkButton} gap-2" href={googleHref} data-sveltekit-reload>
@@ -205,7 +213,7 @@
 				{#if inApp}
 					<p class="flex items-center gap-1 text-sm text-ink-3">
 						<span class="min-w-0 truncate">{words.server(base ?? '')}</span>
-						<button type="button" class="underline" onclick={() => (step = 'server')}>
+						<button type="button" class="underline" onclick={() => void move('server')}>
 							{words.change}
 						</button>
 					</p>
