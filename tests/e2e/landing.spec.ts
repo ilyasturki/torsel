@@ -179,7 +179,8 @@ test.describe('with motion', () => {
 			await expect
 				.poll(() => beatTime(page), { message: `stopped by ${after}` })
 				.toBeGreaterThan(now + 150);
-			await expect(ask, `started again by ${after}`).not.toHaveText(HOMES[0].asks[0]);
+			// Read once: waiting would let a started-over loop move past the budget again.
+			expect(await ask.textContent(), `started again by ${after}`).not.toContain(HOMES[0].asks[0]);
 		};
 		await page.evaluate(() => scrollTo(0, 120));
 		await goesOn('a scroll');
