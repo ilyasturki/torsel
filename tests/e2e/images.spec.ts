@@ -427,6 +427,67 @@ function seedFor(
 	});
 }
 
+test('cards fill the screen up to six, and stand six a row past that', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const path = (count: number): Promise<string> =>
+		seed(context.request, (ws, commit) => {
+			const base = createBase(ws, `Shelf of ${count}`);
+			commit(base.changes);
+			const made = createTable(
+				ws,
+				base.id,
+				'Records',
+				[
+					{ name: 'Title', type: 'text' },
+					{ name: 'Sleeve', type: 'image' }
+				],
+				() => [{ name: names.en.views.grid, type: 'grid', config: {} }]
+			);
+			commit(made.changes);
+			const [title, cover] = made.fieldIds;
+			const list = createView(ws, made.id, {
+				name: 'Wall',
+				type: 'list',
+				config: { title, cover, show: [] }
+			});
+			commit(list.changes);
+			commit(
+				insertRows(
+					ws,
+					made.id,
+					Array.from({ length: count }, (_, i) => ({ [title]: `Record ${i + 1}` }))
+				).changes
+			);
+			return tablePath(made.id, list.id);
+		});
+	const tops = async (): Promise<number[]> => {
+		await expect(page.getByRole('button', { name: 'Record 1', exact: true })).toBeVisible();
+		const covers = page.getByRole('main').locator('button[aria-label="Untitled"]');
+		return covers.evaluateAll((all) => all.map((cover) => cover.getBoundingClientRect().top));
+	};
+	const row = onPhone() ? 2 : 6;
+
+	await page.goto(await path(8));
+	const many = await tops();
+	expect(new Set(many.slice(0, row)).size).toBe(1);
+	expect(many[row]).toBeGreaterThan(many[0]);
+
+	if (onPhone()) return;
+	await page.goto(await path(3));
+	expect(new Set(await tops()).size).toBe(1);
+	const cover = await page
+		.getByRole('main')
+		.locator('button[aria-label="Untitled"]')
+		.first()
+		.boundingBox();
+	const screen = page.viewportSize()?.height ?? 0;
+	expect(cover?.height).toBeGreaterThan(screen / 3);
+});
+
 test.describe('uploads', () => {
 	test.skip(({ isMobile }) => isMobile, 'the server answers every viewport alike');
 

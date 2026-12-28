@@ -139,7 +139,7 @@ test('sorting takes nothing from the title of its column, nor moves a column', a
 	const width = (await column.boundingBox())?.width;
 
 	await column.getByRole('button').click();
-	await page.getByRole('menuitem', { name: 'Sort ascending' }).click();
+	await page.getByRole('menuitem', { name: 'Oldest' }).click();
 
 	await expect(column).toHaveAttribute('aria-sort', 'ascending');
 	expect(await room()).toBe(before);

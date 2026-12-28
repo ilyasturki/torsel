@@ -6,6 +6,7 @@
 		| 'insert-right'
 		| 'hide'
 		| 'colors'
+		| 'filter'
 		| 'find'
 		| 'duplicate'
 		| 'settings'
@@ -16,8 +17,8 @@
 <script lang="ts">
 	import { canFill } from '#lib/core/autofill.ts';
 	import type { Total } from '#lib/core/conditions.ts';
-	import { totalsFor } from '#lib/core/conditions.ts';
-	import type { FieldDef } from '#lib/core/model.ts';
+	import { kindOf, totalsFor } from '#lib/core/conditions.ts';
+	import type { FieldDef, FieldType } from '#lib/core/model.ts';
 	import { rules as ruleWords } from '#lib/i18n/rules.ts';
 	import Input from '#lib/ui/Input.svelte';
 	import Select from '#lib/ui/Select.svelte';
@@ -28,11 +29,13 @@
 	import Dialog from '#lib/ui/Dialog.svelte';
 	import Disclosure from '#lib/ui/Disclosure.svelte';
 	import { fieldIcon } from '#lib/ui/field-icons.ts';
+	import { typeLabel, typeOptions } from './field-types.ts';
 	import type { IconName } from '#lib/ui/Icon.svelte';
 	import { wide } from '#lib/ui/media.svelte.ts';
 	import Menu from '#lib/ui/Menu.svelte';
 	import MenuItem from '#lib/ui/MenuItem.svelte';
 	import MenuSeparator from '#lib/ui/MenuSeparator.svelte';
+	import MenuPair from '#lib/ui/MenuPair.svelte';
 	import MenuSub from '#lib/ui/MenuSub.svelte';
 	import { keys } from '#lib/ui/keys.ts';
 
@@ -43,6 +46,7 @@
 		sorted,
 		hidden,
 		owned,
+		panel,
 		onshow,
 		addable,
 		filter,
@@ -54,6 +58,7 @@
 		onaddsort,
 		onfilter,
 		onaction,
+		ontype,
 		onCloseAutoFocus
 	}: {
 		open?: boolean;
@@ -63,6 +68,8 @@
 		hidden: FieldDef[];
 		/** The table is the account's own: its fields can change. */
 		owned: boolean;
+		/** The app filters in its panel; a published page has only this box. */
+		panel: boolean;
 		onshow: (ids: string[]) => void;
 		// The view sorts on other fields, which this one can follow.
 		addable: boolean;
@@ -76,6 +83,7 @@
 		onaddsort: () => void;
 		onfilter: (text: string) => void;
 		onaction: (action: ColumnAction) => void;
+		ontype: (type: FieldType) => void;
 		onCloseAutoFocus?: (event: Event) => void;
 	} = $props();
 
@@ -104,6 +112,11 @@
 	$effect(() => {
 		if (!open) more = false;
 	});
+
+	function sortWay(of: FieldDef): keyof typeof words.sortWays {
+		const kind = kindOf(of);
+		return kind === 'date' || kind === 'number' ? kind : 'text';
+	}
 
 	function run(action: () => void): void {
 		open = false;
@@ -136,19 +149,22 @@
 
 {#if field && wide.current}
 	<Menu bind:open {anchor} label={field.name} {onCloseAutoFocus}>
-		<MenuItem icon="arrow-up" checked={sorted === 'asc'} onSelect={() => onsort('asc')}>
-			{words.sortAscending}
-		</MenuItem>
-		<MenuItem icon="arrow-down" checked={sorted === 'desc'} onSelect={() => onsort('desc')}>
-			{words.sortDescending}
-		</MenuItem>
-		{#if addable}
-			<MenuItem icon="plus" onSelect={onaddsort}>{words.addSort}</MenuItem>
+		{@const ways = words.sortWays[sortWay(field)]}
+		<MenuPair
+			options={[
+				{ value: 'asc', label: ways[0], icon: 'arrow-up' },
+				{ value: 'desc', label: ways[1], icon: 'arrow-down' }
+			]}
+			value={sorted}
+			onpick={onsort}
+		/>
+		{#if panel}
+			<MenuItem icon="filter" onSelect={() => onaction('filter')}>{words.filter}</MenuItem>
+		{:else}
+			<MenuSub label={words.filter} icon="filter">
+				<div class="p-1">{@render filterInput(field)}</div>
+			</MenuSub>
 		{/if}
-		{#if sorted !== null}
-			<MenuItem icon="x" onSelect={() => onsort(null)}>{words.clearSort}</MenuItem>
-		{/if}
-		<div class="p-1">{@render filterInput(field)}</div>
 		<MenuSub label={ruleWords.calculate} icon="sigma">
 			<MenuItem checked={total === null} onSelect={() => ontotal(null)}>
 				{ruleWords.noTotal}
@@ -167,27 +183,27 @@
 		<MenuSeparator />
 		{#if owned}
 			<MenuItem icon="pencil" onSelect={() => onaction('rename')}>{common.rename}</MenuItem>
-			<MenuItem icon="settings" onSelect={() => onaction('settings')}>{words.editField}</MenuItem>
+			<MenuSub label={words.columnType} icon={fieldIcon(field.type)} hint={typeLabel(field.type)}>
+				{#each typeOptions() as option (option.value)}
+					<MenuItem
+						icon={option.icon}
+						checked={option.value === field.type}
+						onSelect={() => ontype(option.value)}
+					>
+						{option.label}
+					</MenuItem>
+				{/each}
+				<MenuSeparator />
+				<MenuItem icon="settings" onSelect={() => onaction('settings')}>{words.editField}</MenuItem>
+			</MenuSub>
 		{/if}
 		<MenuItem icon="color" onSelect={() => onaction('colors')}>{ruleWords.colors}</MenuItem>
 		<MenuItem icon="eye-off" onSelect={() => onaction('hide')}>{words.hide}</MenuItem>
-		{#if hidden.length > 0}
-			<MenuSub label={words.hiddenFields(hidden.length)} icon="eye">
-				{#each hidden as other (other.id)}
-					<MenuItem icon={fieldIcon(other.type)} onSelect={() => onshow([other.id])}>
-						{other.name}
-					</MenuItem>
-				{/each}
-				{#if hidden.length > 1}
-					<MenuSeparator />
-					<MenuItem icon="eye" onSelect={() => onshow(hidden.map((other) => other.id))}>
-						{words.showAll}
-					</MenuItem>
-				{/if}
-			</MenuSub>
-		{/if}
 		<MenuSeparator />
 		<MenuSub icon="more" label={common.more}>
+			{#if addable}
+				<MenuItem icon="arrow-up" onSelect={onaddsort}>{words.addSort}</MenuItem>
+			{/if}
 			{#each rare as entry (entry.action)}
 				<MenuItem
 					icon={entry.icon}
@@ -213,7 +229,11 @@
 			{#if sorted !== null}
 				{@render item(words.clearSort, () => onsort(null))}
 			{/if}
-			<div class="px-2 py-1">{@render filterInput(field)}</div>
+			{#if panel}
+				{@render item(words.filter, () => onaction('filter'))}
+			{:else}
+				<div class="px-2 py-1">{@render filterInput(field)}</div>
+			{/if}
 			<div class="flex items-center gap-3 py-1 pr-2 pl-3">
 				<span class="shrink-0 font-medium" aria-hidden="true">{ruleWords.calculate}</span>
 				<Select

@@ -44,16 +44,15 @@ test('a field takes no name another field of its table has', async ({ page, cont
 	await page.goto(await seedGym(context.request));
 
 	await page.locator('button[aria-label="Add a field"]').click();
-	const adding = page.getByRole('dialog', { name: 'Add a field' });
-	const name = adding.getByRole('textbox', { name: 'Field name' });
+	const name = page.getByRole('textbox', { name: 'Column name' });
 	await name.fill(' kg');
-	await expect(adding.getByRole('alert')).toHaveText('A field named "Kg" already exists.');
-	await expect(adding.getByRole('button', { name: 'Add', exact: true })).toBeDisabled();
 	await name.press('Enter');
+	await expect(page.getByRole('status')).toContainText('A field named "Kg" already exists.');
 	await expect(page.getByRole('columnheader', { name: /^kg$/iu })).toHaveCount(1);
+	await expect(page.getByRole('columnheader', { name: 'Name', exact: true })).toHaveCount(0);
 
+	await page.locator('button[aria-label="Add a field"]').click();
 	await name.fill('Reps');
-	await expect(adding.getByRole('alert')).toHaveCount(0);
 	await name.press('Enter');
 	await expect(page.getByRole('columnheader', { name: 'Reps', exact: true })).toBeVisible();
 	await page.keyboard.press('Escape');

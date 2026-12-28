@@ -16,6 +16,9 @@ const areas = import.meta.glob<Catalog>(
 const SAME = new Set([
 	'settings.services',
 	'common.keyTab',
+	'grid.columnType',
+	'grid.figures.min',
+	'grid.figures.max',
 	'assistant.mentionable',
 	'assistant.suggestions',
 	'assistant.sources',

@@ -3,6 +3,7 @@
 
 	import { app } from '#lib/client/app.svelte.ts';
 	import { lastFiltered, visitFilter } from '#lib/client/place.ts';
+	import { shell } from '#lib/client/shell.svelte.ts';
 	import type { Condition } from '#lib/core/conditions.ts';
 	import { hasValue } from '#lib/core/conditions.ts';
 	import { rules as words } from '#lib/i18n/rules.ts';
@@ -25,13 +26,19 @@
 		(next) => onchange(next)
 	);
 
+	let asked = $state(untrack(() => shell.filterColumn));
+	untrack(() => (shell.filterColumn = null));
+
 	const ready = untrack(() => {
 		const computed = app.computed(tableId);
-		const field = readyField(app.ws, tableId, computed, lastFiltered(tableId));
+		const field = readyField(app.ws, tableId, computed, asked ?? lastFiltered(tableId));
 		return field && startingCondition(app.ws, field, computed);
 	});
+	const missing = $derived(asked !== null && !editing.rows.some((line) => line.field === asked));
 	const lines = $derived(
-		editing.rows.length > 0 ? editing.rows : ready === undefined ? [] : [ready]
+		ready !== undefined && (editing.rows.length === 0 || missing)
+			? [...editing.rows, ready]
+			: editing.rows
 	);
 
 	function set(at: number, next: Condition): void {
@@ -56,7 +63,10 @@
 			picking
 			onchange={(next) => set(at, next)}
 			onremove={at > 0 || (editing.rows.length > 0 && hasValue(condition))
-				? () => editing.set(editing.rows.toSpliced(at, 1))
+				? () => {
+						if (condition.field === asked) asked = null;
+						editing.set(editing.rows.toSpliced(at, 1));
+					}
 				: undefined}
 		/>
 	{/each}

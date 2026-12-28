@@ -228,7 +228,7 @@
 			const field = fieldId === null ? undefined : app.ws.field(fieldId);
 			const wanted = untrack(() => preset);
 			name = field?.name ?? wanted?.name ?? '';
-			type = wanted?.type ?? field?.type ?? 'text';
+			type = field?.type ?? wanted?.type ?? 'text';
 			choices = field?.choices.map((choice) => ({ ...choice })) ?? [];
 			target = field?.target ?? '';
 			formula = field?.expr
@@ -253,6 +253,8 @@
 			newChoice = '';
 			problem = '';
 			start = untrack(snapshot);
+			// Retyped from a column's menu: what carries over is worked out as if picked here.
+			if (field !== undefined && wanted) untrack(() => pickType(wanted.type));
 		}
 	});
 

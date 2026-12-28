@@ -14,6 +14,7 @@ import { toStored } from '../../src/lib/core/formula.ts';
 import type { Rec, Value } from '../../src/lib/core/model.ts';
 import {
 	columnMenu,
+	columnNameBox,
 	expect,
 	openAsk,
 	openRowButtons,
@@ -570,23 +571,25 @@ test.describe('the assistant', () => {
 });
 
 test.describe('the type picker', () => {
-	test('adds a field of any type from the keyboard', async ({ page, context, account }) => {
+	test('gives a new field any type from the keyboard', async ({ page, context, account }) => {
 		void account;
 		const movies = await seedMovies(context.request);
 		await page.goto(movies.grid);
 
 		await openAddField(page);
-		const popover = page.getByRole('dialog', { name: 'Add a field' });
-		await popover.getByLabel('Field name').fill('Mood');
-		await page.keyboard.press('Tab');
-		const type = popover.getByRole('combobox', { name: 'Field type' });
-		await expect(type).toBeFocused();
+		await columnNameBox(page).fill('Mood');
+		await page.keyboard.press('Enter');
+		if (onPhone()) await page.keyboard.press('Escape');
+
+		await columnMenu(page, 'Mood', 'Edit field');
+		const sheet = page.getByRole('dialog', { name: 'Field', exact: true });
+		const type = sheet.getByRole('combobox', { name: 'Field type' });
+		await type.focus();
 		await page.keyboard.type('ratin');
 		await expect(page.getByRole('option')).toHaveText(['Rating']);
 		await page.keyboard.press('Enter');
 		await expect(type).toHaveValue('Rating');
-		await page.keyboard.press('Tab');
-		await page.keyboard.press('Enter');
+		await sheet.getByRole('button', { name: 'Save' }).click();
 
 		await expect.poll(() => fieldData(page, 'Mood')).toMatchObject({ type: 'rating' });
 		await page.keyboard.press('Escape');

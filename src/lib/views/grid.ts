@@ -328,26 +328,56 @@ export function columnTotals(
 	return out;
 }
 
-export type Summary = { sum: number; average: number; count: number; field: FieldDef | null };
+export type Summary = {
+	cells: number;
+	/** Absent without a number, or with numbers of different units. `field` formats them. */
+	numbers: { sum: number; average: number; min: number; max: number; field: FieldDef } | null;
+};
 
-/** The numbers of a selection, summed; `field` is the one field they all come from, for its format. */
+function unitOf(field: FieldDef): string {
+	const type = field.type === 'formula' ? (field.result ?? 'number') : field.type;
+	if (type === 'currency') return currencyOf(field);
+	return type === 'number' ? (field.unit ?? '') : type;
+}
+
 export function summarize(rows: Rec[], fields: FieldDef[], computed: Computed): Summary | null {
-	let sum = 0;
-	let count = 0;
+	return summarizeCells(
+		rows.flatMap((row) => fields.map((field) => [row, field] as const)),
+		computed
+	);
+}
+
+export function summarizeCells(
+	picked: readonly (readonly [Rec, FieldDef])[],
+	computed: Computed
+): Summary | null {
+	let cells = 0;
+	const figures: number[] = [];
 	const from = new Set<FieldDef>();
-	for (const row of rows) {
-		for (const field of fields) {
-			const value = cellValue(row, field, computed);
-			if (typeof value === 'number' && Number.isFinite(value)) {
-				sum += value;
-				count += 1;
-				from.add(field);
-			}
+	for (const [row, field] of picked) {
+		const value = cellValue(row, field, computed);
+		if (isBlank(value)) continue;
+		cells += 1;
+		if (typeof value === 'number' && Number.isFinite(value)) {
+			figures.push(value);
+			from.add(field);
 		}
 	}
-	return count === 0
-		? null
-		: { sum, average: sum / count, count, field: from.size === 1 ? [...from][0] : null };
+	if (cells === 0) return null;
+	if (new Set([...from].map(unitOf)).size !== 1) return { cells, numbers: null };
+	const sum = figures.reduce((all, value) => all + value, 0);
+	const [first] = from;
+	return {
+		cells,
+		numbers: {
+			sum,
+			average: sum / figures.length,
+			min: figures.reduce((least, value) => Math.min(least, value)),
+			max: figures.reduce((most, value) => Math.max(most, value)),
+			field:
+				first.type === 'formula' && first.result === null ? { ...first, type: 'number' } : first
+		}
+	};
 }
 
 /** A cell as a spreadsheet reads it: every digit, an ISO date, TRUE or FALSE, a link's title. */

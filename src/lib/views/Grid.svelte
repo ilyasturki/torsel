@@ -29,6 +29,7 @@
 	import { shell } from '#lib/client/shell.svelte.ts';
 	import { applyWithUndo, showToast } from '#lib/client/toast.svelte.ts';
 	import {
+		addField,
 		deleteRecords,
 		insertRows,
 		reorder,
@@ -49,7 +50,7 @@
 	import { wallTime } from '#lib/core/clock.ts';
 	import { mapsUrl } from '#lib/core/lookup.ts';
 	import type { Condition, Paint, Total } from '#lib/core/conditions.ts';
-	import { colorTest, totalsFor } from '#lib/core/conditions.ts';
+	import { kindOf, colorTest, totalsFor } from '#lib/core/conditions.ts';
 	import { sameValue } from '#lib/core/entry.ts';
 	import { CREATED, hasChoices, isDated, isNumeric, sortsOf } from '#lib/core/model.ts';
 	import { duplicateField, duplicateRows } from '#lib/core/duplicate.ts';
@@ -129,11 +130,12 @@
 	import RowCompare from './RowCompare.svelte';
 	import RowIndex, { type RowSaid } from './RowIndex.svelte';
 	import RowSheet from './RowSheet.svelte';
-	import SharedValue from './SharedValue.svelte';
 	import { stampOf, stampText } from './stamp.ts';
 	import type { Suggestion } from './Suggest.svelte';
 	import SuggestList from './SuggestList.svelte';
 	import CellOffer from './CellOffer.svelte';
+	import { fieldIcon } from '#lib/ui/field-icons.ts';
+	import Calcs from './Calcs.svelte';
 	import { choiceOf, choose } from './wide-choice.svelte.ts';
 	import {
 		blank,
@@ -142,7 +144,6 @@
 		dateRuns,
 		narrowed,
 		noLayout,
-		sharing,
 		wideColumns,
 		wideLayout,
 		type Column,
@@ -152,12 +153,12 @@
 
 	let { tableId, view }: { tableId: string; view: ViewDef } = $props();
 
-	// Matches the row-number column's `w-11`.
-	const NUMBER_WIDTH = 44;
-	const TICKED_WIDTH = 76;
+	// Matches the first column's `left-14`.
+	const NUMBER_WIDTH = 56;
 	/** More side by side than a screen can hold are no longer compared. */
 	const COMPARABLE = 12;
-	const ADD_WIDTH = 44;
+	const ADD_WIDTH = 48;
+	const HIDDEN_WIDTH = 56;
 	// Small tables stay whole in the DOM, so the browser's own find still reaches every row.
 	const VIRTUAL_ABOVE = 100;
 	const OVERSCAN = 16;
@@ -170,7 +171,6 @@
 	// On a phone the first column gives way to the columns scrolling beside it.
 	const STICKY_SHARE = 0.4;
 	const PHONE = 640;
-	const FOLD_MARK = 36;
 	const LIT = 1_400;
 	const BLANK = '';
 
@@ -274,8 +274,9 @@
 	let renameDraft = $state('');
 	let formulaEdit = $state.raw<{ field: string; anchor: HTMLElement; typed: string } | null>(null);
 	let imageCell = $state.raw<{ row: string; field: FieldDef; edit: boolean } | null>(null);
-	let inserting = $state(false);
-	let insertAt = $state.raw<{ anchor: HTMLElement; at: number } | null>(null);
+	let insertAt = $state<number>();
+	/** A column just added: its header is the name box, and no name takes it back. */
+	let naming = $state.raw<{ field: string; group: number; at: number | undefined } | null>(null);
 	let rowMenuOpen = $state(false);
 	let point = $state({ x: 0, y: 0 });
 	let pointAnchor = $state<HTMLElement | null>(null);
@@ -301,6 +302,17 @@
 		const hidden = new Set(view.config.hidden ?? []);
 		return app.ws.fields(tableId).filter((field) => hidden.has(field.id));
 	});
+	const endWidth = $derived(ADD_WIDTH + (hiddenFields.length > 0 ? HIDDEN_WIDTH : 0));
+	let hiddenMenu = $state(false);
+	let hiddenAnchor = $state<HTMLElement | null>(null);
+
+	function unhide(ids: string[]): void {
+		const shown = new Set(ids);
+		setConfig(
+			{ hidden: (view.config.hidden ?? []).filter((id) => !shown.has(id)) },
+			fieldWords.shown(ids.length)
+		);
+	}
 
 	const computed = $derived.by(() => {
 		void app.version;
@@ -370,6 +382,11 @@
 		return () => (folding.table = null);
 	});
 
+	const allRows = $derived.by(() => {
+		void app.version;
+		return app.ws.rows(tableId);
+	});
+
 	const older = $derived(allRows.filter((row) => !entered.includes(row.id)));
 	const newer = $derived(allRows.filter((row) => entered.includes(row.id)));
 
@@ -394,15 +411,22 @@
 	const pairOf = (fold: Fold | undefined): FieldDef[] =>
 		(fold?.pair ?? []).flatMap((id) => seen.find((field) => field.id === id) ?? []);
 
-	const broughtBack = (column: Column): boolean =>
-		!choice.plain && (column.spread !== undefined || choice.kept.includes(column.field.id));
-
 	const columnName = ({ field, fold }: Column): string =>
 		fold?.pair === undefined
 			? field.name
 			: pairOf(fold)
 					.map((factor) => factor.name)
 					.join(' × ');
+
+	const hiddenIn = ({ field, fold }: Column): string[] =>
+		seen
+			.filter(
+				(other) =>
+					fold?.members.includes(other.id) &&
+					other.id !== field.id &&
+					!fold.pair?.includes(other.id)
+			)
+			.map((other) => other.name);
 
 	function pairText(row: Rec, column: Column): { factors: string; total: string } | null {
 		const factors = pairOf(column.fold);
@@ -417,34 +441,6 @@
 
 	function spread(fold: Fold): void {
 		choose(tableId, { open: [...without(choice.open, fold.lead), fold.lead] });
-	}
-
-	function putAway({ field, spread: fold }: Column): void {
-		if (fold === undefined) choose(tableId, { kept: without(choice.kept, field.id) });
-		else choose(tableId, { open: without(choice.open, fold.lead) });
-	}
-
-	const allRows = $derived.by(() => {
-		void app.version;
-		return app.ws.rows(tableId);
-	});
-
-	let shared = $state<{ field: FieldDef; value: Value; rows: Rec[]; anchor: HTMLElement } | null>(
-		null
-	);
-
-	const sharable = (field: FieldDef): boolean =>
-		!readOnly && field.type !== 'formula' && field.type !== 'image' && !locked.has(field.id);
-
-	function editEverywhere(field: FieldDef, anchor: HTMLElement): void {
-		const all = app.ws.rows(tableId);
-		shared = { field, value: all[0]?.data[field.id] ?? null, rows: all, anchor };
-	}
-
-	function editDay(row: Rec, field: FieldDef, anchor: HTMLElement): void {
-		const date = lineDate as FieldDef;
-		const list = sharing(app.ws.rows(tableId), date, readCell(row, date), readCell);
-		shared = { field, value: row.data[field.id] ?? null, rows: list, anchor };
 	}
 
 	let picked = $state<string[]>([]);
@@ -504,11 +500,9 @@
 		picked = [];
 	}
 
-	function compareRange(): void {
-		const ids = rangeRows().map((row) => row.id);
-		picked = ids;
-		if (wide.current) comparing = true;
-		else ticking = true;
+	function tickRange(): void {
+		picked = [...new Set([...picked, ...rangeRows().map((row) => row.id)])];
+		if (!wide.current) ticking = true;
 	}
 
 	const look = $derived(
@@ -747,6 +741,17 @@
 
 	const totals = $derived(columnTotals(shown, seen, view.config.totals ?? {}, computed));
 	const totalled = $derived(totals.size > 0);
+	// Fits follow `totals`, so that a tick never moves a column.
+	const figures = $derived(
+		picked.length === 0
+			? totals
+			: columnTotals(
+					shown.filter((row) => picked.includes(row.id)),
+					seen,
+					view.config.totals ?? {},
+					computed
+				)
+	);
 
 	let totalOpen = $state(false);
 	let totalAnchor = $state<HTMLElement | null>(null);
@@ -793,7 +798,7 @@
 	function widthOf(field: FieldDef, index: number): number {
 		if (resizing?.field === field.id) return resizing.width;
 		const column = columns[index];
-		const marked = column.fold !== undefined || column.spread !== undefined;
+		const marked = column.fold !== undefined;
 		const fit = fitted[marked ? foldedFit(column) : field.id] ?? 160;
 		const saved = view.config.widths?.[field.id];
 		// A width set when the column held one figure would cut the three it now says.
@@ -803,18 +808,32 @@
 			: width;
 	}
 
-	const foldRoom = (column: Column): string =>
-		(column.fold ?? column.spread ?? choice.kept.includes(column.field.id)) ? 'pr-11!' : '';
-
 	const foldedFit = ({ field, fold }: Column): string =>
 		`${field.id}:${fold?.pair ? 'pair' : 'fold'}`;
 
-	const widths = $derived(fields.map((field, index) => widthOf(field, index)));
-
-	const numberWidth = $derived(stands && !readOnly ? TICKED_WIDTH : NUMBER_WIDTH);
+	// Columns nobody sized share what the window has left, each as wide as what it holds.
+	const widths = $derived.by(() => {
+		const natural = fields.map((field, index) => widthOf(field, index));
+		const set = fields.map(
+			(field) => resizing?.field === field.id || view.config.widths?.[field.id] !== undefined
+		);
+		const sum = (sized: boolean): number =>
+			natural.reduce((all, width, at) => (set[at] === sized ? all + width : all), 0);
+		const free = sum(false);
+		let room = viewWidth - NUMBER_WIDTH - endWidth - sum(true);
+		if (free === 0 || room <= free) return natural;
+		const share = room / free;
+		const last = set.lastIndexOf(false);
+		return natural.map((width, at) => {
+			if (set[at]) return width;
+			const wider = at === last ? room : Math.floor(width * share);
+			room -= wider;
+			return wider;
+		});
+	});
 
 	const lefts = $derived.by(() => {
-		const out = [numberWidth];
+		const out = [NUMBER_WIDTH];
 		for (const width of widths) out.push((out.at(-1) as number) + width);
 		return out;
 	});
@@ -857,6 +876,9 @@
 	const headRow = $derived(head === null ? -1 : rowOf(head));
 	const blankOpen = $derived(headRow === rows.length || editing?.row === BLANK);
 	const headCol = $derived(head === null ? -1 : colOf(head));
+	const saidLine = $derived(onceSaid.same.length + onceSaid.empty.length > 0);
+	// What stays above the rows while they scroll: the names, and the line said once.
+	const headRoom = $derived(saidLine ? headHeight * 2 : headHeight);
 	const anchorRow = $derived(anchor === null ? -1 : rowOf(anchor));
 	const anchorCol = $derived(anchor === null ? -1 : colOf(anchor));
 	const top = $derived(Math.min(anchorRow, headRow));
@@ -875,8 +897,21 @@
 			: null
 	);
 
-	function summed(value: number): string {
-		return summary?.field ? formatValue(summary.field, value) : formatNumber(value);
+	const filled = $derived(
+		editing !== null && isRange
+			? (bottom - top + 1) *
+					fields
+						.slice(left, right + 1)
+						.filter(
+							(field) => field.type !== 'formula' && field.type !== 'image' && !locked.has(field.id)
+						).length
+			: 0
+	);
+	let outerHeight = $state(0);
+
+	function deleteTicked(): void {
+		applyWithUndo(deleteRecords(app.ws, picked), words.rowDeleted(picked.length));
+		stopComparing();
 	}
 
 	const cellId = (r: number, c: number): string => `grid-cell-${r}-${c}`;
@@ -890,7 +925,7 @@
 		void fontsReady;
 		const current = allRows;
 		const list = seen;
-		const marked = columns.filter((column) => column.fold ?? column.spread);
+		const marked = columns.filter((column) => column.fold);
 		untrack(() => {
 			const measure = fitMeasure();
 			if (measure === null) return;
@@ -1060,7 +1095,9 @@
 		sample: Rec[],
 		measure: { body: (text: string) => number; header: (text: string) => number }
 	): number {
-		const chipped = { ...measure, header: (text: string) => measure.header(text) + FOLD_MARK };
+		const names = hiddenIn(column).join(', ');
+		const after = names === '' ? 0 : measure.header(names) + 16;
+		const chipped = { ...measure, header: (text: string) => measure.header(text) + after };
 		if (column.fold?.pair === undefined) return fitOf(column.field, sample, chipped);
 		const texts = sample.map((row) => {
 			const said = pairText(row, column);
@@ -1090,9 +1127,9 @@
 
 	function reveal(r: number, c: number): void {
 		if (scroller === undefined) return;
-		const y = headHeight + layout.yOf(r);
-		const height = scroller.clientHeight - (totalled ? headHeight : 0);
-		const under = headHeight + (lined === undefined ? 0 : headHeight);
+		const y = headRoom + layout.yOf(r);
+		const height = scroller.clientHeight - (totalled || isRange ? headHeight : 0);
+		const under = headRoom + (lined === undefined ? 0 : headHeight);
 		if (y < scroller.scrollTop + under) {
 			scroller.scrollTop = lined === undefined ? layout.revealTop(r) : y - under;
 		} else if (y + rowHeight > scroller.scrollTop + height) {
@@ -1551,6 +1588,33 @@
 		return row === undefined || more.length > 0 ? null : mapsUrl(app.ws, row.id);
 	});
 
+	const menuKeep = $derived.by(() => {
+		void app.version;
+		if (!rowMenuOpen || !wide.current || head === null) return null;
+		const field = fields[headCol];
+		const row = rows[headRow] as Rec | undefined;
+		if (field === undefined || row === undefined) return null;
+		const kind = kindOf(field);
+		const cell = cellValue(row, field, computed);
+		if (kind === 'image' || (kind !== 'check' && blank(cell))) return null;
+		const condition: Condition =
+			kind === 'check'
+				? { field: field.id, op: cell === true ? 'checked' : 'unchecked' }
+				: kind === 'choice' || kind === 'choices' || kind === 'link'
+					? { field: field.id, op: 'any-of', value: [cell].flat().map(String) }
+					: { field: field.id, op: 'is', value: cell as number | string };
+		return {
+			value: kind === 'check' ? field.name : cellText(app.ws, field, cell),
+			run: () => {
+				const others = filters.filter(
+					(item) => item.field !== condition.field || item.op !== condition.op
+				);
+				backToTop();
+				setConfig({ filters: [...others, condition] }, words.filterChanged);
+			}
+		};
+	});
+
 	function rangeRows(): Rec[] {
 		return rows.slice(Math.max(0, top), Math.min(rows.length, bottom + 1));
 	}
@@ -1575,7 +1639,7 @@
 		const extend = event.shiftKey;
 		const lastRow = Math.max(0, rows.length - 1);
 		const lastCol = fields.length - 1;
-		const page = Math.max(1, Math.floor((viewHeight - headHeight) / rowHeight));
+		const page = Math.max(1, Math.floor((viewHeight - headRoom) / rowHeight));
 
 		const moves: Record<string, () => [number, number]> = {
 			ArrowUp: () => [command ? 0 : headRow - 1, headCol],
@@ -1803,7 +1867,7 @@
 
 	function cellAtPoint(x: number, y: number): { r: number; c: number } {
 		const box = (scroller as HTMLElement).getBoundingClientRect();
-		const r = layout.rowAt(y - box.top + scrollTop - headHeight);
+		const r = layout.rowAt(y - box.top + scrollTop - headRoom);
 		const inside = x - box.left;
 		const across = inside >= stickyEnd ? inside + scrollLeft : inside;
 		const c = lefts.findIndex((edge, index) => index > 0 && across < edge);
@@ -1823,8 +1887,8 @@
 				const dy =
 					point.y > box.bottom - 24
 						? point.y - (box.bottom - 24)
-						: point.y < box.top + headHeight
-							? point.y - (box.top + headHeight)
+						: point.y < box.top + headRoom
+							? point.y - (box.top + headRoom)
 							: 0;
 				if (dx !== 0 || dy !== 0) {
 					scroller.scrollBy(dx / 4, dy / 4);
@@ -2115,7 +2179,7 @@
 			const column = columns.find((item) => item.field === field);
 			const sample = sampleRows(allRows);
 			fitted = { ...fitted, [field.id]: fitOf(field, sample, measure) };
-			if (column?.fold ?? column?.spread)
+			if (column?.fold)
 				fitted[foldedFit(column as Column)] = fitFolded(column as Column, sample, measure);
 		}
 		if (view.config.widths?.[field.id] !== undefined) {
@@ -2212,9 +2276,13 @@
 		} else if (action === 'formula') {
 			afterMenu = () => (formulaEdit = { field: field.id, anchor, typed: '' });
 		} else if (action === 'insert-left' || action === 'insert-right') {
+			const at = index + (action === 'insert-right' ? 1 : 0);
 			afterMenu = () => {
-				insertAt = { anchor, at: index + (action === 'insert-right' ? 1 : 0) };
-				inserting = true;
+				if (wide.current) addColumn(at);
+				else {
+					insertAt = at;
+					shell.addingField = true;
+				}
 			};
 		} else if (action === 'fill') {
 			void fillColumn(field.id);
@@ -2229,6 +2297,11 @@
 				{ hidden: [...(view.config.hidden ?? []), field.id] },
 				fieldWords.hidden(field.name)
 			);
+		} else if (action === 'filter') {
+			afterMenu = () => {
+				shell.filterColumn = field.id;
+				shell.rules = 'filter';
+			};
 		} else if (action === 'colors') {
 			afterMenu = () => (shell.rules = 'colors');
 		} else if (action === 'find') {
@@ -2246,8 +2319,78 @@
 		}
 	}
 
+	const newColumn = (name: string, at: number | undefined) =>
+		addField(app.ws, tableId, { name, type: 'text', auto: true }, at);
+
+	function addColumn(at?: number): void {
+		const taken = app.ws.fields(tableId).map((field) => field.name);
+		const name = numberedName(taken, names.field);
+		const made = newColumn(name, at);
+		const group = app.apply(made.changes, fieldWords.added(name));
+		if (group === null) return;
+		naming = { field: made.id, group: group.id, at };
+		renameDraft = '';
+		renaming = made.id;
+	}
+
+	/** Takes the unnamed column back, and makes it again under its name in one step to undo. */
+	function nameColumn(name: string): void {
+		if (naming === null) return;
+		const { group, at } = naming;
+		naming = null;
+		renaming = null;
+		app.undo(group);
+		const holder = nameTaken(app.ws.fields(tableId), name);
+		if (holder !== undefined) showToast(fieldWords.nameTaken(holder.name));
+		if (name === '' || holder !== undefined) {
+			table?.focus({ preventScroll: true });
+			return;
+		}
+		const made = newColumn(name, at);
+		applyWithUndo(made.changes, fieldWords.added(name));
+		flushSync();
+		selectPos(rows[0]?.id ?? BLANK, made.id);
+		table?.focus({ preventScroll: true });
+	}
+
+	function cancelRename(): void {
+		if (naming !== null) {
+			nameColumn('');
+			return;
+		}
+		renaming = null;
+		table?.focus({ preventScroll: true });
+	}
+
+	let openedAt = 0;
+
+	// The first click opens a modal menu, so no `dblclick` reaches the header.
+	function renameOnSecondClick(event: PointerEvent): void {
+		const field = menuFieldDef;
+		if (!menuOpen || !owned || field === undefined || event.timeStamp - openedAt > 500) return;
+		const box = menuAnchor?.getBoundingClientRect();
+		if (!box || event.clientX < box.left || event.clientX > box.right) return;
+		if (event.clientY < box.top || event.clientY > box.bottom) return;
+		// Its press would take the focus back from the name box.
+		event.preventDefault();
+		afterMenu = () => {
+			renameDraft = field.name;
+			renaming = field.id;
+		};
+		menuOpen = false;
+	}
+
+	$effect(() => {
+		if (!shell.addingField || !wide.current) return;
+		untrack(() => {
+			shell.addingField = false;
+			addColumn();
+		});
+	});
+
 	function renameField(field: FieldDef): void {
 		const name = renameDraft.trim();
+		if (naming?.field === field.id) return nameColumn(name);
 		renaming = null;
 		const holder = nameTaken(app.ws.fields(field.table), name, field.id);
 		if (holder !== undefined) {
@@ -2409,6 +2552,7 @@
 		menuAnchor = (event.currentTarget as HTMLElement).closest('th');
 		menuField = field.id;
 		menuOpen = true;
+		openedAt = event.timeStamp;
 	}
 
 	const menuFieldDef = $derived(seen.find((field) => field.id === menuField));
@@ -2448,6 +2592,10 @@
 	function sortOf(field: FieldDef): { dir: 'asc' | 'desc'; level: number } | null {
 		const level = sortKeys.findIndex((key) => key.field === field.id);
 		return level === -1 ? null : { dir: sortKeys[level].dir, level };
+	}
+
+	function stopFiltering(): void {
+		setConfig({ filters: [] }, words.filterCleared);
 	}
 
 	function settleFilter(): void {
@@ -2621,34 +2769,33 @@
 			class="sticky left-0 z-10 h-cell border-r border-b border-r-rule-col border-b-rule bg-raised p-0"
 			style={paint?.color ? rowTint(paint.color) : undefined}
 		>
-			{#if readOnly}
-				<span class="absolute inset-0 flex items-center justify-end pr-2 text-sm text-ink-3">
-					{r + 1}
-				</span>
-			{:else}
-				<button
-					type="button"
-					class="absolute inset-0 flex items-center justify-end pr-2 text-sm text-ink-3 transition-colors motion group-hover:bg-tint hover:text-ink {coverRules}"
-					aria-label={words.openRow}
-					onclick={() => openRow(row.id)}
+			<span
+				class="absolute inset-0 flex items-center justify-center text-sm text-ink-3 tabular-nums {readOnly
+					? ''
+					: picked.includes(row.id)
+						? 'invisible'
+						: 'group-focus-within:invisible group-hover:invisible pointer-coarse:invisible'}"
+			>
+				{r + 1}
+			</span>
+			{#if !readOnly}
+				<span
+					class="absolute inset-0 grid place-items-center {picked.includes(row.id)
+						? ''
+						: 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100'}"
 				>
-					{r + 1}
-				</button>
-				{#if stands}
-					<span class="absolute inset-y-0 left-0 grid w-9 place-items-center">
-						<Checkbox
-							aria-label={words.tickRow(String(r + 1))}
-							checked={picked.includes(row.id)}
-							onchange={() => pick(row.id)}
-						/>
-					</span>
-				{/if}
+					<Checkbox
+						aria-label={words.tickRow(String(r + 1))}
+						checked={picked.includes(row.id)}
+						onchange={() => pick(row.id)}
+					/>
+				</span>
 			{/if}
 		</td>
 		{#each fields as field, c (field.id)}
 			{@render dataCell(row, r, field, c)}
 		{/each}
-		<td colspan="2" class="border-b border-rule" aria-hidden="true"></td>
+		<td class="border-b border-rule" aria-hidden="true"></td>
 	</tr>
 {/snippet}
 
@@ -2666,13 +2813,13 @@
 		<td
 			colspan={span}
 			class="h-line border-b border-b-rule bg-band p-0 {span === 1
-				? 'sticky left-11 z-10 border-r border-r-rule-strong'
+				? 'sticky left-14 z-10 border-r border-r-rule-strong'
 				: ''}"
 		>
 			<button
 				type="button"
 				aria-expanded={open}
-				class="sticky left-11 flex h-full max-w-full min-w-0 items-center gap-1.5 pr-3 pl-2 text-sm text-ink-3 transition-colors motion hover:text-ink {span ===
+				class="sticky left-14 flex h-full max-w-full min-w-0 items-center gap-1.5 pr-3 pl-2 text-sm text-ink-3 transition-colors motion hover:text-ink {span ===
 				1
 					? 'w-full'
 					: ''} {focus}"
@@ -2707,73 +2854,52 @@
 				{/if}
 			</td>
 		{/each}
-		<td colspan="2" class="border-b border-rule bg-band" aria-hidden="true"></td>
+		<td class="border-b border-rule bg-band" aria-hidden="true"></td>
 	</tr>
 {/snippet}
 
-{#snippet foldButton(column: Column)}
-	{@const fold = column.fold}
-	{#if fold !== undefined || broughtBack(column)}
-		{@const others = seen.filter(
-			(field) => fold?.members.includes(field.id) && field.id !== column.field.id
-		)}
-		<Tooltip
-			text={fold === undefined ? words.putAway : others.map((field) => field.name).join(', ')}
-		>
-			{#snippet children(tip)}
-				<button
-					{...mergeProps(tip, {
-						onclick: () => (fold === undefined ? putAway(column) : spread(fold))
-					})}
-					type="button"
-					aria-expanded={fold === undefined}
-					aria-label={fold === undefined
-						? words.putAwayOf(column.field.name)
-						: words.showFolded(others.map((field) => field.name))}
-					class="absolute top-1/2 right-2 flex h-6 min-w-6 -translate-y-1/2 items-center justify-center rounded-box bg-tint-2 px-1.5 text-sm font-medium text-ink tabular-nums transition-colors motion hover:bg-button-hover pointer-coarse:h-9 pointer-coarse:min-w-9 {focus}"
-				>
-					{fold === undefined ? '−' : `+${others.length}`}
-				</button>
-			{/snippet}
-		</Tooltip>
+{#snippet onceItem(field: FieldDef, empty: boolean)}
+	<span class={empty ? 'truncate' : 'shrink-0 text-ink-3'}>{field.name}</span>
+	{#if !empty}
+		<span class="flex min-w-0 text-ink">
+			<CellValue {field} value={older[0] && readCell(older[0], field)} stars />
+		</span>
 	{/if}
 {/snippet}
 
-{#snippet onceChip(field: FieldDef, empty: boolean)}
-	<Button
-		variant="ghost"
-		class="max-w-80 min-w-0 gap-1.5! px-2! font-normal! ring-1 ring-edge ring-inset sm:h-7!"
-		disabled={!wide.current && !sharable(field)}
-		onclick={(event) =>
-			sharable(field)
-				? editEverywhere(field, event.currentTarget as HTMLElement)
-				: showColumn(field.id)}
-	>
-		<span class={empty ? 'truncate' : 'shrink-0'}>{field.name}</span>
-		{#if !empty}
-			<span class="flex min-w-0 text-ink">
-				<CellValue {field} value={older[0] && readCell(older[0], field)} stars />
-			</span>
+{#snippet onceLine()}
+	{#snippet said(field: FieldDef, empty: boolean)}
+		{#if wide.current}
+			<Button
+				variant="ghost"
+				class="-mx-1.5 h-6.5! max-w-80 min-w-0 shrink-0 gap-1.5! px-1.5! text-sm font-normal!"
+				title={words.asColumn}
+				onclick={() => showColumn(field.id)}
+			>
+				{@render onceItem(field, empty)}
+			</Button>
+		{:else}
+			<span class="flex max-w-80 min-w-0 gap-1.5">{@render onceItem(field, empty)}</span>
 		{/if}
-	</Button>
+	{/snippet}
+	{#if onceSaid.same.length > 0}
+		<b class="shrink-0 font-semibold">{onceSaid.others ? words.otherRows : words.everyRow}</b>
+		{#each onceSaid.same as field (field.id)}{@render said(field, false)}{/each}
+	{/if}
+	{#if onceSaid.empty.length > 0}
+		<b class="shrink-0 font-semibold {onceSaid.same.length > 0 ? 'ml-2' : ''}">
+			{words.emptyColumns}
+		</b>
+		{#each onceSaid.empty as field (field.id)}{@render said(field, true)}{/each}
+	{/if}
 {/snippet}
 
-{#snippet onceLine()}
-	{#if onceSaid.same.length + onceSaid.empty.length > 0}
+{#snippet onceAbove()}
+	{#if saidLine}
 		<div
-			class="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-rule bg-band px-3 py-1.5 text-sm max-sm:px-4"
-			inert={desk}
+			class="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule-strong bg-band px-4 py-2.5 text-sm"
 		>
-			{#if onceSaid.same.length > 0}
-				<span class="text-ink-3">{onceSaid.others ? words.otherRows : words.everyRow}</span>
-				{#each onceSaid.same as field (field.id)}{@render onceChip(field, false)}{/each}
-			{/if}
-			{#if onceSaid.empty.length > 0}
-				<span class="text-ink-3 {onceSaid.same.length > 0 ? 'sm:ml-2' : ''}">
-					{words.emptyColumns}
-				</span>
-				{#each onceSaid.empty as field (field.id)}{@render onceChip(field, true)}{/each}
-			{/if}
+			{@render onceLine()}
 		</div>
 	{/if}
 {/snippet}
@@ -2781,65 +2907,34 @@
 {#snippet daySaid(row: Rec)}
 	{@const day = lineDate as FieldDef}
 	{@const date = readCell(row, day)}
-	{#snippet dated()}
+	{@const same = newer.filter((added) => readCell(added, day) === date)}
+	<b class="shrink-0 font-semibold text-ink">
 		{date === null || date === undefined
 			? words.noDate
 			: formatValue({ ...day, dateStyle: 'weekday' }, date)}
-	{/snippet}
-	{#if sharable(day)}
-		<Button
-			variant="ghost"
-			class="-ml-2 h-7! shrink-0 px-2! text-sm font-semibold! text-ink! pointer-coarse:h-9!"
-			aria-label={day.name}
-			onclick={(event) => editDay(row, day, event.currentTarget as HTMLElement)}
-		>
-			{@render dated()}
-		</Button>
-	{:else}
-		<span class="shrink-0 font-semibold text-ink">{@render dated()}</span>
-	{/if}
-	{@const same = newer.filter((added) => readCell(added, day) === date)}
+	</b>
 	{#each lineSaid.filter((field) => !blank(readCell(row, field)) && !same.some( (added) => differs(field, row, added) )) as field (field.id)}
-		{#snippet value()}
+		<span class="flex min-w-0 shrink-0 items-center gap-1.5">
 			<span class="text-ink-3">{field.name}</span>
 			<CellValue {field} value={readCell(row, field)} stars />
-		{/snippet}
-		{#if sharable(field)}
-			<Button
-				variant="ghost"
-				class="-mx-2 h-7! min-w-0 shrink-0 gap-1.5! px-2! text-sm font-normal! pointer-coarse:h-9!"
-				onclick={(event) => editDay(row, field, event.currentTarget as HTMLElement)}
-			>
-				{@render value()}
-			</Button>
-		{:else}
-			<span class="flex min-w-0 shrink-0 items-center gap-1.5">{@render value()}</span>
-		{/if}
+		</span>
 	{/each}
 {/snippet}
 
 {#snippet dayLine(first: number, line: number)}
 	{@const row = rows[first]}
 	{@const date = readCell(row, lineDate as FieldDef)}
-	<tr aria-rowindex={line + 2} data-day={date ?? ''} class="group/day">
+	<tr aria-rowindex={line + 2} data-day={date ?? ''}>
 		<td
-			colspan={fields.length + 3}
-			class="sticky top-line z-15 h-line border-b border-b-rule bg-band p-0 text-sm"
+			colspan={fields.length + 2}
+			class="sticky z-15 h-line border-b border-b-rule bg-band p-0 text-sm"
+			style="top: {headRoom}px"
 		>
 			<div
-				class="sticky left-0 flex h-line items-center gap-5 pr-3 pl-3"
+				class="sticky left-0 flex h-line items-center gap-4 overflow-hidden pr-4 pl-17"
 				style="width: {viewWidth}px"
 			>
-				<span class="-mx-2 flex min-w-0 items-center gap-5 overflow-hidden px-2">
-					{@render daySaid(row)}
-				</span>
-				<Button
-					variant="ghost"
-					class="ml-auto h-7! px-2! text-sm opacity-0 group-hover/day:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
-					onclick={() => showColumn((lineDate as FieldDef).id)}
-				>
-					{words.asColumns}
-				</Button>
+				{@render daySaid(row)}
 			</div>
 		</td>
 	</tr>
@@ -2873,11 +2968,13 @@
 		aria-selected={inRange}
 		aria-readonly={locked.has(field.id) || undefined}
 		data-enters={row === null || undefined}
+		aria-labelledby={c === 0 ? `${cellId(r, c)}-value` : undefined}
 		class="h-cell border-r border-b border-b-rule p-0 {c === 0
-			? 'sticky left-11 z-10 border-r-rule-strong bg-raised'
+			? 'sticky left-14 z-10 border-r-rule-strong bg-raised'
 			: 'relative border-r-rule-col'}"
 	>
 		<div
+			id={c === 0 ? `${cellId(r, c)}-value` : undefined}
 			class="absolute inset-0 flex items-center overflow-hidden px-3 transition-colors motion-slow {lit ===
 			field.id
 				? 'bg-selected'
@@ -2919,6 +3016,26 @@
 				</span>
 			{/if}
 		</div>
+		{#if c === 0 && row !== null && !isEditing}
+			<button
+				type="button"
+				class="absolute top-1/2 right-1 z-5 flex size-6.5 -translate-y-1/2 items-center justify-center rounded-box bg-band text-ink-3 opacity-0 group-hover:opacity-100 hover:text-ink focus-visible:opacity-100 {focus} {isActive
+					? 'pointer-coarse:opacity-100'
+					: 'pointer-coarse:pointer-events-none'}"
+				aria-label={words.openRow}
+				onpointerdown={(event) => event.stopPropagation()}
+				onmousedown={(event) => {
+					event.stopPropagation();
+					event.preventDefault();
+				}}
+				onclick={(event) => {
+					event.stopPropagation();
+					openRow(row.id);
+				}}
+			>
+				<Icon name="open" class="size-3.5" />
+			</button>
+		{/if}
 		{#if row !== null && !covered && offerAt?.scope === key && offerAt.field === field.id}
 			{@const offer = offerOf(key, field.id)}
 			{#if offer !== null && offer.text !== initialDraft(field, row)}
@@ -3060,15 +3177,6 @@
 		oncut={(event) => oncatchercopy(event, true)}
 		onpaste={oncatcherpaste}
 	/>
-	{#if summary !== null}
-		<p
-			class="pointer-events-none absolute right-3 bottom-3 z-40 flex gap-3 rounded-box bg-raised px-2 py-1 text-sm text-ink tabular-nums ring-1 ring-edge"
-		>
-			<span><span class="text-ink-3">{words.sum}</span> {summed(summary.sum)}</span>
-			<span><span class="text-ink-3">{words.average}</span> {summed(summary.average)}</span>
-			<span><span class="text-ink-3">{words.count}</span> {formatNumber(summary.count)}</span>
-		</p>
-	{/if}
 	{#if finding}
 		<div
 			class="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-rule px-3 py-1.5"
@@ -3142,383 +3250,464 @@
 			<IconButton icon="x" label={common.close} class="sm:ml-auto" onclick={closeFind} />
 		</div>
 	{/if}
-	{#if wide.current}{@render onceLine()}{/if}
 	{#if wide.current}
-		<div
-			bind:this={scroller}
-			bind:clientHeight={viewHeight}
-			bind:clientWidth={viewWidth}
-			class="relative min-h-0 flex-1 overflow-auto text-cell"
-			style="scroll-padding-left: {stickyEnd}px"
-			inert={desk}
-			{onscroll}
-		>
-			<div class="relative">
-				<table
-					bind:this={table}
-					role="grid"
-					tabindex="0"
-					aria-rowcount={total + 1}
-					aria-colcount={fields.length + 1}
-					aria-activedescendant={head !== null &&
-					layout.lineOf(headRow) >= start &&
-					layout.lineOf(headRow) < end
-						? cellId(headRow, headCol)
-						: undefined}
-					class="w-full table-fixed border-separate border-spacing-0 select-none"
-					style="outline: none"
-					onfocus={() => {
-						focused = true;
-						if (head === null) select(0, 0);
-					}}
-					onblur={() => (focused = false)}
-					{onkeydown}
-					onpointerdown={onbodypointerdown}
-					onmousedown={onbodymousedown}
-					onclick={onbodyclick}
-					oncontextmenu={onbodycontextmenu}
-				>
-					<colgroup>
-						<col style="width: {numberWidth}px" />
-						{#each fields as field, index (field.id)}
-							<col style="width: {widths[index]}px" />
-						{/each}
-						<col style="width: {ADD_WIDTH}px" />
-						<col />
-					</colgroup>
-					<thead>
-						<tr aria-rowindex={1}>
-							<th
-								class="sticky top-0 left-0 z-30 border-r border-b border-r-rule-col border-b-rule-strong bg-raised"
-								aria-hidden="true"
-							></th>
+		<div class="relative flex min-h-0 flex-1 flex-col" bind:offsetHeight={outerHeight}>
+			<div
+				bind:this={scroller}
+				bind:clientHeight={viewHeight}
+				bind:clientWidth={viewWidth}
+				class="relative min-h-0 flex-1 overflow-auto text-cell"
+				style="scroll-padding-left: {stickyEnd}px"
+				inert={desk}
+				{onscroll}
+			>
+				<div class="relative">
+					<table
+						bind:this={table}
+						role="grid"
+						tabindex="0"
+						aria-rowcount={total + 1}
+						aria-colcount={fields.length + 1}
+						aria-activedescendant={head !== null &&
+						layout.lineOf(headRow) >= start &&
+						layout.lineOf(headRow) < end
+							? cellId(headRow, headCol)
+							: undefined}
+						class="table-fixed border-separate border-spacing-0 select-none"
+						style="outline: none; width: {(lefts.at(-1) as number) + endWidth}px"
+						onfocus={() => {
+							focused = true;
+							if (head === null) select(0, 0);
+						}}
+						onblur={() => (focused = false)}
+						{onkeydown}
+						onpointerdown={onbodypointerdown}
+						onmousedown={onbodymousedown}
+						onclick={onbodyclick}
+						oncontextmenu={onbodycontextmenu}
+					>
+						<colgroup>
+							<col style="width: {NUMBER_WIDTH}px" />
 							{#each fields as field, index (field.id)}
-								{@const numeric =
-									(isNumeric(field.type) && field.type !== 'rating') || field.type === 'formula'}
-								{@const sortKey = sortOf(field)}
-								{@const sorted = sortKey?.dir ?? null}
-								<th
-									scope="col"
-									aria-colindex={index + 2}
-									aria-label={columns[index].fold === undefined && !broughtBack(columns[index])
-										? undefined
-										: columnName(columns[index])}
-									aria-sort={sorted === 'asc'
-										? 'ascending'
-										: sorted === 'desc'
-											? 'descending'
-											: undefined}
-									class="sticky top-0 h-line border-r border-b border-b-rule-strong bg-raised p-0 text-sm font-medium text-ink-3 {index ===
-									0
-										? 'left-11 z-30 border-r-rule-strong'
-										: 'z-20 border-r-rule-col'} {columnDrag?.field === field.id ? 'text-ink' : ''}"
-								>
-									{#if renaming === field.id}
-										<Input
-											{@attach (node: HTMLInputElement) => {
-												node.focus();
-												node.select();
-											}}
-											class="absolute inset-0 h-full rounded-none font-medium"
-											aria-label={words.nameOf(field.name)}
-											placeholder={field.name}
-											autocomplete="off"
-											bind:value={renameDraft}
-											onkeydown={(event) => {
-												if (event.key === 'Enter') {
-													event.preventDefault();
-													renameField(field);
-												} else if (event.key === 'Escape') {
-													event.preventDefault();
-													renaming = null;
-													table?.focus({ preventScroll: true });
-												}
-											}}
-											onblur={() => {
-												if (renaming === field.id) renameField(field);
-											}}
-										/>
-									{:else if readOnly}
-										<span
-											class="absolute inset-0 flex items-center px-3 whitespace-nowrap {foldRoom(
-												columns[index]
-											)} {numeric ? 'justify-end' : field.type === 'check' ? 'justify-center' : ''}"
-										>
-											<span class="min-w-0 truncate">{columnName(columns[index])}</span>
-										</span>
-									{:else}
-										<Tooltip shortcut={keys('alt', '↓')}>
-											{#snippet children(tip)}
-												<button
-													{...mergeProps(tip, {
-														onpointerdown: (event: PointerEvent) => onheaderdown(event, field),
-														onclick: (event: MouseEvent) => openMenu(event, field),
-														oncontextmenu: (event: MouseEvent) => {
-															event.preventDefault();
-															openMenu(event, field);
-														}
-													})}
-													type="button"
-													class="absolute inset-0 flex items-center gap-1 px-3 whitespace-nowrap transition-colors motion hover:text-ink {coverRules} {foldRoom(
-														columns[index]
-													)} {numeric
-														? 'justify-end'
-														: field.type === 'check'
-															? 'justify-center'
-															: ''}"
-												>
-													{#if field.type === 'formula' && !columns[index].fold?.pair}<span>
-															ƒ
-														</span>{/if}
-													{#if edits && locked.has(field.id)}<Icon
-															name="lock"
-															class="size-3"
-														/>{/if}
-													<span class="flex min-w-0 items-center">
-														<span class="min-w-0 truncate">{columnName(columns[index])}</span>
-														{#if sortKey !== null}
-															<span class="-mr-3 flex shrink-0 items-center">
-																<Icon
-																	name={sortKey.dir === 'asc' ? 'arrow-up' : 'arrow-down'}
-																	class="size-3"
-																/>
-																{#if sortKeys.length > 1}
-																	<span aria-hidden="true" class="text-sm text-ink-3 tabular-nums">
-																		{sortKey.level + 1}
-																	</span>
-																{/if}
-															</span>
-														{/if}
-													</span>
-												</button>
-											{/snippet}
-										</Tooltip>
-									{/if}
-									{@render foldButton(columns[index])}
-									{#if !readOnly}
-										<Tooltip shortcut="{keys('alt', 'shift', '←')} {keys('alt', 'shift', '→')}">
-											{#snippet children(tip)}
-												<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-												<div
-													{...mergeProps(tip, {
-														onpointerdown: (event: PointerEvent) =>
-															onresizedown(event, field, index),
-														ondblclick: () => refit(field)
-													})}
-													aria-hidden="true"
-													tabindex={-1}
-													class="absolute inset-y-0 right-0 w-2 cursor-col-resize touch-none hover:bg-tint-2 pointer-coarse:hidden"
-												></div>
-											{/snippet}
-										</Tooltip>
-									{/if}
-								</th>
+								<col style="width: {widths[index]}px" />
 							{/each}
-							<th
-								class="sticky top-0 z-20 border-b border-rule-strong bg-raised"
-								aria-hidden={!owned || undefined}
-							>
-								{#if owned}
-									<AddField
-										{tableId}
-										bind:open={shell.addingField}
-										class="absolute inset-0 flex items-center justify-center text-ink-3 transition-colors motion hover:text-ink {coverRules}"
-										onmore={(name, type, at) => {
-											fieldId = null;
-											preset = { name, type, at };
-											fieldOpen = true;
-										}}
-									/>
-								{/if}
-							</th>
-							<th class="sticky top-0 z-20 border-b border-rule-strong bg-raised" aria-hidden="true"
-							></th>
-						</tr>
-					</thead>
-					<tbody data-tall={tall || undefined}>
-						{#if start > 0}
-							<tr
-								aria-hidden="true"
-								style="height: {layout.tops[start] - (dayAbove === undefined ? 0 : headHeight)}px"
-							>
-								<td colspan={fields.length + 3} class="p-0"></td>
-							</tr>
-							{#if dayAbove !== undefined}
-								{@render dayLine(dayAbove, start - 1)}
-							{/if}
-						{/if}
-						{#each visible as line, offset ('group' in line ? `group:${groups?.[line.group].key}` : 'day' in line ? `day:${rows[line.day].id}` : rows[line.row].id)}
-							{#if 'group' in line}
-								{@render groupHeader(line.group, start + offset)}
-							{:else if 'day' in line}
-								{@render dayLine(line.day, start + offset)}
-							{:else}
-								{@render dataRow(rows[line.row], line.row, start + offset)}
-							{/if}
-						{/each}
-						{#if end < total}
-							<tr aria-hidden="true" style="height: {layout.height - layout.tops[end]}px">
-								<td colspan={fields.length + 3} class="p-0"></td>
-							</tr>
-						{/if}
-						{#if showBlank && !blankOpen}
-							<tr class="group" aria-rowindex={total + 1}>
-								<td
-									role="rowheader"
-									class="sticky left-0 z-10 h-line border-r border-b border-r-rule-col border-b-rule bg-raised p-0"
-								>
-									<button
-										type="button"
-										class="absolute inset-0 flex items-center justify-end pr-2 text-ink-3 transition-colors motion group-hover:bg-tint hover:text-ink {coverRules}"
-										aria-label={words.newRow}
-										onclick={() => {
-											rowId = null;
-											beside = false;
-											rowOpen = true;
-										}}
-									>
-										<Icon name="plus" class="size-3" />
-									</button>
-								</td>
-								<td colspan={fields.length + 2} class="h-line border-b border-rule p-0">
-									<button
-										type="button"
-										class="sticky left-11 flex h-line items-center px-3 text-ink-3 transition-colors motion group-hover:text-ink hover:text-ink {focus}"
-										onclick={openBlank}
-										data-enters
-									>
-										{words.newRow}
-									</button>
-								</td>
-							</tr>
-						{:else if showBlank}
-							<tr class="group" aria-rowindex={total + 1}>
-								<td
-									role="rowheader"
-									class="sticky left-0 z-10 h-cell border-r border-b border-r-rule-col border-b-rule bg-raised p-0"
-								>
-									<button
-										type="button"
-										class="absolute inset-0 flex items-center justify-end pr-2 text-ink-3 transition-colors motion group-hover:bg-tint hover:text-ink {coverRules}"
-										aria-label={words.newRow}
-										onclick={() => {
-											rowId = null;
-											beside = false;
-											rowOpen = true;
-										}}
-									>
-										<Icon name="plus" class="size-3" />
-									</button>
-								</td>
-								{#each fields as field, c (field.id)}
-									{@render dataCell(null, rows.length, field, c)}
-								{/each}
-								<td colspan="2" class="border-b border-rule" aria-hidden="true"></td>
-							</tr>
-						{/if}
-					</tbody>
-					{#if totalled}
-						<tfoot>
-							<tr>
-								<td
-									class="sticky bottom-0 left-0 z-30 h-line border-t border-r border-t-rule-strong border-r-rule-col bg-band p-0"
+							<col style="width: {endWidth}px" />
+						</colgroup>
+						<thead>
+							<tr aria-rowindex={1}>
+								<th
+									class="sticky top-0 left-0 z-30 border-r border-b border-r-rule-col border-b-rule-strong bg-raised"
 									aria-hidden="true"
-								></td>
+								></th>
 								{#each fields as field, index (field.id)}
 									{@const numeric =
 										(isNumeric(field.type) && field.type !== 'rating') || field.type === 'formula'}
-									{@const total = view.config.totals?.[field.id]}
-									{@const figure = totals.get(field.id)}
-									<td
-										class="sticky bottom-0 h-line border-t border-r border-t-rule-strong bg-band p-0 {index ===
+									{@const sortKey = sortOf(field)}
+									{@const sorted = sortKey?.dir ?? null}
+									<th
+										scope="col"
+										aria-colindex={index + 2}
+										aria-label={columns[index].fold === undefined
+											? undefined
+											: columnName(columns[index])}
+										aria-sort={sorted === 'asc'
+											? 'ascending'
+											: sorted === 'desc'
+												? 'descending'
+												: undefined}
+										class="sticky top-0 h-line border-r border-b border-b-rule-strong bg-raised p-0 text-sm font-medium text-ink-3 {index ===
 										0
-											? 'left-11 z-30 border-r-rule-strong'
-											: 'z-20 border-r-rule-col'}"
+											? 'left-14 z-30 border-r-rule-strong'
+											: 'z-20 border-r-rule-col'} {columnDrag?.field === field.id
+											? 'text-ink'
+											: ''}"
 									>
+										{#if renaming === field.id}
+											<Input
+												{@attach (node: HTMLInputElement) => {
+													node.focus();
+													node.select();
+												}}
+												class="absolute inset-0 h-full rounded-none font-medium"
+												aria-label={naming?.field === field.id
+													? words.columnName
+													: words.nameOf(field.name)}
+												placeholder={naming?.field === field.id ? names.field : field.name}
+												autocomplete="off"
+												bind:value={renameDraft}
+												onkeydown={(event) => {
+													if (event.key === 'Enter') {
+														event.preventDefault();
+														renameField(field);
+													} else if (event.key === 'Escape') {
+														event.preventDefault();
+														cancelRename();
+													}
+												}}
+												onblur={() => {
+													if (renaming === field.id) renameField(field);
+												}}
+											/>
+										{:else if readOnly}
+											<span
+												class="absolute inset-0 flex items-center px-3 whitespace-nowrap {numeric
+													? 'justify-end'
+													: field.type === 'check'
+														? 'justify-center'
+														: ''}"
+											>
+												<span class="min-w-0 truncate">{columnName(columns[index])}</span>
+											</span>
+										{:else}
+											{@const column = columns[index]}
+											{@const names = hiddenIn(column)}
+											<div class="absolute inset-0 flex {numeric ? 'justify-end' : ''}">
+												<Tooltip
+													text={owned ? words.renameHint : undefined}
+													shortcut={keys('alt', '↓')}
+												>
+													{#snippet children(tip)}
+														<button
+															{...mergeProps(tip, {
+																onpointerdown: (event: PointerEvent) => onheaderdown(event, field),
+																onclick: (event: MouseEvent) => openMenu(event, field),
+																oncontextmenu: (event: MouseEvent) => {
+																	event.preventDefault();
+																	openMenu(event, field);
+																}
+															})}
+															type="button"
+															class="flex min-w-0 items-center gap-1 px-3 whitespace-nowrap transition-colors motion hover:text-ink {coverRules} {names.length >
+															0
+																? 'max-w-full shrink-0 pr-1.5!'
+																: 'flex-1'} {numeric
+																? 'justify-end'
+																: field.type === 'check'
+																	? 'justify-center'
+																	: ''}"
+														>
+															{#if field.type === 'formula' && !columns[index].fold?.pair}<span>
+																	ƒ
+																</span>{/if}
+															{#if edits && locked.has(field.id)}<Icon
+																	name="lock"
+																	class="size-3"
+																/>{/if}
+															<span class="flex min-w-0 items-center">
+																<span class="min-w-0 truncate">{columnName(columns[index])}</span>
+																{#if sortKey !== null}
+																	<span class="-mr-3 flex shrink-0 items-center">
+																		<Icon
+																			name={sortKey.dir === 'asc' ? 'arrow-up' : 'arrow-down'}
+																			class="size-3"
+																		/>
+																		{#if sortKeys.length > 1}
+																			<span
+																				aria-hidden="true"
+																				class="text-sm text-ink-3 tabular-nums"
+																			>
+																				{sortKey.level + 1}
+																			</span>
+																		{/if}
+																	</span>
+																{/if}
+															</span>
+														</button>
+													{/snippet}
+												</Tooltip>
+												{#if names.length > 0 && column.fold !== undefined}
+													{@const fold = column.fold}
+													<button
+														type="button"
+														class="min-w-0 truncate pr-3 text-left font-normal transition-colors motion hover:text-ink {focus}"
+														aria-label={words.showFolded(names)}
+														title={words.showFolded(names)}
+														onclick={() => spread(fold)}
+													>
+														{names.join(', ')}
+													</button>
+												{/if}
+											</div>
+										{/if}
+										{#if !readOnly}
+											<Tooltip shortcut="{keys('alt', 'shift', '←')} {keys('alt', 'shift', '→')}">
+												{#snippet children(tip)}
+													<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+													<div
+														{...mergeProps(tip, {
+															onpointerdown: (event: PointerEvent) =>
+																onresizedown(event, field, index),
+															ondblclick: () => refit(field)
+														})}
+														aria-hidden="true"
+														tabindex={-1}
+														class="absolute inset-y-0 right-0 w-2 cursor-col-resize touch-none hover:bg-tint-2 pointer-coarse:hidden"
+													></div>
+												{/snippet}
+											</Tooltip>
+										{/if}
+									</th>
+								{/each}
+								<th
+									class="sticky top-0 z-20 border-b border-rule-strong bg-raised p-0"
+									aria-hidden={(!owned && hiddenFields.length === 0) || undefined}
+								>
+									<div class="absolute inset-0 flex">
+										{#if hiddenFields.length > 0}
+											<button
+												bind:this={hiddenAnchor}
+												type="button"
+												class="flex w-14 shrink-0 items-center justify-center gap-1 text-sm font-normal text-ink-3 tabular-nums transition-colors motion hover:text-ink {coverRules}"
+												aria-label={words.hiddenColumns}
+												aria-haspopup="menu"
+												title={words.hiddenColumns}
+												onclick={() => (hiddenMenu = !hiddenMenu)}
+											>
+												<Icon name="eye-off" />
+												{hiddenFields.length}
+											</button>
+										{/if}
+										{#if owned}
+											<button
+												type="button"
+												class="flex flex-1 items-center justify-center text-ink-3 transition-colors motion hover:text-ink {coverRules}"
+												aria-label={fieldWords.addField}
+												title={fieldWords.addField}
+												onclick={() => addColumn()}
+											>
+												<Icon name="plus" />
+											</button>
+										{/if}
+									</div>
+								</th>
+							</tr>
+							{#if saidLine}
+								<tr>
+									<td
+										colspan={fields.length + 2}
+										class="sticky top-line z-20 h-line border-b border-b-rule-strong bg-band p-0 text-sm font-normal"
+									>
+										<div
+											class="sticky left-0 flex h-line items-center gap-4 overflow-x-auto pr-4 pl-17 whitespace-nowrap"
+											style="width: {viewWidth}px"
+										>
+											{@render onceLine()}
+										</div>
+									</td>
+								</tr>
+							{/if}
+						</thead>
+						<tbody data-tall={tall || undefined}>
+							{#if start > 0}
+								<tr
+									aria-hidden="true"
+									style="height: {layout.tops[start] - (dayAbove === undefined ? 0 : headHeight)}px"
+								>
+									<td colspan={fields.length + 2} class="p-0"></td>
+								</tr>
+								{#if dayAbove !== undefined}
+									{@render dayLine(dayAbove, start - 1)}
+								{/if}
+							{/if}
+							{#each visible as line, offset ('group' in line ? `group:${groups?.[line.group].key}` : 'day' in line ? `day:${rows[line.day].id}` : rows[line.row].id)}
+								{#if 'group' in line}
+									{@render groupHeader(line.group, start + offset)}
+								{:else if 'day' in line}
+									{@render dayLine(line.day, start + offset)}
+								{:else}
+									{@render dataRow(rows[line.row], line.row, start + offset)}
+								{/if}
+							{/each}
+							{#if end < total}
+								<tr aria-hidden="true" style="height: {layout.height - layout.tops[end]}px">
+									<td colspan={fields.length + 2} class="p-0"></td>
+								</tr>
+							{/if}
+							{#if rows.length === 0 && filters.length > 0}
+								<tr>
+									<td colspan={fields.length + 2} class="border-b border-rule p-0">
+										<div class="sticky left-0 flex w-max flex-col items-start gap-3 py-4 pl-5">
+											<p class="text-ink-3">{words.noRows}</p>
+											<Button variant="secondary" onclick={stopFiltering}>
+												{words.stopFiltering}
+											</Button>
+										</div>
+									</td>
+								</tr>
+							{/if}
+							{#if showBlank && !blankOpen}
+								<tr class="group" aria-rowindex={total + 1}>
+									<td colspan={fields.length + 2} class="h-line border-b border-rule p-0">
 										<button
 											type="button"
-											data-total={field.name}
-											class="group/total flex size-full min-w-0 items-center gap-1.5 px-3 text-sm text-ink-3 transition-colors motion hover:text-ink {numeric
-												? 'justify-end'
-												: ''} {focus}"
-											aria-label={total === undefined
-												? `${ruleWords.calculate} ${field.name}`
-												: undefined}
-											title={total === undefined
-												? undefined
-												: ruleWords.total(ruleWords.totals[total], field.name)}
-											onclick={(event) => {
-												totalAnchor = event.currentTarget;
-												totalField = field.id;
-												totalOpen = true;
-											}}
+											class="sticky left-0 flex h-line items-center gap-2 pr-3 pl-5 text-ink-3 transition-colors motion group-hover:text-ink hover:text-ink {focus}"
+											onclick={openBlank}
+											data-enters
 										>
-											{#if total !== undefined && figure !== undefined}
-												<!-- Reversed and wrapping: a label with no room drops out of sight whole. -->
-												<span
-													class="flex h-full min-w-0 flex-1 flex-row-reverse flex-wrap content-start gap-x-1.5 overflow-hidden {numeric
-														? 'justify-start'
-														: 'justify-end'}"
-												>
-													<span
-														class="block h-full max-w-full content-center truncate font-medium text-ink tabular-nums"
-													>
-														{figure}
-													</span>
-													<span class="flex h-full items-center whitespace-nowrap">
-														{ruleWords.totals[total]}
-													</span>
-												</span>
-											{:else}
-												<span
-													class="flex items-center gap-1 opacity-0 group-hover/total:opacity-100 group-focus-visible/total:opacity-100 pointer-coarse:opacity-100"
-												>
-													<Icon name="sigma" class="size-3.5" /><span class="pointer-coarse:hidden">
-														{ruleWords.calculate}
-													</span>
-												</span>
-											{/if}
+											<Icon name="plus" class="size-3" />
+											{words.newRow}
 										</button>
 									</td>
-								{/each}
-								<td colspan="2" class="sticky bottom-0 z-20 border-t border-rule-strong bg-band"
-								></td>
-							</tr>
-						</tfoot>
+								</tr>
+							{:else if showBlank}
+								<tr class="group" aria-rowindex={total + 1}>
+									<td
+										role="rowheader"
+										class="sticky left-0 z-10 h-cell border-r border-b border-r-rule-col border-b-rule bg-raised p-0"
+									>
+										<span class="flex justify-end pr-2 text-ink-3">
+											<Icon name="plus" class="size-3" />
+										</span>
+									</td>
+									{#each fields as field, c (field.id)}
+										{@render dataCell(null, rows.length, field, c)}
+									{/each}
+									<td class="border-b border-rule" aria-hidden="true"></td>
+								</tr>
+							{/if}
+						</tbody>
+						{#if totalled}
+							<tfoot>
+								<tr>
+									<td
+										class="sticky bottom-0 left-0 z-30 h-line border-t border-r border-t-rule-strong border-r-rule-col bg-band p-0"
+										aria-hidden="true"
+									></td>
+									{#each fields as field, index (field.id)}
+										{@const numeric =
+											(isNumeric(field.type) && field.type !== 'rating') ||
+											field.type === 'formula'}
+										{@const total = view.config.totals?.[field.id]}
+										{@const figure = figures.get(field.id)}
+										<td
+											class="sticky bottom-0 h-line border-t border-r border-t-rule-strong bg-band p-0 {index ===
+											0
+												? 'left-14 z-30 border-r-rule-strong'
+												: 'z-20 border-r-rule-col'}"
+										>
+											<button
+												type="button"
+												data-total={field.name}
+												class="group/total flex size-full min-w-0 items-center gap-1.5 px-3 text-sm text-ink-3 transition-colors motion hover:text-ink {numeric
+													? 'justify-end'
+													: ''} {focus}"
+												aria-label={total === undefined
+													? `${ruleWords.calculate} ${field.name}`
+													: undefined}
+												title={total === undefined
+													? undefined
+													: ruleWords.total(ruleWords.totals[total], field.name)}
+												onclick={(event) => {
+													totalAnchor = event.currentTarget;
+													totalField = field.id;
+													totalOpen = true;
+												}}
+											>
+												{#if total !== undefined && figure !== undefined}
+													<!-- Reversed and wrapping: a label with no room drops out of sight whole. -->
+													<span
+														class="flex h-full min-w-0 flex-1 flex-row-reverse flex-wrap content-start gap-x-1.5 overflow-hidden {numeric
+															? 'justify-start'
+															: 'justify-end'}"
+													>
+														<span
+															class="block h-full max-w-full content-center truncate font-medium text-ink tabular-nums"
+														>
+															{figure}
+														</span>
+														<span class="flex h-full items-center whitespace-nowrap">
+															{ruleWords.totals[total]}
+														</span>
+													</span>
+												{:else}
+													<span
+														class="flex items-center gap-1 opacity-0 group-hover/total:opacity-100 group-focus-visible/total:opacity-100 pointer-coarse:opacity-100"
+													>
+														<Icon name="sigma" class="size-3.5" /><span
+															class="pointer-coarse:hidden"
+														>
+															{ruleWords.calculate}
+														</span>
+													</span>
+												{/if}
+											</button>
+										</td>
+									{/each}
+									<td class="sticky bottom-0 z-20 border-t border-rule-strong bg-band"></td>
+								</tr>
+							</tfoot>
+						{/if}
+					</table>
+					{#if isRange && head !== null}
+						<div
+							aria-hidden="true"
+							class="pointer-events-none absolute ring-1 ring-accent ring-inset"
+							style="left: {lefts[left]}px; top: {headRoom + layout.yOf(top)}px; width: {lefts[
+								right + 1
+							] - lefts[left]}px; height: {layout.yOf(bottom) + rowHeight - layout.yOf(top)}px"
+						></div>
 					{/if}
-				</table>
-				{#if isRange && head !== null}
-					<div
-						aria-hidden="true"
-						class="pointer-events-none absolute ring-1 ring-accent ring-inset"
-						style="left: {lefts[left]}px; top: {headHeight + layout.yOf(top)}px; width: {lefts[
-							right + 1
-						] - lefts[left]}px; height: {layout.yOf(bottom) + rowHeight - layout.yOf(top)}px"
-					></div>
-				{/if}
-				{#if filling !== null}
-					<div
-						aria-hidden="true"
-						class="pointer-events-none absolute z-15 border border-dashed border-accent"
-						style="top: {headHeight + layout.yOf(filling.top)}px; left: {lefts[
-							filling.left
-						]}px; width: {lefts[filling.right + 1] - lefts[filling.left]}px; height: {layout.yOf(
-							filling.bottom
-						) +
-							rowHeight -
-							layout.yOf(filling.top)}px"
-					></div>
-				{/if}
-				{#if columnDrag !== null}
-					<div
-						class="pointer-events-none absolute inset-y-0 z-40 w-0.5 bg-ink"
-						style="left: {Math.max(
-							lefts[columnDrag.at] ?? 0,
-							columnDrag.at === 0 ? 0 : scrollLeft + stickyEnd
-						)}px"
-					></div>
-				{/if}
+					{#if filling !== null}
+						<div
+							aria-hidden="true"
+							class="pointer-events-none absolute z-15 border border-dashed border-accent"
+							style="top: {headRoom + layout.yOf(filling.top)}px; left: {lefts[
+								filling.left
+							]}px; width: {lefts[filling.right + 1] - lefts[filling.left]}px; height: {layout.yOf(
+								filling.bottom
+							) +
+								rowHeight -
+								layout.yOf(filling.top)}px"
+						></div>
+					{/if}
+					{#if columnDrag !== null}
+						<div
+							class="pointer-events-none absolute inset-y-0 z-40 w-0.5 bg-ink"
+							style="left: {Math.max(
+								lefts[columnDrag.at] ?? 0,
+								columnDrag.at === 0 ? 0 : scrollLeft + stickyEnd
+							)}px"
+						></div>
+					{/if}
+				</div>
 			</div>
+			{#if !desk && (picked.length > 0 || summary !== null || filled > 0)}
+				<div
+					class="pointer-events-none absolute inset-x-0 z-40 flex h-line border-t border-rule-strong text-sm {totalled
+						? ''
+						: 'bg-band'}"
+					style="bottom: {outerHeight - viewHeight}px"
+				>
+					{#if picked.length > 0}
+						<div
+							class="pointer-events-auto flex shrink-0 items-center gap-3 bg-band pr-2 pl-4"
+							role="toolbar"
+							aria-label={words.ticked(picked.length)}
+						>
+							<b class="font-semibold">{words.ticked(picked.length)}</b>
+							{#if picked.length > 1 && picked.length <= COMPARABLE}
+								<Button
+									variant="secondary"
+									class="h-6.5!"
+									aria-pressed={comparing}
+									onclick={() => (comparing = !comparing)}
+								>
+									{words.compare}
+								</Button>
+							{/if}
+							{#if adds}
+								<Button variant="ghost" class="h-6.5!" onclick={deleteTicked}>
+									{common.delete}
+								</Button>
+							{/if}
+							<IconButton icon="x" class="size-6.5!" label={words.untick} onclick={stopComparing} />
+						</div>
+					{/if}
+					{#if summary !== null || filled > 0}
+						<Calcs {summary} filling={filled} />
+					{/if}
+				</div>
+			{/if}
 		</div>
 	{:else}
 		<RowList
@@ -3527,18 +3716,20 @@
 			{sections}
 			{groupField}
 			{paints}
-			{totals}
+			totals={figures}
 			totalled={view.config.totals ?? {}}
 			{subtotals}
 			{computed}
 			bind:needle
 			searching={finding}
+			filtered={filters.length > 0}
+			onunfilter={stopFiltering}
 			ticks={readOnly
 				? []
 				: fields.filter((field) => field.type === 'check' && !locked.has(field.id))}
 			oncheck={toggleCheck}
 			{unsaid}
-			above={onceLine}
+			above={onceAbove}
 			dayhead={daySaid}
 			pairOf={productText}
 			picked={ticking ? picked : null}
@@ -3581,6 +3772,7 @@
 			blocks={folds ? blocks.map((block) => block.map((field) => field.id)) : undefined}
 			onadded={unfoldFor}
 			oncolumn={!wide.current ? openFieldMenu : undefined}
+			unseen={wide.current || readOnly ? undefined : { fields: hiddenFields, show: unhide }}
 		/>
 	</div>
 	{#if comparing && compared.length > 0}
@@ -3594,28 +3786,27 @@
 			onclose={() => (comparing = false)}
 		/>
 	{/if}
-	{#if !desk && picked.length > 0}
+	{#if !wide.current && picked.length > 0}
 		<div
-			class="flex shrink-0 items-center gap-2 p-2 sm:absolute sm:bottom-4 sm:left-1/2 sm:z-40 sm:-translate-x-1/2 sm:rounded-panel sm:bg-float sm:shadow-float {ticking
-				? 'border-t border-rule-strong bg-band'
-				: ''}"
+			class="flex h-12 shrink-0 items-center gap-2 border-t border-rule-strong bg-band pr-1 pl-4"
 			role="toolbar"
-			aria-label={words.compare}
+			aria-label={words.ticked(picked.length)}
+			data-foot
 		>
-			<Button variant="primary" disabled={compared.length < 2} onclick={() => (comparing = true)}>
-				{compared.length < 2 ? words.compare : words.compareRows(compared.length)}
-			</Button>
-			{#if compared.length < 2}
-				<span class="flex-1 px-1 text-ink-3" aria-live="polite">{words.tickAnother}</span>
-			{:else}
-				<span class="flex-1"></span>
+			<b class="shrink-0 font-semibold">{words.ticked(picked.length)}</b>
+			<span class="min-w-0 flex-1 truncate tabular-nums">{[...figures.values()][0] ?? ''}</span>
+			{#if picked.length > 1 && picked.length <= COMPARABLE}
+				<Button variant="secondary" onclick={() => (comparing = true)}>{words.compare}</Button>
+			{/if}
+			{#if adds}
+				<Button variant="ghost" onclick={deleteTicked}>{common.delete}</Button>
 			{/if}
 			<IconButton icon="x" label={words.untick} onclick={stopComparing} />
 		</div>
 	{/if}
 </div>
 
-<svelte:window onkeydown={onwindowkeydown} />
+<svelte:window onkeydown={onwindowkeydown} onpointerdowncapture={renameOnSecondClick} />
 
 <GridColumnMenu
 	bind:open={menuOpen}
@@ -3624,17 +3815,12 @@
 	sorted={menuFieldDef === undefined ? null : (sortOf(menuFieldDef)?.dir ?? null)}
 	{owned}
 	hidden={hiddenFields}
-	onshow={(ids) => {
-		const shown = new Set(ids);
-		setConfig(
-			{ hidden: (view.config.hidden ?? []).filter((id) => !shown.has(id)) },
-			fieldWords.shown(ids.length)
-		);
-	}}
+	onshow={unhide}
 	addable={menuFieldDef !== undefined && sortKeys.length > 0 && sortOf(menuFieldDef) === null}
 	onaddsort={() => {
 		if (menuFieldDef) addSort(menuFieldDef);
 	}}
+	panel={inApp}
 	filter={liveFilter ?? quickText(menuField)}
 	total={menuField === null ? null : (view.config.totals?.[menuField] ?? null)}
 	grouped={menuField !== null && groupField?.id === menuField}
@@ -3649,6 +3835,23 @@
 	}}
 	onfilter={(text) => (liveFilter = text)}
 	onaction={columnAction}
+	ontype={(type) => {
+		const field = menuFieldDef;
+		if (field === undefined) return;
+		if (type === field.type) {
+			// Picked, a type no longer follows the first value.
+			if (field.auto) {
+				const changes = updateRecord(app.ws, field.id, { auto: null });
+				applyWithUndo(changes, fieldWords.changed(field.name));
+			}
+			return;
+		}
+		afterMenu = () => {
+			fieldId = field.id;
+			preset = { name: field.name, type };
+			fieldOpen = true;
+		};
+	}}
 	onCloseAutoFocus={onmenuclosed}
 />
 {#if totalField !== null && wide.current}
@@ -3678,6 +3881,17 @@
 	class="pointer-events-none fixed size-0"
 	style="left: {point.x}px; top: {point.y}px"
 ></div>
+<Menu bind:open={hiddenMenu} anchor={hiddenAnchor} label={words.hiddenColumns} align="end">
+	{#each hiddenFields as field (field.id)}
+		<MenuItem
+			icon={fieldIcon(field.type)}
+			shortcut={words.show}
+			onSelect={() => unhide([field.id])}
+		>
+			{field.name}
+		</MenuItem>
+	{/each}
+</Menu>
 <GridRowMenu
 	bind:open={rowMenuOpen}
 	anchor={pointAnchor}
@@ -3693,34 +3907,22 @@
 	onduplicate={duplicateRange}
 	ondelete={deleteRows}
 	oncopy={() => void copyRange()}
-	oncompare={rangeRows().length > (wide.current ? 1 : 0) && rangeRows().length <= COMPARABLE
-		? compareRange
-		: undefined}
+	ontick={tickRange}
+	keep={menuKeep}
 	onCloseAutoFocus={onmenuclosed}
 />
+<!-- After the row's sheet, to stand over it. -->
 {#if owned && !wide.current}
-	<!-- After the row's page, so that it opens over it. -->
 	<AddField
 		{tableId}
-		bind:open={shell.addingField}
-		onmore={(name, type, at) => {
-			fieldId = null;
-			preset = { name, type, at };
-			fieldOpen = true;
-		}}
-	/>
-{/if}
-{#if insertAt !== null}
-	<AddField
-		{tableId}
-		bind:open={inserting}
-		anchor={insertAt.anchor}
-		at={insertAt.at}
-		onmore={(name, type, at) => {
-			fieldId = null;
-			preset = { name, type, at };
-			fieldOpen = true;
-		}}
+		at={insertAt}
+		bind:open={
+			() => shell.addingField,
+			(open) => {
+				shell.addingField = open;
+				if (!open) insertAt = undefined;
+			}
+		}
 	/>
 {/if}
 {#if formulaEdit !== null}
@@ -3780,20 +3982,6 @@
 			{/if}
 		</Drawer>
 	{/if}
-{/if}
-{#if shared !== null}
-	{@const { field, value, rows: list, anchor: from } = shared}
-	<SharedValue
-		anchor={from}
-		{field}
-		{value}
-		rows={list}
-		onshow={() => {
-			shared = null;
-			showColumn(field.id);
-		}}
-		onclose={() => (shared = null)}
-	/>
 {/if}
 <FieldSheet
 	bind:open={fieldOpen}

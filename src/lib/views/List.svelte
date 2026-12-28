@@ -45,21 +45,11 @@
 
 	const { group, title, show, cover } = $derived(listLayout(fields, view.config));
 
-	// The middle shape of the covers, kept between a landscape 16:9 and a 2:3 poster: posters fill it, the rest sit inside.
-	const coverRatio = $derived.by(() => {
-		void app.version;
-		if (cover === undefined) return 1.5;
-		const ratios = app.ws
-			.rows(tableId)
-			.map((row) => imagesOf(row.data[cover.id])[0])
-			.filter((image) => image !== undefined)
-			.map((image) => image.h / image.w)
-			.sort((a, b) => a - b);
-		const middle = ratios[Math.floor(ratios.length / 2)] ?? 1.5;
-		return Math.min(1.5, Math.max(9 / 16, middle));
-	});
-
 	let viewing = $state<{ row: string; field: FieldDef } | null>(null);
+	const few = $derived.by(() => {
+		void app.version;
+		return group === undefined && app.ws.rows(tableId).length <= 6;
+	});
 	const locked = $derived.by(() => {
 		void app.version;
 		return app.lockedFields(tableId);
@@ -264,13 +254,15 @@
 
 {#snippet card(row: Rec, coverField: FieldDef)}
 	{@const images = imagesOf(row.data[coverField.id])}
-	<div class="flex min-w-0 flex-col gap-1.5" data-fresh={fresh.has(row.id) || undefined}>
+	<div
+		class="flex min-w-0 flex-col gap-1.5 {few ? 'sm:min-h-0' : ''}"
+		data-fresh={fresh.has(row.id) || undefined}
+	>
 		<button
 			type="button"
-			class="flex w-full overflow-hidden rounded-box bg-band {images.length > 0
-				? 'cursor-zoom-in'
-				: ''} {focus}"
-			style="aspect-ratio: 1 / {coverRatio}"
+			class="flex aspect-4/5 w-full overflow-hidden rounded-box bg-band {few
+				? 'sm:aspect-auto sm:min-h-0 sm:flex-1'
+				: ''} {images.length > 0 ? 'cursor-zoom-in' : ''} {focus}"
 			aria-label={images.length > 0 ? coverField.name : words.untitled}
 			disabled={readOnly && images.length === 0}
 			onclick={() => {
@@ -279,7 +271,7 @@
 			}}
 		>
 			{#if images.length > 0}
-				<ImageThumb base={coverField.base} image={images[0]} fill />
+				<ImageThumb base={coverField.base} image={images[0]} fill crop />
 			{/if}
 		</button>
 		{#if readOnly}
@@ -305,7 +297,7 @@
 {/snippet}
 
 {#if cover !== undefined}
-	<div class="flex min-h-full flex-col pb-4">
+	<div class="flex flex-col {few ? 'h-full' : 'min-h-full pb-4'}">
 		{#each groups.entries as [key, rows] (key)}
 			{#if group !== undefined}
 				<h2
@@ -320,7 +312,9 @@
 				</h2>
 			{/if}
 			<div
-				class="grid grid-cols-cards gap-x-4 gap-y-5 p-4 max-sm:grid-cols-2 max-sm:gap-x-3 max-sm:p-3"
+				class="grid grid-cols-2 gap-x-3 gap-y-5 p-3 sm:gap-x-4 sm:p-4 {few
+					? 'sm:min-h-0 sm:flex-1 sm:grid-cols-3 sm:grid-rows-2'
+					: 'sm:grid-cols-4 sm:gap-y-6 lg:grid-cols-6'}"
 			>
 				{#each rows as row (row.id)}
 					{@render card(row, cover)}

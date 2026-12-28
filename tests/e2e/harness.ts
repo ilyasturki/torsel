@@ -211,6 +211,17 @@ export async function openAddField(page: Page): Promise<void> {
 	await column.click();
 }
 
+/** Where a new column is named: in its header, or on a phone in its window. */
+export const columnNameBox = (page: Page): Locator =>
+	page.getByRole('textbox', { name: onPhone() ? 'Field name' : 'Column name' });
+
+/** Names one more column: the phone's window stays open for it, a computer asks again. */
+export async function nameColumn(page: Page, name: string): Promise<void> {
+	if (!onPhone()) await page.getByRole('button', { name: 'Add a field' }).click();
+	await columnNameBox(page).fill(name);
+	await columnNameBox(page).press('Enter');
+}
+
 /** For what only the grid does: a phone lists rows and edits them in their sheet. */
 export function gridOnly(): void {
 	base.skip(onPhone(), 'a phone lists rows: the grid is a desk’s');
@@ -458,6 +469,23 @@ export async function openColumnMenu(page: Page, column: string): Promise<void> 
 /** Picks from a column's menu. */
 export async function columnMenu(page: Page, column: string, item: string): Promise<void> {
 	await openColumnMenu(page, column);
+	if (!onPhone()) {
+		const menu = page.getByRole('menu').first();
+		const sort =
+			item === 'Sort ascending'
+				? menu.getByRole('menuitem', { name: /^(A to Z|Smallest|Oldest)$/u })
+				: item === 'Sort descending'
+					? menu.getByRole('menuitem', { name: /^(Z to A|Largest|Newest)$/u })
+					: item === 'Clear sort'
+						? menu.locator('[aria-current="true"]')
+						: null;
+		if (sort !== null) return sort.click();
+		// The settings a type does not cover sit under the types.
+		if (/^(Edit field|Modifier le champ)$/u.test(item)) {
+			await page.getByRole('menuitem', { name: /^Type/u }).click();
+		}
+		if (item === 'Add to sort') await openMore(page);
+	}
 	if (UNDER_MORE.test(item)) await openMore(page);
 	await menuItem(page, item).click();
 }

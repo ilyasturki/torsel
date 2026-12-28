@@ -8,14 +8,16 @@
 		base,
 		image,
 		class: size = 'h-thumb',
-		fill = false
+		fill = false,
+		crop = false
 	}: {
 		base: string;
 		image: ImageRef;
 		/** The box's height; its width follows the image's own shape. */
 		class?: string;
-		/** Fills a box the caller shaped, letterboxed, never cropped. */
+		/** Fills a box the caller shaped, letterboxed unless cropped. */
 		fill?: boolean;
+		crop?: boolean;
 	} = $props();
 
 	let src = $state<string | null | undefined>(undefined);
@@ -45,7 +47,7 @@
 			alt={image.name ?? ''}
 			width={image.w}
 			height={image.h}
-			class="size-full object-contain"
+			class="size-full {crop ? 'object-cover' : 'object-contain'}"
 			draggable="false"
 		/>
 	{:else if src === null}

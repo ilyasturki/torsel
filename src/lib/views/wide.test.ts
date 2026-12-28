@@ -13,7 +13,6 @@ import {
 	dateRuns,
 	narrowed,
 	noChoice,
-	sharing,
 	wideColumns,
 	wideLayout,
 	type Read,
@@ -296,10 +295,9 @@ describe('a line per date', () => {
 		expect(shown(made, { open: [made.fields[1].id] })).toEqual(['What', 'Day', 'Weather']);
 	});
 
-	it('starts again at each date, and reaches every row of it', () => {
+	it('starts again at each date', () => {
 		const made = log(times(6, day), 5);
 		expect(dateRuns(made.rows, made.fields[1], read)).toEqual([0, 5, 10, 15, 20, 25]);
-		expect(sharing(made.rows, made.fields[1], day(2), read)).toHaveLength(5);
 	});
 });
 

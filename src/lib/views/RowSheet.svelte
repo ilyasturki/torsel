@@ -64,7 +64,8 @@
 		blocks,
 		docked = false,
 		onadded,
-		oncolumn
+		oncolumn,
+		unseen
 	}: {
 		open?: boolean;
 		tableId: string;
@@ -78,6 +79,8 @@
 		onadded?: (rowId: string) => void;
 		/** On a phone the fields' names open their column's menu. */
 		oncolumn?: (fieldId: string) => void;
+		/** A phone's grid has no header: its hidden columns come back from an opened row. */
+		unseen?: { fields: FieldDef[]; show: (ids: string[]) => void };
 	} = $props();
 
 	const owned = $derived.by(() => {
@@ -832,11 +835,29 @@
 				<div class="flex flex-col divide-y divide-hair">{@render part(list)}</div>
 			{/each}
 		</div>
-		{#if oncolumn && owned}
-			<Button variant="ghost" class="mt-2 -ml-2" onclick={() => (shell.addingField = true)}>
-				<Icon name="plus" class="size-4" />
-				{gridWords.column}
-			</Button>
+		{#if oncolumn}
+			<div class="mt-2 -ml-2 flex gap-2">
+				{#if owned}
+					<Button variant="ghost" onclick={() => (shell.addingField = true)}>
+						<Icon name="plus" class="size-4" />
+						{gridWords.column}
+					</Button>
+				{/if}
+				{#if unseen !== undefined && unseen.fields.length > 0}
+					<Menu label={gridWords.hiddenColumns}>
+						{#snippet trigger(props)}
+							<Button {...props} variant="ghost">
+								<Icon name="eye-off" />{gridWords.hiddenCount(unseen.fields.length)}
+							</Button>
+						{/snippet}
+						{#each unseen.fields as field (field.id)}
+							<MenuItem shortcut={gridWords.show} onSelect={() => unseen.show([field.id])}>
+								{field.name}
+							</MenuItem>
+						{/each}
+					</Menu>
+				{/if}
+			</div>
 		{/if}
 	</Dialog>
 {/if}

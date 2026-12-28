@@ -185,7 +185,7 @@ test('a field renamed, then deleted', async ({ page }) => {
 test('a field added from the header', async ({ page }) => {
 	gridOnly();
 	await page.getByRole('button', { name: 'Add a field' }).click();
-	await page.getByRole('textbox', { name: 'Field name' }).fill('RPE');
+	await page.getByRole('textbox', { name: 'Column name' }).fill('RPE');
 	await page.keyboard.press('Enter');
 	await page.keyboard.press('Escape');
 	const added = page.getByRole('columnheader', { name: 'RPE' });

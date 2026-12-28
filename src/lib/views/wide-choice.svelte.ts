@@ -29,3 +29,7 @@ export function choose(table: string, patch: Partial<WideChoice>): void {
 		// Private windows refuse storage; the choice then lasts the session.
 	}
 }
+
+/** Every column, or folded again as the data says. */
+export const togglePlain = (table: string): void =>
+	choose(table, { plain: !choiceOf(table).plain, open: [], kept: [] });

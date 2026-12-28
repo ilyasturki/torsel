@@ -167,3 +167,51 @@ test('a phone folds groups, adds a row and replaces text on a table with no form
 	await expect(rows.filter({ hasText: 'New baker' })).toBeVisible();
 	await expect(rows.filter({ hasText: 'New tailor' })).toBeVisible();
 });
+
+test('two totals hold one bottom line, and a toast stands above it', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const path = await seed(context.request, (ws, commit) => {
+		const base = createBase(ws, 'Home');
+		commit(base.changes);
+		const meter = createTable(
+			ws,
+			base.id,
+			'Electricity',
+			[
+				{ name: 'Label', type: 'text' },
+				{ name: 'Consumption in kilowatt-hours', type: 'number' },
+				{ name: 'Amount paid to the supplier', type: 'number' }
+			],
+			() => defaultViews(names.en)
+		);
+		commit(meter.changes);
+		const [label, used, paid] = meter.fieldIds;
+		commit(insertRows(ws, meter.id, [{ [label]: 'May', [used]: 210, [paid]: 44 }]).changes);
+		const totals = { [used]: 'sum', [paid]: 'sum' };
+		commit(updateRecord(ws, meter.viewIds[0], { config: { totals } }));
+		return tablePath(meter.id);
+	});
+	await page.goto(path);
+	const foot = page.locator('[data-foot]');
+	const sum = foot.getByRole('button', { name: /Sum of Amount/u });
+	await expect(sum).toBeAttached();
+	const first = foot.getByRole('button', { name: /Sum of Consumption/u });
+	expect((await sum.boundingBox())?.y).toBe((await first.boundingBox())?.y);
+
+	const row = page.locator('[data-row]').first();
+	await row.dispatchEvent('contextmenu');
+	await page.getByRole('dialog').getByRole('button', { name: 'Duplicate' }).click();
+	const toast = page.getByRole('status').filter({ hasText: /./u });
+	await expect(toast).toBeVisible();
+	await expect
+		.poll(async () => {
+			const above = await toast.boundingBox();
+			const line = await foot.boundingBox();
+			return above !== null && line !== null && above.y + above.height <= line.y;
+		})
+		.toBe(true);
+});

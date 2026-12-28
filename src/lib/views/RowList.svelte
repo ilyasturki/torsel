@@ -42,6 +42,8 @@
 		computed,
 		needle = $bindable(''),
 		searching,
+		filtered,
+		onunfilter,
 		ticks,
 		unsaid,
 		above,
@@ -70,6 +72,8 @@
 		needle?: string;
 		/** The find bar is up and holds the search. */
 		searching: boolean;
+		filtered: boolean;
+		onunfilter: () => void;
 		/** The checkboxes a row is ticked by without opening it. */
 		ticks: FieldDef[];
 		/** The fields said once above the list or on a date's line: no row repeats them. */
@@ -388,12 +392,21 @@
 			<div style:height={tall(section.after)}></div>
 		{/each}
 		{#if empty && all.length > 0}
-			<Empty text={words.noMatch} />
+			{#if filtered && needle.trim() === ''}
+				<Empty text={words.noRows}>
+					<Button onclick={onunfilter}>{words.stopFiltering}</Button>
+				</Empty>
+			{:else}
+				<Empty text={words.noMatch} />
+			{/if}
 		{/if}
 	</div>
 
-	{#if totals.size > 0}
-		<div class="flex shrink-0 flex-wrap gap-x-2 border-t border-rule-strong bg-band px-1" data-foot>
+	{#if totals.size > 0 && !picked?.length}
+		<div
+			class="flex shrink-0 gap-x-2 overflow-x-auto border-t border-rule-strong bg-band px-1 whitespace-nowrap *:shrink-0"
+			data-foot
+		>
 			{#each totals as [id, figure] (id)}
 				<Button variant="ghost" onclick={() => onfield(id)}>
 					<span class="text-ink-3">{figureName(id)}</span>

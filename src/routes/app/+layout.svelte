@@ -43,7 +43,7 @@
 	import { table as tableWords } from '#lib/i18n/table.ts';
 	import { grid as gridWords } from '#lib/i18n/grid.ts';
 	import { views as viewWords } from '#lib/i18n/views.ts';
-	import { choiceOf, choose } from '#lib/views/wide-choice.svelte.ts';
+	import { choiceOf, togglePlain } from '#lib/views/wide-choice.svelte.ts';
 	import type { Screen } from '#lib/core/events.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
@@ -737,8 +737,7 @@
 								label={plain ? gridWords.fewerColumns : gridWords.allColumns}
 								variant="ink"
 								pressed={plain}
-								onclick={() =>
-									choose(folding.table ?? '', { plain: !choiceOf(folding.table ?? '').plain })}
+								onclick={() => togglePlain(table.id)}
 							/>
 						{/if}
 						<span bind:this={searchPlace} class="contents">

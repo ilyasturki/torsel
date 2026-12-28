@@ -37,6 +37,7 @@
 	import { typedIn } from './cell-limit.ts';
 	import CellValue from './CellValue.svelte';
 	import DatePanel from './DatePanel.svelte';
+	import Calcs from './Calcs.svelte';
 	import { dayPicked } from './dates.ts';
 	import DurationInput from './DurationInput.svelte';
 	import GridPicker from './GridPicker.svelte';
@@ -49,7 +50,7 @@
 		linkOptions,
 		parseTsv,
 		pasteChanges,
-		summarize,
+		summarizeCells,
 		toHtml,
 		toTsv
 	} from './grid.ts';
@@ -151,23 +152,18 @@
 		chosen.reduce((total, line) => total + (line.merged ? 1 : line.rows.length), 0)
 	);
 
-	const figures = $derived.by(() => {
-		if (size < 2) return [];
-		const found = chosen.flatMap(
-			(line) =>
-				summarize(line.merged ? line.rows.slice(0, 1) : line.rows, [line.field], computed) ?? []
-		);
-		if (found.length === 0) return [];
-		const sum = found.reduce((total, one) => total + one.sum, 0);
-		const count = found.reduce((total, one) => total + one.count, 0);
-		const from = found.every((one) => one.field?.id === found[0].field?.id) ? found[0].field : null;
-		const said = (value: number): string => (from ? formatValue(from, value) : formatNumber(value));
-		return [
-			[words.sum, said(sum)],
-			[words.average, said(sum / count)],
-			[words.count, formatNumber(count)]
-		];
-	});
+	const summary = $derived(
+		size < 2
+			? null
+			: summarizeCells(
+					chosen.flatMap((line) =>
+						(line.merged ? line.rows.slice(0, 1) : line.rows).map(
+							(row) => [row, line.field] as const
+						)
+					),
+					computed
+				)
+	);
 
 	const writable = (field: FieldDef): boolean =>
 		!app.readOnly && !locked.has(field.id) && field.type !== 'formula';
@@ -432,11 +428,6 @@
 			box.right - box.left + 1
 		);
 		write(matrix, box.top, box.left, words.pasteLabel);
-	}
-
-	function copyFigure(text: string): void {
-		void navigator.clipboard.writeText(text);
-		showToast(words.copied(1));
 	}
 
 	function onkeydown(event: KeyboardEvent): void {
@@ -854,30 +845,9 @@
 				</tbody>
 			</table>
 		</div>
-		<div
-			class="flex h-line shrink-0 items-center justify-end gap-2 overflow-x-auto border-t border-rule-strong px-3 text-sm whitespace-nowrap {figures.length >
-				0 ||
-			(editing !== null && size > 1)
-				? ''
-				: 'invisible'}"
-		>
-			{#if editing !== null && size > 1}
-				<span>
-					<b class="font-semibold">{keys('mod', '↵')}</b>
-					<span class="text-ink-3">{words.fillsCells(size)}</span>
-				</span>
-			{:else}
-				{#each figures as [label, text] (label)}
-					<button
-						type="button"
-						class="flex h-6.5 items-center gap-1.5 rounded-box px-1.5 transition-colors motion hover:bg-button-hover pointer-coarse:h-9 {focus}"
-						onmousedown={(event) => event.preventDefault()}
-						onclick={() => copyFigure(text)}
-					>
-						<span class="text-ink-3">{label}</span>
-						<b class="font-semibold tabular-nums">{text}</b>
-					</button>
-				{/each}
+		<div class="flex h-line shrink-0 border-t border-rule-strong text-sm">
+			{#if summary !== null || (editing !== null && size > 1)}
+				<Calcs {summary} filling={editing !== null && size > 1 ? size : 0} />
 			{/if}
 		</div>
 	</div>

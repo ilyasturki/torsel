@@ -137,8 +137,8 @@ describe('html', () => {
 	});
 });
 
-describe('the sum of a selection', () => {
-	it('sums, averages and counts the numbers only, with their field when it is one', () => {
+describe('the calculations of a selection', () => {
+	it('counts the filled cells, and calculates the numbers that share one unit', () => {
 		const { ws, commit, tableId, note, kg, done } = fixture();
 		commit(
 			insertRows(ws, tableId, [
@@ -149,12 +149,18 @@ describe('the sum of a selection', () => {
 		);
 		const rows = ws.rows(tableId);
 		expect(summarize(rows, [note, kg, done], new Map())).toEqual({
-			sum: 35,
-			average: 17.5,
-			count: 2,
-			field: kg
+			cells: 6,
+			numbers: { sum: 35, average: 17.5, min: 10, max: 25, field: kg }
 		});
-		expect(summarize(rows, [note, done], new Map())).toBeNull();
+		expect(summarize(rows, [note], new Map())).toEqual({ cells: 3, numbers: null });
+		const euros: FieldDef = { ...kg, type: 'currency', currency: 'EUR' };
+		expect(summarize(rows, [kg, euros], new Map())).toEqual({ cells: 4, numbers: null });
+	});
+
+	it('says nothing of empty cells', () => {
+		const { ws, commit, tableId, kg } = fixture();
+		commit(insertRows(ws, tableId, [{}]).changes);
+		expect(summarize(ws.rows(tableId), [kg], new Map())).toBeNull();
 	});
 });
 

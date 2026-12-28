@@ -154,8 +154,12 @@ test.describe('a wide table on a desktop', () => {
 
 		await page.getByRole('button', { name: 'Show Shelf' }).click();
 		expect(await columns(page)).toEqual(['Item', 'Shelf', 'Units × Price', 'Batch']);
-		await page.getByRole('button', { name: 'Fold Item back' }).click();
+		await page.getByRole('button', { name: 'All columns' }).click();
+		await page.getByRole('button', { name: 'Fold columns' }).click();
 		expect(await columns(page)).toEqual(['Item', 'Units × Price', 'Batch']);
+
+		await page.getByRole('button', { name: 'Depot North' }).click();
+		await expect(header(page, 'Depot')).toBeVisible();
 	});
 
 	async function stays(page: Page, batch: string): Promise<void> {
@@ -230,20 +234,18 @@ test.describe('a wide table on a desktop', () => {
 		expect(await columns(page)).toEqual(['Item', 'Shelf', 'Units × Price', 'Batch']);
 	});
 
-	test('a date line opens into columns, where the date sorts', async ({
+	test('every column sorts by date, and folds back into date lines', async ({
 		page,
 		context,
 		account
 	}) => {
 		void account;
 		await page.goto(await seedStock(context.request));
-		await day(page, '2026-03-02').hover();
-		await day(page, '2026-03-02').getByRole('button', { name: 'As columns' }).click();
+		await page.getByRole('button', { name: 'All columns' }).click();
 		await expect(day(page, '2026-03-02')).toHaveCount(0);
-		expect(await columns(page)).toEqual(['Item', 'Day', 'Driver', 'Units × Price', 'Batch']);
 		await columnMenu(page, 'Day', 'Sort descending');
 		await expect(page.locator('[data-r="0"]').first().locator('..')).toContainText('B-55');
-		await page.getByRole('button', { name: 'Fold Day back' }).click();
+		await page.getByRole('button', { name: 'Fold columns' }).click();
 		await expect(page.locator('[data-day]').first()).toHaveAttribute('data-day', '2026-03-11');
 	});
 
@@ -300,7 +302,6 @@ test.describe('a wide table on a desktop', () => {
 			'Batch'
 		];
 		await expect.poll(async () => (await columns(page)).toSorted()).toEqual(plain.toSorted());
-		await expect(page.getByRole('checkbox', { name: 'Tick 1', exact: true })).toHaveCount(0);
 		await page.reload();
 		await expect(all).toHaveAttribute('aria-pressed', 'true');
 		await expect.poll(async () => (await columns(page)).length).toBe(plain.length);
@@ -388,9 +389,9 @@ test.describe('a wide table on a desktop', () => {
 		await page.goto(await seedStock(context.request));
 		const panel = comparison(page);
 		await tickRow(page, 1);
-		await expect(page.getByRole('button', { name: 'Compare', exact: true })).toBeDisabled();
+		await expect(page.getByRole('button', { name: 'Compare', exact: true })).toHaveCount(0);
 		await tickRow(page, 2);
-		await page.getByRole('button', { name: 'Compare 2 rows' }).click();
+		await page.getByRole('button', { name: 'Compare', exact: true }).click();
 		await expect(panel.getByRole('heading', { name: '2 rows' })).toBeVisible();
 		await expect(panel.getByRole('rowheader').first()).toHaveText('Item');
 		await expect(line(page, 'Shelf')).toHaveText([/Cold/u, /Dry/u]);
@@ -407,7 +408,7 @@ test.describe('a wide table on a desktop', () => {
 
 		await page.keyboard.press('Escape');
 		await expect(panel).toHaveCount(0);
-		await page.getByRole('button', { name: 'Compare 2 rows' }).click();
+		await page.getByRole('button', { name: 'Compare', exact: true }).click();
 		await panel.getByRole('button', { name: 'Close' }).click();
 		await expect(panel).toHaveCount(0);
 		await expect(page.getByRole('checkbox', { name: 'Tick 1', exact: true })).toBeChecked();
@@ -422,7 +423,7 @@ test.describe('a wide table on a desktop', () => {
 		void account;
 		await page.goto(await seedStock(context.request));
 		for (let at = 1; at <= 10; at += 1) await tickRow(page, at);
-		await page.getByRole('button', { name: 'Compare 10 rows' }).click();
+		await page.getByRole('button', { name: 'Compare', exact: true }).click();
 		await expect(line(page, 'Batch')).toHaveCount(10);
 		await expect(line(page, 'Depot')).toHaveText([/North/u]);
 		await line(page, 'Batch').last().click();
@@ -438,7 +439,7 @@ test.describe('a wide table on a desktop', () => {
 		await page.goto(await seedStock(context.request, 1));
 		await tickRow(page, 1);
 		await tickRow(page, 2);
-		await page.getByRole('button', { name: 'Compare 2 rows' }).click();
+		await page.getByRole('button', { name: 'Compare', exact: true }).click();
 		const inTable = page.getByRole('row').filter({ has: page.locator('[data-r="0"]') });
 
 		await line(page, 'Depot').dblclick();
@@ -460,7 +461,7 @@ test.describe('a wide table on a desktop', () => {
 		await page.goto(await seedStock(context.request, 1));
 		await tickRow(page, 1);
 		await tickRow(page, 5);
-		await page.getByRole('button', { name: 'Compare 2 rows' }).click();
+		await page.getByRole('button', { name: 'Compare', exact: true }).click();
 		const name = comparison(page).getByRole('gridcell', { name: 'Item' });
 		await expect(name).toHaveText('Pear');
 		await expect(line(page, 'Item')).toHaveCount(0);
@@ -483,7 +484,7 @@ test.describe('a wide table on a desktop', () => {
 		await page.goto(await seedStock(context.request, 1));
 		await tickRow(page, 1);
 		await tickRow(page, 2);
-		await page.getByRole('button', { name: 'Compare 2 rows' }).click();
+		await page.getByRole('button', { name: 'Compare', exact: true }).click();
 		const panel = comparison(page);
 		const units = line(page, 'Units');
 		const total = line(page, 'Total');
@@ -549,39 +550,68 @@ test.describe('a wide table on a desktop', () => {
 		await expect(line(page, 'Photo').getByRole('img')).toHaveCount(0);
 	});
 
-	test('a shared value changes on all its rows, with one undo', async ({
+	test('the bottom line adds up the selected cells and copies one, moving no cell', async ({
 		page,
 		context,
 		account
 	}) => {
 		void account;
-		await page.goto(await seedStock(context.request));
-		await day(page, '2026-03-02').getByRole('button', { name: 'Driver Driver 1' }).click();
-		await page.getByRole('textbox', { name: 'Driver' }).fill('Ana');
-		await page.getByRole('button', { name: 'Change 6 rows' }).click();
-		await expect(day(page, '2026-03-02')).toContainText('Ana');
-		await expect(day(page, '2026-03-03')).toContainText('Driver 2');
-		await undo(page);
-		await expect(day(page, '2026-03-02')).toContainText('Driver 1');
-
-		await page.getByRole('button', { name: 'Depot North' }).click();
-		await page.getByRole('textbox', { name: 'Depot' }).fill('South');
-		await page.getByRole('button', { name: 'Change 60 rows' }).click();
-		await expect(page.getByRole('button', { name: 'Depot South' })).toBeVisible();
+		await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+		await page.goto(await seedStock(context.request, 1));
+		await page.getByRole('button', { name: 'All columns' }).click();
+		const first = page.getByRole('gridcell', { name: 'B-1', exact: true });
+		const before = await first.boundingBox();
+		await page.locator('#grid-cell-0-4').click();
+		await page.keyboard.press('Shift+ArrowDown');
+		await expect(page.getByRole('button', { name: 'Average 2.5' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Cells 2' })).toBeVisible();
+		await page.getByRole('button', { name: 'Sum 5' }).click();
+		await expect(page.getByText('Sum copied')).toBeVisible();
+		expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('5');
+		expect(await first.boundingBox()).toEqual(before);
 	});
 
-	test('a synced table shows shared values and changes none', async ({
+	test('ticked rows are counted and deleted together, with one undo', async ({
 		page,
 		context,
 		account
 	}) => {
+		void account;
+		await page.goto(await seedStock(context.request, 1));
+		await tickRow(page, 1);
+		await tickRow(page, 2);
+		const bar = page.getByRole('toolbar', { name: '2 rows' });
+		await bar.getByRole('button', { name: 'Delete' }).click();
+		await expect(cell(page, 'B-1')).toHaveCount(0);
+		await expect(cell(page, 'B-2')).toHaveCount(0);
+		await expect(bar).toHaveCount(0);
+		await undo(page);
+		await expect(cell(page, 'B-2')).toBeVisible();
+	});
+
+	test('keeps the rows that hold what a cell holds, and stops filtering an empty result', async ({
+		page,
+		context,
+		account
+	}) => {
+		void account;
+		await page.goto(await seedStock(context.request, 1));
+		await cell(page, 'Milk').click({ button: 'right' });
+		await page.getByRole('menuitem', { name: 'Keep “Milk”' }).click();
+		await expect(cell(page, 'Bread')).toHaveCount(0);
+		await cell(page, 'Milk').click({ button: 'right' });
+		await page.getByRole('menuitem', { name: 'Delete row' }).click();
+		await expect(page.getByText('No rows', { exact: true })).toBeVisible();
+		await page.getByRole('button', { name: 'Stop filtering' }).click();
+		await expect(cell(page, 'Bread')).toBeVisible();
+	});
+
+	test('a synced table says its shared values once', async ({ page, context, account }) => {
 		const path = await seedStock(context.request);
 		syncFromSource(account, 'Stock', ['Item', 'Shelf', 'Day', 'Driver', 'Depot']);
 		await page.goto(path);
 		await expect(day(page, '2026-03-02')).toContainText('Driver 1');
-		await expect(day(page, '2026-03-02').getByRole('button', { name: /Driver/u })).toHaveCount(0);
 		await page.getByRole('button', { name: 'Depot North' }).click();
-		await expect(page.getByRole('button', { name: /^Change/u })).toHaveCount(0);
 		await expect(header(page, 'Depot')).toBeVisible();
 	});
 });
@@ -591,7 +621,6 @@ test('an ordinary table keeps its plain grid', async ({ page, context, account }
 	await page.goto(await seedLifts(context.request));
 	await expect(cell(page, 'Squat')).toBeVisible();
 	await expect(page.getByRole('button', { name: 'All columns' })).toHaveCount(0);
-	await expect(page.getByRole('checkbox')).toHaveCount(0);
 });
 
 test.describe('a wide table on a phone', () => {
@@ -605,15 +634,14 @@ test.describe('a wide table on a phone', () => {
 		void account;
 		await page.goto(await seedStock(context.request));
 		await expect(page.getByRole('heading', { name: /Driver 10/u })).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Depot North' })).toBeVisible();
+		await expect(page.getByText(/Depot\s*North/u)).toBeVisible();
 		const row = (batch: string): Locator =>
 			page.locator('[data-row]').filter({ hasText: batch }).getByRole('button');
 		await expect(row('B-60')).toContainText('5 × 7 = 35');
 		await row('B-60').click({ button: 'right' });
-		await page.getByRole('dialog').getByRole('button', { name: 'Compare' }).click();
-		await expect(page.getByText('Tick another row')).toBeVisible();
+		await page.getByRole('dialog').getByRole('button', { name: 'Tick, to compare' }).click();
 		await row('B-59').click();
-		await page.getByRole('button', { name: 'Compare 2 rows' }).click();
+		await page.getByRole('button', { name: 'Compare', exact: true }).click();
 		const sheet = page.getByRole('dialog', { name: 'Compare' });
 		await expect(line(page, 'Batch')).toContainText(['B-60', 'B-59']);
 		await expect(line(page, 'Depot')).toHaveCount(1);
@@ -638,7 +666,7 @@ test.describe('a wide table on a phone', () => {
 
 		await sheet.getByRole('button', { name: 'Back to the list' }).click();
 		await expect(sheet).toHaveCount(0);
-		await expect(page.getByRole('button', { name: 'Compare 2 rows' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Compare', exact: true })).toBeVisible();
 	});
 
 	test('keeps rows under the finger all the way down a long list', async ({
@@ -666,24 +694,15 @@ test.describe('a wide table on a phone', () => {
 		}
 		await expect(rows.filter({ hasText: /B-1\b/u })).toBeInViewport();
 	});
-
-	test('changes a shared value on all its rows', async ({ page, context, account }) => {
-		void account;
-		await page.goto(await seedStock(context.request));
-		await page.getByRole('button', { name: 'Depot North' }).click();
-		await page.getByRole('textbox', { name: 'Depot' }).fill('South');
-		await page.getByRole('button', { name: 'Change 60 rows' }).click();
-		await expect(page.getByRole('button', { name: 'Depot South' })).toBeVisible();
-	});
 });
 
 async function expectLocked(page: Page): Promise<void> {
-	const depot = page.getByRole('button', { name: 'Depot North' });
 	if (onPhone()) {
-		await expect(depot).toBeDisabled();
+		await expect(page.getByText(/Depot\s*North/u)).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Depot North' })).toHaveCount(0);
 		return;
 	}
-	await depot.click();
+	await page.getByRole('button', { name: 'Depot North' }).click();
 	await expect(header(page, 'Depot')).toBeVisible();
 	await expect(page.getByRole('textbox', { name: 'Depot' })).toHaveCount(0);
 }
@@ -737,7 +756,6 @@ test('a published wide table reads the same, and changes nothing', async ({
 	watchErrors(their, pageErrors);
 	await their.goto(new URL(`/v/${token}`, page.url()).href);
 	await expect(lines(their).first()).toBeVisible();
-	await expect(their.getByRole('button', { name: 'Depot North' })).toBeVisible();
 	await expect(lines(their).getByRole('button', { name: /Driver/u })).toHaveCount(0);
 	await expectLocked(their);
 	await other.close();
@@ -751,8 +769,9 @@ test.describe('fr-FR', () => {
 		await page.goto(await seedStock(context.request));
 		await expect(page.getByText('Toutes les lignes', { exact: true })).toBeVisible();
 		await expect(page.getByText('Colonnes vides', { exact: true })).toBeVisible();
-		await page.getByRole('button', { name: 'Depot North' }).click();
-		await page.getByRole('textbox', { name: 'Depot' }).fill('South');
-		await expect(page.getByRole('button', { name: 'Changer 60 lignes' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Depot North' })).toHaveAttribute(
+			'title',
+			'Remettre en colonne'
+		);
 	});
 });

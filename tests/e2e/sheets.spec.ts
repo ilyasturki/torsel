@@ -315,9 +315,8 @@ test.describe('duplicate and unhide', () => {
 		if (onPhone) {
 			await columnMenu(page, 'Note', 'Show Kg');
 		} else {
-			await page.getByRole('columnheader', { name: 'Note' }).getByRole('button').click();
-			await page.getByRole('menuitem', { name: '1 hidden field' }).click();
-			await page.getByRole('menuitem', { name: 'Kg', exact: true }).click();
+			await page.getByRole('button', { name: 'Hidden columns' }).click();
+			await page.getByRole('menuitem', { name: /^Kg/u }).click();
 		}
 		await expectColumns(page, ['Kg']);
 

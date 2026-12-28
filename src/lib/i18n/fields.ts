@@ -35,7 +35,6 @@ const en = {
 		links: 'Links and formulas',
 		files: 'Files'
 	},
-	fromFirstValue: 'From the first value',
 	added: (name: string) => `Field "${name}" added`,
 	changed: (name: string) => `Field "${name}" changed`,
 	deleted: (name: string) => `Field "${name}" deleted`,
@@ -197,7 +196,6 @@ const fr: typeof en = {
 		links: 'Liens et formules',
 		files: 'Fichiers'
 	},
-	fromFirstValue: 'Automatique',
 	added: (name) => `Champ « ${name} » ajouté`,
 	changed: (name) => `Champ « ${name} » modifié`,
 	deleted: (name) => `Champ « ${name} » supprimé`,

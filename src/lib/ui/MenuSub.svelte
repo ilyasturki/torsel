@@ -8,15 +8,24 @@
 	let {
 		label,
 		icon,
+		hint,
 		disabled = false,
 		children
-	}: { label: string; icon?: IconName; disabled?: boolean; children: Snippet } = $props();
+	}: {
+		label: string;
+		icon?: IconName;
+		/** What is chosen inside, before the chevron. */
+		hint?: string;
+		disabled?: boolean;
+		children: Snippet;
+	} = $props();
 </script>
 
 <DropdownMenu.Sub>
 	<DropdownMenu.SubTrigger class="{menuItem} data-[state=open]:bg-tint" {disabled}>
 		{#if icon}<Icon name={icon} class="size-4 text-ink-3" />{/if}
 		<span class="min-w-0 flex-1 truncate">{label}</span>
+		{#if hint}<span class="text-sm text-ink-3">{hint}</span>{/if}
 		<Icon name="chevron" class="size-3 text-ink-3" />
 	</DropdownMenu.SubTrigger>
 	<DropdownMenu.Portal>

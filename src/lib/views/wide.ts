@@ -37,8 +37,6 @@ export type Column = {
 	field: FieldDef;
 	/** What this column stands for besides itself. */
 	fold?: Fold;
-	/** First column of a fold that is spread out. */
-	spread?: Fold;
 };
 
 const SAID_ONCE = 5;
@@ -313,9 +311,7 @@ export function wideColumns(
 			const spread = members.filter((member) => member.id === field.id || !held.has(member.id));
 			return spread
 				.toSorted((a, b) => fields.indexOf(a) - fields.indexOf(b))
-				.map((member, place) =>
-					place === 0 ? { field: member, spread: fold } : { field: member }
-				);
+				.map((member) => ({ field: member }));
 		}
 		const lead = byId.get(fold.lead);
 		// The table's first column names its rows: it is never taken over by another.
@@ -351,17 +347,6 @@ export function dateRuns(rows: readonly Rec[], date: FieldDef, read: Read): numb
 		last = value;
 	});
 	return starts;
-}
-
-/** Every row of the table said together with this one through `lead`. */
-export function sharing(
-	rows: readonly Rec[],
-	lead: FieldDef,
-	value: Value | undefined,
-	read: Read
-): Rec[] {
-	const wanted = token(value);
-	return rows.filter((row) => token(read(row, lead)) === wanted);
 }
 
 const BLOCK = 8;

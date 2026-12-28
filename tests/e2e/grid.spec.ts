@@ -10,9 +10,11 @@ import {
 } from '../../src/lib/core/actions.ts';
 import type { FieldSpec } from '../../src/lib/core/actions.ts';
 import { toStored } from '../../src/lib/core/formula.ts';
+import type { Rec } from '../../src/lib/core/model.ts';
 import {
 	gridOnly,
 	columnMenu,
+	menuItem,
 	expect,
 	closeSheets,
 	expectColumns,
@@ -774,10 +776,75 @@ test.describe('columns', () => {
 
 		const add = page.getByRole('button', { name: 'Add a field' });
 		const column = await page.locator('thead th').filter({ has: add }).boundingBox();
-		expect(column?.width).toBe(44);
+		expect(column?.width).toBe(48);
 
 		await add.click();
-		await expect(page.getByRole('dialog')).toBeVisible();
+		const name = page.getByRole('textbox', { name: 'Column name' });
+		await expect(name).toBeFocused();
+		await expect(name).toBeInViewport();
+	});
+
+	test('a column is named in its header, and left unnamed it goes', async ({
+		page,
+		context,
+		account
+	}) => {
+		gridOnly();
+		void account;
+		await open(page, (await seedPlain(context.request, 3)).path);
+		const names = page.locator('thead th[scope="col"]');
+		const box = page.getByRole('textbox', { name: 'Column name' });
+
+		await page.getByRole('button', { name: 'Add a field' }).click();
+		await expect(box).toBeFocused();
+		await box.press('Escape');
+		await expect(names).toHaveText(['Name', 'Reps', 'Note']);
+
+		await page.getByRole('button', { name: 'Add a field' }).click();
+		await box.press('Enter');
+		await expect(box).toHaveCount(0);
+		await expect(names).toHaveText(['Name', 'Reps', 'Note']);
+
+		await page.getByRole('button', { name: 'Add a field' }).click();
+		await box.fill('Rest');
+		await box.press('Enter');
+		await expect(names).toHaveText(['Name', 'Reps', 'Note', 'Rest']);
+		await expect(at(page, 0, 3)).toHaveAttribute('aria-selected', 'true');
+		await page.keyboard.type('90');
+		await page.keyboard.press('Enter');
+		await expect(at(page, 0, 3)).toHaveText('90');
+		const type = async (): Promise<unknown> => {
+			const pull = await page.context().request.post('/api/sync', {
+				data: { watermark: 0, push: [] }
+			});
+			const { records } = (await pull.json()) as { records: Rec[] };
+			return records.find((rec) => rec.kind === 'field' && rec.data.name === 'Rest')?.data.type;
+		};
+		await expect.poll(type).toBe('number');
+	});
+
+	test('a header renames on double-click, and its menu sorts by a button pressed twice', async ({
+		page,
+		context,
+		account
+	}) => {
+		gridOnly();
+		void account;
+		await open(page, (await seedPlain(context.request, 3)).path);
+
+		await header(page, 'Reps').getByRole('button').first().dblclick();
+		const box = page.getByRole('textbox', { name: 'Name of Reps' });
+		await expect(box).toBeFocused();
+		await box.fill('Sets');
+		await box.press('Enter');
+
+		const column = header(page, 'Sets');
+		await column.getByRole('button').first().click();
+		await page.getByRole('menuitem', { name: 'Largest' }).click();
+		await expect(column).toHaveAttribute('aria-sort', 'descending');
+		await column.getByRole('button').first().click();
+		await page.getByRole('menuitem', { name: 'Largest' }).click();
+		await expect(column).not.toHaveAttribute('aria-sort', 'descending');
 	});
 
 	test('drag to resize, double-click to refit, and a width survives a reload', async ({
@@ -827,7 +894,7 @@ test.describe('columns', () => {
 		await header(page, 'Reps').getByRole('button').click();
 		await page.keyboard.press('Escape');
 		await expect(names).toHaveText(['Name', 'Reps', 'Note']);
-		await expect(page.getByRole('menuitem', { name: 'Sort ascending' })).toHaveCount(0);
+		await expect(page.getByRole('menu')).toHaveCount(0);
 
 		const note = await header(page, 'Note').boundingBox();
 		await page.mouse.move((reps?.x ?? 0) + 10, (reps?.y ?? 0) + 10);
@@ -838,7 +905,7 @@ test.describe('columns', () => {
 		await page.mouse.up();
 		await expect(names).toHaveText(['Name', 'Note', 'Reps']);
 		await expect(at(page, 0, 2)).toHaveText('1');
-		await expect(page.getByRole('menuitem', { name: 'Sort ascending' })).toHaveCount(0);
+		await expect(page.getByRole('menu')).toHaveCount(0);
 
 		await page.reload();
 		await expect(names).toHaveText(['Name', 'Note', 'Reps']);
@@ -1433,9 +1500,9 @@ test.describe('columns, by hand', () => {
 		await expect(names).toHaveText(['Lift', 'Kg', 'Style', 'Done', 'ƒ Volume']);
 
 		await columnMenu(page, 'Kg', 'Insert left');
-		const adding = page.getByRole('dialog', { name: 'Add a field' });
-		await adding.getByRole('textbox', { name: 'Field name' }).fill('Sets');
-		await adding.getByRole('textbox', { name: 'Field name' }).press('Enter');
+		const added = page.getByRole('textbox', { name: 'Column name' });
+		await added.fill('Sets');
+		await added.press('Enter');
 		await expect(names).toHaveText(['Lift', 'Sets', 'Kg', 'Style', 'Done', 'ƒ Volume']);
 
 		await columnMenu(page, 'Style', 'Hide');
@@ -1493,6 +1560,7 @@ test.describe('columns, from a phone', () => {
 		const adding = page.getByRole('dialog', { name: 'Add a field' });
 		await adding.getByRole('textbox', { name: 'Field name' }).fill('Sets');
 		await adding.getByRole('textbox', { name: 'Field name' }).press('Enter');
+		await page.keyboard.press('Escape');
 		await expect(adding).toHaveCount(0);
 		await expectColumns(page, ['Lift', 'Sets', 'Kg']);
 
@@ -1505,6 +1573,32 @@ test.describe('columns, from a phone', () => {
 
 		await columnMenu(page, 'Done', 'Delete');
 		await expectColumns(page, ['Lift', 'Style'], ['Done']);
+	});
+
+	test('a field is reached, added and shown again from an opened row', async ({
+		page,
+		context,
+		account
+	}) => {
+		test.skip(!isPhone(), 'the desktop does it from the column head above');
+		void account;
+		await open(page, (await seedLifts(context.request)).path);
+		await lines(page).first().getByRole('button').click();
+		const row = page.getByRole('dialog').first();
+
+		await row.getByRole('button', { name: 'Style', exact: true }).tap();
+		await menuItem(page, 'Hide').tap();
+		await row.getByRole('button', { name: '1 hidden' }).tap();
+		await page.getByRole('menuitem', { name: /^Style/u }).tap();
+		await expect(row.getByRole('button', { name: 'Style', exact: true })).toBeVisible();
+		await expect(row.getByRole('button', { name: '1 hidden' })).toHaveCount(0);
+
+		await row.getByRole('button', { name: 'Column', exact: true }).tap();
+		const name = page.getByRole('textbox', { name: 'Field name' });
+		await name.fill('Rest');
+		await name.press('Enter');
+		await page.keyboard.press('Escape');
+		await expect(row.getByRole('button', { name: 'Rest', exact: true })).toBeVisible();
 	});
 });
 

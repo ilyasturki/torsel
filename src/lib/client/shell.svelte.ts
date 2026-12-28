@@ -24,6 +24,8 @@ export const shell = $state({
 	importing: null as ImportStart | null,
 	addingField: false,
 	rules: null as 'filter' | 'colors' | null,
+	/** The column the filter panel is asked to open on. */
+	filterColumn: null as string | null,
 	switching: false,
 	searching: false,
 	renamingTable: null as string | null,
