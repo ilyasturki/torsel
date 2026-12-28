@@ -214,8 +214,8 @@ async function rounds(taken: TakenBack): Promise<void> {
 	let room = Infinity;
 	let round = 0;
 	// A store's first request only asks: what it sends of the examples depends on the account.
-	await readCursors();
-	let first = cursor.watermark === 0;
+	// Not the watermark: it stays 0 for an account with no record of its own.
+	let first = (await app.meta('syncedAt')) === undefined;
 	while (round < ROUNDS) {
 		const push = first ? [] : pushBatch(sendable()).slice(0, room);
 		await readCursors();
@@ -336,7 +336,7 @@ function changedAccount(): void {
 /** What fits of the unsent changes goes now, in a request that outlives the page. */
 export function sendOnLeaving(): void {
 	// Before its first answer, a store may hold examples this account is not to get.
-	if (!started || blocked || !me.account || cursor.watermark === 0) {
+	if (!started || blocked || !me.account || sync.at === null) {
 		return;
 	}
 	const push: Rec[] = [];
