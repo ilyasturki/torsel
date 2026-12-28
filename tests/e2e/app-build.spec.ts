@@ -206,7 +206,8 @@ test('an older server put back while the app stays open is synced with again', a
 		await route.fulfill({ response, json: older });
 	});
 	// Without leaving the page: a reload would ask who it is first, and never send the header.
-	await page.getByRole('button', { name: 'New space' }).click();
+	await page.getByRole('link', { name: 'Back' }).click();
+	await page.getByRole('button', { name: 'New table' }).first().click();
 	await page.getByRole('dialog').getByRole('textbox').fill('TEST rollback');
 	await page.getByRole('dialog').getByRole('textbox').press('Enter');
 	const status = page.getByRole('status').filter({ hasText: 'to send' });

@@ -116,13 +116,10 @@ test('the last field scrolls clear of the button under it', async ({ page, conte
 	).toBe(true);
 });
 
-test('the keyboard stays down until a field is tapped', async ({ page, context, account }) => {
+test('the keyboard stays down until a field is tapped', async ({ page, account }) => {
 	void account;
-	await seedSpending(context.request);
-
 	await page.goto('/app');
-	await expect(page.getByRole('main').getByRole('link').first()).toBeVisible();
-	await dropFile(page, 'rows.csv', 'Kg\n80\n');
+	await page.getByRole('main').getByRole('button', { name: 'Import', exact: true }).tap();
 	const sheet = page.getByRole('dialog', { name: 'Import' });
 	await expect(sheet).toBeFocused();
 	await expect(sheet.getByRole('textbox', { name: 'File or link' })).not.toBeFocused();

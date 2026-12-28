@@ -18,10 +18,13 @@
 </script>
 
 {#if tall}
-	<div class="flex flex-col gap-2 border-b border-rule px-gutter py-3 sm:flex-row sm:gap-4">
+	<section
+		aria-label={name}
+		class="flex flex-col gap-2 border-b border-rule px-gutter py-3 sm:flex-row sm:gap-4"
+	>
 		<h2 class="{title} sm:py-1.5">{name}</h2>
 		<div class="min-w-0 flex-1">{@render children()}</div>
-	</div>
+	</section>
 {:else}
 	<div class="flex min-h-18 items-center gap-4 border-b border-rule px-gutter py-2 sm:min-h-16">
 		<div class="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-4">

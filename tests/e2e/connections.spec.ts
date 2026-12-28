@@ -21,13 +21,13 @@ const press = (target: Locator): Promise<void> =>
 
 const URL_TEMPLATE = 'https://api.example.com/search?q={{query}}';
 
-const section = (page: Page, heading = 'Connections'): Locator =>
-	page.locator('section', { has: page.getByRole('heading', { name: heading }) });
+const section = (page: Page, name = 'Services'): Locator =>
+	page.getByRole('region', { name });
 
 const SCREEN = {
 	en: {
 		locale: 'en-US',
-		heading: 'Connections',
+		heading: 'Services',
 		connect: 'Connect an API',
 		ask: 'Ask',
 		draft: 'Connect Torsel to ',
@@ -46,7 +46,7 @@ const SCREEN = {
 	},
 	fr: {
 		locale: 'fr-FR',
-		heading: 'Connexions',
+		heading: 'Services',
 		connect: 'Brancher une API',
 		ask: 'Demander',
 		draft: 'Connecte Torsel à ',

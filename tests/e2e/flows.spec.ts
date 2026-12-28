@@ -830,8 +830,9 @@ test.describe('importing', () => {
 	});
 
 	async function exportTo(page: Page, file: string): Promise<void> {
-		await page.goto('/app/settings');
+		await page.goto('/app');
 		await expectListed(page, 'Lifts');
+		await page.goto('/app/settings');
 		const downloading = page.waitForEvent('download');
 		await page.getByRole('button', { name: 'Download a copy' }).click();
 		await (await downloading).saveAs(file);

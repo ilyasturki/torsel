@@ -117,7 +117,7 @@ test.describe('en français', () => {
 	});
 });
 
-test('two spaces and two tables of one name hold in tabs, menus, pickers and settings', async ({
+test('two spaces and two tables of one name hold in tabs, menus and pickers', async ({
 	page,
 	context,
 	account
@@ -159,9 +159,6 @@ test('two spaces and two tables of one name hold in tabs, menus, pickers and set
 	const list = await tableList(page);
 	await expect(list.getByRole('option', { name: /^Films/u })).toHaveCount(2);
 	await page.keyboard.press('Escape');
-
-	await page.goto('/app/settings');
-	await expect(page.getByRole('main').getByText('Tables', { exact: true })).toHaveCount(2);
 	expect(errors).toEqual([]);
 });
 
