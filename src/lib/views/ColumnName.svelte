@@ -8,7 +8,7 @@
 
 <button
 	type="button"
-	class="flex min-h-control min-w-0 items-center gap-1 justify-self-start rounded-box text-left text-sm text-ink-3 {focus}"
+	class="flex min-h-control min-w-control items-center gap-1 justify-self-start rounded-box text-left text-sm text-ink-3 {focus}"
 	aria-label={words.optionsOf(name)}
 	{onclick}
 >
