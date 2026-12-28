@@ -350,6 +350,26 @@ test('tasks of a project are planned in blocks, and a new one stays with its pro
 		.toEqual(['Garden']);
 });
 
+test('a past day’s row is corrected from the list beside the form', async ({ page, context }) => {
+	test.skip(onPhone(), 'a phone lists the rows on their own screen');
+	const seeded = await seedProjects(context.request);
+	await page.goto(seeded.path);
+	await press(button(page, /^Garden/u));
+	const past = page.getByRole('group', { name: 'Last time' });
+	await past.getByRole('button', { name: /^Jan 5 Weed.*2 30$/u }).click();
+	await expect(box(page, 'Minutes')).toHaveValue('30');
+	await box(page, 'Minutes').fill('25');
+	await expect
+		.poll(async () => {
+			const response = await context.request.post('/api/sync', {
+				data: { watermark: 0, push: [] }
+			});
+			const { records } = (await response.json()) as { records: Rec[] };
+			return records.filter((rec) => rec.data[seeded.spent] === 25).length;
+		})
+		.toBe(1);
+});
+
 test('a logged row is corrected in place, and deleting it can be undone', async ({
 	page,
 	context

@@ -2235,6 +2235,7 @@
 								row: todays[index]
 							}))}
 							current={spot}
+							loose={edited !== undefined && spot === null}
 							{flashed}
 							onopen={pickOption}
 							online={onLine}

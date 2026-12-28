@@ -44,6 +44,7 @@
 		nowDay,
 		lines,
 		current,
+		loose,
 		flashed,
 		onopen,
 		online,
@@ -73,6 +74,8 @@
 		lines: Line[];
 		/** The line the boxes stand on. */
 		current: number | null;
+		/** The row being corrected is on none of them: another day's, or another session's. */
+		loose: boolean;
 		/** The row just added. */
 		flashed: string | null;
 		onopen: (name: string) => void;
@@ -240,6 +243,11 @@
 								</div>
 							{/if}
 						{/each}
+						{#if loose}
+							<div class="flex flex-col gap-3 bg-selected px-4 pt-2 pb-3">
+								{@render panel()}
+							</div>
+						{/if}
 						<button type="button" class={link} onclick={() => online(lines.length + 1)}>
 							<Icon name="plus" class="size-4" />{noun
 								? `${noun.one} ${lines.length + 1}`
@@ -252,6 +260,12 @@
 				{/if}
 			</div>
 		{/each}
+		{#if loose && openName === null}
+			<div class="flex flex-col gap-3 border-b border-rule bg-selected px-4 pt-2 pb-3">
+				{@render panel()}
+				{@render actions()}
+			</div>
+		{/if}
 		<button type="button" class="{link} self-stretch py-2" onclick={() => (seeking = true)}>
 			<Icon name="plus" class="size-4" />{words.otherOf(other.name)}
 		</button>
