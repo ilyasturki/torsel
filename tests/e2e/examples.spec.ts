@@ -3,12 +3,12 @@ import type { APIRequestContext, BrowserContext, Page } from '@playwright/test';
 import { DELETED, type Rec } from '../../src/lib/core/model.ts';
 import {
 	cell,
+	codeSignIn,
 	expect,
 	nameTable,
 	newAccount,
 	newRowButton,
 	newRowFields,
-	passwordSignIn,
 	signIn,
 	test,
 	untilReloaded
@@ -54,9 +54,9 @@ async function tablesOf(request: APIRequestContext) {
 	return (await held(request)).tables;
 }
 
-async function signInByForm(page: Page, account: { email: string; password: string }) {
+async function signInByForm(page: Page, account: { email: string }) {
 	await page.goto('/app/login');
-	await passwordSignIn(page, account);
+	await codeSignIn(page, account);
 	await page.waitForURL(/\/app$/u);
 }
 
