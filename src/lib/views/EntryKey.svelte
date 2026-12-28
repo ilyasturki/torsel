@@ -12,12 +12,15 @@
 	import Select from '#lib/ui/Select.svelte';
 	import { chip, chipOff, chipOn } from '#lib/ui/styles.ts';
 
+	import ColumnName from './ColumnName.svelte';
+
 	let {
 		field,
 		value,
 		used,
 		keeps = false,
-		onpick
+		onpick,
+		onname
 	}: {
 		field: FieldDef;
 		value: Value;
@@ -26,6 +29,7 @@
 		/** A second tap on the picked one leaves it: the row cannot do without. */
 		keeps?: boolean;
 		onpick: (value: Value) => void;
+		onname?: () => void;
 	} = $props();
 
 	const SEARCHED = 12;
@@ -113,7 +117,11 @@
 </script>
 
 <div class="flex min-w-0 flex-col gap-1.5" data-enters>
-	<span class="text-sm font-medium text-ink-3">{field.name}</span>
+	{#if onname}
+		<ColumnName name={field.name} onclick={onname} />
+	{:else}
+		<span class="text-sm font-medium text-ink-3">{field.name}</span>
+	{/if}
 	{#if field.type === 'choice'}
 		{#if all && field.choices.length > SEARCHED}
 			<Input

@@ -931,16 +931,6 @@
 		menuOpen = true;
 	}
 
-	$effect(() => {
-		const id = gridJump.field;
-		if (id !== null) {
-			untrack(() => {
-				gridJump.field = null;
-				openFieldMenu(id);
-			});
-		}
-	});
-
 	function openListMenu(id: string): void {
 		if (readOnly) return;
 		select(rowIndex.get(id) ?? 0, 0);
@@ -949,15 +939,6 @@
 
 	$effect(() => {
 		if (!rowMenuOpen && !wide.current) untrack(() => (head = anchor = null));
-	});
-
-	$effect(() => {
-		if (gridJump.fitAll !== 0) {
-			untrack(() => {
-				gridJump.fitAll = 0;
-				fitAll();
-			});
-		}
 	});
 
 	$effect(() => {
@@ -2105,22 +2086,6 @@
 		}
 	}
 
-	function fitAll(): void {
-		const measure = fitMeasure();
-		if (measure !== null) {
-			const sample = sampleRows(allRows);
-			fitted = Object.fromEntries([
-				...app.ws.fields(tableId).map((field) => [field.id, fitOf(field, sample, measure)]),
-				...columns
-					.filter((column) => column.fold ?? column.spread)
-					.map((column) => [foldedFit(column), fitFolded(column, sample, measure)])
-			]);
-		}
-		if (Object.keys(view.config.widths ?? {}).length > 0) {
-			setConfig({ widths: {} }, words.columnsFitted);
-		}
-	}
-
 	function applyFill(from: Box, to: Box, series: boolean): void {
 		const fill = fillChanges(
 			app.ws,
@@ -2225,8 +2190,8 @@
 				{ hidden: [...(view.config.hidden ?? []), field.id] },
 				fieldWords.hidden(field.name)
 			);
-		} else if (action === 'fit') {
-			fitAll();
+		} else if (action === 'colors') {
+			afterMenu = () => (shell.rules = 'colors');
 		} else if (action === 'find') {
 			afterMenu = () => openFind(true);
 		} else if (action === 'duplicate') {
@@ -3545,17 +3510,6 @@
 			ontoggle={toggleGroup}
 			onfield={openFieldMenu}
 		/>
-		{#if owned}
-			<AddField
-				{tableId}
-				bind:open={shell.addingField}
-				onmore={(name, type, at) => {
-					fieldId = null;
-					preset = { name, type, at };
-					fieldOpen = true;
-				}}
-			/>
-		{/if}
 	{/if}
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<div
@@ -3585,6 +3539,7 @@
 			docked={beside && wide.current}
 			blocks={folds ? blocks.map((block) => block.map((field) => field.id)) : undefined}
 			onadded={unfoldFor}
+			oncolumn={!wide.current && !readOnly ? openFieldMenu : undefined}
 		/>
 	</div>
 	{#if comparing && compared.length > 0}
@@ -3715,6 +3670,18 @@
 		: undefined}
 	onCloseAutoFocus={onmenuclosed}
 />
+{#if owned && !wide.current}
+	<!-- After the row's page, so that it opens over it. -->
+	<AddField
+		{tableId}
+		bind:open={shell.addingField}
+		onmore={(name, type, at) => {
+			fieldId = null;
+			preset = { name, type, at };
+			fieldOpen = true;
+		}}
+	/>
+{/if}
 {#if insertAt !== null}
 	<AddField
 		{tableId}

@@ -3,10 +3,7 @@ import { area } from './runtime.ts';
 const en = {
 	tableDeleted: (name: string) => `Table "${name}" deleted`,
 	tableDuplicated: (name: string) => `Table "${name}" added`,
-	duplicateTable: 'Duplicate table',
 	renameTable: 'Rename table',
-	fitAll: 'Fit all columns',
-	importHere: 'Import into this table',
 	exportCsv: 'Export as CSV',
 	deleteTable: 'Delete table',
 	deleteAsk: (name: string) => `Delete "${name}"?`,
@@ -38,10 +35,7 @@ const en = {
 const fr: typeof en = {
 	tableDeleted: (name) => `Table « ${name} » supprimée`,
 	tableDuplicated: (name) => `Table « ${name} » ajoutée`,
-	duplicateTable: 'Dupliquer la table',
 	renameTable: 'Renommer la table',
-	fitAll: 'Ajuster toutes les colonnes',
-	importHere: 'Importer dans cette table',
 	exportCsv: 'Exporter en CSV',
 	deleteTable: 'Supprimer la table',
 	deleteAsk: (name) => `Supprimer «\u00a0${name}\u00a0»\u00a0?`,

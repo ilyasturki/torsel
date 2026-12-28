@@ -65,7 +65,6 @@
 	import List from '#lib/views/List.svelte';
 	import RowSheet from '#lib/views/RowSheet.svelte';
 	import Toast from '#lib/views/Toast.svelte';
-	import ViewSheet from '#lib/views/ViewSheet.svelte';
 
 	const lifts = [
 		{ name: 'Squat', kg: 100 },
@@ -121,7 +120,6 @@
 				'Chart',
 				'RowSheet',
 				'FieldSheet',
-				'ViewSheet',
 				'Toast',
 				'ChangeCard'
 			]
@@ -207,7 +205,6 @@
 	let rowOpen = $state(false);
 	let newRowOpen = $state(false);
 	let fieldOpen = $state(false);
-	let viewOpen = $state(false);
 	let menuChoice = $state('Nothing picked yet');
 	let segment = $state('grid');
 
@@ -1197,13 +1194,6 @@
 					tableId={table}
 					fieldId={fields.find((item) => item.type === 'choice')?.id ?? null}
 				/>
-			</Section>
-
-			<Section name="ViewSheet" from="views/ViewSheet.svelte">
-				<Specimen label="the chart's settings">
-					<Button onclick={() => (viewOpen = true)}>Open Chart settings</Button>
-				</Specimen>
-				<ViewSheet bind:open={viewOpen} tableId={table} viewId={fixture.views.chart} />
 			</Section>
 		{/if}
 

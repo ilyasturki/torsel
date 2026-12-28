@@ -5,7 +5,7 @@
 		| 'insert-left'
 		| 'insert-right'
 		| 'hide'
-		| 'fit'
+		| 'colors'
 		| 'find'
 		| 'duplicate'
 		| 'settings'
@@ -84,8 +84,7 @@
 	// What a column is done to now and then, one level under the rest.
 	const rare = $derived.by((): Entry[] => [
 		...(owned ? shaping : []),
-		{ action: 'find', label: words.findReplace, icon: 'search', shortcut: keys('mod', 'h') },
-		{ action: 'fit', label: words.fitAll, icon: 'fit' }
+		{ action: 'find', label: words.findReplace, icon: 'search', shortcut: keys('mod', 'h') }
 	]);
 
 	const shaping = $derived.by((): Entry[] => [
@@ -170,6 +169,7 @@
 			<MenuItem icon="pencil" onSelect={() => onaction('rename')}>{common.rename}</MenuItem>
 			<MenuItem icon="settings" onSelect={() => onaction('settings')}>{words.editField}</MenuItem>
 		{/if}
+		<MenuItem icon="color" onSelect={() => onaction('colors')}>{ruleWords.colors}</MenuItem>
 		<MenuItem icon="eye-off" onSelect={() => onaction('hide')}>{words.hide}</MenuItem>
 		{#if hidden.length > 0}
 			<MenuSub label={words.hiddenFields(hidden.length)} icon="eye">
@@ -237,6 +237,7 @@
 			{#if owned}
 				{@render item(words.editField, () => onaction('settings'))}
 			{/if}
+			{@render item(ruleWords.colors, () => onaction('colors'))}
 			{@render item(words.hide, () => onaction('hide'))}
 			{#each hidden as other (other.id)}
 				{@render item(words.showField(other.name), () => onshow([other.id]))}

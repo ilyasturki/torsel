@@ -3,13 +3,11 @@ import { goto } from '$app/navigation';
 import { app } from '#lib/client/app.svelte.ts';
 import { tableUrl } from '#lib/client/nav.ts';
 import { applyWithUndo } from '#lib/client/toast.svelte.ts';
-import { chartSetup, createView, reorder, shifted } from '#lib/core/actions.ts';
+import { chartSetup, createView } from '#lib/core/actions.ts';
 import { isDated, type FieldDef, type ViewDef, type ViewType } from '#lib/core/model.ts';
 import { isUnnamed, names, screens, viewName } from '#lib/i18n/names.ts';
 import { views as words } from '#lib/i18n/views.ts';
 import type { IconName } from '#lib/ui/Icon.svelte';
-
-import { pin } from './pin.svelte.ts';
 
 export const VIEW_TYPES: { id: ViewType; icon: IconName }[] = [
 	{ id: 'grid', icon: 'view-grid' },
@@ -60,29 +58,4 @@ export function addView(tableId: string, type: ViewType): void {
 	const { id, changes } = createView(app.ws, tableId, { name, type, config });
 	applyWithUndo(changes, words.added(screens[type]));
 	void goto(tableUrl(tableId, id));
-}
-
-/** Moves a view in the menu's order; the one on screen stays there, its address naming it once it is no longer first. */
-export async function moveView(
-	tableId: string,
-	viewId: string,
-	to: number,
-	shown: string | undefined
-): Promise<void> {
-	const views = app.ws.views(tableId);
-	const from = views.findIndex((view) => view.id === viewId);
-	if (from === -1 || to === from || to < 0 || to >= views.length) return;
-	const ids = shifted(
-		views.map((view) => view.id),
-		viewId,
-		to - from
-	);
-	pin.table = tableId;
-	pin.view = shown ?? null;
-	applyWithUndo(reorder(app.ws, ids), words.moved(screenName(views[from])));
-	if (shown !== undefined) {
-		await goto(tableUrl(tableId, shown), { replaceState: true, reset: false });
-	}
-	pin.table = null;
-	pin.view = null;
 }

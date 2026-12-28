@@ -48,7 +48,7 @@
 	import IconButton from '#lib/ui/IconButton.svelte';
 	import Tabs from '#lib/ui/Tabs.svelte';
 	import { keys } from '#lib/ui/keys.ts';
-	import { roomy, wide } from '#lib/ui/media.svelte.ts';
+	import { wide } from '#lib/ui/media.svelte.ts';
 	import Popover from '#lib/ui/Popover.svelte';
 	import { focus } from '#lib/ui/styles.ts';
 	import Tooltip from '#lib/ui/Tooltip.svelte';
@@ -63,12 +63,11 @@
 	import Reconnect from '#lib/views/Reconnect.svelte';
 	import RowSheet from '#lib/views/RowSheet.svelte';
 	import SyncStatus from '#lib/views/SyncStatus.svelte';
-	import TableMenu, { type Rules } from '#lib/views/TableMenu.svelte';
+	import TableMenu from '#lib/views/TableMenu.svelte';
 	import TableSwitcher from '#lib/views/TableSwitcher.svelte';
 	import TableTitle from '#lib/views/TableTitle.svelte';
 	import ViewTabs from '#lib/views/ViewTabs.svelte';
 	import Toast from '#lib/views/Toast.svelte';
-	import ViewSheet from '#lib/views/ViewSheet.svelte';
 	import RulesButton from '#lib/views/RulesButton.svelte';
 	import RulesEditor from '#lib/views/RulesEditor.svelte';
 	import Drawer from '#lib/ui/Drawer.svelte';
@@ -400,11 +399,10 @@
 	const docked = $derived(
 		asking && !wide.current && !!assistant.available && !!me.account && sheets.open === 0
 	);
+	type Rules = NonNullable<typeof shell.rules>;
 	let menuOpen = $state(false);
 	let menuAnchor = $state<HTMLElement | null>(null);
 	let menuPlace = $state<HTMLElement>();
-	let viewSettings = $state(false);
-	let settingsView = $state('');
 	let rulesSheet = $state<Rules | null>(null);
 	let rulesShown = $state<Rules>('filter');
 	let rulesPanel = $state<HTMLElement | null>(null);
@@ -657,18 +655,24 @@
 						{#if view !== undefined && wide.current}
 							<RulesButton {view} onclick={() => openRules('filter')} />
 						{/if}
-						{#if roomy.current && folding.table === table.id}
-							<Button
-								class="aria-pressed:bg-fill aria-pressed:text-on-fill"
-								aria-pressed={choiceOf(table.id).plain}
+						{#if wide.current && folding.table === table.id}
+							{@const plain = choiceOf(table.id).plain}
+							<IconButton
+								icon="columns"
+								label={plain ? gridWords.fewerColumns : gridWords.allColumns}
+								variant="ink"
+								pressed={plain}
 								onclick={() =>
 									choose(folding.table ?? '', { plain: !choiceOf(folding.table ?? '').plain })}
-							>
-								{gridWords.allColumns}
-							</Button>
-							<Button onclick={(event) => (gridJump.finder = event.currentTarget)}>
-								{gridWords.findColumn}
-							</Button>
+							/>
+						{/if}
+						{#if view !== undefined && view.type !== 'entry'}
+							<IconButton
+								icon="filter"
+								label={ruleWords.filter}
+								variant="ink"
+								onclick={() => openRules('filter')}
+							/>
 						{/if}
 						<span bind:this={menuPlace} class="contents">
 							<IconButton
@@ -778,18 +782,7 @@
 	<SpaceActions space={heldSpace} bind:open={holdingSpace} anchor={spaceAnchor} across />
 
 	{#if table !== undefined}
-		<TableMenu
-			bind:open={menuOpen}
-			anchor={menuAnchor}
-			{table}
-			{view}
-			{views}
-			ondisplay={() => {
-				settingsView = view?.id ?? '';
-				viewSettings = true;
-			}}
-			onrules={openRules}
-		/>
+		<TableMenu bind:open={menuOpen} anchor={menuAnchor} {table} {view} {views} />
 		{#if view !== undefined && wide.current}
 			<Popover
 				bind:open={
@@ -826,9 +819,6 @@
 			>
 				<RulesEditor viewId={view.id} kind={rulesShown} />
 			</Drawer>
-		{/if}
-		{#if view !== undefined}
-			<ViewSheet bind:open={viewSettings} tableId={table.id} viewId={settingsView} />
 		{/if}
 		<RowSheet bind:open={shell.newRow} tableId={newRowTable ?? table.id} />
 		<RowSheet bind:open={resuming} tableId={resumed?.table ?? table.id} rowId={resumed?.row} />

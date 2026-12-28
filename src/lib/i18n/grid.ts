@@ -28,7 +28,6 @@ const en = {
 		`Pasted ${cells} ${cells === 1 ? 'cell' : 'cells'}` +
 		(skipped === 0 ? '' : `, ${skipped} ${skipped === 1 ? "value doesn't" : "values don't"} fit`) +
 		(kept === 0 ? '' : `, ${kept} synced ${kept === 1 ? 'cell' : 'cells'} kept`),
-	columnsFitted: 'Columns fitted',
 	filled: (cells: number) => (cells === 1 ? 'Filled 1 cell' : `Filled ${cells} cells`),
 	rowDeleted: (rows: number) => (rows === 1 ? 'Row deleted' : `${rows} rows deleted`),
 	sortCleared: 'Sort cleared',
@@ -51,7 +50,6 @@ const en = {
 	hiddenFields: (count: number) => (count === 1 ? '1 hidden field' : `${count} hidden fields`),
 	showField: (name: string) => `Show ${name}`,
 	showAll: 'Show all',
-	fitAll: 'Fit all columns',
 	editField: 'Edit field',
 	filter: 'Filter',
 	filterOf: (field: string) => `Filter ${field}`,
@@ -104,6 +102,7 @@ const en = {
 	nothingInIt: 'empty',
 	onDateLines: 'on each date',
 	under: (name: string) => `under ${name}`,
+	column: 'Column',
 	asColumn: 'As a column',
 	changeRows: (count: number) => (count === 1 ? 'Change 1 row' : `Change ${count} rows`),
 	sharedChanged: (name: string, count: number) =>
@@ -155,7 +154,6 @@ const fr: typeof en = {
 					one: ', # synchronisée conservée',
 					other: ', # synchronisées conservées'
 				})),
-	columnsFitted: 'Colonnes ajustées',
 	filled: (cells) =>
 		plural('fr', cells, { one: '# cellule remplie', other: '# cellules remplies' }),
 	rowDeleted: (rows) =>
@@ -181,7 +179,6 @@ const fr: typeof en = {
 		plural('fr', count, { one: '# champ masqué', other: '# champs masqués' }),
 	showField: (name) => `Afficher ${name}`,
 	showAll: 'Tout afficher',
-	fitAll: 'Ajuster toutes les colonnes',
 	editField: 'Modifier le champ',
 	filter: 'Filtrer',
 	filterOf: (field) => `Filtrer ${field}`,
@@ -243,6 +240,7 @@ const fr: typeof en = {
 	nothingInIt: 'vide',
 	onDateLines: 'en tête de chaque date',
 	under: (name) => `sous ${name}`,
+	column: 'Colonne',
 	asColumn: 'En colonne',
 	changeRows: (count) => plural('fr', count, { one: 'Changer 1 ligne', other: 'Changer # lignes' }),
 	sharedChanged: (name, count) =>

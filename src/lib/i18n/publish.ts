@@ -1,16 +1,8 @@
 import { area } from './runtime.ts';
 
 const en = {
-	publish: 'Publish to web',
-	publishNow: 'Publish',
-	who: 'Anyone with the link sees this page, read only.',
-	link: 'Link',
-	copyLink: 'Copy link',
-	linkCopied: 'Link copied',
-	published: (view: string) => `${view} published`,
 	unpublish: 'Unpublish',
 	unpublished: (view: string) => `${view} unpublished`,
-	notSynced: 'This isn’t synced yet',
 	failed: 'Couldn’t reach the server',
 	madeWith: 'Made with Torsel',
 	gone: 'This link no longer works',
@@ -23,16 +15,8 @@ const en = {
 };
 
 const fr: typeof en = {
-	publish: 'Publier sur le web',
-	publishNow: 'Publier',
-	who: 'Toute personne qui a le lien voit cette page, sans pouvoir la modifier.',
-	link: 'Lien',
-	copyLink: 'Copier le lien',
-	linkCopied: 'Lien copié',
-	published: (view) => `« ${view} » publié sur le web`,
 	unpublish: 'Retirer du web',
 	unpublished: (view) => `« ${view} » retiré du web`,
-	notSynced: 'Pas encore synchronisé',
 	failed: 'Serveur injoignable',
 	madeWith: 'Fait avec Torsel',
 	gone: 'Ce lien ne fonctionne plus',

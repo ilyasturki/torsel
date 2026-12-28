@@ -48,6 +48,7 @@
 	import Stepper from '#lib/ui/Stepper.svelte';
 
 	import CellValue from './CellValue.svelte';
+	import ColumnName from './ColumnName.svelte';
 	import { durationStep } from './dates.ts';
 	import EntryKey from './EntryKey.svelte';
 	import FieldInput from './FieldInput.svelte';
@@ -62,7 +63,8 @@
 		order,
 		blocks,
 		docked = false,
-		onadded
+		onadded,
+		oncolumn
 	}: {
 		open?: boolean;
 		tableId: string;
@@ -74,7 +76,14 @@
 		/** Stands beside the list, in the element around it, rather than over the page. */
 		docked?: boolean;
 		onadded?: (rowId: string) => void;
+		/** On a phone the fields' names open their column's menu. */
+		oncolumn?: (fieldId: string) => void;
 	} = $props();
+
+	const owned = $derived.by(() => {
+		void app.version;
+		return app.owns(tableId);
+	});
 
 	const PICKED = new Set(['check', 'choice', 'choices', 'link', 'rating', 'image']);
 	const STEPPED = new Set(['number', 'currency', 'percent', 'duration']);
@@ -663,7 +672,10 @@
 			}
 		}}
 	>
-		{#if !keyed}
+		{#if !keyed && oncolumn}
+			<label for="row-{field.id}" class="sr-only">{field.name}</label>
+			<ColumnName name={field.name} onclick={() => oncolumn(field.id)} />
+		{:else if !keyed}
 			<label for="row-{field.id}" class="line-clamp-2 min-w-0 text-sm text-ink-3">
 				{field.name}
 			</label>
@@ -702,6 +714,7 @@
 							value={values[field.id] ?? null}
 							used={mostUsed(app.ws.rows(tableId).toReversed(), field)}
 							onpick={(next) => set(field, next)}
+							onname={oncolumn && (() => oncolumn(field.id))}
 						/>
 					{:else if STEPPED.has(field.type)}
 						<Stepper
@@ -819,5 +832,11 @@
 				<div class="flex flex-col divide-y divide-hair">{@render part(list)}</div>
 			{/each}
 		</div>
+		{#if oncolumn && owned}
+			<Button variant="ghost" class="mt-2 -ml-2" onclick={() => (shell.addingField = true)}>
+				<Icon name="plus" class="size-4" />
+				{gridWords.column}
+			</Button>
+		{/if}
 	</Dialog>
 {/if}
