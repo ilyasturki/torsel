@@ -48,9 +48,7 @@ export async function seedDevice(): Promise<void> {
 	await plant(false, async () => {
 		const db = await app.store();
 		return (
-			(await db!.count('records')) === 0 &&
-			(await app.meta('owner')) === undefined &&
-			!refused()
+			(await db!.count('records')) === 0 && (await app.meta('owner')) === undefined && !refused()
 		);
 	});
 }
@@ -64,9 +62,7 @@ export async function settleExamples({ newAccount, records }: SyncResponse): Pro
 		await plant(true, async () => !refused());
 		return;
 	}
-	const mine = [...app.ws.records.values()].filter(
-		({ base }) => base === DISCOVER || base === OWN
-	);
+	const mine = [...app.ws.records.values()].filter(({ base }) => base === DISCOVER || base === OWN);
 	const tables = mine.filter((rec) => rec.kind === 'table' && seeded(rec));
 	const changed = tables.filter((table) =>
 		mine.some(

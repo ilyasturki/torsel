@@ -28,9 +28,7 @@ async function picture(path: string, url: string) {
 }
 
 export async function starter(lang: Lang) {
-	const images = await Promise.all(
-		Object.entries(inline).map(([path, url]) => picture(path, url))
-	);
+	const images = await Promise.all(Object.entries(inline).map(([path, url]) => picture(path, url)));
 	const pictures = Object.fromEntries(images.map(({ file, ref }) => [file, imagesValue([ref])]));
 	return { changes: discoverChanges(lang, names[lang], pictures), images };
 }

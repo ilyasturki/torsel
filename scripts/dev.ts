@@ -53,18 +53,21 @@ async function addExamples(origin: string, token: string): Promise<void> {
 	);
 	const { default: names } =
 		await load<typeof import('../src/lib/i18n/names.ts')>('/src/lib/i18n/names.ts');
-	const { SEEDED } = await load<typeof import('../src/lib/core/clock.ts')>('/src/lib/core/clock.ts');
+	const { SEEDED } =
+		await load<typeof import('../src/lib/core/clock.ts')>('/src/lib/core/clock.ts');
 	const { imagesValue } =
 		await load<typeof import('../src/lib/core/images.ts')>('/src/lib/core/images.ts');
-	const { pushBatch } =
-		await load<typeof import('../src/lib/core/protocol.ts')>('/src/lib/core/protocol.ts');
-	const { Workspace } =
-		await load<typeof import('../src/lib/core/workspace.ts')>('/src/lib/core/workspace.ts');
+	const { pushBatch } = await load<typeof import('../src/lib/core/protocol.ts')>(
+		'/src/lib/core/protocol.ts'
+	);
+	const { Workspace } = await load<typeof import('../src/lib/core/workspace.ts')>(
+		'/src/lib/core/workspace.ts'
+	);
 
 	const send = async (changes: ReturnType<typeof discoverChanges>) => {
 		const ws = new Workspace();
 		for (const change of changes) ws.stamp(change, SEEDED);
-		for (let left = [...ws.records.values()]; left.length > 0; ) {
+		for (let left = [...ws.records.values()]; left.length > 0;) {
 			const push = pushBatch(left);
 			await post(`${origin}/api/sync`, { watermark: 0, push }, token);
 			left = left.slice(push.length);

@@ -39,10 +39,7 @@ export function discoverChanges(
 		...(target !== undefined && { target: tables.get(target)! }),
 		...(choices !== undefined && {
 			choices: choices.reduce<NonNullable<FieldSpec['choices']>>(
-				(made, choice) => [
-					...made,
-					typeof choice === 'string' ? nextChoice(made, choice) : choice
-				],
+				(made, choice) => [...made, typeof choice === 'string' ? nextChoice(made, choice) : choice],
 				[]
 			)
 		})
@@ -121,7 +118,10 @@ function configOf(
 				Object.entries(value as object).map(([name, total]) => [own(name), total])
 			);
 		} else if (key === 'sort' || key === 'filters') {
-			out[key] = (value as { field: string }[]).map((item) => ({ ...item, field: own(item.field) }));
+			out[key] = (value as { field: string }[]).map((item) => ({
+				...item,
+				field: own(item.field)
+			}));
 		} else if (key === 'colors') {
 			type Rule = {
 				when?: { field: string | null; op: string; value: unknown };

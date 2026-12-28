@@ -779,7 +779,10 @@ moving.describe('with the examples', () => {
 		const told = page.waitForResponse((response) => response.url().endsWith('/api/auth/session'));
 		await page.goto(`${site.former}/app`);
 		await told;
-		await page.getByRole('main').getByRole('link', { name: /^Rooms/u }).click();
+		await page
+			.getByRole('main')
+			.getByRole('link', { name: /^Rooms/u })
+			.click();
 		await expect(cell(page, 'Living room')).toBeVisible();
 		await expect(page.getByText('Your tables are only here')).toHaveCount(0);
 	});
