@@ -432,7 +432,7 @@ test('asking to connect brings the box back from the thread list, keeping what w
 	const box = panel.getByRole('textbox');
 	await press(connect);
 	await box.fill('Half a thought');
-	await press(panel.getByRole('button', { name: 'History' }));
+	await press(panel.getByTestId('thread-title'));
 	await expect(box).toHaveCount(0);
 	if (test.info().project.name === 'phone') await page.keyboard.press('Escape');
 	await press(connect);
