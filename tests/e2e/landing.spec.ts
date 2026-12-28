@@ -62,8 +62,11 @@ const onSheet = (page: Page): Promise<{ sheets: number; answer: boolean; note: b
 	page.evaluate(() => {
 		const seen = (element: Element): boolean => {
 			const box = element.getBoundingClientRect();
-			const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-			return box.width > 0 && element.contains(hit);
+			// Bare layers and the circle drawn around the answer are see-through: only words count.
+			const hit = document
+				.elementsFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+				.find((over) => over.closest('.w') && !over.closest('.ink-ring'));
+			return box.width > 0 && element.contains(hit ?? null);
 		};
 		return {
 			sheets: document.querySelectorAll('.landing-sheet .turn').length,
