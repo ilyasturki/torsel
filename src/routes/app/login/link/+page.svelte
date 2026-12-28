@@ -6,7 +6,7 @@
 
 	import { ApiError } from '#lib/client/api.ts';
 	import { verifyLink } from '#lib/client/auth.ts';
-	import { HOME, SETTINGS } from '#lib/client/nav.ts';
+	import { HOME } from '#lib/client/nav.ts';
 	import { reach } from '#lib/client/reach.ts';
 	import { adoptSession, resolveSession } from '#lib/client/sync.svelte.ts';
 	import { returnTarget, signInPath } from '#lib/core/return-path.ts';
@@ -19,22 +19,18 @@
 
 	const to = page.url.searchParams.get('to');
 
-	let outcome = $state<'checking' | 'offline' | 'dropped' | 'expired' | 'held'>('checking');
+	let outcome = $state<'checking' | 'offline' | 'expired' | 'held'>('checking');
 	/** The account already open here, which the link leaves alone. */
 	let open = $state('');
 	let stuck = $state(false);
 	let stop: (() => void) | undefined;
 
-	async function signedIn(droppedPassword: boolean): Promise<void> {
+	async function signedIn(): Promise<void> {
 		try {
 			// Adopting reloads a browser that held another account, and the spent link would read as expired.
 			await replaceState(returnTarget(to), {});
 			await adoptSession();
-			if (droppedPassword) {
-				outcome = 'dropped';
-			} else {
-				await goto(returnTarget(to), { replaceState: true });
-			}
+			await goto(returnTarget(to), { replaceState: true });
 		} catch {
 			outcome = 'expired';
 		}
@@ -58,7 +54,7 @@
 		stop?.();
 		stop = reach(
 			() => verifyLink(token),
-			({ droppedPassword }) => void signedIn(droppedPassword),
+			() => void signedIn(),
 			(offline, error) => {
 				if (error instanceof ApiError && error.status === 409) {
 					void held((error.payload as { email: string }).email);
@@ -92,10 +88,6 @@
 			<p role="status" class="text-ink-3">{words.signingIn}</p>
 		{:else if outcome === 'offline'}
 			<p role="status">{common.offline}</p>
-		{:else if outcome === 'dropped'}
-			<p role="status">{words.signedIn}</p>
-			<p class="text-ink-3">{words.passwordDropped}</p>
-			<a class="font-medium underline" href={SETTINGS}>{words.openSettings}</a>
 		{:else if outcome === 'held'}
 			<p role="status" class="break-words">{words.openHere(open)}</p>
 			{#if stuck}<p role="alert">{settingsWords.stillSignedIn}</p>{/if}

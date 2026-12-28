@@ -4,8 +4,6 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { verifyLogin } from '../auth/accounts.ts';
-import { hashPassword } from '../auth/password.ts';
 import { createDatabase } from './client.ts';
 import { runMigrations } from './migrate.ts';
 import { authTokens, records, users } from './schema.ts';
@@ -25,12 +23,12 @@ function firstMigrationOnly(): string {
 }
 
 describe('the email sign-in migration', () => {
-	it('keeps an account and what hangs off it, and counts it as verified', async () => {
+	it('keeps an account and what hangs off it, and counts it as verified', () => {
 		const db = createDatabase(':memory:');
 		runMigrations(db, firstMigrationOnly());
 
 		const createdAt = 1_700_000_000_000;
-		const hash = await hashPassword('correct horse');
+		const hash = 'scrypt$1024$8$1$c2FsdA==$a2V5';
 		db.$client
 			.prepare('insert into users (id, email, password_hash, created_at) values (?, ?, ?, ?)')
 			.run('u1', 'me@example.com', hash, createdAt);
@@ -49,7 +47,7 @@ describe('the email sign-in migration', () => {
 		expect(user?.emailVerifiedAt?.getTime()).toBe(createdAt);
 		expect(db.select().from(authTokens).all()).toHaveLength(1);
 		expect(db.select().from(records).all()).toHaveLength(1);
-		expect((await verifyLogin(db, 'me@example.com', 'correct horse'))?.id).toBe('u1');
+		expect(user?.passwordHash).toBe(hash);
 		db.$client.close();
 	});
 });

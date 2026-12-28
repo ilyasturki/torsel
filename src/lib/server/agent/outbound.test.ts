@@ -78,7 +78,7 @@ afterAll(() => {
 });
 
 async function account(email: string): Promise<string> {
-	const id = (await createUser(db, email, 'correct horse')).id;
+	const id = createUser(db, email).id;
 	const ws = loadWorkspace(db, id);
 	const base = createBase(ws, 'Films');
 	writeChanges(db, { user: id, path: 'device' }, ws, base.changes);

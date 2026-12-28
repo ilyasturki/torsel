@@ -124,17 +124,6 @@ export function signInMail(
 	};
 }
 
-export function passwordNoticeMail(to: string, kind: 'set' | 'dropped'): Mail {
-	const body = kind === 'set' ? words.passwordSet : words.passwordDropped;
-
-	return {
-		to,
-		subject: words.passwordSubject,
-		text: body,
-		html: frame(paragraph(body))
-	};
-}
-
 /** A table's name fit for a mail to a stranger: null when it could pass for a link or an address. */
 function mailable(name: string): string | null {
 	const plain = plainName(name);

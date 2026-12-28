@@ -18,6 +18,7 @@
 	import { watchLeaving } from '#lib/client/leaving.ts';
 	import { followMoves } from '#lib/client/moves.ts';
 	import { AUTHORIZE, HOME, INVITATION, LOGIN, SETTINGS, tableUrl } from '#lib/client/nav.ts';
+	import { returnTarget, signInPath } from '#lib/core/return-path.ts';
 	import { visitTable, visitView } from '#lib/client/place.ts';
 	import {
 		DRAGGED_TABLE,
@@ -51,7 +52,7 @@
 	import { keys } from '#lib/ui/keys.ts';
 	import { wide } from '#lib/ui/media.svelte.ts';
 	import Popover from '#lib/ui/Popover.svelte';
-	import { focus } from '#lib/ui/styles.ts';
+	import { focus, linkButton } from '#lib/ui/styles.ts';
 	import Tooltip from '#lib/ui/Tooltip.svelte';
 	import AnswerBar from '#lib/views/AnswerBar.svelte';
 	import AskPanel from '#lib/views/AskPanel.svelte';
@@ -63,6 +64,7 @@
 	import KeySheet from '#lib/views/KeySheet.svelte';
 	import Reconnect from '#lib/views/Reconnect.svelte';
 	import RowSheet from '#lib/views/RowSheet.svelte';
+	import SignInSheet from '#lib/views/SignInSheet.svelte';
 	import SyncStatus from '#lib/views/SyncStatus.svelte';
 	import TableMenu from '#lib/views/TableMenu.svelte';
 	import TableSwitcher from '#lib/views/TableSwitcher.svelte';
@@ -134,8 +136,18 @@
 
 	onMount(watchEvents);
 
+	// A sign-in link opens the sheet over the screen it was pressed on.
+	let signingOver = $state<{ to: string | null }>();
+	const signInRoute = $derived(page.url.pathname === LOGIN);
+	const signing = $derived(signInRoute || signingOver !== undefined);
+
 	let leftAt = 0;
-	beforeNavigate(({ from }) => {
+	beforeNavigate(({ from, to, type, cancel }) => {
+		if (type === 'link' && to?.url.pathname === LOGIN && !bare && !signInRoute) {
+			cancel();
+			signingOver = { to: to.url.searchParams.get('to') };
+			return;
+		}
 		leftAt = performance.now();
 		if (from) keepScreen(from.url.pathname);
 	});
@@ -155,9 +167,7 @@
 	onMount(() => (import.meta.env.APP_BUILD ? followAppBack() : undefined));
 
 	const bare = $derived(
-		page.url.pathname === LOGIN ||
-			page.url.pathname.startsWith(`${LOGIN}/`) ||
-			page.url.pathname === AUTHORIZE
+		page.url.pathname.startsWith(`${LOGIN}/`) || page.url.pathname === AUTHORIZE
 	);
 	const onSettings = $derived(page.url.pathname === SETTINGS);
 	// The store is another account's: nothing of it is drawn, and nothing is written to it.
@@ -268,11 +278,13 @@
 	// A form that has nothing to add yet takes no Add, and no empty bar for it.
 	const formHidden = $derived(view?.type === 'entry' && shell.form?.hidden === true);
 	const askShown = $derived(
-		(assistant.available === true && (!!me.account || booting)) ||
+		(assistant.available === true && (me.account !== undefined || booting)) ||
 			(askOff && assistant.available === null && !!me.account)
 	);
 	// Not offered yet: the place is held, so nothing beside it moves when the answer lands.
-	const askHeld = $derived(!askShown && me.account !== null && assistant.available !== false);
+	const askHeld = $derived(
+		!askShown && assistant.available !== false && !(askOff && me.account === null)
+	);
 
 	$effect(() => {
 		if (assistant.available === true && me.account && !sealed) {
@@ -303,7 +315,8 @@
 		void app.version;
 		return app.ws.everyBase().find((other) => other.id === table?.space)?.name;
 	});
-	const onHome = $derived(page.url.pathname === HOME);
+	const onHome = $derived(page.url.pathname === HOME || page.url.pathname === LOGIN);
+	const offerSignIn = $derived(me.account === null && onHome);
 	const tabbed = $derived(onHome && spaces.length > 0);
 	let heldSpace = $state<string | null>(null);
 	let holdingSpace = $state(false);
@@ -400,6 +413,32 @@
 	$effect(() => {
 		if (asking) panelFor = null;
 	});
+
+	// Kept past the page Google leaves: signing in from the assistant comes back to it.
+	const REOPEN = 'torsel.ask';
+	$effect(() => {
+		if (signing && asking && !me.account) sessionStorage.setItem(REOPEN, '1');
+	});
+	$effect(() => {
+		if (!me.account || sessionStorage.getItem(REOPEN) === null) return;
+		sessionStorage.removeItem(REOPEN);
+		asking = true;
+	});
+
+	function closeSignIn(): void {
+		signingOver = undefined;
+		sessionStorage.removeItem(REOPEN);
+		if (!signInRoute) return;
+		const target = returnTarget(page.url.searchParams.get('to'));
+		const slug = /^\/app\/t\/([^/?#]+)/u.exec(target)?.[1];
+		// These send a visitor with no account straight back to the sheet.
+		const bounces =
+			target.startsWith(INVITATION) ||
+			target.startsWith(AUTHORIZE) ||
+			(slug !== undefined &&
+				tableBySlug(new URLSearchParams(`s=${slug}`).get('s') ?? '') === undefined);
+		void goto(bounces ? HOME : target, { replaceState: true });
+	}
 
 	// The panel covers a phone's whole screen; behind a sheet's scrim, a toast inside it is unseen.
 	const docked = $derived(
@@ -568,6 +607,13 @@
 	{/if}
 {/snippet}
 
+<SignInSheet
+	open={signing}
+	to={signingOver ? signingOver.to : page.url.searchParams.get('to')}
+	refused={page.url.searchParams.get('error')}
+	onclose={closeSignIn}
+/>
+
 {#if bare}
 	{@render children()}
 {:else if sealed}
@@ -734,6 +780,9 @@
 							</Button>
 						{/if}
 					{/if}
+					{#if wide.current && offerSignIn}
+						<a class={linkButton} href={signInPath(HOME)}>{homeWords.signIn}</a>
+					{/if}
 					{#if wide.current}{@render ask()}{/if}
 				</div>
 			</div>
@@ -771,7 +820,7 @@
 					{/key}
 				</aside>
 			{/if}
-			{#if assistant.available && me.account}
+			{#if assistant.available && me.account !== undefined}
 				<AskPanel bind:open={asking} {docked} table={table ?? null} view={view ?? null} />
 			{/if}
 		</div>
@@ -782,8 +831,11 @@
 				data-testid="dock"
 			>
 				{#if answering}<AnswerBar onopen={() => (asking = true)} />{/if}
-				{#if (adds && !formHidden) || askShown || askHeld}
+				{#if (adds && !formHidden) || askShown || askHeld || offerSignIn}
 					<div class="flex justify-end gap-2 px-gutter py-3">
+						{#if offerSignIn}
+							<a class="{linkButton} mr-auto" href={signInPath(HOME)}>{homeWords.signIn}</a>
+						{/if}
 						{#if view?.type === 'entry' && shell.form?.remove}
 							<Button variant="secondary" onclick={() => shell.form?.remove?.()}>
 								{shell.form.removeLabel ?? common.delete}

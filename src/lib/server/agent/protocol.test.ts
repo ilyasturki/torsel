@@ -12,7 +12,7 @@ type Mode = 'legacy' | 'auto' | { pin: string };
 async function connect(mode: Mode, access: McpCaller['access'] = 'write'): Promise<Client> {
 	const db = createDatabase(':memory:');
 	runMigrations(db);
-	const user = await createUser(db, 'me@example.com', 'correct horse');
+	const user = createUser(db, 'me@example.com');
 	const caller: McpCaller = {
 		userId: user.id,
 		tokenId: crypto.randomUUID(),

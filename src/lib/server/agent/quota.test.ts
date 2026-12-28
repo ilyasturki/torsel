@@ -36,8 +36,8 @@ function database(file = ':memory:'): Database {
 	return db;
 }
 
-function people(db: Database, ...emails: string[]): Promise<User[]> {
-	return Promise.all(emails.map((email) => createUser(db, email, 'correct horse')));
+function people(db: Database, ...emails: string[]): User[] {
+	return emails.map((email) => createUser(db, email));
 }
 
 /** A response that cost `dollars`: Opus 5.5 output is $20 per million tokens. */
@@ -48,7 +48,7 @@ function spend(db: Database, user: User, caps: AiLimits, minute: number, dollars
 describe('the account budget', () => {
 	it('lets calls run until the day’s spending reaches it, then until enough leaves the window', async () => {
 		const db = database();
-		const [me] = await people(db, 'me@example.com');
+		const [me] = people(db, 'me@example.com');
 		const caps = limits(1, 0);
 
 		spend(db, me, caps, 0, 0.4);
@@ -64,7 +64,7 @@ describe('the account budget', () => {
 
 	it('names when a lowered budget frees again', async () => {
 		const db = database();
-		const [me] = await people(db, 'me@example.com');
+		const [me] = people(db, 'me@example.com');
 
 		for (let minute = 0; minute < 5; minute += 1) spend(db, me, limits(5, 0), minute, 0.2);
 		expect(usageRefusal(db, me, limits(0.5, 0), at(10))).toEqual({
@@ -75,7 +75,7 @@ describe('the account budget', () => {
 
 	it('is per account', async () => {
 		const db = database();
-		const [me, you] = await people(db, 'me@example.com', 'you@example.com');
+		const [me, you] = people(db, 'me@example.com', 'you@example.com');
 		const caps = limits(1, 0);
 
 		spend(db, me, caps, 0, 1);
@@ -85,7 +85,7 @@ describe('the account budget', () => {
 
 	it('is lifted by 0', async () => {
 		const db = database();
-		const [me] = await people(db, 'me@example.com');
+		const [me] = people(db, 'me@example.com');
 
 		spend(db, me, limits(0, 0), 0, 100);
 		expect(usageRefusal(db, me, limits(0, 0), at(1))).toBeNull();
@@ -98,7 +98,7 @@ describe('the account budget', () => {
 		const caps = limits(1, 0);
 
 		const before = database(file);
-		const [me] = await people(before, 'me@example.com');
+		const [me] = people(before, 'me@example.com');
 		spend(before, me, caps, 0, 1.2);
 		before.$client.close();
 		open.splice(open.indexOf(before), 1);
@@ -115,7 +115,7 @@ describe('the account budget', () => {
 describe('the instance budget', () => {
 	it('refuses everyone once the accounts together reach it, without blaming any of them', async () => {
 		const db = database();
-		const [a, b, c] = await people(db, 'a@example.com', 'b@example.com', 'c@example.com');
+		const [a, b, c] = people(db, 'a@example.com', 'b@example.com', 'c@example.com');
 		const caps = limits(5, 1);
 
 		spend(db, a, caps, 0, 0.5);
@@ -129,7 +129,7 @@ describe('the instance budget', () => {
 
 	it('names the account when both are reached', async () => {
 		const db = database();
-		const [me] = await people(db, 'me@example.com');
+		const [me] = people(db, 'me@example.com');
 
 		spend(db, me, limits(1, 1), 0, 1);
 		expect(usageRefusal(db, me, limits(1, 1), at(1))?.scope).toBe('account');
@@ -139,7 +139,7 @@ describe('the instance budget', () => {
 describe('an exempt account', () => {
 	it('skips both budgets and its spending counts toward neither', async () => {
 		const db = database();
-		const [owner, guest] = await people(db, 'owner@example.com', 'guest@example.com');
+		const [owner, guest] = people(db, 'owner@example.com', 'guest@example.com');
 		const caps = limits(1, 1, ['owner@example.com']);
 
 		spend(db, owner, caps, 0, 10);

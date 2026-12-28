@@ -43,7 +43,7 @@ afterAll(() => {
 beforeEach(async () => {
 	db = createDatabase(':memory:');
 	runMigrations(db);
-	userId = (await createUser(db, 'me@example.com', 'correct horse')).id;
+	userId = createUser(db, 'me@example.com').id;
 	films = ['Alien', 'Heat'];
 });
 

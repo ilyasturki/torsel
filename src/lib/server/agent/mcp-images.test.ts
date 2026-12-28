@@ -67,7 +67,7 @@ afterAll(() => {
 beforeEach(async () => {
 	db = createDatabase(':memory:');
 	runMigrations(db);
-	userId = (await createUser(db, 'me@example.com', 'correct horse')).id;
+	userId = createUser(db, 'me@example.com').id;
 	const ws = loadWorkspace(db, userId);
 	const base = createBase(ws, 'Films');
 	writeChanges(db, { user: userId, path: 'mcp' }, ws, base.changes);

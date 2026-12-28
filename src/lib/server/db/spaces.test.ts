@@ -27,7 +27,7 @@ import { loadWorkspace, syncExchange } from './records.ts';
 async function server() {
 	const db = createDatabase(':memory:');
 	runMigrations(db);
-	const { id: userId } = await createUser(db, 'me@example.com', 'correct horse');
+	const { id: userId } = createUser(db, 'me@example.com');
 	const device = (node: string) => {
 		const ws = new Workspace();
 		const hlc = new Hlc(node);

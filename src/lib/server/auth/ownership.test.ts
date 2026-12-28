@@ -4,14 +4,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Database } from '../db/client.ts';
 import { createDatabase } from '../db/client.ts';
 import { runMigrations } from '../db/migrate.ts';
-import { syncCounters, users } from '../db/schema.ts';
-import { createUser, findUserByEmail, verifyLogin } from './accounts.ts';
-import { claimAddress, googleAccount, proveAddress } from './ownership.ts';
-import { hashPassword } from './password.ts';
+import { users } from '../db/schema.ts';
+import { createUser, findUserByEmail, insertUser } from './accounts.ts';
+import { googleAccount, proveAddress } from './ownership.ts';
 
 let db: Database;
 const EMAIL = 'me@example.com';
-const PASSWORD = 'correct horse battery';
+const HASH = 'scrypt$1024$8$1$c2FsdA==$a2V5';
 
 beforeEach(() => {
 	db = createDatabase(':memory:');
@@ -22,96 +21,32 @@ afterEach(() => {
 	db.$client.close();
 });
 
-async function claim(password: string | null = PASSWORD) {
-	const result = claimAddress(db, EMAIL, password === null ? null : await hashPassword(password));
-	if (result.outcome === 'owned') {
-		throw new Error('expected a claim');
-	}
-	return result;
+/** An account that signed up with a password and never read its mail. */
+function unproven(): string {
+	const { id } = insertUser(db, { email: EMAIL });
+	db.update(users).set({ passwordHash: HASH }).where(eq(users.id, id)).run();
+	return id;
 }
 
-describe('claimAddress', () => {
-	it('creates an unverified row with a sync counter', async () => {
-		const { userId, outcome } = await claim();
-
-		const row = db.select().from(users).where(eq(users.id, userId)).get();
-		expect(outcome).toBe('created');
-		expect(row?.emailVerifiedAt).toBeNull();
-		expect(
-			db.select().from(syncCounters).where(eq(syncCounters.userId, userId)).get()
-		).toBeDefined();
-	});
-
-	it('leaves a proven address untouched', async () => {
-		const owner = await createUser(db, EMAIL, PASSWORD);
-
-		expect(claimAddress(db, EMAIL, await hashPassword('attacker password')).outcome).toBe('owned');
-		expect((await verifyLogin(db, EMAIL, PASSWORD))?.id).toBe(owner.id);
-	});
-
-	it('hands an unproven address to the latest claimant', async () => {
-		const first = await claim('first password');
-		const second = await claim('second password');
-
-		expect(second.outcome).toBe('reclaimed');
-		expect(proveAddress(db, second.userId, first.nonce)?.droppedPassword).toBe(true);
-	});
-});
-
 describe('proveAddress', () => {
-	it('keeps the password when the claimant proves the address', async () => {
-		const { userId, nonce } = await claim();
+	it('confirms the address and leaves a stored password hash alone', () => {
+		const userId = unproven();
 
-		expect(proveAddress(db, userId, nonce)?.droppedPassword).toBe(false);
-		expect((await verifyLogin(db, EMAIL, PASSWORD))?.id).toBe(userId);
-	});
+		const proof = proveAddress(db, userId);
 
-	it('drops a password planted by someone who never read the mail', async () => {
-		const { userId } = await claim();
-
-		const proof = proveAddress(db, userId, null);
-
-		expect(proof?.droppedPassword).toBe(true);
 		expect(proof?.user.emailVerifiedAt).not.toBeNull();
-		expect(await verifyLogin(db, EMAIL, PASSWORD)).toBeNull();
+		expect(findUserByEmail(db, EMAIL)).toMatchObject({ id: userId, passwordHash: HASH });
 	});
 
-	it('drops it on a wrong nonce too', async () => {
-		const { userId } = await claim();
+	it('counts an account as created on its first proof only', () => {
+		const userId = unproven();
 
-		expect(proveAddress(db, userId, 'not the nonce')?.droppedPassword).toBe(true);
-	});
-
-	it('has nothing to drop on a password-less claim', async () => {
-		const { userId } = await claim(null);
-
-		expect(proveAddress(db, userId, null)?.droppedPassword).toBe(false);
-	});
-
-	it('never touches a password once the address is proven', async () => {
-		const owner = await createUser(db, EMAIL, PASSWORD);
-
-		expect(proveAddress(db, owner.id, null)?.droppedPassword).toBe(false);
-		expect((await verifyLogin(db, EMAIL, PASSWORD))?.id).toBe(owner.id);
-	});
-
-	it('spends the nonce with the first proof', async () => {
-		const { userId, nonce } = await claim();
-
-		proveAddress(db, userId, nonce);
-
-		expect(findUserByEmail(db, EMAIL)?.claimNonceHash).toBeNull();
-	});
-
-	it('counts an account as created on its first proof only', async () => {
-		const { userId, nonce } = await claim();
-
-		expect(proveAddress(db, userId, nonce)?.created).toBe(true);
-		expect(proveAddress(db, userId, nonce)?.created).toBe(false);
+		expect(proveAddress(db, userId)?.created).toBe(true);
+		expect(proveAddress(db, userId)?.created).toBe(false);
 	});
 
 	it('answers null for a deleted user', () => {
-		expect(proveAddress(db, 'gone', null)).toBeNull();
+		expect(proveAddress(db, 'gone')).toBeNull();
 	});
 });
 
@@ -140,23 +75,22 @@ describe('googleAccount', () => {
 		expect(findUserByEmail(db, EMAIL)).toBeUndefined();
 	});
 
-	it('links an existing account even while sign-up is closed, keeping its password', async () => {
-		const owner = await createUser(db, EMAIL, PASSWORD);
+	it('links an existing account even while sign-up is closed', () => {
+		const owner = createUser(db, EMAIL);
 
 		const result = googleAccount(db, EMAIL, 'g1', false);
 
-		expect(result).toMatchObject({ outcome: 'signed-in', droppedPassword: false });
-		expect((await verifyLogin(db, EMAIL, PASSWORD))?.id).toBe(owner.id);
+		expect(result).toMatchObject({ outcome: 'signed-in', user: { id: owner.id } });
 	});
 
-	it('drops a password planted on an unproven row', async () => {
-		await claim();
+	it('confirms an unproven account and leaves its stored password hash alone', () => {
+		const userId = unproven();
 
 		expect(googleAccount(db, EMAIL, 'g1', true)).toMatchObject({
 			outcome: 'signed-in',
-			droppedPassword: true
+			user: { id: userId }
 		});
-		expect(await verifyLogin(db, EMAIL, PASSWORD)).toBeNull();
+		expect(findUserByEmail(db, EMAIL)?.passwordHash).toBe(HASH);
 	});
 
 	it('refuses a second Google identity on an address already linked to another', () => {

@@ -26,7 +26,6 @@
 		"db:generate": "drizzle-kit generate",
 		"account:create": "node scripts/account.ts create",
 		"account:list": "node scripts/account.ts list",
-		"account:password": "node scripts/account.ts password",
 		"account:delete": "node scripts/account.ts delete"
 	},
 	"devDependencies": {

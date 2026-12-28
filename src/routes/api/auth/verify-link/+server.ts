@@ -32,7 +32,7 @@ export const POST: RequestHandler = async (event) => {
 		error(401, errors.badLink);
 	}
 
-	const response = finishProof(db, event, consumed.userId, { kind: 'web' }, undefined);
+	const response = finishProof(db, event, consumed.userId, { kind: 'web' });
 	if (response === null) {
 		error(401, errors.badLink);
 	}

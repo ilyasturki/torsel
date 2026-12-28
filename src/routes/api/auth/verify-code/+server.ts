@@ -30,7 +30,7 @@ export const POST: RequestHandler = async (event) => {
 		error(401, errors.badCode);
 	}
 
-	const response = finishProof(db, event, user.id, client, body.claim);
+	const response = finishProof(db, event, user.id, client);
 	if (response === null) {
 		error(401, errors.badCode);
 	}

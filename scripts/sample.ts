@@ -1,13 +1,7 @@
 import type { Call } from './discover/client.ts';
-import { mcp, post } from './discover/client.ts';
+import { mcp } from './discover/client.ts';
 
-export const account = { email: 'sam@example.com', password: 'sample-scene-not-secret' };
-
-async function connect(origin: string, label: string): Promise<Call> {
-	const login = await post(`${origin}/api/auth/login`, { ...account, client: 'device', label });
-	const { token } = (await login.json()) as { token: string };
-	return mcp(origin, token);
-}
+export const account = { email: 'sam@example.com' };
 
 function daysAgo(days: number): string {
 	const date = new Date();
@@ -16,8 +10,8 @@ function daysAgo(days: number): string {
 }
 
 /** Fills the account's tables through a running server. */
-export async function seed(origin: string): Promise<void> {
-	const call = await connect(origin, 'Sample data');
+export async function seed(origin: string, tokenFor: (label: string) => string): Promise<void> {
+	const call: Call = mcp(origin, tokenFor('Sample data'));
 
 	await call('create_table', {
 		name: 'Workouts',
@@ -157,7 +151,7 @@ export async function seed(origin: string): Promise<void> {
 		}))
 	});
 
-	const claude = await connect(origin, 'Claude');
+	const claude = mcp(origin, tokenFor('Claude'));
 	await claude('add_rows', {
 		table: 'Expenses',
 		rows: [

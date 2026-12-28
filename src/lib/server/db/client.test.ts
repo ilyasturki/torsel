@@ -73,7 +73,7 @@ describe('createDatabase beside another process', { timeout: 60_000 }, () => {
 		const db = createDatabase(file);
 		await holdLock(file, 'begin immediate', 500);
 
-		const user = await createUser(db, 'me@example.com', 'correct horse');
+		const user = createUser(db, 'me@example.com');
 		expect(user.email).toBe('me@example.com');
 		db.$client.close();
 	});

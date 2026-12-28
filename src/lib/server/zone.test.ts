@@ -41,7 +41,7 @@ describe('the person’s day', () => {
 	it('keeps the latest zone the app sent, when it names one', async () => {
 		const db = createDatabase(':memory:');
 		runMigrations(db);
-		const user = await createUser(db, 'me@example.com', 'correct horse');
+		const user = createUser(db, 'me@example.com');
 		const seen = () => ({ ...user, timeZone: zoneOf(db, user.id) });
 
 		expect(rememberZone(db, seen(), null)).toBeNull();

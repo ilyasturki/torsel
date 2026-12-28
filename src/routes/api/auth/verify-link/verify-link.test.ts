@@ -25,7 +25,7 @@ beforeEach(() => {
 	runMigrations(db);
 	db.insert(users)
 		.values([
-			{ id: 'me', email: 'me@example.com', createdAt: new Date(), passwordHash: 'planted' },
+			{ id: 'me', email: 'me@example.com', createdAt: new Date() },
 			{ id: 'other', email: 'other@example.com', createdAt: new Date() }
 		])
 		.run();
@@ -70,12 +70,12 @@ describe('a sign-in link whose answer was lost', () => {
 		vi.useFakeTimers({ toFake: ['Date'] });
 		const token = issueLinkToken(db, 'me');
 		const first = await open({ token, attempt: mine });
-		expect(first).toMatchObject({ status: 200, body: { droppedPassword: true } });
+		expect(first).toMatchObject({ status: 200, body: {} });
 
 		vi.advanceTimersByTime(59_000);
 		const again = await open({ token, attempt: mine });
 
-		expect(again).toMatchObject({ status: 200, body: { droppedPassword: true } });
+		expect(again).toMatchObject({ status: 200, body: {} });
 		expect(resolveCredential(db, again.session)?.user.id).toBe('me');
 	});
 

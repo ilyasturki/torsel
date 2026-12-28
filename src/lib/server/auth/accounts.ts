@@ -3,7 +3,6 @@ import { and, eq, ne } from 'drizzle-orm';
 import type { Database } from '../db/client.ts';
 import type { AuthToken, User } from '../db/schema.ts';
 import { authTokens, oauthGrants, shares, syncCounters, users } from '../db/schema.ts';
-import { decoyHash, hashPassword, passwordProblem, verifyPassword } from './password.ts';
 import { mintToken } from './tokens.ts';
 import { errors } from '../../i18n/errors.ts';
 
@@ -37,27 +36,20 @@ export function listUsers(db: Database): User[] {
 	return db.select().from(users).orderBy(users.createdAt).all();
 }
 
-export async function createUser(db: Database, email: string, password: string): Promise<User> {
-	const problem = emailProblem(email) ?? passwordProblem(password);
+export function createUser(db: Database, email: string): User {
+	const problem = emailProblem(email);
 	if (problem !== undefined) {
 		throw new Error(problem);
 	}
 
-	const passwordHash = await hashPassword(password);
-
 	return db.transaction((tx) =>
-		insertUser(tx, {
-			email: normalizeEmail(email),
-			passwordHash,
-			emailVerifiedAt: new Date()
-		})
+		insertUser(tx, { email: normalizeEmail(email), emailVerifiedAt: new Date() })
 	);
 }
 
 export function insertUser(
 	db: Queries,
-	values: Pick<User, 'email'> &
-		Partial<Pick<User, 'passwordHash' | 'emailVerifiedAt' | 'googleSub' | 'claimNonceHash'>>
+	values: Pick<User, 'email'> & Partial<Pick<User, 'emailVerifiedAt' | 'googleSub'>>
 ): User {
 	const user = db
 		.insert(users)
@@ -67,17 +59,6 @@ export function insertUser(
 
 	db.insert(syncCounters).values({ userId: user.id }).run();
 	return user;
-}
-
-export async function setPassword(db: Database, userId: string, password: string): Promise<void> {
-	const problem = passwordProblem(password);
-	if (problem !== undefined) {
-		throw new Error(problem);
-	}
-
-	const passwordHash = await hashPassword(password);
-
-	db.update(users).set({ passwordHash }).where(eq(users.id, userId)).run();
 }
 
 export function deleteUser(db: Database, email: string): boolean {
@@ -92,20 +73,6 @@ export function deleteUser(db: Database, email: string): boolean {
 		tx.delete(shares).where(eq(shares.email, address)).run();
 		return true;
 	});
-}
-
-const DECOY_HASH = decoyHash();
-
-export async function verifyLogin(
-	db: Database,
-	email: string,
-	password: string
-): Promise<User | null> {
-	const user = findUserByEmail(db, email);
-
-	const correct = await verifyPassword(password, user?.passwordHash ?? DECOY_HASH);
-
-	return correct && user?.passwordHash != null ? user : null;
 }
 
 export function issueToken(

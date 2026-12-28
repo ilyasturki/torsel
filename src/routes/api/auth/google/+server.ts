@@ -16,7 +16,6 @@ import {
 	siteOrigin
 } from '#lib/server/config.ts';
 import { getDatabase } from '#lib/server/db/client.ts';
-import { deliver, passwordNoticeMail } from '#lib/server/email.ts';
 import { grantCredential } from '#lib/server/http/grant.ts';
 import { signInLink } from '#lib/server/http/sign-in.ts';
 import { notify } from '#lib/server/notify.ts';
@@ -101,9 +100,6 @@ async function callback(event: RequestEvent, code: string): Promise<never> {
 		failed(back, path, result.outcome === 'closed' ? 'google-closed' : 'google');
 	}
 
-	if (result.droppedPassword) {
-		void deliver(passwordNoticeMail(result.user.email, 'dropped'));
-	}
 	if (result.created) {
 		notify('New user', `Signed up with Google from the web: ${result.user.email}`, ['tada']);
 		track('signup', result.user.id, { method: 'google', client: 'web' });

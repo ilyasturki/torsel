@@ -21,6 +21,7 @@
 		wide = false,
 		readFirst = false,
 		screen = false,
+		onback,
 		onsubmit,
 		onCloseAutoFocus,
 		children,
@@ -38,6 +39,8 @@
 		readFirst?: boolean;
 		/** Takes the whole phone screen, closed from the top left. */
 		screen?: boolean;
+		/** A step before this one, one arrow away. */
+		onback?: () => void;
 		onsubmit?: () => void;
 		/** Called as the sheet hands focus back to what opened it; preventing it keeps focus where an action put it. */
 		onCloseAutoFocus?: (event: Event) => void;
@@ -177,6 +180,15 @@
 						tooltip={false}
 						class="sm:hidden"
 						onclick={close}
+					/>
+				{/if}
+				{#if onback}
+					<IconButton
+						icon="arrow-left"
+						label={common.back}
+						tooltip={false}
+						class="-ml-2"
+						onclick={onback}
 					/>
 				{/if}
 				<Dialog.Title class="min-w-0 flex-1 truncate text-title font-semibold tight">

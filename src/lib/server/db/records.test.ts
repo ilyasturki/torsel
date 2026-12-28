@@ -30,7 +30,7 @@ import { records } from './schema.ts';
 async function setup(): Promise<{ db: ReturnType<typeof createDatabase>; userId: string }> {
 	const db = createDatabase(':memory:');
 	runMigrations(db);
-	const user = await createUser(db, 'me@example.com', 'correct horse');
+	const user = createUser(db, 'me@example.com');
 	return { db, userId: user.id };
 }
 
@@ -261,7 +261,7 @@ describe('a database put back to an earlier state', () => {
 		};
 		let db = open(join(dir, 'live.db'));
 		runMigrations(db);
-		const { id: userId } = await createUser(db, 'me@example.com', 'correct horse');
+		const { id: userId } = createUser(db, 'me@example.com');
 		const person: Actor = { user: userId, path: 'device' };
 
 		const joins = (node: string) => {

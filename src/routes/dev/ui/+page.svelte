@@ -34,7 +34,6 @@
 	import MenuItem from '#lib/ui/MenuItem.svelte';
 	import MenuSeparator from '#lib/ui/MenuSeparator.svelte';
 	import MenuSub from '#lib/ui/MenuSub.svelte';
-	import PasswordInput from '#lib/ui/PasswordInput.svelte';
 	import Popover from '#lib/ui/Popover.svelte';
 	import Disclosure from '#lib/ui/Disclosure.svelte';
 	import Rating from '#lib/ui/Rating.svelte';
@@ -100,7 +99,6 @@
 				'Lightbox',
 				'Segmented',
 				'Stepper',
-				'PasswordInput',
 				'CodeInput',
 				'Chip',
 				'Spark',
@@ -181,7 +179,6 @@
 	let note = $state('Sets of five, then\na back-off set of eight.\nRest 3 minutes.');
 	let composer = $state('');
 	let text = $state('Squat');
-	let password = $state('not-a-real-password');
 	let code = $state('');
 	let kg = $state('102.5');
 	let dialogOpen = $state(false);
@@ -1026,12 +1023,6 @@
 					<Stepper label="Total" unit="€" text="1234567.89" oninput={() => {}} onstep={() => {}} />
 					<Stepper label="Length" invalid text="3 apples" oninput={() => {}} onstep={() => {}} />
 				</div>
-			</Specimen>
-		</Section>
-
-		<Section name="PasswordInput" from="ui/PasswordInput.svelte">
-			<Specimen label="reveal toggle">
-				<div class="w-64"><PasswordInput bind:value={password} aria-label="Password" /></div>
 			</Specimen>
 		</Section>
 

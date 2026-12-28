@@ -30,6 +30,8 @@ const work = own ? '' : mkdtempSync(join(tmpdir(), 'torsel-dev-'));
 
 if (!own) {
 	process.env.DATABASE_PATH = join(work, 'torsel.db');
+	// Mail stays in this log, whatever `.env` holds.
+	process.env.BREVO_API_KEY = '';
 	process.on('exit', () => rmSync(work, { recursive: true, force: true }));
 	process.on('SIGINT', () => process.exit(130));
 	process.on('SIGHUP', () => process.exit(129));
@@ -96,28 +98,23 @@ async function addExamples(origin: string, token: string): Promise<void> {
 }
 
 if (!own) {
-	const { createUser } = await import('../src/lib/server/auth/accounts.ts');
+	const { createUser, issueToken } = await import('../src/lib/server/auth/accounts.ts');
 	const { issueEmailToken } = await import('../src/lib/server/auth/email-tokens.ts');
 	const { getDatabase } = await import('../src/lib/server/db/client.ts');
 	const { runMigrations } = await import('../src/lib/server/db/migrate.ts');
 
 	const db = getDatabase();
 	runMigrations(db);
-	const user = await createUser(db, account.email, account.password);
+	const user = createUser(db, account.email);
 	const origin = server.resolvedUrls!.local[0]!.replace(/\/$/u, '');
-	await seed(origin);
-	const login = await post(`${origin}/api/auth/login`, {
-		...account,
-		client: 'device',
-		label: 'Examples'
-	});
-	const { token: device } = (await login.json()) as { token: string };
+	await seed(origin, (label) => issueToken(db, user.id, label, 'device').token);
+	const { token: device } = issueToken(db, user.id, 'Examples', 'device');
 	await addExamples(origin, device);
 
 	const { token } = issueEmailToken(db, user.id, 'login');
 	console.log(`
   Sample data, gone when this stops.
   Signed in, once:  ${origin}/app/login/link?token=${token}
-  Then:             ${account.email} / ${account.password}
+  Then:             ${account.email}, its code shows here
 `);
 }

@@ -32,7 +32,7 @@ services.torsel = {
 };
 ```
 
-Without a Brevo key the mail goes to the journal, code and link included. Google's redirect URI is `<origin>/api/auth/google`.
+People sign in with a code sent by email, or with Google. Without a Brevo key the mail goes to the journal, code and link included. Google's redirect URI is `<origin>/api/auth/google`.
 
 ## The assistant
 

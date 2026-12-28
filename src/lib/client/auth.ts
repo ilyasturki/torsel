@@ -18,7 +18,6 @@ export type Account = {
 	id: string;
 	email: string;
 	createdAt: number;
-	hasPassword: boolean;
 	/** Absent from a server older than the setting. */
 	links?: LinkMode;
 };
@@ -45,14 +44,7 @@ export type AuthConfig = {
 	reachable?: boolean;
 };
 
-export type Lookup = {
-	exists: boolean;
-	verified: boolean;
-	hasPassword: boolean;
-	hasGoogle: boolean;
-};
-
-type Proof = { droppedPassword: boolean; token?: string };
+type Proof = { token?: string };
 
 function clientFields(): Record<string, string> {
 	return import.meta.env.APP_BUILD
@@ -110,33 +102,6 @@ export async function authConfig(): Promise<AuthConfig> {
 	return request<AuthConfig>('/api/auth/config');
 }
 
-export async function lookup(email: string): Promise<Lookup> {
-	return request<Lookup>('/api/auth/lookup', { method: 'POST', body: { email } });
-}
-
-export async function login(email: string, password: string): Promise<void> {
-	const from = apiBase();
-	const answer = await request<{ token?: string } | undefined>('/api/auth/login', {
-		method: 'POST',
-		body: { email, password, ...clientFields() }
-	});
-	if (answer !== undefined) {
-		adopt(from, answer);
-	}
-}
-
-export async function signUp(
-	email: string,
-	password: string,
-	to: string | null
-): Promise<string | null> {
-	const { claim } = await request<{ claim?: string }>('/api/auth/signup', {
-		method: 'POST',
-		body: { email, password, to, ...clientFields() }
-	});
-	return claim ?? null;
-}
-
 export async function requestSignInMail(email: string, to: string | null): Promise<void> {
 	await request<unknown>('/api/auth/login-link', {
 		method: 'POST',
@@ -144,16 +109,12 @@ export async function requestSignInMail(email: string, to: string | null): Promi
 	});
 }
 
-export async function verifyCode(
-	email: string,
-	code: string,
-	claim: string | null
-): Promise<Proof> {
-	return adopt(
+export async function verifyCode(email: string, code: string): Promise<void> {
+	adopt(
 		apiBase(),
 		await request<Proof>('/api/auth/verify-code', {
 			method: 'POST',
-			body: { email, code, ...(claim === null ? {} : { claim }), ...clientFields() }
+			body: { email, code, ...clientFields() }
 		})
 	);
 }
@@ -172,9 +133,9 @@ function linkAttempt(): string {
 	return attempt;
 }
 
-export async function verifyLink(token: string): Promise<Proof> {
+export async function verifyLink(token: string): Promise<void> {
 	const body = { token, attempt: linkAttempt() };
-	return request<Proof>('/api/auth/verify-link', { method: 'POST', body });
+	await request<unknown>('/api/auth/verify-link', { method: 'POST', body });
 }
 
 export async function setLinkMode(mode: LinkMode): Promise<void> {

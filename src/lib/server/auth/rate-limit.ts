@@ -65,17 +65,7 @@ export function perMinute(limit: () => number): (key: string) => number | null {
 	};
 }
 
-// By address alone: every sign-in starts here, so a window per email would let anyone lock its owner out.
-const lookups = slidingWindow(30, 15 * MINUTE);
-
-export function enforceLookup(address: string): void {
-	if (lookups.hit(address)) {
-		error(429, errors.tooMany);
-	}
-}
-
 export const LIMITS = {
-	signUp: { ip: slidingWindow(10, HOUR), email: slidingWindow(3, HOUR) },
 	link: { ip: slidingWindow(10, HOUR), email: slidingWindow(3, HOUR) },
 	code: { ip: slidingWindow(30, 15 * MINUTE), email: slidingWindow(30, 15 * MINUTE) }
 };
@@ -127,7 +117,6 @@ export function enforce(
 }
 
 export function resetRateLimits(): void {
-	lookups.reset();
 	INVITES.owner.reset();
 	MAILS.address.reset();
 	MAILS.pair.reset();

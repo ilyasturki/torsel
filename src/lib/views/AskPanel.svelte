@@ -61,6 +61,8 @@
 	} from '#lib/core/thread.ts';
 	import { todayIso } from '#lib/core/values.ts';
 	import { assistant as words } from '#lib/i18n/assistant.ts';
+	import { home as homeWords } from '#lib/i18n/home.ts';
+	import { signInPath } from '#lib/core/return-path.ts';
 	import { common } from '#lib/i18n/common.ts';
 	import { viewName } from '#lib/i18n/names.ts';
 	import { shell } from '#lib/client/shell.svelte.ts';
@@ -613,7 +615,7 @@
 	aria-label={words.ask}
 	bind:this={panel}
 	ondragover={(event) => {
-		if (hasFiles(event)) {
+		if (me.account && hasFiles(event)) {
 			event.preventDefault();
 			event.stopPropagation();
 			dropping = true;
@@ -632,23 +634,29 @@
 	}}
 >
 	<div class="flex min-h-16 shrink-0 items-center justify-between gap-1 pr-2 pl-2 sm:min-h-14">
-		<button
-			type="button"
-			class="flex h-control min-w-0 items-center gap-1.5 rounded-box px-2 text-title font-semibold transition-colors motion hover:bg-tint-2 {focus}"
-			aria-expanded={assistant.listing}
-			onclick={showThreads}
-		>
-			<span class="truncate" data-testid="thread-title">
-				{#if !assistant.listing && !assistant.title}
-					<Icon name="spark" class="mr-1 inline size-4" />
-				{/if}
-				{assistant.listing ? words.threads : assistant.title || words.ask}
+		{#if me.account}
+			<button
+				type="button"
+				class="flex h-control min-w-0 items-center gap-1.5 rounded-box px-2 text-title font-semibold transition-colors motion hover:bg-tint-2 {focus}"
+				aria-expanded={assistant.listing}
+				onclick={showThreads}
+			>
+				<span class="truncate" data-testid="thread-title">
+					{#if !assistant.listing && !assistant.title}
+						<Icon name="spark" class="mr-1 inline size-4" />
+					{/if}
+					{assistant.listing ? words.threads : assistant.title || words.ask}
+				</span>
+				<Icon
+					name={assistant.listing ? 'chevron-up' : 'chevron-down'}
+					class="size-4 shrink-0 text-ink-3"
+				/>
+			</button>
+		{:else}
+			<span class="px-2 text-title font-semibold" data-testid="thread-title">
+				<Icon name="spark" class="mr-1 inline size-4" />{words.ask}
 			</span>
-			<Icon
-				name={assistant.listing ? 'chevron-up' : 'chevron-down'}
-				class="size-4 shrink-0 text-ink-3"
-			/>
-		</button>
+		{/if}
 		<Tooltip text={common.close} shortcut={keys('mod', 'k')}>
 			{#snippet children(props)}
 				<IconButton
@@ -662,7 +670,18 @@
 		</Tooltip>
 	</div>
 
-	{#if assistant.listing}
+	{#if !me.account}
+		<div class="flex min-h-0 flex-1 flex-col justify-end gap-3 p-4">
+			<p>{words.needsAccount}</p>
+			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+			<a
+				href={signInPath(page.url.pathname + page.url.search)}
+				class="inline-flex h-control items-center justify-center rounded-box bg-accent px-3 font-medium text-on-accent hover:opacity-90 {focus}"
+			>
+				{homeWords.signIn}
+			</a>
+		</div>
+	{:else if assistant.listing}
 		<div class="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pb-2">
 			<button
 				type="button"

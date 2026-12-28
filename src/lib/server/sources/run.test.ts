@@ -71,7 +71,7 @@ beforeEach(async () => {
 	hits = [];
 	db = createDatabase(':memory:');
 	runMigrations(db);
-	userId = (await createUser(db, 'me@example.com', 'correct horse')).id;
+	userId = createUser(db, 'me@example.com').id;
 });
 
 const MOVIES = 'id,Title,Rating,Genre\n1,Alien,4,Horror\n2,Heat,5,Crime\n';

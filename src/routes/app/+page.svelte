@@ -18,7 +18,10 @@
 		typing
 	} from '#lib/client/space.svelte.ts';
 	import { currentDay } from '#lib/client/today.svelte.ts';
-	import { signInPath } from '#lib/core/return-path.ts';
+	import { applyWithUndo, showToast } from '#lib/client/toast.svelte.ts';
+	import { updateRecord } from '#lib/core/actions.ts';
+	import { lastEntry, tableFigure } from '#lib/core/figure.ts';
+	import { nameTaken } from '#lib/core/names.ts';
 	import { DISCOVER } from '#lib/discover/ids.ts';
 	import { home as words } from '#lib/i18n/home.ts';
 	import { share as shareWords } from '#lib/i18n/share.ts';
@@ -29,7 +32,6 @@
 	import Icon from '#lib/ui/Icon.svelte';
 	import { touch, wide } from '#lib/ui/media.svelte.ts';
 	import Row from '#lib/ui/Row.svelte';
-	import { focus } from '#lib/ui/styles.ts';
 	import HomeLine from '#lib/views/HomeLine.svelte';
 	import Invitations from '#lib/views/Invitations.svelte';
 
@@ -68,9 +70,6 @@
 		const first = spaces.length <= 1 && typing.space !== NEW_SPACE;
 		return first && own.length === 0 && shared.length === 0;
 	});
-	// Its place is held until the session answers, so nothing beside it moves.
-	const signingIn = $derived(me.account === null || (me.account === undefined && !me.asked));
-
 	let signUp = $state(false);
 
 	$effect(() => {
@@ -185,24 +184,7 @@
 	{#if me.account !== null}<Invitations />{/if}
 	{#if own.length === 0}
 		<Empty text={empty && !inApp && !touch.current ? words.noTables : words.noTablesApp}>
-			{#if empty && signingIn}
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-				<a
-					href={signInPath(HOME)}
-					class="inline-flex h-control items-center rounded-box bg-accent px-3 font-medium text-on-accent hover:opacity-90 {focus} {me.account ===
-					null
-						? ''
-						: 'invisible'}"
-				>
-					{words.signIn}
-				</a>
-			{/if}
-			<Button
-				variant={empty && signingIn ? 'secondary' : 'primary'}
-				onclick={() => startTable(space)}
-			>
-				{words.newTable}
-			</Button>
+			<Button variant="primary" onclick={() => startTable(space)}>{words.newTable}</Button>
 			<Button onclick={() => (shell.importing = { into: null })}>{words.importFile}</Button>
 			{#if empty && signUp && me.account === null}
 				<p class="w-full text-ink-3">

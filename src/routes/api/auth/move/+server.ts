@@ -13,13 +13,7 @@ import type { RequestHandler } from './$types';
 export const POST: RequestHandler = async ({ locals, request, url }) => {
 	const origin = siteOrigin(url);
 	const { user, token } = requireCredential(locals);
-	// Following a sign-in link proves the address, which would drop a password never confirmed.
-	if (
-		origin === null ||
-		olderOrigin(request) === null ||
-		token.kind !== 'web' ||
-		user.emailVerifiedAt === null
-	) {
+	if (origin === null || olderOrigin(request) === null || token.kind !== 'web') {
 		error(404);
 	}
 	const { to } = await readJsonBody(request);

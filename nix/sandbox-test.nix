@@ -54,7 +54,6 @@ in
     import shlex
 
     email = "sandbox@example.org"
-    password = "sandbox-check-password-not-a-real-one"
     database = "/var/lib/torsel/torsel.db"
 
     def request(path, body, token=None, accept="application/json"):
@@ -119,12 +118,11 @@ in
         assert "DynamicUser=yes" in shown and "CapabilityBoundingSet=\n" in shown, shown
 
     with subtest("torsel-account and a sign-in write to the database"):
-        app.succeed(f"echo {password} | torsel-account create {email}")
-        device = call(
-            "/api/auth/login",
-            {"email": email, "password": password, "client": "device", "label": "sandbox"},
-            expect=201,
-        )["token"]
+        app.succeed(f"torsel-account create {email}")
+        phone = {"email": email, "client": "device", "label": "sandbox"}
+        call("/api/auth/login-link", phone)
+        logged = app.wait_until_succeeds("journalctl -u torsel.service | grep -o 'code: [0-9]*'")
+        device = call("/api/auth/verify-code", phone | {"code": logged.split()[-1]}, expect=201)["token"]
         token = call("/api/auth/tokens", {"label": "sandbox"}, device, expect=201)["token"]
 
     with subtest("the first outbound download"):

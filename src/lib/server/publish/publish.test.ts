@@ -229,7 +229,7 @@ beforeEach(async () => {
 	db = createDatabase(':memory:');
 	runMigrations(db);
 	shared.db = db;
-	userId = (await createUser(db, 'owner@example.com', 'correct horse')).id;
+	userId = createUser(db, 'owner@example.com').id;
 	actor = { user: userId, path: 'device' };
 	ws = loadWorkspace(db, userId);
 	resetRateLimits();

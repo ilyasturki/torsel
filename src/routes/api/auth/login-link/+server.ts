@@ -1,7 +1,13 @@
 import { json } from '@sveltejs/kit';
 
-import { emailProblem, findUserByEmail, normalizeEmail } from '#lib/server/auth/accounts.ts';
+import {
+	emailProblem,
+	findUserByEmail,
+	insertUser,
+	normalizeEmail
+} from '#lib/server/auth/accounts.ts';
 import { LIMITS, enforce } from '#lib/server/auth/rate-limit.ts';
+import { signUpOpen } from '#lib/server/config.ts';
 import { getDatabase } from '#lib/server/db/client.ts';
 import { readJsonBody, requiredString } from '#lib/server/http/body.ts';
 import { sendSignInMail } from '#lib/server/http/sign-in.ts';
@@ -15,10 +21,14 @@ export const POST: RequestHandler = async ({ request, url, getClientAddress }) =
 	enforce(LIMITS.link, getClientAddress(), email);
 
 	const db = getDatabase();
-	const user = emailProblem(email) === undefined ? findUserByEmail(db, email) : undefined;
+	const open = signUpOpen();
+	const user =
+		emailProblem(email) === undefined
+			? (findUserByEmail(db, email) ?? (open ? insertUser(db, { email }) : undefined))
+			: undefined;
 
 	if (user !== undefined) {
-		await sendSignInMail(
+		const sent = sendSignInMail(
 			db,
 			{ request, url },
 			user,
@@ -26,6 +36,9 @@ export const POST: RequestHandler = async ({ request, url, getClientAddress }) =
 			body.to,
 			body.client === 'device' ? 'device' : 'web'
 		);
+		// A closed server mails existing accounts alone: waiting, or failing, would tell them apart.
+		if (open) await sent;
+		else sent.catch((failure: unknown) => console.error('sign-in mail failed:', failure));
 	}
 
 	return json({ status: 'ok' });

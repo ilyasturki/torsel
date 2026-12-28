@@ -10,11 +10,6 @@ const en = {
 	verifyAction: 'Confirm my email',
 	loginAction: 'Sign in',
 	orLink: (link: string) => `Or open this link on this device: ${link}`,
-	passwordSet:
-		'The password on your Torsel account was just set or changed. If this wasn’t you, sign in with an emailed code and set a new one.',
-	passwordDropped:
-		'You confirmed your Torsel account from a different browser than the one that created it, so its password was removed. Keep signing in with an emailed code.',
-	passwordSubject: 'Your Torsel password changed',
 	shareSubject: (owner: string, table: string | null) =>
 		table === null
 			? `${owner} wants to share a table with you`
@@ -39,11 +34,6 @@ const fr: typeof en = {
 	verifyAction: 'Confirmer mon email',
 	loginAction: 'Se connecter',
 	orLink: (link) => `Ou ouvre ce lien sur cet appareil : ${link}`,
-	passwordSet:
-		'Le mot de passe de ton compte Torsel vient d’être défini ou changé. Si ce n’était pas toi, connecte-toi avec un code reçu par email et choisis-en un nouveau.',
-	passwordDropped:
-		'Tu as confirmé ton compte Torsel depuis un autre navigateur que celui qui l’a créé, donc son mot de passe a été retiré. Continue à te connecter avec un code reçu par email.',
-	passwordSubject: 'Ton mot de passe Torsel a changé',
 	shareSubject: (owner, table) =>
 		table === null
 			? `${owner} veut partager une table avec toi`

@@ -88,6 +88,7 @@ const en = {
 	megabytes: (size: string) => `${size} MB`,
 	onSettings: 'Settings',
 	onHome: 'All tables',
+	needsAccount: 'The assistant works with an account. Your tables follow you.',
 	onTable: (table: string, view: string | null, selected: number) => {
 		const on = view === null ? `On ${table}` : `On ${table}, ${view}`;
 		if (selected === 0) return on;
@@ -257,6 +258,7 @@ const fr: typeof en = {
 	megabytes: (size) => `${size} Mo`,
 	onSettings: 'Réglages',
 	onHome: 'Toutes les tables',
+	needsAccount: 'L’assistant marche avec un compte. Tes tables te suivent.',
 	onTable: (table, view, selected) => {
 		const on = view === null ? `Sur ${table}` : `Sur ${table}, ${view}`;
 		if (selected === 0) return on;

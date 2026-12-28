@@ -170,7 +170,7 @@ export class Person {
 }
 
 export async function person(email: string): Promise<Person> {
-	const user = await createUser(db, email, 'correct horse');
+	const user = createUser(db, email);
 	const token = issueToken(db, user.id, 'Phone', 'device').token;
 	return new Person(email, user.id, token, issueToken(db, user.id, 'Agent', 'api').token);
 }

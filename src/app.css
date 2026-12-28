@@ -424,6 +424,7 @@
 	--color-removed-ink: var(--d-pink-fg);
 	/* Something to look at, not an error: a linked table that couldn't refresh. */
 	--color-warn: var(--d-amber);
+	--color-wrong: var(--d-red-fg);
 }
 
 @utility pt-safe {

@@ -148,7 +148,7 @@ beforeAll(async () => {
 	db = createDatabase(':memory:');
 	shared.db = db;
 	runMigrations(db);
-	const user = await createUser(db, 'me@example.com', 'correct horse');
+	const user = createUser(db, 'me@example.com');
 	userId = user.id;
 	writer = issueToken(db, user.id, 'Shortcut', 'api').token;
 	reader = issueToken(db, user.id, 'Dashboard', 'api', null, 'read').token;

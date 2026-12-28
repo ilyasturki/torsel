@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { deliver, passwordNoticeMail, signInMail } from './email.ts';
+import { deliver, signInMail } from './email.ts';
 import type { Locale } from '../i18n/locale.ts';
 import { readServerLocale } from '../i18n/runtime.ts';
 
@@ -102,7 +102,6 @@ describe('signInMail', () => {
 		let current: Locale = 'fr';
 		readServerLocale(() => current);
 		const french = signInMail('me@example.com', 'verify', LINK, '123456');
-		const notice = passwordNoticeMail('me@example.com', 'set');
 		current = 'en';
 		expect(french.subject).toBe('Confirme ton email pour Torsel');
 		expect(french.html).toContain('<html lang="fr">');
@@ -112,6 +111,5 @@ describe('signInMail', () => {
 		const english = signInMail('me@example.com', 'verify', LINK, '123456');
 		expect(english.subject).toBe('Confirm your email for Torsel');
 		expect(english.html).toContain('<html lang="en">');
-		expect(notice.subject).toBe('Ton mot de passe Torsel a changé');
 	});
 });

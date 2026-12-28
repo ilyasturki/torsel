@@ -8,6 +8,9 @@ import { chromium, devices } from '@playwright/test';
 import type { BrowserContext, Page } from '@playwright/test';
 
 import { account, seed } from '../../scripts/sample.ts';
+import { findUserByEmail, issueToken } from '../../src/lib/server/auth/accounts.ts';
+import { issueLinkToken } from '../../src/lib/server/auth/email-tokens.ts';
+import { createDatabase } from '../../src/lib/server/db/client.ts';
 
 // Remakes docs/screenshots/: `bun run build:server && node tests/e2e/screenshots.ts`.
 const root = join(import.meta.dirname, '../..');
@@ -41,7 +44,6 @@ const env = {
 const created = spawnSync('node', ['scripts/account.ts', 'create', account.email], {
 	cwd: root,
 	env,
-	input: account.password,
 	encoding: 'utf8'
 });
 if (created.status !== 0) throw new Error(created.stderr);
@@ -51,7 +53,9 @@ const browser = await chromium.launch();
 
 try {
 	await ready();
-	await seed(origin);
+	await seed(origin, (label) =>
+		withDatabase((db, id) => issueToken(db, id, label, 'device').token)
+	);
 	mkdirSync(out, { recursive: true });
 	for (const scheme of ['light', 'dark'] as const) await capture(scheme);
 } finally {
@@ -72,6 +76,17 @@ async function ready(): Promise<void> {
 	throw new Error('the server did not answer: run `bun run build:server` first');
 }
 
+function withDatabase(
+	issue: (db: ReturnType<typeof createDatabase>, id: string) => string
+): string {
+	const db = createDatabase(database);
+	try {
+		return issue(db, findUserByEmail(db, account.email)!.id);
+	} finally {
+		db.$client.close();
+	}
+}
+
 async function signedIn(
 	options: Parameters<typeof browser.newContext>[0]
 ): Promise<BrowserContext> {
@@ -81,10 +96,10 @@ async function signedIn(
 		reducedMotion: 'reduce',
 		...options
 	});
-	const response = await context.request.post('/api/auth/login', {
-		data: { ...account, client: 'web' }
+	const response = await context.request.post('/api/auth/verify-link', {
+		data: { token: withDatabase((db, id) => issueLinkToken(db, id)) }
 	});
-	if (response.status() !== 204) throw new Error(`sign-in answered ${response.status()}`);
+	if (!response.ok()) throw new Error(`sign-in answered ${response.status()}`);
 	return context;
 }
 

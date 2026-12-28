@@ -29,7 +29,7 @@ it('turns a stored null into a switch-off once, as a device does, and sends it a
 	}
 	const db = createDatabase(':memory:');
 	runMigrations(db, dir);
-	const user = await createUser(db, 'off@e2e.test', 'correct horse battery');
+	const user = createUser(db, 'off@e2e.test');
 	const off = field('f_off', { name: 'Adresse', type: 'text', lookup: null });
 	const kept = [
 		field('f_never', { name: 'Rue', type: 'text' }),

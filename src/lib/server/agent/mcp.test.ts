@@ -39,7 +39,7 @@ vi.mock('$app/env', () => ({ building: false }));
 async function account(): Promise<{ db: Database; userId: string; caller: McpCaller }> {
 	const db = createDatabase(':memory:');
 	runMigrations(db);
-	const user = await createUser(db, 'me@example.com', 'correct horse');
+	const user = createUser(db, 'me@example.com');
 
 	const ws = loadWorkspace(db, user.id);
 	const base = createBase(ws, 'Films');

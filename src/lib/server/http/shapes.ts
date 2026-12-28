@@ -17,7 +17,6 @@ export type PublicUser = {
 	id: string;
 	email: string;
 	createdAt: number;
-	hasPassword: boolean;
 	links: LinkMode;
 };
 
@@ -26,7 +25,6 @@ export function publicUser(user: User): PublicUser {
 		id: user.id,
 		email: user.email,
 		createdAt: user.createdAt.getTime(),
-		hasPassword: user.passwordHash !== null,
 		links: user.links
 	};
 }

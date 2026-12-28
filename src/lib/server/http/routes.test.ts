@@ -67,7 +67,7 @@ describe('api routes', () => {
 async function reach(kind: AuthToken['kind']): Promise<Map<string, number>> {
 	const db = createDatabase(':memory:');
 	runMigrations(db);
-	const user = await createUser(db, 'me@example.com', 'correct horse');
+	const user = createUser(db, 'me@example.com');
 	const { token } = issueToken(db, user.id, 'agent', kind);
 	const handle = createHandle(() => db);
 
@@ -137,7 +137,7 @@ describe('the MCP endpoint', () => {
 	it('takes a token from the Authorization header only, never the query string', async () => {
 		const db = createDatabase(':memory:');
 		runMigrations(db);
-		const user = await createUser(db, 'me@example.com', 'correct horse');
+		const user = createUser(db, 'me@example.com');
 		const { token } = issueToken(db, user.id, 'agent', 'api');
 
 		const inQuery = await knock(`/api/mcp?access_token=${token}`, null, db);
@@ -164,7 +164,7 @@ describe('the MCP endpoint', () => {
 	it('refuses a token past its expiry', async () => {
 		const db = createDatabase(':memory:');
 		runMigrations(db);
-		const user = await createUser(db, 'me@example.com', 'correct horse');
+		const user = createUser(db, 'me@example.com');
 		const { token } = issueToken(db, user.id, 'agent', 'api', new Date(Date.now() - 1000));
 
 		expect((await knock('/api/mcp', token, db)).status).toBe(401);
@@ -175,7 +175,7 @@ async function oauthToken(
 	db: ReturnType<typeof createDatabase>,
 	resource: string
 ): Promise<string> {
-	const user = await createUser(db, `${crypto.randomUUID()}@example.com`, 'correct horse');
+	const user = createUser(db, `${crypto.randomUUID()}@example.com`);
 	const { token, record } = issueToken(
 		db,
 		user.id,
@@ -378,7 +378,7 @@ describe('the REST API', () => {
 	it('never takes the session cookie, so any page may call it', async () => {
 		const db = createDatabase(':memory:');
 		runMigrations(db);
-		const user = await createUser(db, 'me@example.com', 'correct horse');
+		const user = createUser(db, 'me@example.com');
 		const { token } = issueToken(db, user.id, 'web', 'web');
 		const url = new URL('https://torsel.test/api/v1/bases');
 		const event = (cookie: string | undefined, headers: Record<string, string> = {}) =>
@@ -406,7 +406,7 @@ describe('the REST API', () => {
 	it('takes a bodiless DELETE from curl, with no Origin and no content type', async () => {
 		const db = createDatabase(':memory:');
 		runMigrations(db);
-		const user = await createUser(db, 'me@example.com', 'correct horse');
+		const user = createUser(db, 'me@example.com');
 		const { token } = issueToken(db, user.id, 'agent', 'api');
 		const url = new URL('https://torsel.test/api/v1/bases/x/tables/y/rows?ids=a');
 		const request = new Request(url, {

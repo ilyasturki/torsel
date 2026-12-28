@@ -5,9 +5,6 @@ import { sqlWorker } from './scripts/sql-worker-plugin.ts';
 
 export default defineConfig({
 	plugins: [sqlWorker(), imageWorker()],
-	define: {
-		'import.meta.env.CHEAP_SCRYPT': 'true'
-	},
 	test: {
 		include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'],
 		// Blank, not absent: `.env` only fills what the environment leaves unset, and no test calls the real model.
