@@ -22,8 +22,11 @@ const seeded = (rec: Rec): boolean => Object.values(rec.clocks).includes(SEEDED)
 
 const removed = (): boolean => app.ws.get(DISCOVER)?.data[DELETED] === true;
 
-export function keepRemoval(): void {
-	if (removed()) localStorage.setItem(REMOVED, 'removed');
+export async function keepRemoval(): Promise<void> {
+	// An account's removal is its own: the next one made here still gets them.
+	if (removed() && (await app.meta('owner')) === undefined) {
+		localStorage.setItem(REMOVED, 'removed');
+	}
 }
 
 const refused = (): boolean => localStorage.getItem(REMOVED) !== null;

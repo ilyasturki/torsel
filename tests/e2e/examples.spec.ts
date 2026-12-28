@@ -228,6 +228,22 @@ test('a device where they were removed gives none to the account made on it', as
 	expect(await tablesOf(page.request)).toEqual([]);
 });
 
+test('one account removing them does not keep them from the next made on the device', async ({
+	page
+}) => {
+	await signInByForm(page, newAccount(undefined, true));
+	await remove(page).click();
+	await expect(listed(page)).toHaveCount(0);
+	await expect.poll(async () => (await tablesOf(page.request)).length).toBe(0);
+	await page.goto('/app/settings');
+	await page.getByRole('button', { name: 'Sign out' }).click();
+	await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
+	await erase(page);
+
+	await signInByForm(page, newAccount(undefined, true));
+	await expect(listed(page)).toHaveCount(TABLES);
+});
+
 test('a new account gets the examples once, with their photos', async ({ page, context }) => {
 	const account = newAccount(undefined, true);
 	await signIn(context, account);

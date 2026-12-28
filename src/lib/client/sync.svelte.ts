@@ -630,8 +630,8 @@ export async function signOut(leaveFor?: string): Promise<boolean> {
 	return true;
 }
 
-export function eraseDevice(): Promise<void> {
-	keepRemoval();
+export async function eraseDevice(): Promise<void> {
+	await keepRemoval();
 	forgetKeys();
 	return app.reset(['owner', SIGNED_IN, EMAIL, 'thread']);
 }
