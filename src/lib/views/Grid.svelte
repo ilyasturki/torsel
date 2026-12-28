@@ -3820,8 +3820,7 @@
 			aria-label={words.ticked(picked.length)}
 			data-foot
 		>
-			<b class="shrink-0 font-semibold">{words.ticked(picked.length)}</b>
-			<span class="min-w-0 flex-1 truncate tabular-nums">{[...figures.values()][0] ?? ''}</span>
+			<b class="flex-1 font-semibold">{words.ticked(picked.length)}</b>
 			{#if picked.length > 1 && picked.length <= COMPARABLE}
 				<Button variant="secondary" onclick={() => (comparing = true)}>{words.compare}</Button>
 			{/if}
