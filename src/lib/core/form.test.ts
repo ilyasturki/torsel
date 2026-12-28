@@ -125,24 +125,49 @@ describe('a number that counts the rows of a day', () => {
 		expect(found(history(...gaps))).toBe(set);
 	});
 
-	it('holds on one single past day, its first set removed', () => {
-		expect(
-			found(
-				history([
-					[2, 3, 4],
-					[12, 12, 12]
-				])
-			)
-		).toBe(set);
-		// Reps that count too reach further than the set numbers do.
-		expect(
-			found(
-				history([
-					[2, 3, 4],
-					[3, 4, 5]
-				])
-			)
-		).toBe(set);
+	it('is not guessed while no past day was counted from 1', () => {
+		const firstRemoved: [number[], number[]] = [
+			[2, 3, 4],
+			[12, 12, 12]
+		];
+		expect(found(history(firstRemoved))).toBeUndefined();
+		expect(found(history(firstRemoved, firstRemoved))).toBeUndefined();
+	});
+
+	it('holds when a set or two were removed beside a full day', () => {
+		const full: [number[], number[]] = [
+			[1, 2, 3, 4],
+			[8, 8, 8, 8]
+		];
+		const without = (...sets: number[]): [number[], number[]] => [sets, sets.map(() => 8)];
+		expect(found(history(full, without(2, 3, 4)))).toBe(set);
+		expect(found(history(full, without(1, 3, 4), without(1, 2, 4)))).toBe(set);
+	});
+
+	it('holds when the second set was logged before the first on some days', () => {
+		const inOrder: [number[], number[]] = [
+			[1, 2, 3],
+			[8, 8, 8]
+		];
+		const swapped: [number[], number[]] = [
+			[2, 1, 3],
+			[8, 8, 8]
+		];
+		expect(found(history(swapped, inOrder, swapped))).toBe(set);
+	});
+
+	it.each([
+		[5, 3, 1],
+		[4, 3, 2],
+		[3, 2, 1],
+		[1, 3, 5],
+		[5, 5, 5],
+		[8, 10, 12]
+	])('takes reps of %i %i %i for reps, with or without a set column', (...done) => {
+		const day: [number[], number[]] = [[1, 2, 3], done];
+		const rows = history(day, day, day);
+		expect(counterField([reps], [exercise], rows, (of) => String(of.data.day))).toBeUndefined();
+		expect(found(rows)).toBe(set);
 	});
 
 	it('holds on days all counted from 1', () => {

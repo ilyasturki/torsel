@@ -93,7 +93,7 @@ export function stepOf(field: FieldDef, rows: Rec[]): number {
 	return share(1) >= 0.9 ? 1 : 0.1;
 }
 
-/** A number that counts the rows of one day and `keys`: a set, a serving. Any of them may be skipped. */
+/** A number that counts the rows of one day and `keys`: a set, a serving. `rows` come as logged. */
 export function counterField(
 	fields: FieldDef[],
 	keys: FieldDef[],
@@ -114,6 +114,14 @@ export function counterField(
 		const several = [...groups.values()].filter((values) => values.length > 1);
 		// A lone pair says too little.
 		if (several.length < 2 && !((several[0]?.length ?? 0) > 2)) continue;
+		// Low distinct reps such as 5 3 1 would pass below, and be overwritten by a count.
+		if (!several.some((values) => values.every((value, at) => value === at + 1))) continue;
+		let rising = 0;
+		for (const values of several) {
+			for (let at = 1; at < values.length; at += 1)
+				rising += Math.sign(values[at] - values[at - 1]);
+		}
+		if (rising <= 0) continue;
 		// How far past its size each counting group reaches: reps and weights reach far.
 		const reaches = several.flatMap((values) => {
 			const sorted = values.toSorted((a, b) => a - b);

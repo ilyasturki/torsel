@@ -229,6 +229,69 @@ test('the last set names what comes next, the last of all the way out', async ({
 	await expect(box(page, 'Kg')).toHaveCount(0);
 });
 
+test('reps that run down are not taken for a set number, and are written as they were', async ({
+	page,
+	context,
+	account
+}) => {
+	void account;
+	const seeded = await seed(context.request, (ws, commit) => {
+		const base = createBase(ws, 'Gym');
+		commit(base.changes);
+		const plan = filled(
+			ws,
+			commit,
+			base.id,
+			'Plan',
+			[
+				{ name: 'Lift', type: 'text' },
+				{ name: 'Sets', type: 'number' }
+			],
+			[['Row', 4]]
+		);
+		const log = filled(
+			ws,
+			commit,
+			base.id,
+			'Log',
+			[
+				{ name: 'Date', type: 'date' },
+				{ name: 'Lift', type: 'choice', choices: choices(['Row']) },
+				{ name: 'Kg', type: 'number' },
+				{ name: 'Reps', type: 'number' }
+			],
+			[4, 5, 6].flatMap((day) =>
+				[
+					[60, 5],
+					[70, 3],
+					[80, 1]
+				].map(([kg, reps]) => [`2026-01-0${day}`, 'Row', kg, reps])
+			)
+		);
+		const [, lift, kg, reps] = log.fieldIds;
+		const entry = createView(ws, log.id, {
+			name: 'Session',
+			type: 'entry',
+			config: {
+				fields: [lift, kg, reps],
+				source: { field: lift, table: plan.id, name: plan.fieldIds[0], count: plan.fieldIds[1] }
+			}
+		});
+		commit(entry.changes);
+		return { path: tablePath(log.id, entry.id), table: log.id, kg, reps };
+	});
+
+	await page.goto(seeded.path);
+	await box(page, 'Kg').fill('65');
+	await expect(box(page, 'Reps')).toBeVisible();
+	await press(button(page, /^Add/u));
+	await expect
+		.poll(async () =>
+			(await logged(context, seeded.table)).map((data) => [data[seeded.kg], data[seeded.reps!]])
+		)
+		.toEqual([[65, 5]]);
+});
+
 /** Last day's rounds are the plan, and no column numbers a stop's crates. */
 function seedPlan(request: APIRequestContext) {
 	return seed(request, (ws, commit) => {
