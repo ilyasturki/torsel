@@ -22,7 +22,7 @@ export const PUBLISHER = {
 };
 export const HOST_PHONE = '+49 9831 505-0';
 export const CONTACT = 'me@ilyasturki.com';
-export const LEGAL_UPDATED = '2026-12-25';
+export const LEGAL_UPDATED = '2026-12-28';
 
 export const SITE_DESCRIPTION =
 	'Say what you want to keep track of: Torsel makes it an app of your own, with its photos, its sums and its charts. It works offline, on Android too, and its code is open.';

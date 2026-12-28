@@ -15,6 +15,10 @@
 		Finlande, garde ton adresse e-mail, tes tables, tes images et tes conversations tant que ton
 		compte existe ; une image retirée ou une conversation supprimée s’efface après 30 jours.
 	</p>
+	<p>
+		Dans ton navigateur, le site garde un cookie pour ta session quand tu es connecté et, si tu
+		choisis la langue en bas d’une page, un autre qui s’en souvient pendant un an.
+	</p>
 </LegalSection>
 
 <LegalSection title="Qui les reçoit">

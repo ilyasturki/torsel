@@ -15,6 +15,10 @@
 		Finland, keeps your email address, your tables, your images and your conversations while the
 		account exists; an image you remove or a conversation you delete is erased after 30 days.
 	</p>
+	<p>
+		In your browser, the site keeps a cookie for your session once you sign in and, if you pick a
+		language at the foot of a page, another that remembers it for a year.
+	</p>
 </LegalSection>
 
 <LegalSection title="Who receives it">
