@@ -155,7 +155,7 @@
 				aria-selected={selected}
 				tabindex={selected || (current === undefined && index === 0) ? 0 : -1}
 				data-view={view.id}
-				class="flex max-w-40 shrink-0 items-center font-medium -outline-offset-2 transition-colors motion select-none [-webkit-touch-callout:none] {focus} {selected
+				class="flex max-w-40 shrink-0 items-center font-medium -outline-offset-2 transition-colors motion select-none [-webkit-touch-callout:none] max-sm:min-w-control max-sm:justify-center {focus} {selected
 					? 'text-ink'
 					: 'text-ink-3 hover:text-ink'}"
 				ondblclick={(event) => menu(view, event.currentTarget)}

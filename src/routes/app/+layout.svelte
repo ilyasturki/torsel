@@ -419,6 +419,12 @@
 		rulesSheet = kind;
 	}
 
+	const viewId = $derived(view?.id);
+	$effect(() => {
+		void viewId;
+		rulesSheet = null;
+	});
+
 	$effect(() => {
 		const kind = shell.rules;
 		if (kind !== null) {

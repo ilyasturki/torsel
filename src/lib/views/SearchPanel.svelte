@@ -208,6 +208,11 @@
 			const step = event.key === 'ArrowDown' ? 1 : -1;
 			at = Math.max(0, Math.min(items.length - 1, at + step));
 			list?.children[at]?.scrollIntoView({ block: 'nearest' });
+		} else if (event.key === 'Escape') {
+			// The Ask panel closes on the same key.
+			event.preventDefault();
+			event.stopPropagation();
+			close();
 		} else if (event.key === 'Enter' && !event.isComposing) {
 			event.preventDefault();
 			items[at]?.pick();

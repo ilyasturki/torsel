@@ -219,7 +219,9 @@
 
 	function pickDay(at: number, choice: string): void {
 		if (choice === PAST) {
-			if (dayChoice(at) !== PAST) setDay(at, pastValue({ count: 7, unit: 'days' }));
+			// The panel shows 7 days as one of its chips, which has no count to type.
+			const start: Past = picking ? { count: 2, unit: 'weeks' } : { count: 7, unit: 'days' };
+			if (dayChoice(at) !== PAST) setDay(at, pastValue(start));
 		} else setDay(at, choice === EXACT ? todayIso() : choice);
 	}
 
