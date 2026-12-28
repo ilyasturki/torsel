@@ -580,6 +580,14 @@ class TorselApp {
 		await saved;
 	}
 
+	/** Writes what sorting out a store before its first answer takes, in no undo. */
+	public async settleIn(changes: Change[]): Promise<void> {
+		this.stamp(changes);
+		const saved = this.persist();
+		this.bump();
+		await saved;
+	}
+
 	/** Forgets records the server was never sent, as though this device had not made them. */
 	public async unplant(ids: string[]): Promise<void> {
 		this.forget(ids);

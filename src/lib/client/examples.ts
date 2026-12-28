@@ -2,9 +2,11 @@ import { createBase, deleteRecords, moveTable, updateRecord } from '../core/acti
 import { SEEDED } from '../core/clock.ts';
 import { imagesOf } from '../core/images.ts';
 import { latestClock } from '../core/merge.ts';
-import { DELETED, type Rec } from '../core/model.ts';
+import { DELETED, type Change, type Rec } from '../core/model.ts';
+import { numberedName } from '../core/names.ts';
 import type { SyncResponse } from '../core/protocol.ts';
-import { DISCOVER, OWN } from '../discover/ids.ts';
+import { spaceOf } from '../core/workspace.ts';
+import { DISCOVER, OWN, SPACE } from '../discover/ids.ts';
 import { home as words } from '../i18n/home.ts';
 import names from '../i18n/names.ts';
 import { locale } from '../i18n/runtime.ts';
@@ -53,6 +55,48 @@ export async function seedDevice(): Promise<void> {
 	});
 }
 
+const namesExamples = (rec: Rec): boolean => Object.values<unknown>(SPACE).includes(rec.data.name);
+
+/**
+ * An account may hold examples an older script made, under another id: the tables kept here go
+ * into that space, so that there is no second one of its name.
+ */
+function intoTheirs(records: Rec[], gone: ReadonlySet<string>): Change[] {
+	const space = app.ws.live(DISCOVER);
+	const named = records.filter(
+		(rec) => rec.kind === 'base' && !rec.data[DELETED] && namesExamples(rec)
+	);
+	const theirs = named[0];
+	if (space === undefined || !namesExamples(space)) return [];
+	if (theirs === undefined || named.some(({ id }) => id === DISCOVER)) return [];
+	const staying = app.ws.everTables(DISCOVER).filter(({ id }) => !gone.has(id));
+	if (staying.length === 0) return [];
+	const held = new Map(records.map((rec) => [rec.id, rec]));
+	const there = records.filter(
+		(rec) =>
+			rec.kind === 'table' && !rec.data[DELETED] && spaceOf(rec, (id) => held.get(id)) === theirs.id
+	);
+	const names = there.map((rec) => String(rec.data.name));
+	let order = Math.max(0, ...there.map((rec) => Number(rec.data.order) || 0));
+	const moves = staying
+		.toSorted((a, b) => Number(a.data.order) - Number(b.data.order))
+		.map(({ id, kind, base, parent, data }): Change => {
+			const name = numberedName(names, String(data.name));
+			names.push(name);
+			const set = { space: theirs.id, order: (order += 1), ...(name !== data.name && { name }) };
+			return { id, kind, base, parent, set };
+		});
+	if (gone.has(DISCOVER)) return moves;
+	const emptied: Change = {
+		id: DISCOVER,
+		kind: 'base',
+		base: DISCOVER,
+		parent: '',
+		set: { [DELETED]: true }
+	};
+	return [...moves, emptied];
+}
+
 /**
  * Before a store's first answer is taken in: a new account gets the examples, any other none of
  * them but the tables the person changed.
@@ -85,7 +129,8 @@ export async function settleExamples({ newAccount, records }: SyncResponse): Pro
 			gone.push(space);
 		}
 	}
-	if (gone.length === 0) return;
+	const moves = intoTheirs(records, new Set(gone.map(({ id }) => id)));
+	if (gone.length === 0 && moves.length === 0) return;
 	const db = await app.store();
 	for (const { base, data } of gone) {
 		for (const value of Object.values(data)) {
@@ -93,9 +138,12 @@ export async function settleExamples({ newAccount, records }: SyncResponse): Pro
 		}
 	}
 	await app.unplant(gone.map(({ id }) => id));
+	await app.settleIn(moves);
+	if (lastSpace() !== DISCOVER) return;
 	// With nothing outside the examples, the account's first space is empty.
 	const elsewhere = records.some(({ kind, base }) => kind === 'table' && base !== DISCOVER);
-	if (elsewhere && lastSpace() === DISCOVER) visitSpace('');
+	const joined = moves[0]?.set.space;
+	if (joined !== undefined || elsewhere) visitSpace(String(joined ?? ''));
 }
 
 export function removeExamples(): void {

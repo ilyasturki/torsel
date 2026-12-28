@@ -1,5 +1,6 @@
 import type { FieldSpec } from '../core/actions.ts';
 import type { Choice, FieldType, FormatKey, ViewType } from '../core/model.ts';
+import { SPACE } from './ids.ts';
 
 /** « Découvrir »: a house and its year. Invented people, dates counted from today. */
 
@@ -29,8 +30,6 @@ export type Table = {
 	/** The first is what opens: a phone opens the form of a table that has one. */
 	views: View[];
 };
-
-export const SPACE = { en: 'Discover', fr: 'Découvrir' } as const;
 
 const OWN_SPACE = { en: 'My tables', fr: 'Mes tables' };
 

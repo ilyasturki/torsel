@@ -1,5 +1,6 @@
 import type { APIRequestContext, BrowserContext, Page } from '@playwright/test';
 
+import { createBase, createTable, insertRows } from '../../src/lib/core/actions.ts';
 import { DELETED, type Rec } from '../../src/lib/core/model.ts';
 import {
 	cell,
@@ -9,6 +10,7 @@ import {
 	newAccount,
 	newRowButton,
 	newRowFields,
+	seed,
 	signIn,
 	test,
 	untilReloaded
@@ -34,9 +36,12 @@ async function opened(page: Page): Promise<void> {
 async function onServer(request: APIRequestContext): Promise<Rec[]> {
 	const answer = await request.post('/api/sync', { data: { watermark: 0, push: [] } });
 	const { records } = (await answer.json()) as { records: Rec[] };
-	// A deleted space keeps its tables.
+	// A deleted space keeps its tables, but for those moved to another.
 	const gone = new Set(records.filter((rec) => rec.data[DELETED]).map((rec) => rec.id));
-	return records.filter((rec) => !gone.has(rec.id) && !gone.has(rec.base));
+	const tables = new Map(records.filter((rec) => rec.kind === 'table').map((rec) => [rec.id, rec]));
+	const spaceOf = (rec: Rec) =>
+		(tables.get(rec.kind === 'table' ? rec.id : rec.parent)?.data.space as string) ?? rec.base;
+	return records.filter((rec) => !gone.has(rec.id) && !gone.has(spaceOf(rec)));
 }
 
 /** The names of the account's spaces, and of its tables. */
@@ -252,6 +257,52 @@ test('an account that already existed gets the examples that were changed, and t
 	await expect.poll(() => tablesOf(page.request)).toEqual(['Rooms']);
 	await expect(listed(page)).toHaveCount(1);
 });
+
+for (const [space, rooms, kept] of [
+	['Discover', 'Rooms', 'Rooms (2)'],
+	['Découvrir', 'Pièces', 'Rooms']
+]) {
+	test(`a changed example joins the « ${space} » an account already has`, async ({
+		page,
+		context
+	}) => {
+		const account = newAccount();
+		const elsewhere = await otherDevice(context);
+		await signIn(elsewhere.context(), account);
+		await seed(elsewhere.context().request, (ws, commit) => {
+			const base = createBase(ws, space);
+			commit(base.changes);
+			const made = createTable(ws, base.id, rooms, [{ name: 'Name', type: 'text' }], () => []);
+			commit(made.changes);
+			commit(insertRows(ws, made.id, [{ [made.fieldIds[0]]: 'Theirs' }]).changes);
+		});
+		const before = await onServer(elsewhere.context().request);
+
+		await opened(page);
+		await addRoom(page, 'Cellar');
+		await signInByForm(page, account);
+
+		await expect.poll(() => tablesOf(page.request)).toEqual([rooms, kept].sort());
+		await expect.poll(async () => (await held(page.request)).spaces).toEqual([space]);
+		const after = await onServer(page.request);
+		for (const theirs of before) expect(after.find(({ id }) => id === theirs.id)).toEqual(theirs);
+		expect(after.some((rec) => Object.values(rec.data).includes('Cellar'))).toBe(true);
+		const photo = after
+			.flatMap((rec) => Object.values(rec.data))
+			.flatMap((value) => (Array.isArray(value) ? (value as { id?: string }[]) : []))
+			.find((image) => image?.id !== undefined)!;
+		await expect
+			.poll(async () => (await page.request.get(`/api/blobs/b_discover/${photo.id}`)).status())
+			.toBe(200);
+
+		await page.reload();
+		await expect(listed(page)).toHaveCount(2);
+		await listed(page).filter({ hasText: kept }).click();
+		await expect(cell(page, 'Cellar')).toBeVisible();
+		await expect(main(page).locator('img').first()).not.toHaveJSProperty('naturalWidth', 0);
+		await elsewhere.context().close();
+	});
+}
 
 test('only a new and empty account is said to be new', async ({ context }) => {
 	const isNew = async () => {
