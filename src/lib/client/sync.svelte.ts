@@ -595,6 +595,15 @@ export async function adoptSession(): Promise<void> {
 	tabs().postMessage('signed-in');
 }
 
+const LEFT = 'torsel.left';
+
+/** True once, on the page that signing out of another account's screen led to. */
+export function leftAnotherAccount(): boolean {
+	const left = sessionStorage.getItem(LEFT) !== null;
+	sessionStorage.removeItem(LEFT);
+	return left;
+}
+
 /** False when the web server can't be told: a page can't clear its httpOnly session cookie. */
 export async function signOut(leaveFor?: string): Promise<boolean> {
 	try {
@@ -615,6 +624,7 @@ export async function signOut(leaveFor?: string): Promise<boolean> {
 	} else {
 		// This page is not redrawn on the way out: signed out, it would show what it sealed.
 		hideDrafts(false);
+		sessionStorage.setItem(LEFT, '1');
 		window.location.assign(leaveFor);
 	}
 	return true;
