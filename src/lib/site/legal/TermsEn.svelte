@@ -32,8 +32,8 @@
 
 <LegalSection title="Fair use">
 	<p>
-		Keep your password and tokens to yourself. Don't use the service to break the law, attack it, or
-		get around its limits. An account that does may be suspended.
+		Keep your sign-in codes and tokens to yourself. Don't use the service to break the law, attack
+		it, or get around its limits. An account that does may be suspended.
 	</p>
 </LegalSection>
 

@@ -33,8 +33,8 @@
 
 <LegalSection title="Usage loyal">
 	<p>
-		Garde ton mot de passe et tes jetons pour toi. N’utilise pas le service pour enfreindre la loi,
-		l’attaquer ou contourner ses limites. Un compte qui le fait peut être suspendu.
+		Garde tes codes de connexion et tes jetons pour toi. N’utilise pas le service pour enfreindre la
+		loi, l’attaquer ou contourner ses limites. Un compte qui le fait peut être suspendu.
 	</p>
 </LegalSection>
 
