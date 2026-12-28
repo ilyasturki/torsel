@@ -183,7 +183,13 @@ const UNDER_MORE =
 export async function openMore(page: Page): Promise<void> {
 	await page
 		.getByRole('menuitem', { name: /^(More|Plus)$/u })
-		.or(page.getByRole('dialog').getByRole('button', { name: /^(More|Plus)$/u }))
+		.or(
+			// The row sheet under a phone's column menu has its own "…", a menu trigger.
+			page
+				.getByRole('dialog')
+				.getByRole('button', { name: /^(More|Plus)$/u })
+				.and(page.locator(':not([aria-haspopup])'))
+		)
 		.click();
 }
 
@@ -303,7 +309,30 @@ export const newRowButton = (page: Page, name = 'New row'): Locator =>
 
 /** The columns a table has: grid headers, or on a phone the names on an opened row. */
 export async function expectColumns(page: Page, has: string[], not: string[] = []): Promise<void> {
-	if (onPhone()) await page.locator('[data-row]').getByRole('button').first().click();
+	const opened = page.getByRole('button', { name: /^(Options for|Options du champ) /u });
+	if (onPhone() && !(await opened.first().isVisible())) {
+		await closeSheets(page);
+		const row = page.locator('[data-row]').getByRole('button').first();
+		const name = /^(New row|Nouvelle ligne)$/u;
+		const form = page.getByRole('group', { name }).or(page.getByRole('dialog', { name }));
+		const empty = page.getByText(/^(This table is empty\.|Cette table est vide\.)$/u);
+		await expect(row.or(form).or(empty).first()).toBeVisible();
+		if (await row.isVisible()) await row.click();
+		else {
+			// An empty table has no row to open: what adds its first one names its columns.
+			const fromRows = !(await form.isVisible());
+			if (fromRows) await newRowButton(page).click();
+			await expect(form).toBeVisible();
+			for (const column of has)
+				await expect(form.getByText(column, { exact: true }).first()).toBeVisible();
+			for (const column of not)
+				await expect(form.getByText(column, { exact: true })).toHaveCount(0);
+			await closeSheets(page);
+			// Adding can lead to the Form tab: back to the rows, the first one.
+			if (fromRows) await screens(page).first().click();
+			return;
+		}
+	}
 	const column = (name: string): Locator =>
 		onPhone()
 			? page.getByRole('button', {
@@ -312,10 +341,30 @@ export async function expectColumns(page: Page, has: string[], not: string[] = [
 			: page.getByRole('columnheader', { name, exact: true });
 	for (const name of has) await expect(column(name)).toBeVisible();
 	for (const name of not) await expect(column(name)).toHaveCount(0);
-	if (onPhone()) {
-		await page.keyboard.press('Escape');
-		await expect(page.getByRole('dialog')).toHaveCount(0);
-	}
+	if (onPhone()) await closeSheets(page);
+}
+
+/** A phone's column menu opens from a row's sheet, which stays up behind what it opens. */
+export async function closeSheets(page: Page): Promise<void> {
+	const sheets = page.getByRole('dialog');
+	await expect
+		.poll(async () => {
+			if ((await sheets.count()) > 0) await page.keyboard.press('Escape');
+			return sheets.count();
+		})
+		.toBe(0);
+}
+
+/** A phone's rows show no sort mark: the panel behind "Filter and sort" lists it. */
+export async function expectSorted(page: Page, column: string, sorted: boolean): Promise<void> {
+	await closeSheets(page);
+	await page.getByRole('banner').getByRole('button', { name: 'Filter and sort' }).click();
+	const panel = page.getByRole('dialog', { name: 'Filter and sort' });
+	await expect(panel).toBeVisible();
+	await expect(panel.getByRole('button', { name: `Stop sorting by ${column}` })).toHaveCount(
+		sorted ? 1 : 0
+	);
+	await closeSheets(page);
 }
 
 /** Where a new row is typed: its sheet, or on a phone the table's form when it has one. */
@@ -337,7 +386,8 @@ export async function openColumnMenu(page: Page, column: string): Promise<void> 
 		const options = page.getByRole('button', {
 			name: new RegExp(`^(Options for|Options du champ) ${named}$`, 'u')
 		});
-		if (!(await page.getByRole('dialog').isVisible())) {
+		if (!(await options.isVisible())) {
+			await closeSheets(page);
 			await page.locator('[data-row]').getByRole('button').first().click();
 		}
 		await options.click();
@@ -384,6 +434,7 @@ export async function redoInToast(page: Page): Promise<void> {
 export async function tableList(page: Page): Promise<Locator> {
 	const list = page.getByRole('listbox', { name: 'Tables' });
 	if (!(await list.isVisible())) {
+		if (onPhone()) await closeSheets(page);
 		await page.getByRole('banner').getByRole('heading').getByRole('button').click();
 	}
 	await expect(list).toBeVisible();
@@ -405,6 +456,21 @@ async function homeLines(page: Page, name: string | RegExp): Promise<Locator | n
 export async function openTable(page: Page, name: string): Promise<void> {
 	const line = await homeLines(page, name);
 	await (line ?? listedTables(await tableList(page), name)).click();
+	// A shared table's list entry names its owner after a comma; its heading does not.
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText(name.replace(/, .*$/u, ''));
+}
+
+export async function dropFile(page: Page, name: string, text: string): Promise<void> {
+	const transfer = await page.evaluateHandle(
+		({ name, text }) => {
+			const data = new DataTransfer();
+			data.items.add(new File([text], name, { type: 'text/csv' }));
+			return data;
+		},
+		{ name, text }
+	);
+	await page.dispatchEvent('main', 'dragover', { dataTransfer: transfer });
+	await page.dispatchEvent('main', 'drop', { dataTransfer: transfer });
 }
 
 // A table of another space is listed with that space's name after its own.

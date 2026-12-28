@@ -24,7 +24,6 @@ import {
 	test,
 	undo,
 	workbook,
-	expectView,
 	showRows,
 	gridOnly,
 	expectColumns

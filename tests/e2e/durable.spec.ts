@@ -17,7 +17,6 @@ import {
 	script,
 	seed,
 	seedLifts,
-	tableMenu,
 	tablePath,
 	test,
 	undo,
@@ -25,7 +24,8 @@ import {
 	newRowButton,
 	openAccount,
 	openRowButtons,
-	newRowFields
+	newRowFields,
+	dropFile
 } from './harness.ts';
 
 /** The page stops dead right after the task that made the change: none of its callbacks ever run again. */
@@ -48,7 +48,7 @@ const onPhone = (): boolean => test.info().project.name === 'phone';
 
 const editorOf = (page: Page) =>
 	onPhone()
-		? page.getByRole('dialog').getByLabel('Exercise')
+		? page.getByRole('dialog').getByLabel('Exercise', { exact: true })
 		: page.getByRole('gridcell').getByRole('textbox');
 
 type Kind = {
@@ -92,13 +92,8 @@ const KINDS: Kind[] = [
 		name: 'an import',
 		serverHolds: 'Deadlift',
 		async prepare(page) {
-			await tableMenu(page, 'Import into this table');
+			await dropFile(page, 'more.csv', 'Exercise,Kg\nDeadlift,140\nCurl,20\n');
 			const sheet = page.getByRole('dialog', { name: 'Import' });
-			await sheet.getByLabel('File to import').setInputFiles({
-				name: 'more.csv',
-				mimeType: 'text/csv',
-				buffer: Buffer.from('Exercise,Kg\nDeadlift,140\nCurl,20\n')
-			});
 			await expect(sheet.getByText('2 columns, 2 rows')).toBeVisible();
 		},
 		change: (page) =>

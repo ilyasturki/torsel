@@ -1,18 +1,8 @@
 import names from '../../src/lib/i18n/names.ts';
-import type { APIRequestContext, Locator, Page } from '@playwright/test';
+import type { APIRequestContext } from '@playwright/test';
 
 import { createBase, createTable, defaultViews, createView } from '../../src/lib/core/actions.ts';
-import {
-	expect,
-	expectView,
-	expectViews,
-	newView,
-	seed,
-	switchView,
-	tablePath,
-	test,
-	toastButton
-} from './harness.ts';
+import { expect, expectView, newView, seed, switchView, tablePath, test } from './harness.ts';
 
 const onPhone = (): boolean => test.info().project.name === 'phone';
 
@@ -34,9 +24,7 @@ function seedViews(request: APIRequestContext) {
 	});
 }
 
-const display = (page: Page): Locator => page.getByRole('dialog', { name: 'Display' });
-
-test('the miniature opens the chart, and back returns to the rows', async ({
+test('a chart opens from its tab, and back returns to the rows', async ({
 	page,
 	context,
 	account
@@ -47,18 +35,17 @@ test('the miniature opens the chart, and back returns to the rows', async ({
 	await page.goto(path);
 	await expect(page).toHaveURL(/\/sets$/u);
 	const rows = page.url();
-	await page.getByRole('link', { name: 'See the chart: Trend' }).click();
+	await switchView(page, 'Trend');
 	await expect(page).toHaveURL(/\/trend$/u);
-	await expect(page.getByRole('heading', { name: 'Trend' })).toBeVisible();
-	await expect(page.locator('[data-chart-mini]')).toHaveCount(0);
-	await page.getByRole('banner').getByRole('link', { name: 'Sets', exact: true }).first().click();
+	await expectView(page, 'Trend');
+	await page.goBack();
 	await expect(page).toHaveURL(rows);
 	await expect(
 		page.getByRole('grid').or(page.getByText('This table is empty.')).first()
 	).toBeVisible();
 });
 
-test('on a phone a table opens on its form, and all its rows are one tap away', async ({
+test('on a phone a table opens on its form, and its rows and chart are one tap away', async ({
 	page,
 	context,
 	account
@@ -69,16 +56,13 @@ test('on a phone a table opens on its form, and all its rows are one tap away', 
 	await page.goto('/app');
 	await page.locator('main a[data-home-row]').click();
 	await expect(page).toHaveURL(/\/entry$/u);
-	await page.getByRole('link', { name: 'All rows' }).click();
+	await switchView(page, 'Rows');
 	await expect(
 		page.getByRole('grid').or(page.getByText('This table is empty.')).first()
 	).toBeVisible();
-	const rows = page.url();
-	await page.locator('[data-chart-mini]').click();
+	await switchView(page, 'Trend');
 	await expect(page).toHaveURL(/\/trend$/u);
-	await page.getByRole('banner').getByRole('link', { name: 'Sets' }).click();
-	await expect(page).toHaveURL(rows);
-	await page.getByRole('button', { name: 'Add', exact: true }).click();
+	await switchView(page, 'Form');
 	await expect(page).toHaveURL(/\/entry$/u);
 });
 

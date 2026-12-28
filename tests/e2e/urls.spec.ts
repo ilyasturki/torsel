@@ -19,7 +19,6 @@ import {
 	tableMenu,
 	tablePath,
 	test,
-	toastButton,
 	undo,
 	deleteTable
 } from './harness.ts';
@@ -44,7 +43,7 @@ function seedSeries(request: APIRequestContext) {
 async function expectTableNamed(page: Page, name: string): Promise<void> {
 	await expect(page).toHaveTitle(`${name} · Torsel`);
 	if (test.info().project.name === 'phone') return;
-	await expect(page.getByRole('banner').getByRole('link', { name })).toBeVisible();
+	await expect(page.getByRole('banner').getByRole('heading', { name })).toBeVisible();
 }
 
 test('a table and its views are addressed by their names', async ({ page, context, account }) => {
@@ -75,13 +74,13 @@ test('a rename moves the address, and the old one still leads there', async ({
 	await seedSeries(context.request);
 	await page.goto('/app/t/series/date-watched');
 
-	await tableMenu(page, 'Rename table');
+	await tableMenu(page, 'Rename');
 	await page.getByRole('textbox', { name: 'Table name' }).fill('Shows to watch');
 	await page.keyboard.press('Enter');
 	await expectTableNamed(page, 'Shows to watch');
 	await expect(page).toHaveURL(at('/app/t/shows-to-watch/date-watched'));
 
-	await toastButton(page, 'Undo').click();
+	await undo(page);
 	await expectTableNamed(page, 'Séries');
 	await expect(page).toHaveURL(at('/app/t/series/date-watched'));
 

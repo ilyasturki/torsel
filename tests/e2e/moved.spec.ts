@@ -26,10 +26,8 @@ import {
 	passwordSignIn,
 	seed,
 	serveBuild,
-	tableMenu,
 	tablePath,
 	test,
-	openAccount,
 	newRowFields,
 	showRows,
 	screens
@@ -124,7 +122,7 @@ function asHost(
 
 async function addRow(page: Page, name: string): Promise<void> {
 	await newRowButton(page).click();
-	await newRowFields(page).getByLabel('Name').fill(name);
+	await newRowFields(page).getByLabel('Name', { exact: true }).fill(name);
 	if (test.info().project.name === 'phone') {
 		await newRowButton(page).click();
 		await showRows(page);
@@ -172,13 +170,8 @@ async function withTable(page: Page, origin: string, account: Account): Promise<
 async function dropForm(page: Page): Promise<void> {
 	if (test.info().project.name !== 'phone') return;
 	const sheet = page.getByRole('dialog');
-	// The offer lies over the header: the table's "…" is reached by its key.
-	const more = page.getByRole('banner').getByRole('button', { name: 'More', exact: true });
-	await more.press('Enter');
-	await screens(page, 'Entry').click();
-	await expect(sheet).toHaveCount(0);
-	await more.press('Enter');
-	await sheet.getByRole('button', { name: 'Display' }).click();
+	// The offer lies over the header: the tab is held by its event.
+	await screens(page, 'Entry').dispatchEvent('contextmenu');
 	await sheet.getByRole('button', { name: 'Delete', exact: true }).click();
 	await expect(sheet).toHaveCount(0);
 }
@@ -238,15 +231,24 @@ function mcp(request: APIRequestContext, origin: string, access: string) {
 	});
 }
 
-async function publish(page: Page): Promise<string> {
-	await tableMenu(page, 'Publish to web');
-	const dialog = page.getByRole('dialog', { name: 'Publish to web' });
-	await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
-	const link = dialog.getByRole('textbox', { name: 'Link' });
-	await expect(link).toHaveValue(/\/v\/[\w-]{22}$/u);
-	const url = await link.inputValue();
-	await page.keyboard.press('Escape');
-	return new URL(url).pathname;
+/** No screen publishes any more: what the API publishes is still served. */
+async function publish(page: Page, origin: string): Promise<string> {
+	let view: string | undefined;
+	await expect
+		.poll(async () => {
+			const { records } = JSON.parse(await held(page.context().request, origin)) as {
+				records: { id: string; kind: string; data: { type?: string } }[];
+			};
+			view = records.find((rec) => rec.kind === 'view' && (rec.data.type ?? 'grid') === 'grid')?.id;
+			return view;
+		})
+		.toBeDefined();
+	const answer = await page.context().request.post(`${origin}/api/publications`, {
+		headers: { origin },
+		data: { view }
+	});
+	expect(answer.ok(), 'publishing').toBe(true);
+	return `/v/${((await answer.json()) as { token: string }).token}`;
 }
 
 moving(
@@ -259,7 +261,7 @@ moving(
 		await nameTable(page);
 		await addRow(page, 'Before the move');
 		const table = page.url();
-		const published = await publish(page);
+		const published = await publish(page, site.former);
 		const grant = await connect(page, site.former);
 
 		await site.move();
@@ -378,7 +380,7 @@ moving(
 		const table = new URL(page.url()).pathname;
 		await page.goto(`${site.former}${table}/entry`);
 		await expect(page.getByText(offer, { exact: true })).toBeVisible();
-		const name = page.getByRole('main').getByLabel('Name');
+		const name = page.getByRole('main').getByLabel('Name', { exact: true });
 		await name.fill('Half typed');
 
 		const go = page.getByRole('button', { name: 'Continue', exact: true });
@@ -820,7 +822,7 @@ moving(
 		await expect(page.getByText(offer, { exact: true })).toBeVisible();
 
 		await page.goto(`${site.former}${table}/entry`);
-		const name = page.getByRole('main').getByLabel('Name');
+		const name = page.getByRole('main').getByLabel('Name', { exact: true });
 		await name.fill('Never mind');
 		await name.fill('');
 		await page.evaluate(() => {
@@ -870,7 +872,7 @@ moving(
 		await expect(page.getByText(`${offer}. Not saved yet: Table 1`)).toBeVisible();
 		await page.getByRole('button', { name: 'Show', exact: true }).click();
 		const sheet = page.getByRole('dialog');
-		await expect(sheet.getByLabel('Name')).toHaveValue('Half typed');
+		await expect(sheet.getByLabel('Name', { exact: true })).toHaveValue('Half typed');
 		await sheet.getByRole('button', { name: 'Add', exact: true }).click();
 		await expect(page.getByText(offer, { exact: true })).toBeVisible();
 	}
@@ -888,7 +890,9 @@ moving('discarding the row the offer showed brings the offer back', async ({ pag
 	await page.goto(`${site.former}/app`);
 
 	await page.getByRole('button', { name: 'Show', exact: true }).click();
-	await expect(page.getByRole('dialog').getByLabel('Name')).toHaveValue('Half typed');
+	await expect(page.getByRole('dialog').getByLabel('Name', { exact: true })).toHaveValue(
+		'Half typed'
+	);
 	await page.keyboard.press('Escape');
 	await page.getByRole('button', { name: 'Discard', exact: true }).click();
 	await expect(page.getByText(offer, { exact: true })).toBeVisible();
@@ -927,7 +931,7 @@ async function openTyped(page: Page, url: string): Promise<void> {
 
 async function typeRow(page: Page, name: string): Promise<void> {
 	await newRowButton(page).click();
-	await newRowFields(page).getByLabel('Name').fill(name);
+	await newRowFields(page).getByLabel('Name', { exact: true }).fill(name);
 }
 
 moving(
@@ -952,7 +956,9 @@ moving(
 		await page.getByRole('button', { name: 'Stay', exact: true }).click();
 		await expect(page).toHaveURL(`${site.current}/app`);
 		await openTyped(page, `${site.current}${their}`);
-		await expect(newRowFields(page).getByLabel('Name')).toHaveValue('Theirs, half typed');
+		await expect(newRowFields(page).getByLabel('Name', { exact: true })).toHaveValue(
+			'Theirs, half typed'
+		);
 
 		const link = await context.request.post(`${site.former}/api/auth/move`, {
 			data: { to: '/app' }
@@ -1031,7 +1037,7 @@ moving(
 
 		await apiSignIn(context.request, site.current, mine);
 		await openTyped(page, `${site.current}${table}`);
-		await expect(newRowFields(page).getByLabel('Name')).toHaveValue('Half typed');
+		await expect(newRowFields(page).getByLabel('Name', { exact: true })).toHaveValue('Half typed');
 		// The form's Add sits outside its fields, the dialog's inside it.
 		const from = test.info().project.name === 'phone' ? page : page.getByRole('dialog');
 		await from.getByRole('button', { name: 'Add', exact: true }).click();
@@ -1124,7 +1130,7 @@ moving(
 		await page.waitForURL(`${site.current}/app/login`);
 
 		await openTyped(page, `${site.current}${table}`);
-		const name = newRowFields(page).getByLabel('Name');
+		const name = newRowFields(page).getByLabel('Name', { exact: true });
 		await expect(name).toHaveValue('Half typed');
 		await name.fill('Typed signed out');
 		await page.reload();

@@ -430,13 +430,18 @@ test('two spaces made offline reach another device with every row', async ({
 	await other.close();
 });
 
-test('the list of tables puts the current space first', async ({ page, context, account }) => {
+test('the list of tables holds those of the table’s space only', async ({
+	page,
+	context,
+	account
+}) => {
 	void account;
 	const ids = await seedSpaces(context.request);
 	await page.goto(tablePath(ids.Films));
 
 	const list = await tableList(page);
-	await expect(list.getByRole('option')).toContainText(['Films', 'Expenses', 'Lifts', 'Weigh-ins']);
+	await expect(list.getByRole('option')).toContainText(['Films', 'Expenses']);
+	await expect(list.getByRole('option')).toHaveCount(2);
 });
 
 test('a moved table keeps its address when its first space is deleted', async ({

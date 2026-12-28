@@ -130,7 +130,7 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
 	await open('Expenses');
 	await shoot(page, `table-${scheme}`);
 	await open('Body weight');
-	await page.locator('[data-chart-mini]').click();
+	await page.getByRole('tab').last().click();
 	await shoot(page, `chart-${scheme}`);
 	await open('Expenses');
 	await page.getByRole('button', { name: /^Ask/ }).first().click();

@@ -9,7 +9,7 @@ import {
 	createView,
 	insertRows
 } from '../../src/lib/core/actions.ts';
-import { chartSettings, expect, tableMenu, seed, tablePath, test } from './harness.ts';
+import { chartSettings, expect, seed, tablePath, test, newView } from './harness.ts';
 
 const onPhone = (): boolean => test.info().project.name === 'phone';
 
@@ -118,7 +118,7 @@ test('a new chart starts from a guess, and its sentence sets it as it is picked'
 }) => {
 	void account;
 	await page.goto(await seedWeighIns(context.request));
-	await tableMenu(page, 'New chart');
+	await newView(page, 'Chart');
 	const chart = page.getByRole('img', { name: 'Average kg per Day' });
 	await expect(chart.locator('[data-step]')).toHaveCount(2);
 	await expect(page.getByRole('dialog')).toHaveCount(0);

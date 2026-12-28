@@ -14,7 +14,9 @@ import {
 	gridOnly,
 	columnMenu,
 	expect,
+	closeSheets,
 	expectColumns,
+	expectSorted,
 	seed,
 	tableMenu,
 	tablePath,
@@ -874,7 +876,7 @@ test.describe('columns', () => {
 		const { path } = await seedPlain(context.request, 60);
 		if (isPhone()) {
 			await page.goto(path);
-			const find = page.getByRole('searchbox', { name: 'Find' });
+			const find = page.getByRole('banner').getByRole('button', { name: 'Search' });
 			const top = (await find.boundingBox())?.y;
 			await lines(page).last().scrollIntoViewIfNeeded();
 			await expect(lines(page).first()).not.toBeInViewport();
@@ -1058,16 +1060,15 @@ test.describe('sorting', () => {
 		if (isPhone()) {
 			await page.goto(path);
 			const first = lines(page).first();
-			const sort = page.getByRole('button', { name: 'Sort', exact: true });
 			await expect(first).toContainText('Row 5');
 			await columnMenu(page, 'Reps', 'Sort ascending');
 			await expect(first).toContainText('Row 1');
-			await expect(sort).toHaveAttribute('aria-pressed', 'true');
+			await expectSorted(page, 'Reps', true);
 			await page.reload();
 			await expect(first).toContainText('Row 1');
 			await columnMenu(page, 'Reps', 'Clear sort');
 			await expect(first).toContainText('Row 5');
-			await expect(sort).toHaveAttribute('aria-pressed', 'false');
+			await expectSorted(page, 'Reps', false);
 			return;
 		}
 		await open(page, path);
@@ -1126,19 +1127,17 @@ test.describe('sorting', () => {
 		await page.getByRole('textbox', { name: 'Filter Name' }).fill('row 2');
 		await page.keyboard.press('Enter');
 
-		const said = page.getByRole('button', {
-			name: 'Filter (1): Name contains "row 2", 11 of 30'
-		});
-		await expect(said).toBeVisible();
+		const said = page.locator('[data-rules="filter"]');
+		await expect(said).toHaveText(/Name\s*contains "row 2"/u);
 		await expect(nth(0, 10)).toContainText('Row 2');
 		await expect(nth(1, 9)).toContainText('Row 20');
 
 		await page.reload();
 		await expect(said).toBeVisible();
 
-		await page.getByRole('button', { name: 'Clear filter' }).click();
+		await page.getByRole('button', { name: 'Stop filtering' }).click();
 		await expect(nth(1, 28)).toContainText('Row 2');
-		await expect(page.getByRole('button', { name: 'Clear filter' })).toHaveCount(0);
+		await expect(said).toHaveCount(0);
 	});
 });
 
@@ -1352,39 +1351,6 @@ test.describe('filling', () => {
 });
 
 test.describe('columns, by hand', () => {
-	test('fit all resets every width, from a column menu and the table menu', async ({
-		page,
-		context,
-		account
-	}) => {
-		desktopOnly('a resize handle is for a mouse');
-		void account;
-		await open(page, (await seedPlain(context.request, 3)).path);
-		const width = async (name: string): Promise<number> =>
-			(await header(page, name).boundingBox())?.width ?? 0;
-		const fitted = await width('Name');
-
-		const widen = async (): Promise<void> => {
-			const box = await header(page, 'Name').locator('div[aria-hidden="true"]').boundingBox();
-			await page.mouse.move((box?.x ?? 0) + 1, (box?.y ?? 0) + 5);
-			await page.mouse.down();
-			await page.mouse.move((box?.x ?? 0) + 120, (box?.y ?? 0) + 5, { steps: 4 });
-			await page.mouse.up();
-			await expect.poll(() => width('Name')).toBeGreaterThan(fitted + 100);
-		};
-
-		await widen();
-		await columnMenu(page, 'Reps', 'Fit all columns');
-		await expect.poll(() => width('Name')).toBe(fitted);
-		await page.keyboard.press('Control+z');
-		await expect.poll(() => width('Name')).toBeGreaterThan(fitted + 100);
-
-		await tableMenu(page, 'Fit all columns');
-		await expect.poll(() => width('Name')).toBe(fitted);
-		await page.reload();
-		await expect.poll(() => width('Name')).toBe(fitted);
-	});
-
 	test('the keyboard widens and narrows the selected column', async ({
 		page,
 		context,
@@ -1533,6 +1499,7 @@ test.describe('columns, from a phone', () => {
 		await expect(line(page, 'Exercise 1')).toContainText('Strict');
 		await columnMenu(page, 'Style', 'Hide');
 		await expect(line(page, 'Exercise 1')).not.toContainText('Strict');
+		await closeSheets(page);
 		await toastButton(page, 'Undo').tap();
 		await expect(line(page, 'Exercise 1')).toContainText('Strict');
 
@@ -1551,6 +1518,7 @@ test.describe('export', () => {
 		await open(page, (await seedLifts(context.request)).path);
 		await columnMenu(page, 'Kg', 'Sort descending');
 		await columnMenu(page, 'Done', 'Hide');
+		await closeSheets(page);
 
 		const downloading = page.waitForEvent('download');
 		await tableMenu(page, 'Export as CSV');

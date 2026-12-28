@@ -9,19 +9,14 @@ import { newId } from '../../src/lib/core/ids.ts';
 import type { ImageRef } from '../../src/lib/core/images.ts';
 import {
 	RETRY_RESET,
-	editCell,
 	expect,
 	newAddress,
-	openMore,
 	seed,
 	tableMenu,
 	tablePath,
 	test,
-	watchErrors,
-	writtenElsewhere
+	watchErrors
 } from './harness.ts';
-
-const rowsShown = (page: Page): Locator => page.getByRole('grid').or(page.locator('[data-row]'));
 
 const SECRET = 'SENTINEL the hidden note';
 const POSTER = readFileSync(join(import.meta.dirname, 'images/poster.jpg'));
@@ -117,13 +112,12 @@ function seedGarden(request: APIRequestContext) {
 	});
 }
 
-async function publish(page: Page): Promise<string> {
-	await tableMenu(page, 'Publish to web');
-	const dialog = page.getByRole('dialog', { name: 'Publish to web' });
-	await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
-	const link = dialog.getByRole('textbox', { name: 'Link' });
-	await expect(link).toHaveValue(/\/v\/[\w-]{22}$/u);
-	return link.inputValue();
+/** No screen publishes any more: what the API publishes is still served and taken down. */
+async function publish(page: Page, path: string): Promise<string> {
+	const view = path.split('/').at(-1);
+	const answer = await page.request.post('/api/publications', { data: { view } });
+	expect(answer.ok(), 'publishing').toBe(true);
+	return new URL(`/v/${((await answer.json()) as { token: string }).token}`, page.url()).href;
 }
 
 /** A visitor with no account, at this project's viewport, whose every response body is kept. */
@@ -148,20 +142,13 @@ async function visitor(browser: Browser, errors: string[]) {
 
 test('a published grid shows what its view shows, read only, until it is unpublished', async ({
 	page,
-	context,
 	browser,
 	account
 }) => {
 	void account;
-	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
 	const paths = await seedGarden(page.request);
 	await page.goto(paths.grid);
-	const link = await publish(page);
-
-	const dialog = page.getByRole('dialog', { name: 'Publish to web' });
-	await dialog.getByRole('button', { name: 'Copy link' }).click();
-	await expect(page.getByRole('status').getByText('Link copied')).toBeVisible();
-	await page.keyboard.press('Escape');
+	const link = await publish(page, paths.grid);
 
 	const errors: string[] = [];
 	const guest = await visitor(browser, errors);
@@ -197,9 +184,8 @@ test('a published grid shows what its view shows, read only, until it is unpubli
 
 	expect(await guest.bodies()).not.toContain('SENTINEL');
 
-	await tableMenu(page, 'Publish to web');
-	await dialog.getByRole('button', { name: 'Unpublish' }).click();
-	await expect(page.getByRole('status').getByText('Public unpublished')).toBeVisible();
+	await tableMenu(page, 'Unpublish');
+	await expect(page.getByRole('status').getByText('Plants unpublished')).toBeVisible();
 
 	await guest.page.reload();
 	await expect(guest.page.getByText('This link no longer works')).toBeVisible();
@@ -207,177 +193,11 @@ test('a published grid shows what its view shows, read only, until it is unpubli
 	expect(errors).toEqual([]);
 });
 
-test('a view still waiting to be published stays private once closed, or says it is public', async ({
-	page,
-	account
-}) => {
-	void account;
-	const paths = await seedGarden(page.request);
-	await page.goto(paths.grid);
-	await expect(rowsShown(page).first()).toBeVisible();
-	const asked = Promise.withResolvers<void>();
-	const freed = Promise.withResolvers<void>();
-	await tableMenu(page, 'Publish to web');
-	const dialog = page.getByRole('dialog', { name: 'Publish to web' });
-	const button = dialog.getByRole('button', { name: 'Publish', exact: true });
-	await expect(button).toBeEnabled();
-	await page.route('**/api/sync', async (route) => {
-		asked.resolve();
-		await freed.promise;
-		await route.continue();
-	});
-	await button.click();
-	await asked.promise;
-	await page.keyboard.press('Escape');
-	await expect(dialog).toHaveCount(0);
-	await tableMenu(page, 'Publish to web');
-	await expect(dialog).toBeVisible();
-	freed.resolve();
-	await expect(button).toBeEnabled();
-	const listed = async (): Promise<string[]> => {
-		const answer = await page.request.get('/api/publications');
-		return ((await answer.json()) as { view: string }[]).map(({ view }) => view);
-	};
-	expect(await listed()).toEqual([]);
-
-	const sent = Promise.withResolvers<void>();
-	const answered = Promise.withResolvers<void>();
-	await page.route('**/api/publications', async (route) => {
-		if (route.request().method() === 'POST') {
-			sent.resolve();
-			await answered.promise;
-		}
-		await route.continue();
-	});
-	await button.click();
-	await sent.promise;
-	await page.keyboard.press('Escape');
-	await expect(dialog).toHaveCount(0);
-	await page.evaluate((path) => {
-		const link = document.createElement('a');
-		link.href = path;
-		document.body.append(link);
-		link.click();
-		link.remove();
-	}, paths.chart);
-	await expect(rowsShown(page)).toHaveCount(0);
-	answered.resolve();
-	await expect(page.getByRole('status')).toContainText(' published');
-	expect(await listed()).toEqual([paths.grid.split('/').at(-1)]);
-});
-
-test('a view changed by the sync that publishing waits for is published all the same', async ({
-	page,
-	context,
-	account
-}) => {
-	void account;
-	const paths = await seedGarden(page.request);
-	await page.goto(paths.grid);
-	await expect(rowsShown(page).first()).toBeVisible();
-	await tableMenu(page, 'Publish to web');
-	const dialog = page.getByRole('dialog', { name: 'Publish to web' });
-	const button = dialog.getByRole('button', { name: 'Publish', exact: true });
-	await expect(button).toBeEnabled();
-
-	await writtenElsewhere(context.request, 'Public', 'Shown', 'view');
-	await button.click();
-	await expect(dialog.getByRole('button', { name: 'Copy link' })).toBeVisible();
-});
-
-test('a view is not published while the device cannot sync', async ({ page, account }) => {
-	void account;
-	const paths = await seedGarden(page.request);
-	await page.goto(paths.grid);
-	await expect(page.getByRole('grid').or(page.locator('[data-row]').first())).toBeVisible();
-	await tableMenu(page, 'Publish to web');
-	const dialog = page.getByRole('dialog', { name: 'Publish to web' });
-	const button = dialog.getByRole('button', { name: 'Publish', exact: true });
-	await expect(button).toBeEnabled();
-
-	await page.route('**/api/sync', (route) => route.abort('internetdisconnected'));
-	await button.click();
-	await expect(dialog.getByRole('alert')).toHaveText('This isn’t synced yet');
-	expect(await (await page.request.get('/api/publications')).json()).toEqual([]);
-
-	await page.unroute('**/api/sync');
-	await button.click();
-	await expect(dialog.getByRole('button', { name: 'Copy link' })).toBeVisible();
-});
-
-test('a change the server refuses keeps back only what it could show', async ({
-	page,
-	account
-}) => {
-	void account;
-	const paths = await seedGarden(page.request);
-	const shelf = await seedShelf(page.request);
-	await page.route('**/api/sync', async (route) => {
-		const { push } = route.request().postDataJSON() as { push: unknown[] };
-		if (push.length > 0) await route.fulfill({ status: 413 });
-		else await route.continue();
-	});
-	await page.goto(paths.grid);
-	await editCell(page, 'Basil', 'Private');
-	await tableMenu(page, 'Publish to web');
-	const dialog = page.getByRole('dialog', { name: 'Publish to web' });
-	await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
-	await expect(dialog.getByRole('alert')).toHaveText('This isn’t synced yet');
-	await page.keyboard.press('Escape');
-
-	await page.goto(shelf.wall);
-	await publish(page);
-});
-
-test('a view is not published while a row it links to is held back', async ({ page, account }) => {
-	void account;
-	const paths = await seed(page.request, (ws, commit) => {
-		const base = createBase(ws, 'Shed');
-		commit(base.changes);
-		const pots = createTable(ws, base.id, 'Pots', [{ name: 'Pot', type: 'text' }], () => []);
-		commit(pots.changes);
-		const made = insertRows(ws, pots.id, [{ [pots.fieldIds[0]]: 'Terracotta' }]);
-		commit(made.changes);
-		const potGrid = createView(ws, pots.id, { name: 'All pots', type: 'grid' });
-		commit(potGrid.changes);
-		const plants = createTable(
-			ws,
-			base.id,
-			'Plants',
-			[
-				{ name: 'Name', type: 'text' },
-				{ name: 'In', type: 'link', target: pots.id }
-			],
-			() => []
-		);
-		commit(plants.changes);
-		const [name, pot] = plants.fieldIds;
-		commit(insertRows(ws, plants.id, [{ [name]: 'Basil', [pot]: made.ids[0] }]).changes);
-		const grid = createView(ws, plants.id, { name: 'Public', type: 'grid' });
-		commit(grid.changes);
-		return { plants: tablePath(plants.id, grid.id), pots: tablePath(pots.id, potGrid.id) };
-	});
-	await page.route('**/api/sync', async (route) => {
-		const { push } = route.request().postDataJSON() as { push: unknown[] };
-		if (push.length > 0) await route.fulfill({ status: 413 });
-		else await route.continue();
-	});
-	await page.goto(paths.pots);
-	await editCell(page, 'Terracotta', 'Plastic');
-
-	await page.goto(paths.plants);
-	await tableMenu(page, 'Publish to web');
-	const dialog = page.getByRole('dialog', { name: 'Publish to web' });
-	await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
-	await expect(dialog.getByRole('alert')).toHaveText('This isn’t synced yet');
-	expect(await (await page.request.get('/api/publications')).json()).toEqual([]);
-});
-
 test('a published chart sends its figures, never its rows', async ({ page, browser, account }) => {
 	void account;
 	const paths = await seedGarden(page.request);
 	await page.goto(paths.chart);
-	const link = await publish(page);
+	const link = await publish(page, paths.chart);
 
 	const errors: string[] = [];
 	const guest = await visitor(browser, errors);
@@ -428,7 +248,7 @@ test('a published chart shows its goal and its change', async ({ page, browser, 
 		return tablePath(meals.id, view.id);
 	});
 	await page.goto(path);
-	const link = await publish(page);
+	const link = await publish(page, path);
 
 	const errors: string[] = [];
 	const guest = await visitor(browser, errors);
@@ -449,7 +269,7 @@ test('a published list shows its covers, and no image it doesn’t show', async 
 	void account;
 	const shelf = await seedShelf(page.request);
 	await page.goto(shelf.wall);
-	const link = await publish(page);
+	const link = await publish(page, shelf.wall);
 
 	const errors: string[] = [];
 	const guest = await visitor(browser, errors);
@@ -488,20 +308,6 @@ test('a link that opens nothing says so, centred, with a way to Torsel', async (
 
 test.describe('in French', () => {
 	test.use({ locale: 'fr-FR' });
-
-	test('the table menu offers to publish the view on the web', async ({ page, account }) => {
-		void account;
-		const paths = await seedGarden(page.request);
-		await page.goto(paths.grid);
-		await page.getByRole('button', { name: 'Plus', exact: true }).click();
-		await openMore(page);
-		await page
-			.getByRole('menuitem', { name: 'Publier sur le web' })
-			.or(page.getByRole('dialog').getByRole('button', { name: 'Publier sur le web' }))
-			.click();
-		const dialog = page.getByRole('dialog', { name: 'Publier sur le web' });
-		await expect(dialog.getByRole('button', { name: 'Publier', exact: true })).toBeVisible();
-	});
 
 	test('a dead link says so in French', async ({ page }) => {
 		await page.goto('/v/AAAAAAAAAAAAAAAAAAAAAA');

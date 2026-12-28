@@ -22,7 +22,6 @@ import {
 	seedLifts,
 	signIn,
 	syncFromSource,
-	tableMenu,
 	tablePath,
 	test,
 	undo,
@@ -198,7 +197,7 @@ test.describe('a wide table on a desktop', () => {
 		void account;
 		await page.goto(await seedStock(context.request));
 		await expect(day(page, '2026-03-02')).toBeVisible();
-		await page.keyboard.press('ControlOrMeta+f');
+		await page.keyboard.press('ControlOrMeta+h');
 		await page.getByRole('textbox', { name: 'Find' }).fill('Dry');
 		await expect(page.getByText('1 of 30')).toBeVisible();
 		await page.getByRole('textbox', { name: 'Find' }).fill('North');
@@ -267,7 +266,7 @@ test.describe('a wide table on a desktop', () => {
 	}) => {
 		void account;
 		await page.goto(await seedStock(context.request));
-		const all = page.getByRole('button', { name: 'All columns' });
+		const all = page.getByRole('button', { name: /^(All|Fold) columns$/u });
 		await all.click();
 		await expect(all).toHaveAttribute('aria-pressed', 'true');
 		const plain = [
@@ -294,15 +293,15 @@ test.describe('a wide table on a desktop', () => {
 	test('finds a hidden column by its name or by a value', async ({ page, context, account }) => {
 		void account;
 		await page.goto(await seedStock(context.request));
-		const find = page.getByRole('button', { name: 'Find a column' });
+		const find = page.getByRole('banner').getByRole('button', { name: 'Search', exact: true });
+		const box = page.getByRole('combobox', { name: 'Search' });
 		await find.click();
-		await page.getByRole('combobox', { name: 'Find a column' }).fill('North');
-		await expect(page.getByRole('option')).toHaveText([/Depot\s*North/u]);
-		await page.keyboard.press('Enter');
+		await box.fill('depot');
+		await page.getByRole('option', { name: /Depot/u }).first().click();
 		await expect(header(page, 'Depot')).toBeInViewport();
 		await find.click();
-		await page.getByRole('combobox', { name: 'Find a column' }).fill('shel');
-		await page.getByRole('option', { name: /Shelf/u }).click();
+		await box.fill('shel');
+		await page.getByRole('option', { name: /Shelf/u }).first().click();
 		await expect(header(page, 'Shelf')).toBeInViewport();
 	});
 
@@ -708,16 +707,17 @@ test('a published wide table reads the same, and changes nothing', async ({
 }) => {
 	void account;
 	await page.goto(await seedStock(context.request));
-	await tableMenu(page, 'Publish to web');
-	const dialog = page.getByRole('dialog', { name: 'Publish to web' });
-	await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
-	const link = dialog.getByRole('textbox', { name: 'Link' });
-	await expect(link).toHaveValue(/\/v\//u);
+	const held = await page.request.post('/api/sync', { data: { watermark: 0, push: [] } });
+	const { records } = (await held.json()) as { records: { id: string; kind: string }[] };
+	const view = records.find((rec) => rec.kind === 'view')?.id;
+	const answer = await page.request.post('/api/publications', { data: { view } });
+	expect(answer.ok(), 'publishing').toBe(true);
+	const { token } = (await answer.json()) as { token: string };
 	const { viewport, hasTouch, isMobile } = test.info().project.use;
 	const other = await browser.newContext({ viewport, hasTouch, isMobile });
 	const their = await other.newPage();
 	watchErrors(their, pageErrors);
-	await their.goto(await link.inputValue());
+	await their.goto(new URL(`/v/${token}`, page.url()).href);
 	await expect(lines(their).first()).toBeVisible();
 	await expect(their.getByRole('button', { name: 'Depot North' })).toBeVisible();
 	await expect(lines(their).getByRole('button', { name: /Driver/u })).toHaveCount(0);

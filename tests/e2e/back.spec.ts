@@ -2,7 +2,7 @@ import names from '../../src/lib/i18n/names.ts';
 import type { APIRequestContext, Page } from '@playwright/test';
 
 import { createBase, createTable, createView, defaultViews } from '../../src/lib/core/actions.ts';
-import { expect, seed, tablePath, test, switchView } from './harness.ts';
+import { expect, seed, tablePath, test } from './harness.ts';
 
 function seedTable(request: APIRequestContext) {
 	return seed(request, (ws, commit) => {
@@ -119,11 +119,11 @@ test('Back on a half-written row asks, and keeps what was typed', async ({
 });
 
 test('what was typed in a form survives Back', async ({ page, context, account }) => {
+	test.skip(test.info().project.name !== 'phone', 'a computer has no form among its displays');
 	void account;
 	await seedTable(context.request);
 	// Through the app's own links: a document load would start a new app.
 	await arrive(page);
-	if (test.info().project.name !== 'phone') await switchView(page, 'Log');
 	const field = page.getByRole('combobox', { name: 'Exercise' });
 	await field.fill('dips');
 	await page.goBack();

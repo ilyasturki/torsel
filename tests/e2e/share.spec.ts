@@ -38,6 +38,7 @@ async function openPhoto(page: Page): Promise<Locator> {
 }
 import {
 	cell,
+	closeSheets,
 	columnMenu,
 	editCell,
 	expect,
@@ -346,12 +347,18 @@ test('a viewer reads and sorts, with nothing that would be refused', async ({
 		await expect(menuItem(guest.page, name)).toHaveCount(0);
 	}
 	await guest.page.keyboard.press('Escape');
+	await closeSheets(guest.page);
 	await guest.page.getByRole('banner').getByRole('button', { name: 'More' }).click();
-	await expect(menuItem(guest.page, 'Display')).toBeVisible();
-	for (const name of ['Rename table', 'Share', 'Delete table']) {
-		await expect(menuItem(guest.page, name)).toHaveCount(0);
-	}
+	const menu = onPhone() ? guest.page.getByRole('dialog') : guest.page.getByRole('menu');
+	await expect(
+		menu.getByRole(onPhone() ? 'button' : 'menuitem').filter({ hasText: /\S/u })
+	).toHaveText(['Export as CSV', 'Leave table']);
 	await guest.page.keyboard.press('Escape');
+	await expect(menu).toHaveCount(0);
+	await guest.page.getByRole('banner').getByRole('button', { name: 'Search', exact: true }).click();
+	await guest.page.getByRole('combobox', { name: 'Search' }).fill('squat');
+	await guest.page.getByRole('option', { name: /Squat/u }).first().click();
+	await expect(cell(guest.page, 'Squat')).toBeVisible();
 	await guest.page.evaluate(() => {
 		const data = new DataTransfer();
 		data.items.add(new File(['Exercise,Kg\nDeadlift,140'], 'sets.csv', { type: 'text/csv' }));
@@ -410,10 +417,23 @@ test('a viewer of a form opens the rows of its history', async ({
 });
 
 async function expectListedByOwner(page: Page, owner: string): Promise<void> {
-	await page.getByRole('link', { name: 'Sets' }).first().click();
+	await page.keyboard.press('ControlOrMeta+p');
 	await expectListed(page, 'Sets');
+	await page.keyboard.press('ControlOrMeta+p');
 	await expectListed(page, `Sets, Shared by ${owner}`);
-	await tableList(page);
+	await page.keyboard.press('ControlOrMeta+p');
+}
+
+/** From a table, the header's search is the way to a table of another space. */
+async function searchTable(page: Page, name: string): Promise<void> {
+	await page.getByRole('banner').getByRole('button', { name: 'Search', exact: true }).click();
+	await page.getByRole('combobox', { name: 'Search' }).fill(name);
+	await page
+		.getByRole('listbox', { name: 'Search' })
+		.getByRole('option', { name: new RegExp(`^${name}`, 'u') })
+		.first()
+		.click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
 }
 
 test('an invited address without an account finds the invitation once it signs up', async ({
@@ -552,7 +572,7 @@ test('an undo or an invitation still waiting stays with the table it began on', 
 	const other = await seedSalaries(context);
 	await page.goto(other);
 	await expect(cell(page, 'Nobody else')).toBeVisible();
-	await openTable(page, 'Sets');
+	await searchTable(page, 'Sets');
 	const toSalaries = async (): Promise<void> => {
 		await page.keyboard.press('Escape');
 		await expect(dialog(page)).toHaveCount(0);
@@ -571,7 +591,7 @@ test('an undo or an invitation still waiting stays with the table it began on', 
 	await expect(page.getByRole('status')).toContainText('kept@e2e.test: can view');
 	expect(await sharedWith(context, path)).toEqual(['kept@e2e.test viewer']);
 
-	await openTable(page, 'Sets');
+	await searchTable(page, 'Sets');
 	await tableMenu(page, 'Share');
 	await pick(
 		dialog(page).getByRole('combobox', { name: 'What kept@e2e.test can do' }),
@@ -583,14 +603,14 @@ test('an undo or an invitation still waiting stays with the table it began on', 
 	await expect(page.getByRole('status')).toContainText('kept@e2e.test: can view');
 	expect(await sharedWith(context, path)).toEqual(['kept@e2e.test viewer']);
 
-	await openTable(page, 'Sets');
+	await searchTable(page, 'Sets');
 	await tableMenu(page, 'Share');
 	await dialog(page).getByRole('textbox', { name: 'Email address' }).fill('late@e2e.test');
 	const held = await heldSync(page);
 	await dialog(page).getByRole('button', { name: 'Invite' }).click();
 	await held.asked;
 	await page.keyboard.press('Escape');
-	await openTable(page, 'Salaries');
+	await searchTable(page, 'Salaries');
 	await tableMenu(page, 'Share');
 	const invited = page.waitForResponse((response) => response.request().method() === 'PUT');
 	held.free();
@@ -608,6 +628,7 @@ test('leaving a table while another opens leaves the one it was asked for', asyn
 	account,
 	pageErrors
 }) => {
+	void account;
 	void page;
 	const guest = await join(browser, pageErrors);
 	const sets = await seedSets(context);
@@ -632,7 +653,7 @@ test('leaving a table while another opens leaves the one it was asked for', asyn
 	await dialog(guest.page, 'Leave “Sets”?').getByRole('button', { name: 'Leave table' }).click();
 	await held.asked;
 	await guest.page.keyboard.press('Escape');
-	await openTable(guest.page, `Salaries, Shared by ${account.email}`);
+	await searchTable(guest.page, 'Salaries');
 	await showRows(guest.page);
 	const left = guest.page.waitForResponse(
 		(response) =>
@@ -652,7 +673,7 @@ test('leaving a table while another opens leaves the one it was asked for', asyn
 		.click();
 	await again.asked;
 	await page.goto(salaries);
-	await tableMenu(page, 'Rename table');
+	await tableMenu(page, 'Rename');
 	const name = page.getByRole('banner').getByRole('textbox', { name: 'Table name' });
 	await name.fill('Wages');
 	const renamed = synced(page);

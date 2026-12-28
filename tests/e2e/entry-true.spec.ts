@@ -15,7 +15,6 @@ import names from '../../src/lib/i18n/names.ts';
 import {
 	expect,
 	mint,
-	pick,
 	pickDay,
 	rpc,
 	seed,
@@ -1273,52 +1272,4 @@ test('the form takes its lifts in the order their table shows them', async ({ pa
 	await press(button(page, /^Pull/u));
 	await expect(option(page, /^(Row|Curl)/u)).toHaveText([/Curl/u, /Row/u]);
 	await expect(box(page, 'Kg')).toHaveValue('10');
-});
-
-test('the small chart waits for typing to stop', async ({ page, context }) => {
-	const path = await seed(context.request, (ws, commit) => {
-		const base = createBase(ws, 'Life');
-		commit(base.changes);
-		const made = filled(
-			ws,
-			commit,
-			base.id,
-			'Weigh',
-			[
-				{ name: 'Date', type: 'date' },
-				{ name: 'Kg', type: 'number' }
-			],
-			[
-				['2026-01-05', 70],
-				['2026-01-06', 72]
-			]
-		);
-		commit(createView(ws, made.id, { name: 'Trend', type: 'chart', config: {} }).changes);
-		const entry = createView(ws, made.id, { name: 'Add one', type: 'entry', config: {} });
-		commit(entry.changes);
-		return tablePath(made.id, entry.id);
-	});
-	await page.goto(path);
-	const mini = page.locator('[data-chart-mini]');
-	const shape = (): Promise<string> => mini.locator('svg').innerHTML();
-	const drawn = await shape();
-	await box(page, 'Kg').fill('71');
-	await press(add(page));
-	await expect.poll(shape).not.toBe(drawn);
-	const before = await shape();
-	await press(button(page, /\b71\b/u).last());
-	await expect(done(page)).toBeVisible();
-	await mini.evaluate((node) => {
-		const seen: string[] = [];
-		(window as unknown as { seen: string[] }).seen = seen;
-		new MutationObserver(() => {
-			const shape = node.querySelector('svg')?.innerHTML;
-			if (shape !== undefined && shape !== seen.at(-1)) seen.push(shape);
-		}).observe(node, { subtree: true, childList: true, attributes: true });
-	});
-
-	await box(page, 'Kg').fill('');
-	await box(page, 'Kg').pressSequentially('90.5', { delay: 150 });
-	await expect.poll(shape).not.toBe(before);
-	expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toHaveLength(1);
 });

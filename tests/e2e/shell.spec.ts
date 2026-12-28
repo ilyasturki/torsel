@@ -30,7 +30,8 @@ import {
 	test,
 	newRowButton,
 	nameTable,
-	cell
+	cell,
+	screens
 } from './harness.ts';
 
 /** With no form, a phone's new rows open in a sheet as a desk's do. */
@@ -125,8 +126,10 @@ test('the header list changes the table and its menu what is shown', async ({
 	await page.goto(tablePath(lifts));
 	await expect(page.getByRole('heading', { name: 'Lifts' })).toBeVisible();
 
-	await switchView(page, 'Entry');
-	await expect(page.getByRole('button', { name: 'Add', exact: true })).toBeVisible();
+	if (test.info().project.name === 'phone') {
+		await switchView(page, 'Entry');
+		await expect(page.getByRole('button', { name: 'Add', exact: true })).toBeVisible();
+	}
 	await switchView(page, 'Volume');
 	await expect(page).toHaveURL(new RegExp(`${tablePath('Lifts', 'Volume')}$`, 'u'));
 	await expect(page.getByRole('img', { name: /per Date/u })).toBeVisible();
@@ -136,11 +139,7 @@ test('the header list changes the table and its menu what is shown', async ({
 	await expect(page.getByText('0 rows')).toBeVisible();
 });
 
-test('the table list filters as it is typed in, and opens with Ctrl P', async ({
-	page,
-	context,
-	account
-}) => {
+test('the title lists the tables, and Ctrl P finds one', async ({ page, context, account }) => {
 	void account;
 	const { lifts } = await seed(context.request, (ws, commit) => {
 		const base = createBase(ws, 'Tables');
@@ -168,24 +167,18 @@ test('the table list filters as it is typed in, and opens with Ctrl P', async ({
 		'aria-selected',
 		'true'
 	);
-	await page.getByRole('combobox', { name: 'Jump to a table' }).fill('read');
-	await expect(list.getByRole('option', { name: 'Reading list' })).toHaveAttribute(
-		'aria-selected',
-		'true'
-	);
-	await expect(list.getByRole('option', { name: 'Expenses' })).toHaveCount(0);
-	await page.keyboard.press('Enter');
+	await list.getByRole('option', { name: 'Reading list' }).click();
 	await expect(page.getByRole('heading', { name: 'Reading list' })).toBeVisible();
 	await expect(list).toBeHidden();
 
 	if (test.info().project.name === 'desktop') {
 		await page.keyboard.press('Control+p');
-		await page.keyboard.type('body');
+		await page.getByRole('combobox', { name: 'Search' }).fill('body');
 		await page.keyboard.press('Enter');
 		await expect(page.getByRole('heading', { name: 'Body weight' })).toBeVisible();
 	}
 
-	await (await tableList(page)).getByRole('option', { name: 'All tables' }).click();
+	await page.getByRole('banner').getByRole('link', { name: 'All tables' }).click();
 	await expect(page).toHaveURL(/\/app$/u);
 });
 
@@ -233,8 +226,8 @@ test('Escape closes the table list and leaves the Ask panel open', async ({
 	await expect(list).toBeHidden();
 	await expect(input, 'before the search takes the focus').toBeVisible();
 
-	await tableList(page);
-	await expect(page.getByRole('combobox', { name: 'Jump to a table' })).toBeFocused();
+	await page.keyboard.press('Control+p');
+	await expect(page.getByRole('combobox', { name: 'Search' })).toBeFocused();
 	await page.keyboard.press('Escape');
 	await expect(list).toBeHidden();
 	await expect(input, 'from the search').toBeVisible();
@@ -383,16 +376,12 @@ test('the table menu hangs from its button on desktop and is a sheet on a phone'
 
 	const menu = page.getByRole('menu');
 	await expect(menu.getByRole('menuitem')).toHaveText([
-		/^\s*Rows\s*Alt\+1\s*$/u,
-		/^\s*Form\s*Alt\+2\s*$/u,
-		/^\s*Volume\s*Alt\+3\s*$/u,
-		/^\s*Filter\s*$/u,
-		/^\s*Sort\s*$/u,
-		/^\s*Colours\s*$/u,
-		/^\s*Display\s*$/u,
-		/^\s*New chart\s*$/u,
+		/^\s*Rename\s*$/u,
+		/^\s*New display\s*$/u,
 		/^\s*Share\s*$/u,
-		/^\s*More\s*$/u,
+		/^\s*Export as CSV\s*$/u,
+		/^\s*Duplicate\s*$/u,
+		/^\s*Move to…\s*$/u,
 		/^\s*Delete table\s*$/u
 	]);
 	await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -402,10 +391,10 @@ test('the table menu hangs from its button on desktop and is a sheet on a phone'
 	).toBeLessThan(2);
 	expect(list?.y ?? 0).toBeGreaterThan(button?.y ?? 0);
 
-	await page.keyboard.press('End');
-	await page.keyboard.press('ArrowUp');
+	await page.keyboard.press('Home');
+	await page.keyboard.press('ArrowDown');
 	await page.keyboard.press('Enter');
-	await expect(page.getByRole('menuitem', { name: 'Rename table' })).toBeVisible();
+	await expect(page.getByRole('menuitem', { name: 'Chart' })).toBeVisible();
 	await page.keyboard.press('Escape');
 	if ((await page.getByRole('menu').count()) > 0) await page.keyboard.press('Escape');
 	await expect(page.getByRole('menu')).toHaveCount(0);
@@ -439,7 +428,8 @@ test('undo takes back the last change, and the keyboard changes the view', async
 	await expect(page.getByRole('heading', { name: 'Lifts' })).toBeVisible();
 
 	await page.keyboard.press('Alt+2');
-	await expect(page).toHaveURL(new RegExp(`${tablePath('Lifts', 'Entry')}$`, 'u'));
+	await expect(page).toHaveURL(new RegExp(`${tablePath('Lifts', 'Volume')}$`, 'u'));
+	await page.goto(tablePath('Lifts', 'Entry'));
 
 	await expect(
 		page.getByRole('banner').getByRole('button', { name: /^(Undo|Redo)$/u })
@@ -460,14 +450,14 @@ test('every shortcut shows on the control it stands for', async ({ page, context
 	const tip = page.getByRole('tooltip').last();
 
 	await page.getByRole('heading', { name: 'Lifts' }).getByRole('button').first().hover();
-	await expect(tip).toHaveText(/Jump to a table\s*Ctrl\+P/u);
+	await expect(tip).toHaveText('Double-click to rename');
 	await page.getByRole('button', { name: 'Ask', exact: true }).hover();
 	await expect(tip).toHaveText('Ctrl+K');
 	await expect(page.getByRole('banner')).not.toContainText('Ctrl');
 	await page.getByRole('button', { name: 'More' }).hover();
 	await expect(tip).toHaveText('More');
 
-	await page.keyboard.press('Alt+2');
+	await page.goto(tablePath('Lifts', 'Entry'));
 	await page.getByRole('button', { name: 'Kg plus' }).click();
 	await page.getByRole('button', { name: 'Add', exact: true }).click();
 	await expect(page.getByText('2 rows')).toBeVisible();
@@ -500,21 +490,23 @@ test('focus comes back where the keyboard left it', async ({ page, context, acco
 	await expect(grid).toBeFocused();
 
 	await page.keyboard.press('Control+p');
-	await expect(page.getByRole('combobox', { name: 'Jump to a table' })).toBeFocused();
+	await expect(page.getByRole('combobox', { name: 'Search' })).toBeFocused();
 	await page.keyboard.press('Escape');
 	await expect(grid).toBeFocused();
 
-	await tableMenu(page, 'Rename table');
+	await tableMenu(page, 'Rename');
 	await page.getByRole('textbox', { name: 'Table name' }).fill('Gym');
 	await page.keyboard.press('Enter');
 	await expect(page.getByRole('heading', { name: 'Gym' }).getByRole('button')).toBeFocused();
-	await expect(page.getByRole('combobox', { name: 'Jump to a table' })).toHaveCount(0);
+	await expect(page.getByRole('listbox', { name: 'Tables' })).toHaveCount(0);
 
-	const undo = page.getByRole('status').getByRole('button', { name: 'Undo' });
-	await undo.focus();
-	await page.keyboard.press('Enter');
-	await expect(page.getByRole('status').getByRole('button', { name: 'Redo' })).toBeFocused();
+	await page.keyboard.press('Control+z');
 	await expect(page.getByRole('heading', { name: 'Lifts' })).toBeVisible();
+	const redo = page.getByRole('status').getByRole('button', { name: 'Redo' });
+	await redo.focus();
+	await page.keyboard.press('Enter');
+	await expect(page.getByRole('status').getByRole('button', { name: 'Undo' })).toBeFocused();
+	await expect(page.getByRole('heading', { name: 'Gym' })).toBeVisible();
 });
 
 test('entry steps a value and adds the row', async ({ page, context, account }) => {
@@ -764,33 +756,11 @@ test('a screen of a table is a link: a Ctrl click opens it in a new tab', async 
 	// The address by id gives way to the one by name.
 	await expect(page).toHaveURL(/\/app\/t\/lifts$/u);
 	const here = page.url();
-	const banner = page.getByRole('banner');
-	await banner.getByRole('button', { name: 'More', exact: true }).click();
-	const form = page
-		.getByRole('menu')
-		.or(page.getByRole('dialog'))
-		.getByRole(test.info().project.name === 'phone' ? 'link' : 'menuitem', { name: /^Form/u });
-	await expect(form).toHaveAttribute('href', /\/app\/t\/lifts\/entry$/u);
+	const chart = screens(page, 'Volume');
+	await expect(chart).toHaveAttribute('href', /\/app\/t\/lifts\/volume$/u);
 
 	const opened = context.waitForEvent('page');
-	await form.click({ modifiers: ['Control'] });
-	await expect(await opened).toHaveURL(/\/app\/t\/lifts\/entry$/u);
+	await chart.click({ modifiers: ['Control'] });
+	await expect(await opened).toHaveURL(/\/app\/t\/lifts\/volume$/u);
 	await expect(page).toHaveURL(here);
-});
-
-test('a chart has one way back, to the screen that opened it', async ({
-	page,
-	context,
-	account
-}) => {
-	void account;
-	const { lifts } = await seedTwoTables(context.request);
-	await page.goto(`${tablePath(lifts)}/entry`);
-	await page.locator('[data-chart-mini]').click();
-	await expect(page).toHaveURL(/\/app\/t\/lifts\/volume$/u);
-
-	const back = page.getByRole('banner').getByRole('link', { name: 'Lifts', exact: true });
-	await expect(back).toHaveCount(1);
-	await back.click();
-	await expect(page).toHaveURL(/\/app\/t\/lifts\/entry$/u);
 });

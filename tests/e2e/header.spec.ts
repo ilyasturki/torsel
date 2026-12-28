@@ -110,7 +110,10 @@ test('a chart is one click away, and a computer opens a table on what it last sh
 	await expect(chart(page)).toBeVisible();
 
 	await page.goto('/app');
-	await page.goto(home.table);
+	await page
+		.locator('main')
+		.getByRole('link', { name: /Spending/u })
+		.click();
 	if (onPhone()) {
 		await expect(screens(page, 'Form')).toHaveAttribute('aria-selected', 'true');
 	} else {
@@ -124,8 +127,12 @@ test('a table never looked at opens on its rows on a computer, on its form on a 
 	account
 }) => {
 	void account;
-	const home = await seedHome(context.request);
-	await page.goto(home.table);
+	await seedHome(context.request);
+	await page.goto('/app');
+	await page
+		.locator('main')
+		.getByRole('link', { name: /Spending/u })
+		.click();
 	await expect(screens(page, onPhone() ? 'Form' : 'Rows')).toHaveAttribute('aria-selected', 'true');
 });
 
@@ -160,7 +167,7 @@ test('the search brings a hidden column back in two clicks', async ({ page, cont
 	await expect(line(page, 'Sourdough')).toHaveCount(0);
 
 	const found = await find(page, 'note');
-	await expect(found).toHaveText([/^Note\s*Hidden column$/u]);
+	await expect(found).toHaveText([/^\s*Note\s*Hidden column\s*$/u]);
 	await found.click();
 	await expect(line(page, 'Sourdough')).toBeVisible();
 	await page.reload();
@@ -198,7 +205,7 @@ test('the search reaches other tables, this space first, and narrows to one colu
 	void account;
 	await page.goto((await seedHome(context.request)).rows);
 
-	await expect(await find(page, 'kg')).toHaveText([/^Kg\s*Sets$/u]);
+	await expect(await find(page, 'kg')).toHaveText([/^\s*Kg\s*Sets\s*$/u]);
 	const where = page.getByRole('group', { name: 'Where to search' });
 	await where.getByRole('button', { name: 'Spending' }).click();
 	await expect(page.getByText('Nothing found.')).toBeVisible();
@@ -207,7 +214,7 @@ test('the search reaches other tables, this space first, and narrows to one colu
 	await where.getByRole('button', { name: 'One column' }).click();
 	const found = page.getByRole('listbox', { name: 'Search' }).getByRole('option');
 	await found.filter({ hasText: 'What' }).click();
-	await expect(found).toHaveText([/^Bakery/u, /^Market/u, /^January/u]);
+	await expect(found).toHaveText([/^\s*Bakery/u, /^\s*Market/u, /^\s*January/u]);
 
 	await where.getByRole('button', { name: 'Everywhere' }).click();
 	await page.getByRole('combobox', { name: 'Search' }).fill('pirane');
@@ -222,7 +229,7 @@ test('the title lists the tables of this space only', async ({ page, context, ac
 
 	await title(page).click();
 	const list = page.getByRole('listbox', { name: 'Tables' });
-	await expect(list.getByRole('option')).toHaveText([/^Spending/u, /^Reading/u]);
+	await expect(list.getByRole('option')).toHaveText([/^\s*Spending/u, /^\s*Reading/u]);
 	await page.keyboard.press('ArrowDown');
 	await page.keyboard.press('Enter');
 	await expect(banner(page).getByRole('heading', { name: 'Reading' })).toBeVisible();
@@ -285,11 +292,13 @@ test('the table menu holds its few entries, and a published table the way back',
 	const published = await page.request.post('/api/publications', { data: { view: home.view } });
 	expect(published.ok(), await published.text()).toBe(true);
 	const link = `/v/${((await published.json()) as { token: string }).token}`;
-	expect((await page.request.get(link)).status()).toBe(200);
+	const token = link.slice('/v/'.length);
+	const read = () => page.request.post('/api/published', { data: { token } });
+	expect((await read()).status()).toBe(200);
 
 	await open();
 	await expect(entries).toHaveText([...usual.slice(0, -1), 'Unpublish', 'Delete table']);
 	await entries.filter({ hasText: 'Unpublish' }).click();
 	await expect(page.getByRole('status')).toContainText('Spending');
-	expect((await page.request.get(link)).status()).toBe(404);
+	expect((await read()).status()).toBe(404);
 });

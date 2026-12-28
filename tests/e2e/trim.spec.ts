@@ -1,4 +1,4 @@
-import type { APIRequestContext, Page } from '@playwright/test';
+import type { APIRequestContext, Locator, Page } from '@playwright/test';
 
 import names from '../../src/lib/i18n/names.ts';
 import { createBase, createTable, defaultViews, insertRows } from '../../src/lib/core/actions.ts';
@@ -10,11 +10,9 @@ import {
 	expect,
 	newRowButton,
 	openAsk,
-	openMore,
 	seed,
 	tablePath,
 	test,
-	tableMenu,
 	gridOnly,
 	expectColumns,
 	newRowFields,
@@ -104,31 +102,23 @@ test.beforeEach(async ({ page, context, account }) => {
 });
 
 test('the header keeps Add, Ask and the menu, which holds the rest', async ({ page }) => {
-	for (const gone of ['Colours', 'New chart', 'Settings']) {
+	for (const gone of ['Colours', 'New display', 'Settings']) {
 		await expect(banner(page).getByRole('button', { name: gone })).toHaveCount(0);
 		await expect(banner(page).getByRole('link', { name: gone })).toHaveCount(0);
 	}
 	const item = await openTableMenu(page);
-	for (const kept of ['Display', 'New chart', 'Delete table']) {
+	for (const kept of ['Rename', 'New display', 'Export as CSV', 'Duplicate', 'Delete table']) {
 		await expect(item(kept)).toBeVisible();
 	}
-	await expect(item('Export as CSV')).toHaveCount(0);
-	await openMore(page);
-	for (const rare of [
-		'Duplicate table',
-		'Publish to web',
-		'Export as CSV',
-		'New cards',
-		'Rename table'
-	]) {
-		await expect(item(rare)).toBeVisible();
+	for (const gone of ['Display', 'Publish to web', 'Filter', 'More']) {
+		await expect(item(gone)).toHaveCount(0);
 	}
 	await page.keyboard.press('Escape');
 });
 
 test('rare column actions and narrow field types sit one level deeper', async ({ page }) => {
 	await columnMenu(page, 'Pages', 'Edit field');
-	const sheet = page.getByRole('dialog');
+	const sheet = page.getByRole('dialog', { name: 'Field', exact: true });
 	await sheet.getByRole('combobox', { name: 'Type' }).click();
 	const email = page.getByRole('option', { name: 'Email' });
 	await expect(email).toHaveCount(0);
@@ -144,26 +134,24 @@ test('rare column actions and narrow field types sit one level deeper', async ({
 
 test('a condition is kept once it has a value', async ({ page }) => {
 	const open = async () => {
-		await tableMenu(page, 'Filter');
-		return page.getByRole('dialog', { name: 'Filter' });
+		await banner(page).getByRole('button', { name: 'Filter and sort' }).click();
+		return page.getByRole('dialog', { name: 'Filter and sort' });
 	};
-	let editor = await open();
-	await editor.getByRole('button', { name: 'Add condition' }).click();
+	const another = (editor: Locator) => editor.getByRole('button', { name: 'Another condition' });
+	const editor = await open();
 	await expect(editor.locator('[data-condition]')).toHaveCount(1);
+	await expect(another(editor)).toHaveCount(0);
 	await page.keyboard.press('Escape');
 	await expect(editor).toHaveCount(0);
+	await expect(banner(page).getByRole('button', { name: 'Stop filtering' })).toHaveCount(0);
 
-	editor = await open();
-	await expect(editor.locator('[data-condition]')).toHaveCount(0);
-	await editor.getByRole('button', { name: 'Add condition' }).click();
-	const value = editor.locator('[data-condition]').getByRole('textbox', { name: 'Value' });
-	await value.fill('dune');
-	await value.press('Enter');
+	await open();
+	await editor.getByRole('button', { name: 'Lent', exact: true }).click();
+	await expect(another(editor)).toBeVisible();
 	await page.keyboard.press('Escape');
 	await page.reload();
 	await expect(cell(page, 'Dune')).toBeVisible();
-	editor = await open();
-	await expect(editor.locator('[data-condition]')).toHaveCount(1);
+	await expect(banner(page).getByRole('button', { name: 'Stop filtering' })).toBeVisible();
 });
 
 test('an https address is a short link, and a choice without a colour plain text', async ({
@@ -261,14 +249,14 @@ test('on a phone every control is a finger high, and fields are 16px', async ({ 
 
 	await openRowButtons(page).first().click();
 	const sheet = page.getByRole('dialog');
-	await expect(sheet.getByLabel('Title')).toHaveCSS('font-size', '16px');
+	await expect(sheet.getByLabel('Title', { exact: true })).toHaveCSS('font-size', '16px');
 	expect(await smallTargets(page), 'the row dialog').toEqual([]);
 	await page.keyboard.press('Escape');
 	await expect(sheet).toHaveCount(0);
 
-	await (await openTableMenu(page))('Display').click();
-	await expect(page.getByRole('dialog', { name: 'Display' })).toBeVisible();
-	expect(await smallTargets(page), 'view settings').toEqual([]);
+	await banner(page).getByRole('button', { name: 'Filter and sort' }).click();
+	await expect(page.getByRole('dialog', { name: 'Filter and sort' })).toBeVisible();
+	expect(await smallTargets(page), 'filter and sort').toEqual([]);
 
 	await page.goto(`${path}/entry`);
 	await expect(page.getByRole('button', { name: 'Add', exact: true })).toBeVisible();

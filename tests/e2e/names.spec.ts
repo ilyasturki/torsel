@@ -1,6 +1,6 @@
 import type { APIRequestContext } from '@playwright/test';
 
-import { createBase, createTable, defaultViews } from '../../src/lib/core/actions.ts';
+import { createBase, createTable, defaultViews, insertRows } from '../../src/lib/core/actions.ts';
 import names from '../../src/lib/i18n/names.ts';
 import {
 	columnMenu,
@@ -13,7 +13,7 @@ import {
 	expectColumns
 } from './harness.ts';
 
-function seedGym(request: APIRequestContext): Promise<string> {
+function seedGym(request: APIRequestContext, { row = false } = {}): Promise<string> {
 	return seed(request, (ws, commit) => {
 		const base = createBase(ws, 'Gym');
 		commit(base.changes);
@@ -32,6 +32,7 @@ function seedGym(request: APIRequestContext): Promise<string> {
 			defaultViews(names.en)
 		);
 		commit(runs.changes);
+		if (row) commit(insertRows(ws, lifts.id, [{ [lifts.fieldIds[0]]: 'Squat' }]).changes);
 		return tablePath(lifts.id);
 	});
 }
@@ -68,7 +69,7 @@ test('a table takes no name another table of its base has', async ({ page, conte
 	void account;
 	await page.goto(await seedGym(context.request));
 
-	await tableMenu(page, 'Rename table');
+	await tableMenu(page, 'Rename');
 	const name = page.getByRole('textbox', { name: 'Table name' });
 	await name.fill('runs');
 	await name.press('Enter');
@@ -79,7 +80,8 @@ test('a table takes no name another table of its base has', async ({ page, conte
 
 test("a field's settings refuse a name another field has", async ({ page, context, account }) => {
 	void account;
-	await page.goto(await seedGym(context.request));
+	// A phone reaches a field through a row.
+	await page.goto(await seedGym(context.request, { row: true }));
 
 	await columnMenu(page, 'Kg', 'Edit field');
 	const sheet = page.getByRole('dialog', { name: 'Field', exact: true });

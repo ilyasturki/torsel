@@ -12,7 +12,6 @@ import {
 import { DELETED, type Rec, type Value } from '../../src/lib/core/model.ts';
 import {
 	expect,
-	pick,
 	pickDay,
 	mint,
 	rpc,

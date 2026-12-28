@@ -10,7 +10,6 @@ import {
 } from '../../src/lib/core/actions.ts';
 import {
 	newTableName,
-	chartSettings,
 	allTables,
 	cell,
 	columnMenu,
@@ -18,7 +17,6 @@ import {
 	expectAsk,
 	expectListed,
 	expectView,
-	expectViews,
 	openSettings,
 	newAccount,
 	newView,
@@ -31,7 +29,6 @@ import {
 	seed,
 	signIn,
 	switchView,
-	tableMenu,
 	tablePath,
 	test,
 	toastButton,
@@ -40,13 +37,16 @@ import {
 	nameTable,
 	showRows,
 	deleteTable,
+	closeSheets,
 	expectColumns,
+	expectSorted,
 	newRowFields,
 	gridOnly,
 	editCell,
 	openAddField,
 	openColumnMenu,
-	screens
+	screens,
+	dropFile
 } from './harness.ts';
 
 const header = (page: Page, name: string): Locator =>
@@ -105,19 +105,6 @@ function seedGym(request: APIRequestContext) {
 			path: tablePath(table.id)
 		};
 	});
-}
-
-async function dropFile(page: Page, name: string, text: string): Promise<void> {
-	const transfer = await page.evaluateHandle(
-		({ name, text }) => {
-			const data = new DataTransfer();
-			data.items.add(new File([text], name, { type: 'text/csv' }));
-			return data;
-		},
-		{ name, text }
-	);
-	await page.dispatchEvent('main', 'dragover', { dataTransfer: transfer });
-	await page.dispatchEvent('main', 'drop', { dataTransfer: transfer });
 }
 
 async function pasteText(page: Page, text: string): Promise<void> {
@@ -384,7 +371,7 @@ test.describe('the first table', () => {
 });
 
 test.describe('opening where you left off', () => {
-	test('a cold open stays home, and a table left on a chart opens on its rows', async ({
+	test('a cold open stays home, and a computer comes back to the chart a table was left on', async ({
 		page,
 		context,
 		account
@@ -400,7 +387,8 @@ test.describe('opening where you left off', () => {
 		await page.goto('/app');
 		await expect(page).toHaveURL(/\/app$/u);
 		await page.locator('main').getByRole('link', { name: /Lifts/u }).click();
-		await expectView(page, onPhone() ? 'Entry' : 'Grid');
+		if (onPhone()) await expectView(page, 'Entry');
+		else await expect(page.getByRole('img', { name: /per Date/u })).toBeVisible();
 	});
 
 	test('on a phone, a cold open logs a set in four taps at most', async ({
@@ -573,7 +561,7 @@ test.describe('fields and views', () => {
 		const sheet = page.getByRole('dialog');
 		await pick(sheet.getByRole('combobox', { name: 'Type' }), 'Number');
 		await expect(page.getByRole('status')).toContainText('Value retyped, 1 value cleared');
-		await sheet.getByRole('button', { name: 'Close' }).click();
+		await closeSheets(page);
 
 		await expect(cell(page, '12')).toBeVisible();
 		await expect(cell(page, 'plenty')).toHaveCount(0);
@@ -610,7 +598,7 @@ test.describe('fields and views', () => {
 		await openField(page, 'Kg');
 		const sheet = page.getByRole('dialog');
 		await sheet.getByRole('button', { name: 'Move left' }).click();
-		await sheet.getByRole('button', { name: 'Close' }).click();
+		await closeSheets(page);
 		await expect.poll(names).toEqual(['Date', 'Kg', 'Exercise', 'Reps']);
 		await undo(page);
 		await expect.poll(names).toEqual(['Date', 'Exercise', 'Kg', 'Reps']);
@@ -623,7 +611,7 @@ test.describe('fields and views', () => {
 
 		await openField(page, 'Kg');
 		await expect(page.getByRole('dialog').getByRole('button', { name: /^Sort/u })).toHaveCount(0);
-		await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+		await closeSheets(page);
 
 		const firstRow = page.locator('tbody tr, [data-row]').first();
 		// A head's arrow, or on a phone the list's sort button held down.
@@ -632,10 +620,7 @@ test.describe('fields and views', () => {
 				await expect(header(page, name).locator('svg')).toHaveCount(sorted ? 1 : 0);
 				return;
 			}
-			await expect(page.getByRole('button', { name: 'Sort', exact: true })).toHaveAttribute(
-				'aria-pressed',
-				String(sorted)
-			);
+			await expectSorted(page, name, sorted);
 		};
 		await columnMenu(page, 'Kg', 'Sort descending');
 		await expect(firstRow).toContainText('100');
@@ -664,6 +649,7 @@ test.describe('fields and views', () => {
 		await page.getByRole('textbox', { name: 'Filter Exercise' }).fill('squ');
 		await page.keyboard.press('Enter');
 		await expect(cell(page, 'Bench')).toHaveCount(0);
+		await closeSheets(page);
 
 		await expect(
 			page.getByRole('banner').getByRole('button', { name: /^Exercise/u })
@@ -697,7 +683,8 @@ test.describe('fields and views', () => {
 		await openField(page, 'Reps');
 		await dialog.getByLabel('Name').fill('Repetitions');
 		await dialog.getByLabel('Name').press('Enter');
-		await expect(dialog).toHaveCount(0);
+		await expect(page.getByRole('dialog', { name: 'Field', exact: true })).toHaveCount(0);
+		await closeSheets(page);
 		await expectColumns(page, ['Repetitions']);
 
 		await screens(page, 'Rows').click({ button: 'right' });
@@ -710,8 +697,6 @@ test.describe('fields and views', () => {
 		await renamed.press('Enter');
 		await expectView(page, 'Sheet');
 
-		// A phone's rows are a page under the table's own.
-		if (onPhone()) await page.getByRole('banner').getByRole('link', { name: 'Lifts' }).click();
 		await allTables(page).click();
 		await openSettings(page);
 		await page.getByRole('button', { name: 'New space' }).click();
@@ -744,9 +729,8 @@ test.describe('importing', () => {
 			});
 		};
 
-		await tableMenu(page, 'Import into this table');
+		await dropFile(page, 'more.csv', 'date,kg\n2026-10-25,140\n');
 		const sheet = page.getByRole('dialog', { name: 'Import' });
-		await pickFile(sheet.getByRole('button', { name: 'Choose a file' }));
 		await expect(sheet.getByText('2 columns, 1 row')).toBeVisible();
 		await sheet.getByRole('button', { name: 'Import' }).click();
 		await expect(page.getByText('3 rows')).toBeVisible();
@@ -767,19 +751,12 @@ test.describe('importing', () => {
 		await page.goto(path);
 		await expect(page.getByText('2 rows')).toBeVisible();
 
-		await tableMenu(page, 'Import into this table');
+		await dropFile(
+			page,
+			'more.csv',
+			'date,EXERCISE,weight,reps,place\n2026-10-25,Deadlift,140,3,Gym A\n2026-10-26,Squat,105,lots,Gym B\n'
+		);
 		const sheet = page.getByRole('dialog', { name: 'Import' });
-		const chooser = page.waitForEvent('filechooser');
-		await sheet.getByRole('button', { name: 'Choose a file' }).click();
-		await (
-			await chooser
-		).setFiles({
-			name: 'more.csv',
-			mimeType: 'text/csv',
-			buffer: Buffer.from(
-				'date,EXERCISE,weight,reps,place\n2026-10-25,Deadlift,140,3,Gym A\n2026-10-26,Squat,105,lots,Gym B\n'
-			)
-		});
 
 		await expect(sheet.getByText('5 columns, 2 rows')).toBeVisible();
 		const target = (name: string): Locator =>
@@ -953,7 +930,8 @@ test.describe('importing', () => {
 		}
 		await expectColumns(page, ['load_mode']);
 
-		await switchView(page, 'Entry');
+		if (onPhone()) await switchView(page, 'Entry');
+		else await page.goto(`${page.url()}/entry`);
 		const plan = page.getByRole('group', { name: 'Last time' });
 		const lines = plan.getByRole('button', { name: /^(Logged )?\d/u });
 		await expect(page.getByRole('button', { name: 'Push A', exact: true })).toHaveAttribute(
@@ -1111,24 +1089,22 @@ test.describe('the audit’s core jobs, at or below their old count, two dearer 
 		await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
 		await expect(page.getByRole('status')).toContainText('Done');
 		expect(await taps()).toBeLessThanOrEqual(5);
-		await page.keyboard.press('Escape');
+		await closeSheets(page);
 		await expectColumns(page, ['RPE', 'Done']);
 	});
 
-	test('switch view: was 1, two on a phone where the views are a menu', async ({
-		page,
-		context,
-		account
-	}) => {
+	test('open the place to add a row: was 1, still 1', async ({ page, context, account }) => {
 		void account;
 		const { path } = await seedGym(context.request);
 		await page.goto(path);
 		await expect(cell(page, '100')).toBeVisible();
 		const taps = await countTaps(page);
 
-		await switchView(page, 'Entry');
-		await expect(page.getByRole('button', { name: 'Add', exact: true })).toBeVisible();
-		expect(await taps()).toBe(2);
+		if (onPhone()) await switchView(page, 'Entry');
+		else await newRowButton(page).click();
+		const form = onPhone() ? page : page.getByRole('dialog');
+		await expect(form.getByRole('button', { name: 'Add', exact: true })).toBeVisible();
+		expect(await taps()).toBe(1);
 	});
 
 	test('create a chart: was 3', async ({ page, context, account }) => {

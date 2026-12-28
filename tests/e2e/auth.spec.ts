@@ -10,7 +10,6 @@ import {
 } from '../../src/lib/core/actions.ts';
 import {
 	expect,
-	expectListed,
 	expireEmailTokens,
 	freshEmail,
 	mailTo,
@@ -454,8 +453,14 @@ test.describe('local data at sign-in', () => {
 			.getByRole('main')
 			.getByRole('link', { name: /^(Table 1|Lifts)/u })
 			.click();
-		await expectListed(page, 'Table 1');
-		await expectListed(page, 'Lifts');
+		// The search lists every table but the one on screen.
+		const here = await page.getByRole('banner').getByRole('heading').getAttribute('aria-label');
+		const other = here === 'Lifts' ? 'Table 1' : 'Lifts';
+		await page.getByRole('banner').getByRole('button', { name: 'Search', exact: true }).click();
+		await page.getByRole('combobox', { name: 'Search' }).fill(other);
+		await expect(
+			page.getByRole('listbox', { name: 'Search' }).getByRole('option').filter({ hasText: other })
+		).toBeVisible();
 		await expect.poll(() => serverRecords(page)).toContain('Table 1');
 		await expect(page.getByRole('status')).toHaveCount(0);
 	});

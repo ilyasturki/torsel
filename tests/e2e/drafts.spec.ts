@@ -119,11 +119,11 @@ for (const [name, leave] of Object.entries(LEAVES)) {
 
 	test(`a new row typed in its dialog survives ${name}`, async ({ page, pageErrors }) => {
 		await addRow(page).click();
-		await dialog(page).getByLabel('Exercise').fill('Deadlift');
+		await dialog(page).getByLabel('Exercise', { exact: true }).fill('Deadlift');
 		await dialog(page).getByLabel('Kg', { exact: true }).fill('14x');
 
 		const next = await left(page, leave, pageErrors);
-		await expect(dialog(next).getByLabel('Exercise')).toHaveValue('Deadlift');
+		await expect(dialog(next).getByLabel('Exercise', { exact: true })).toHaveValue('Deadlift');
 		await expect(dialog(next).getByLabel('Kg', { exact: true })).toHaveValue('14x');
 		await dialog(next).getByRole('button', { name: 'Add', exact: true }).click();
 		await expect(next.getByText('"14x" isn\'t a number.')).toBeVisible();
@@ -137,11 +137,11 @@ for (const [name, leave] of Object.entries(LEAVES)) {
 
 	test(`a row edited in its dialog survives ${name}`, async ({ page, context, pageErrors }) => {
 		await openRow(page);
-		await dialog(page).getByLabel('Exercise').fill('Bench');
+		await dialog(page).getByLabel('Exercise', { exact: true }).fill('Bench');
 
 		const next = await left(page, leave, pageErrors);
 		if (name === 'a killed app') {
-			await expect(dialog(next).getByLabel('Exercise')).toHaveValue('Bench');
+			await expect(dialog(next).getByLabel('Exercise', { exact: true })).toHaveValue('Bench');
 			await next.keyboard.press('Escape');
 		}
 		await expect(cell(next, 'Bench')).toBeVisible();
@@ -181,7 +181,7 @@ test('a new row typed before the first sync answer keeps its one dialog, and is 
 	gridOnly();
 	const answer = await reloadBeforeSync(page, context.request);
 	await addRow(page).click();
-	await dialog(page).getByLabel('Exercise').fill('Deadlift');
+	await dialog(page).getByLabel('Exercise', { exact: true }).fill('Deadlift');
 	await answer();
 	await expect(sheets(page)).toHaveCount(1);
 	await dialog(page).getByRole('button', { name: 'Add', exact: true }).click();
@@ -195,10 +195,10 @@ test('a row edited before the first sync answer keeps its one dialog', async ({
 }) => {
 	const answer = await reloadBeforeSync(page, context.request);
 	await openRow(page);
-	await dialog(page).getByLabel('Exercise').fill('Bench');
+	await dialog(page).getByLabel('Exercise', { exact: true }).fill('Bench');
 	await answer();
 	await expect(sheets(page)).toHaveCount(1);
-	await expect(dialog(page).getByLabel('Exercise')).toHaveValue('Bench');
+	await expect(dialog(page).getByLabel('Exercise', { exact: true })).toHaveValue('Bench');
 	await page.keyboard.press('Escape');
 	await expect(cell(page, 'Bench')).toBeVisible();
 	await expect(sheets(page)).toHaveCount(0);
@@ -210,11 +210,11 @@ test('a new row and an edited one left typed come back one after the other', asy
 }) => {
 	gridOnly();
 	await openRow(page);
-	await dialog(page).getByLabel('Exercise').fill('Bench');
+	await dialog(page).getByLabel('Exercise', { exact: true }).fill('Bench');
 	const kept = await page.evaluate(() => ({ ...localStorage }));
 	await page.keyboard.press('Escape');
 	await addRow(page).click();
-	await dialog(page).getByLabel('Exercise').fill('Deadlift');
+	await dialog(page).getByLabel('Exercise', { exact: true }).fill('Deadlift');
 	const gone = await LEAVES['a killed app'](page);
 	watchErrors(gone, pageErrors);
 	await gone.addInitScript((drafts) => {
@@ -231,7 +231,7 @@ test('a new row and an edited one left typed come back one after the other', asy
 	await expect(sheets(gone)).toHaveCount(1);
 	for (const done of [1, 2]) {
 		if (await dialog(gone).getByRole('button', { name: 'Add', exact: true }).isVisible()) {
-			await expect(dialog(gone).getByLabel('Exercise')).toHaveValue('Deadlift');
+			await expect(dialog(gone).getByLabel('Exercise', { exact: true })).toHaveValue('Deadlift');
 			await dialog(gone).getByRole('button', { name: 'Add', exact: true }).click();
 			await expect(
 				gone
@@ -239,7 +239,7 @@ test('a new row and an edited one left typed come back one after the other', asy
 					.or(gone.locator('[data-row]').getByText('Deadlift', { exact: true }))
 			).toHaveCount(1);
 		} else {
-			await expect(dialog(gone).getByLabel('Exercise')).toHaveValue('Bench');
+			await expect(dialog(gone).getByLabel('Exercise', { exact: true })).toHaveValue('Bench');
 			await gone.keyboard.press('Escape');
 		}
 		await expect(sheets(gone)).toHaveCount(done === 1 ? 1 : 0);
@@ -264,8 +264,11 @@ function seedRuns(request: APIRequestContext): Promise<string> {
 
 async function jumpTo(page: Page, name: string): Promise<void> {
 	await page.keyboard.press('Control+p');
-	await page.getByRole('combobox', { name: 'Jump to a table' }).fill(name);
-	await page.keyboard.press('Enter');
+	await page.getByRole('combobox', { name: 'Search' }).fill(name);
+	await page
+		.getByRole('listbox', { name: 'Search' })
+		.getByRole('option', { name: new RegExp(`^\\s*${name}`, 'u') })
+		.click();
 	await expect(page.getByRole('heading', { name, includeHidden: true })).toHaveCount(1);
 }
 
@@ -277,9 +280,9 @@ test('a row sheet brought back keeps what it holds when its table is left', asyn
 	await seedRuns(context.request);
 	await page.reload();
 	await openRow(page);
-	await dialog(page).getByLabel('Exercise').fill('Bench');
+	await dialog(page).getByLabel('Exercise', { exact: true }).fill('Bench');
 	const next = await left(page, LEAVES['a killed app'], pageErrors);
-	await expect(dialog(next).getByLabel('Exercise')).toHaveValue('Bench');
+	await expect(dialog(next).getByLabel('Exercise', { exact: true })).toHaveValue('Bench');
 
 	await jumpTo(next, 'Runs');
 	await expect(sheets(next)).toHaveCount(0);
@@ -292,16 +295,16 @@ test('a new row brought back stays with its table', async ({ page, context, page
 	const runs = await seedRuns(context.request);
 	await page.goto(runs);
 	await addRow(page).click();
-	await dialog(page).getByLabel('Route').fill('Hill');
+	await dialog(page).getByLabel('Route', { exact: true }).fill('Hill');
 	await page.goto(path);
 	await addRow(page).click();
-	await dialog(page).getByLabel('Exercise').fill('Deadlift');
+	await dialog(page).getByLabel('Exercise', { exact: true }).fill('Deadlift');
 	const next = await left(page, LEAVES['a killed app'], pageErrors);
-	await expect(dialog(next).getByLabel('Exercise')).toHaveValue('Deadlift');
+	await expect(dialog(next).getByLabel('Exercise', { exact: true })).toHaveValue('Deadlift');
 	await jumpTo(next, 'Runs');
-	await expect(dialog(next).getByLabel('Exercise')).toHaveValue('Deadlift');
+	await expect(dialog(next).getByLabel('Exercise', { exact: true })).toHaveValue('Deadlift');
 	await dialog(next).getByRole('button', { name: 'Add', exact: true }).click();
-	await expect(dialog(next).getByLabel('Route')).toHaveValue('Hill');
+	await expect(dialog(next).getByLabel('Route', { exact: true })).toHaveValue('Hill');
 	await dialog(next).getByRole('button', { name: 'Add', exact: true }).click();
 	await expect(cell(next, 'Hill')).toBeVisible();
 	await jumpTo(next, 'Lifts');
@@ -313,7 +316,7 @@ test('text a number field cannot read never erases the number in the row dialog'
 }) => {
 	await openRow(page);
 	await dialog(page).getByLabel('Kg', { exact: true }).fill('12abc');
-	await dialog(page).getByLabel('Exercise').focus();
+	await dialog(page).getByLabel('Exercise', { exact: true }).focus();
 	await expect(page.getByText('"12abc" isn\'t a number.')).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(cell(page, '100')).toBeVisible();
@@ -353,7 +356,7 @@ test('a row dialog field changed elsewhere keeps the newer value and offers the 
 	pageErrors
 }) => {
 	await openRow(page);
-	await dialog(page).getByLabel('Exercise').fill('Bench');
+	await dialog(page).getByLabel('Exercise', { exact: true }).fill('Bench');
 	await dialog(page).getByLabel('Kg', { exact: true }).fill('95');
 	const gone = await LEAVES['a killed app'](page);
 	watchErrors(gone, pageErrors);
@@ -361,7 +364,7 @@ test('a row dialog field changed elsewhere keeps the newer value and offers the 
 	await gone.goto(path);
 
 	await expect(dialog(gone).getByLabel('Kg', { exact: true })).toHaveValue('82');
-	await expect(dialog(gone).getByLabel('Exercise')).toHaveValue('Bench');
+	await expect(dialog(gone).getByLabel('Exercise', { exact: true })).toHaveValue('Bench');
 	// The grid cell behind offers the same value, in a dialog of its own.
 	const offered = gone.getByRole('dialog', { name: 'Bench' }).getByTestId('typed-offer');
 	await expect(offered).toHaveCount(1);

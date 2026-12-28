@@ -16,10 +16,8 @@ import {
 	rpc,
 	seed,
 	tableList,
-	tableMenu,
 	tablePath,
 	test,
-	showRows,
 	switchView
 } from './harness.ts';
 
@@ -159,7 +157,7 @@ test('two spaces and two tables of one name hold in tabs, menus, pickers and set
 
 	await page.goto(tablePath(tables[0][0]));
 	const list = await tableList(page);
-	await expect(list.getByRole('option', { name: /^Films/u })).toHaveCount(4);
+	await expect(list.getByRole('option', { name: /^Films/u })).toHaveCount(2);
 	await page.keyboard.press('Escape');
 
 	await page.goto('/app/settings');
@@ -199,8 +197,8 @@ test('the filter opens beside its button after another table’s "…"', async (
 	await page.getByRole('banner').getByRole('link', { name: 'All tables' }).click();
 	await expect(page).toHaveURL(/\/app$/u);
 	await page.locator(`main a[data-table="${books.table}"]`).click();
-	await page.getByRole('button', { name: 'Filter (1)' }).click();
-	const panel = page.getByRole('dialog', { name: 'Filter' });
+	await page.locator('[data-rules="filter"]').click();
+	const panel = page.getByRole('dialog', { name: 'Filter and sort' });
 	await expect(panel).toBeInViewport({ ratio: 1 });
 	await page.keyboard.press('Escape');
 	await expect(panel).toHaveCount(0);
@@ -225,7 +223,6 @@ test('the filter panel never acts on another view once its own is gone', async (
 	expect(made.isError ?? false, made.content[0].text).toBe(false);
 	const { id } = JSON.parse(made.content[0].text) as { id: string };
 	await page.goto(tablePath(books.table));
-	await showRows(page);
 	await switchView(page, 'Wishlist');
 	await expect(page).toHaveURL(/wishlist/u);
 	await page.getByRole('banner').getByRole('button', { name: 'Filter and sort' }).click();
@@ -257,8 +254,8 @@ test('a sort set twice on one field opens, and the assistant sets it once', asyn
 		})
 	});
 	await page.goto(tablePath(books.table));
-	await tableMenu(page, 'Sort');
-	const panel = page.getByRole('dialog', { name: 'Sort' });
+	await page.getByRole('banner').getByRole('button', { name: 'Filter and sort' }).click();
+	const panel = page.getByRole('dialog', { name: 'Filter and sort' });
 	await expect(panel.getByRole('button', { name: 'Stop sorting by Publication year' })).toHaveCount(
 		2
 	);
@@ -277,7 +274,7 @@ test('a sort set twice on one field opens, and the assistant sets it once', asyn
 	});
 	expect(updated.isError ?? false, updated.content[0].text).toBe(false);
 	await page.reload();
-	await tableMenu(page, 'Sort');
+	await page.getByRole('banner').getByRole('button', { name: 'Filter and sort' }).click();
 	await expect(panel.getByRole('button', { name: 'Stop sorting by Title' })).toHaveCount(1);
 });
 
@@ -300,14 +297,15 @@ test('an empty table shows its column titles whole', async ({ page, context, acc
 test.describe('with motion', () => {
 	test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
-	test('a phone moves from the form to the rows', async ({ page, context, account }) => {
+	test('a phone slides from the home into a table, not between its displays', async ({
+		page,
+		context,
+		account
+	}) => {
 		void account;
 		test.skip(!onPhone(), 'a desk swaps its screens at once');
 		const books = await seedBooks(context.request);
 		await page.goto('/app');
-		await page.locator(`main a[data-table="${books.table}"]`).click();
-		const rows = page.getByRole('link', { name: /^All rows/u });
-		await expect(rows).toBeVisible();
 		await page.evaluate(() => {
 			const seen: string[] = [];
 			(window as unknown as { moves: string[] }).moves = seen;
@@ -316,10 +314,12 @@ test.describe('with motion', () => {
 				if (move !== undefined) seen.push(move);
 			}).observe(document.documentElement, { attributeFilter: ['data-move'] });
 		});
-		await rows.click();
+		const moves = (): Promise<string[]> =>
+			page.evaluate(() => (window as unknown as { moves: string[] }).moves);
+		await page.locator(`main a[data-table="${books.table}"]`).click();
+		await expect.poll(moves).toContain('screen-in');
+		await page.getByRole('link', { name: /^All rows/u }).click();
 		await expect(page.locator('[data-row]').first()).toBeVisible();
-		await expect
-			.poll(() => page.evaluate(() => (window as unknown as { moves: string[] }).moves))
-			.toContain('screen-in');
+		expect(await moves()).toEqual(['screen-in']);
 	});
 });

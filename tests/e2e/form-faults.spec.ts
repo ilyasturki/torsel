@@ -11,7 +11,7 @@ import {
 } from '../../src/lib/core/actions.ts';
 import { DELETED, type Rec, type Value } from '../../src/lib/core/model.ts';
 import names from '../../src/lib/i18n/names.ts';
-import { expect, pickDay, seed, tablePath, test } from './harness.ts';
+import { expect, pickDay, screens, seed, tablePath, test } from './harness.ts';
 
 const press = (target: Locator): Promise<void> =>
 	test.info().project.name === 'phone' ? target.tap() : target.click();
@@ -184,7 +184,7 @@ test('choices stay once the field grouping them is deleted', async ({ page, cont
 	await expect(page.getByRole('button', { name: /^Task 2/u })).toBeVisible();
 });
 
-test('two views of one name both show in the table menu', async ({ page, context }) => {
+test('two views of one name both show in the header', async ({ page, context }) => {
 	const path = await seed(context.request, (ws, commit) => {
 		const base = createBase(ws, 'Outings');
 		commit(base.changes);
@@ -199,10 +199,6 @@ test('two views of one name both show in the table menu', async ({ page, context
 	});
 	await page.goto(path);
 
-	await press(page.getByRole('banner').getByRole('button', { name: 'More' }));
-	await expect(
-		page
-			.getByRole('menuitem', { name: 'Same' })
-			.or(page.getByRole('dialog').getByRole('link', { name: 'Same' }))
-	).toHaveCount(2);
+	await expect(screens(page, 'Same')).toHaveCount(1);
+	await expect(screens(page, 'Same 2')).toHaveCount(1);
 });

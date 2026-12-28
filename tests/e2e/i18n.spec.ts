@@ -2,22 +2,21 @@ import { readFileSync } from 'node:fs';
 
 import email from '../../src/lib/i18n/email.ts';
 import errors from '../../src/lib/i18n/errors.ts';
-import common from '../../src/lib/i18n/common.ts';
 import fields from '../../src/lib/i18n/fields.ts';
 import home from '../../src/lib/i18n/home.ts';
 import importing from '../../src/lib/i18n/importing.ts';
 import login from '../../src/lib/i18n/login.ts';
 import names from '../../src/lib/i18n/names.ts';
 import shell from '../../src/lib/i18n/shell.ts';
-import views from '../../src/lib/i18n/views.ts';
 import {
 	expect,
 	freshEmail,
 	seedLifts,
 	test,
 	nameTable,
-	tableMenu,
-	expectView,
+	mint,
+	rpc,
+	screens,
 	expectColumns
 } from './harness.ts';
 
@@ -134,8 +133,16 @@ test.describe('in fr-FR', () => {
 		account
 	}) => {
 		void account;
-		await page.goto(await seedLifts(context.request));
-		await expectView(page, 'Lignes');
+		const path = await seedLifts(context.request);
+		// A computer names the displays only once there are two.
+		await rpc(context.request, await mint(context.request), 'create_view', {
+			base: 'Gym',
+			table: 'Lifts',
+			type: 'list',
+			name: 'Cards'
+		});
+		await page.goto(path);
+		await expect(screens(page, 'Lignes')).toBeVisible();
 
 		const pulled = await context.request.post('/api/sync', { data: { watermark: 0, push: [] } });
 		const { records } = (await pulled.json()) as {

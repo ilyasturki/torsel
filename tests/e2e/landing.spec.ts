@@ -347,7 +347,8 @@ test.describe('with its worker', () => {
 		await page.goto('/app');
 		await page.getByRole('button', { name: 'New table' }).first().click();
 		await nameTable(page);
-		await switchView(page, 'Entry');
+		if (test.info().project.name === 'phone') await switchView(page, 'Entry');
+		else await page.goto(`${page.url()}/entry`);
 		await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
 
 		await context.setOffline(true);

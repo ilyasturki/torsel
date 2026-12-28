@@ -47,10 +47,7 @@ test('the design system shows every section, stays out of search, and fits the s
 test('a direct load of an anchor below the views lands on its section once they fill', async ({
 	page
 }) => {
-	for (const [id, name] of [
-		['changecard', 'ChangeCard'],
-		['viewsheet', 'ViewSheet']
-	]) {
+	for (const [id, name] of [['changecard', 'ChangeCard']]) {
 		await page.goto(`/dev/ui#${id}`);
 		await expect(benchPress(page)).toBeVisible();
 		await expect(page.getByRole('heading', { name, exact: true })).toBeInViewport();
