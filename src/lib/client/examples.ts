@@ -4,7 +4,7 @@ import { imagesOf } from '../core/images.ts';
 import { latestClock } from '../core/merge.ts';
 import { DELETED, type Rec } from '../core/model.ts';
 import type { SyncResponse } from '../core/protocol.ts';
-import { DISCOVER, OWN } from '../discover/build.ts';
+import { DISCOVER, OWN } from '../discover/ids.ts';
 import { home as words } from '../i18n/home.ts';
 import names from '../i18n/names.ts';
 import { locale } from '../i18n/runtime.ts';

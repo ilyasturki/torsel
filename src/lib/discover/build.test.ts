@@ -6,7 +6,8 @@ import { app } from '../client/app.svelte.ts';
 import { sortsOf, type Value } from '../core/model.ts';
 import { todayIso } from '../core/values.ts';
 import names from '../i18n/names.ts';
-import { DISCOVER, OWN, discoverChanges } from './build.ts';
+import { discoverChanges } from './build.ts';
+import { DISCOVER, OWN } from './ids.ts';
 import { discover } from './data.ts';
 
 vi.hoisted(() => {

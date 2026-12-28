@@ -9,6 +9,7 @@ import { createServer } from 'vite';
 
 import type { ImageRef } from '../src/lib/core/images.ts';
 
+import { DISCOVER } from '../src/lib/discover/ids.ts';
 import { post } from './discover/client.ts';
 import { account, seed } from './sample.ts';
 
@@ -47,7 +48,7 @@ server.printUrls();
 async function addExamples(origin: string, token: string): Promise<void> {
 	// Through Vite: Node alone cannot strip what these modules use of TypeScript.
 	const load = async <T>(path: string) => (await server.ssrLoadModule(path)) as T;
-	const { discoverChanges, DISCOVER } = await load<typeof import('../src/lib/discover/build.ts')>(
+	const { discoverChanges } = await load<typeof import('../src/lib/discover/build.ts')>(
 		'/src/lib/discover/build.ts'
 	);
 	const { default: names } =

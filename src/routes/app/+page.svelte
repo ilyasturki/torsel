@@ -18,7 +18,7 @@
 	import { lastEntry, tableFigure } from '#lib/core/figure.ts';
 	import { nameTaken } from '#lib/core/names.ts';
 	import { signInPath } from '#lib/core/return-path.ts';
-	import { DISCOVER } from '#lib/discover/build.ts';
+	import { DISCOVER } from '#lib/discover/ids.ts';
 	import { assistant as said } from '#lib/i18n/assistant.ts';
 	import { common } from '#lib/i18n/common.ts';
 	import { home as words } from '#lib/i18n/home.ts';

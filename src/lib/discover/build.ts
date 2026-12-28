@@ -7,10 +7,7 @@ import { defaultSource } from '../core/options.ts';
 import { Workspace } from '../core/workspace.ts';
 import { nextChoice } from '../ui/colors.ts';
 import { discover, type Lang, type Table } from './data.ts';
-
-// Fixed ids: an account holds at most one of each, whichever device made it.
-export const DISCOVER = 'b_discover';
-export const OWN = 'b_home';
+import { DISCOVER, OWN } from './ids.ts';
 
 export function discoverChanges(
 	lang: Lang,
