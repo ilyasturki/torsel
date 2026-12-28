@@ -75,9 +75,8 @@ in
       description = ''
         The origin this instance is reached at. Required over plain http: the
         server otherwise assumes https and marks the session cookie `Secure`,
-        which browsers drop over http. Required too for emailed sign-in links and
-        Google sign-in: a link or redirect is never built from the request's Host
-        header, so without this an email carries its code alone and Google stays
+        which browsers drop over http. Required too for Google sign-in: a redirect is
+        never built from the request's Host header, so without this Google stays
         hidden.
       '';
     };
@@ -124,7 +123,7 @@ in
       description = ''
         Sender of the sign-in mail, on a domain verified at Brevo. With this and
         `BREVO_API_KEY` in `environmentFile` the mail goes out; without either it
-        goes to the journal instead, code and link included.
+        goes to the journal instead, code included.
       '';
     };
 
