@@ -2,8 +2,6 @@ import names from '../../src/lib/i18n/names.ts';
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
 
 import {
-	nameColumn,
-	columnNameBox,
 	createBase,
 	createTable,
 	defaultViews,
@@ -12,6 +10,8 @@ import {
 } from '../../src/lib/core/actions.ts';
 import {
 	newTableName,
+	columnNameBox,
+	nameColumn,
 	allTables,
 	cell,
 	columnMenu,
