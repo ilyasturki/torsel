@@ -72,7 +72,8 @@ export const handleLocale: Handle = async ({ event, resolve }) => {
 	);
 	if (root) {
 		response.headers.set('vary', 'accept-language, cookie');
-		response.headers.set('cache-control', 'private, no-cache');
+		// The 308 to the site's new address keeps its own header: it is the same for everyone.
+		if (response.status !== 308) response.headers.set('cache-control', 'private, no-cache');
 	}
 	return response;
 };
