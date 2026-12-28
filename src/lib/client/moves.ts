@@ -2,6 +2,7 @@ import { onNavigate } from '$app/navigation';
 
 import { app } from './app.svelte.ts';
 import { firstView, openingView, tableBySlug, viewBySlug } from './directory.svelte.ts';
+import { haltMove, lineMove } from './line-move.ts';
 import { wide } from '../ui/media.svelte.ts';
 
 type Place = { params: Record<string, string | undefined> | null; url: URL };
@@ -32,29 +33,32 @@ export const skipMove = { next: false };
 /** A screen one level down comes over the last one, and leaves the way it came. */
 export function followMoves(): void {
 	onNavigate((navigation) => {
+		const halted = haltMove();
 		const { from, to } = navigation;
 		if (from === null || to === null) return;
-		if (skipMove.next) {
-			skipMove.next = false;
-			return;
-		}
-		if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-		if (typeof document.startViewTransition !== 'function') return;
-		// A back gesture the browser already animated.
-		if (
-			navigation.type === 'popstate' &&
-			'event' in navigation &&
-			(navigation.event as PopStateEvent).hasUAVisualTransition
-		) {
-			return;
-		}
+		const still =
+			skipMove.next ||
+			matchMedia('(prefers-reduced-motion: reduce)').matches ||
+			// A back gesture the browser already animated.
+			(navigation.type === 'popstate' &&
+				'event' in navigation &&
+				(navigation.event as PopStateEvent).hasUAVisualTransition);
+		skipMove.next = false;
 		const was = placeOf(from);
 		const is = placeOf(to);
 		if (was.depth === is.depth) return;
+
+		// Between the home and a table, the move is its line's.
+		if (was.depth + is.depth === 1) {
+			const slug = (is.depth === 1 ? to : from).params?.table;
+			const table = slug === undefined ? undefined : tableBySlug(slug);
+			if (table !== undefined) return lineMove(table, is.depth === 1, !still, halted);
+		}
+
+		if (still || typeof document.startViewTransition !== 'function') return;
 		const way = is.depth > was.depth ? 'in' : 'out';
 		const chart = was.chart !== is.chart && Math.min(was.depth, is.depth) > 0;
 		if (!chart && wide.current) return;
-
 		return new Promise((resolve) => {
 			const root = document.documentElement;
 			const move = `${chart ? 'chart' : 'screen'}-${way}`;
