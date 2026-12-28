@@ -194,7 +194,8 @@
 		if (event.ctrlKey || event.metaKey || event.altKey) return undefined;
 		const target = event.target as HTMLElement;
 		if (target !== document.body && target !== field) {
-			if (panel?.contains(target) !== true || target.matches('input, textarea')) return undefined;
+			const box = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
+			if (panel?.contains(target) !== true || box) return undefined;
 		}
 		return /^[1-4]$/u.test(event.key) ? asking.options[Number(event.key) - 1] : undefined;
 	}
