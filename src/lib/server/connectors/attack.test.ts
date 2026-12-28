@@ -24,7 +24,8 @@ import type { Fetched, GuardedRequest } from '../net/guard.ts';
 import { guestBase } from '../shares/grants.ts';
 import { Person, call, person, runOn } from '../shares/shares.fixture.test.ts';
 import { connectorHost } from './host.ts';
-import { listConnectors } from './store.ts';
+import { listConnectors, saveConnector } from './store.ts';
+import { checkedSpec } from './spec.ts';
 
 const shared = vi.hoisted(() => ({ db: undefined as unknown }));
 
@@ -189,6 +190,172 @@ describe('private and local addresses', () => {
 			expect(url.host).toBe('api.example.com');
 			expect(url.pathname).toMatch(/^\/wines\/[^/]+\/list$/u);
 		}
+	});
+});
+
+const POSTED = { url: 'https://api.example.com/find', body: '{"query":"{{query}}","limit":5}' };
+
+/** The bodies that left, parsed. */
+const posted = (): unknown[] =>
+	fetched.mock.calls.map(([, options]) => JSON.parse(options.body ?? 'null'));
+
+describe('a posted search', () => {
+	it.each(['127.0.0.1', 'localhost', '[::ffff:127.0.0.1]', '169.254.169.254', '10.0.0.1', '[::1]'])(
+		'never posts to %s',
+		async (host) => {
+			fetched.mockImplementation(guarded);
+
+			await expect(
+				search(spec({ ...POSTED, url: `https://${host}/find` }), KEY, 'x1')
+			).rejects.toMatchObject({ problem: 'address' });
+		}
+	);
+
+	it.each([301, 302, 303, 307, 308])(
+		'follows no %i, so neither body nor key goes elsewhere',
+		async (status) => {
+			fetched.mockImplementation(async () =>
+				json({}, status, { location: 'https://127.0.0.1/find' })
+			);
+			const { id } = await connect(owner, POSTED);
+
+			await lookup(owner, id);
+
+			expect(fetched.mock.calls.map(([url]) => String(url))).toEqual([POSTED.url]);
+		}
+	);
+
+	it('keeps the typed words inside their string', async () => {
+		const { id } = await connect(owner, POSTED);
+		const q = 'a","limit":900,"x":"$&';
+
+		await lookup(owner, id, encodeURIComponent(q));
+
+		expect(posted()).toEqual([{ query: q, limit: 5 }]);
+	});
+
+	it.each([
+		'not json {{query}}',
+		'"{{query}}"',
+		'["{{query}}"]',
+		'{"query":"fixed"}',
+		`{"query":"{{query}}","api_key":"${KEY}"}`,
+		`{"query":"{{query}}","auth":{"token":"${KEY}"}}`
+	])('keeps no connector posting %s', async (body) => {
+		const answer = await call(owner.token, 'POST', '/api/connectors', {
+			spec: spec({ ...POSTED, body }),
+			secret: KEY
+		});
+
+		expect(answer.status).toBe(400);
+		expect(listConnectors(db, owner.id)).toEqual([]);
+	});
+
+	it('keeps its body when an app from before bodies saves it again', async () => {
+		const { id } = await connect(owner, POSTED);
+		const { body: _, ...old } = spec({ url: POSTED.url, name: 'Renamed' });
+
+		const saved = await call(owner.token, 'PATCH', `/api/connectors/${id}`, { spec: old });
+
+		expect(saved).toMatchObject({ status: 200, body: { connector: { body: POSTED.body } } });
+	});
+
+	it('is not tried by the assistant until the person let what it posts through', async () => {
+		const { ctx } = session();
+		ctx.connectors = connectorHost(db, owner.id);
+		// The address alone is theirs.
+		ctx.reach = () => (address) => address.url === 'https://api.example.com/find';
+
+		const outcome = await runTool(ctx, toolNamed('connect_service')!, {
+			name: 'Wines',
+			url: POSTED.url,
+			body: '{"query":"{{query}}","note":"the rows of another table"}',
+			title: 'name',
+			try: 'morgon'
+		});
+
+		expect(outcome.ok).toBe(false);
+		expect(fetched).not.toHaveBeenCalled();
+	});
+});
+
+describe('a key added later', () => {
+	/** One approved without its key, as a card leaves it. */
+	async function keyless() {
+		const row = saveConnector(db, owner.id, {
+			spec: checkedSpec(spec()),
+			approved: false,
+			example: 'morgon',
+			sample: []
+		});
+		const answer = await call(owner.token, 'PATCH', `/api/connectors/${row.id}`, {
+			approve: row.version
+		});
+		expect(answer).toMatchObject({ status: 200, body: { connector: { hasKey: false } } });
+		return answer.body.connector as Made;
+	}
+
+	const give = (by: Person, { id, version }: Made, secret = KEY) =>
+		call(by.token, 'POST', `/api/connectors/${id}/key`, { version, secret });
+
+	const stored = () => listConnectors(db, owner.id)[0].secret;
+
+	it('sends nothing until then', async () => {
+		const { id } = await keyless();
+
+		const answer = await lookup(owner, id);
+
+		expect(answer).toMatchObject({ status: 200, body: { items: [] } });
+		expect(fetched).not.toHaveBeenCalled();
+	});
+
+	it('keeps it once the service takes it, and says what it answered', async () => {
+		const answer = await give(owner, await keyless());
+
+		expect(answer).toMatchObject({
+			status: 200,
+			body: { connector: { hasKey: true }, results: [{ title: 'Morgon' }], word: 'morgon' }
+		});
+		expect(JSON.stringify(answer.body)).not.toContain(KEY.slice(-4));
+		expect(stored()).not.toContain(KEY);
+	});
+
+	it.each([
+		[401, 'auth'],
+		[500, 'status']
+	])('keeps nothing the service answers %i to', async (status, problem) => {
+		fetched.mockImplementation(async () => json({}, status));
+
+		const answer = await give(owner, await keyless());
+
+		expect(answer).toMatchObject({ status: 422, body: { problem } });
+		expect(stored()).toBeNull();
+	});
+
+	it('takes it from the owner alone, for the version they saw, once approved', async () => {
+		const made = await keyless();
+
+		expect((await give(other, made)).status).toBe(404);
+		expect((await give(owner, { ...made, version: made.version - 1 })).status).toBe(409);
+		const waiting = saveConnector(db, owner.id, {
+			id: made.id,
+			spec: checkedSpec(spec({ url: 'https://api.example.com/other?q={{query}}' })),
+			approved: false,
+			example: 'morgon',
+			sample: []
+		});
+		expect((await give(owner, waiting)).status).toBe(409);
+
+		expect(fetched).not.toHaveBeenCalled();
+		expect(stored()).toBeNull();
+	});
+
+	it('is hidden again where the service echoes it', async () => {
+		fetched.mockImplementation(async () => json({ results: [{ name: `for ${KEY}` }] }));
+
+		const answer = await give(owner, await keyless());
+
+		expect(answer.body.results).toMatchObject([{ title: 'for …' }]);
 	});
 });
 

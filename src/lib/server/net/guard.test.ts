@@ -67,6 +67,13 @@ beforeAll(async () => {
 		} else if (pathname === '/away') {
 			response.writeHead(302, { location: `${other.base}/landed` });
 			response.end();
+		} else if (pathname === '/kept') {
+			response.writeHead(307, { location: `${other.base}/landed` });
+			response.end();
+		} else if (pathname === '/posted') {
+			let body = '';
+			request.on('data', (chunk) => (body += String(chunk)));
+			request.on('end', () => response.end(`${request.method} ${body}`));
 		} else if (pathname === '/file') {
 			response.writeHead(302, { location: 'file:///etc/passwd' });
 			response.end();
@@ -197,5 +204,25 @@ describe('guardedFetch', () => {
 		expect(answer.url).toBe(`${other.base}/landed`);
 		expect(seen.map(({ authorization }) => authorization)).toEqual(['Bearer secret', undefined]);
 		expect(await refusal(guardedFetch(`${local.base}/file`, open))).toBe('scheme');
+	});
+
+	it('posts a body where it may, and nowhere private where it may not', async () => {
+		seen = [];
+		const posted = { ...BUDGET, body: '{"q":"é"}' };
+		const port = new URL(local.base).port;
+		for (const host of ['127.0.0.1', 'localhost', '[::ffff:127.0.0.1]']) {
+			expect(await refusal(guardedFetch(`http://${host}:${port}/posted`, posted))).toBe('address');
+		}
+		expect(seen).toEqual([]);
+		const answer = await guardedFetch(`${local.base}/posted`, { ...posted, allowPrivate: true });
+		expect(answer.body.toString()).toBe('POST {"q":"é"}');
+	});
+
+	it('follows no redirect of a posted body, however many it is allowed', async () => {
+		seen = [];
+		const open = { ...BUDGET, allowPrivate: true, maxRedirects: 3, body: '{"q":"x"}' };
+		const answer = await guardedFetch(`${local.base}/kept`, open);
+		expect(answer.status).toBe(307);
+		expect(seen).toHaveLength(1);
 	});
 });
