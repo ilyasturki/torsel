@@ -200,7 +200,7 @@ export const openRowButtons = (page: Page, name = 'Open row'): Locator =>
 export async function openAddField(page: Page): Promise<void> {
 	const name = /^(Add a field|Ajouter un champ)$/u;
 	if (!onPhone()) {
-		await page.getByRole('button', { name }).click();
+		await page.locator('thead').getByRole('button', { name }).click();
 		return;
 	}
 	const column = page.getByRole('dialog').getByRole('button', { name: /^(Column|Colonne)$/u });
@@ -217,7 +217,7 @@ export const columnNameBox = (page: Page): Locator =>
 
 /** Names one more column: the phone's window stays open for it, a computer asks again. */
 export async function nameColumn(page: Page, name: string): Promise<void> {
-	if (!onPhone()) await page.getByRole('button', { name: 'Add a field' }).click();
+	if (!onPhone()) await page.locator('thead').getByRole('button', { name: 'Add a field' }).click();
 	await columnNameBox(page).fill(name);
 	await columnNameBox(page).press('Enter');
 }

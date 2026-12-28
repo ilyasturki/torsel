@@ -2351,6 +2351,8 @@
 		flushSync();
 		selectPos(rows[0]?.id ?? BLANK, made.id);
 		table?.focus({ preventScroll: true });
+		// Past the screen edge, the "+" stays in reach for the next one.
+		if (at === undefined && scroller) scroller.scrollLeft = scroller.scrollWidth;
 	}
 
 	function cancelRename(): void {
@@ -3537,14 +3539,30 @@
 							{/if}
 							{#if showBlank && !blankOpen}
 								<tr class="group" aria-rowindex={total + 1}>
-									<td colspan={fields.length + 2} class="h-line border-b border-rule p-0">
+									<td
+										role="rowheader"
+										class="sticky left-0 z-10 h-line border-r border-b border-r-rule-col border-b-rule bg-raised p-0"
+									>
 										<button
 											type="button"
-											class="sticky left-0 flex h-line items-center gap-2 pr-3 pl-5 text-ink-3 transition-colors motion group-hover:text-ink hover:text-ink {focus}"
+											class="absolute inset-0 flex items-center justify-center text-ink-3 transition-colors motion group-hover:bg-tint hover:text-ink {coverRules}"
+											aria-label={words.newRow}
+											onclick={() => {
+												rowId = null;
+												beside = false;
+												rowOpen = true;
+											}}
+										>
+											<Icon name="plus" class="size-3" />
+										</button>
+									</td>
+									<td colspan={fields.length + 1} class="h-line border-b border-rule p-0">
+										<button
+											type="button"
+											class="sticky left-14 flex h-line items-center px-3 text-ink-3 transition-colors motion group-hover:text-ink hover:text-ink {focus}"
 											onclick={openBlank}
 											data-enters
 										>
-											<Icon name="plus" class="size-3" />
 											{words.newRow}
 										</button>
 									</td>
@@ -3555,9 +3573,18 @@
 										role="rowheader"
 										class="sticky left-0 z-10 h-cell border-r border-b border-r-rule-col border-b-rule bg-raised p-0"
 									>
-										<span class="flex justify-end pr-2 text-ink-3">
+										<button
+											type="button"
+											class="absolute inset-0 flex items-center justify-center text-ink-3 transition-colors motion group-hover:bg-tint hover:text-ink {coverRules}"
+											aria-label={words.newRow}
+											onclick={() => {
+												rowId = null;
+												beside = false;
+												rowOpen = true;
+											}}
+										>
 											<Icon name="plus" class="size-3" />
-										</span>
+										</button>
 									</td>
 									{#each fields as field, c (field.id)}
 										{@render dataCell(null, rows.length, field, c)}

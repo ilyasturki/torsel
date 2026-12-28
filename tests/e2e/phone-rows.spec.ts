@@ -203,7 +203,7 @@ test('two totals hold one bottom line, and a toast stands above it', async ({
 	expect((await sum.boundingBox())?.y).toBe((await first.boundingBox())?.y);
 
 	const row = page.locator('[data-row]').first();
-	await row.dispatchEvent('contextmenu');
+	await row.getByRole('button').first().dispatchEvent('contextmenu', { bubbles: true });
 	await page.getByRole('dialog').getByRole('button', { name: 'Duplicate' }).click();
 	const toast = page.getByRole('status').filter({ hasText: /./u });
 	await expect(toast).toBeVisible();

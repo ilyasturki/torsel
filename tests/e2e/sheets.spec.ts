@@ -120,11 +120,14 @@ test.describe('grid keys', () => {
 		await page.goto(lifts.path);
 		await expect(cell(page, 'belt')).toBeVisible();
 		const keys = page.keyboard;
-		const summary = page.locator('p').filter({ hasText: 'Average' });
+		const summary = page
+			.locator('div')
+			.filter({ has: page.getByRole('button', { name: /^Average/u }) })
+			.last();
 		const sums = async (sum: string, average: string, count: string): Promise<void> => {
 			await expect(summary).toContainText(`Sum ${sum}`);
 			await expect(summary).toContainText(`Average ${average}`);
-			await expect(summary).toContainText(`Count ${count}`);
+			await expect(summary).toContainText(`Cells ${count}`);
 		};
 
 		await page.getByRole('grid').focus();
@@ -136,7 +139,7 @@ test.describe('grid keys', () => {
 		await expect(summary).toHaveCount(0);
 		for (let step = 0; step < 3; step += 1) await keys.press('ArrowDown');
 		await keys.press('Shift+Space');
-		await sums('320.46', '160.23', '2');
+		await sums('320.46', '160.23', '5');
 
 		await keys.press('Escape');
 		for (let step = 0; step < 3; step += 1) await keys.press('ArrowUp');

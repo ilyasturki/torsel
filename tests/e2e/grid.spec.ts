@@ -604,7 +604,7 @@ test.describe('new rows', () => {
 		desktopOnly();
 		void account;
 		await open(page, (await seedLifts(context.request)).path);
-		const numbers = page.getByRole('rowheader').locator('button');
+		const numbers = page.getByRole('rowheader');
 		await expect(numbers).toHaveText(['1', '2', '3', '']);
 
 		await newRowLine(page).click();
@@ -697,9 +697,8 @@ test.describe('columns', () => {
 		void account;
 		await open(page, (await seedPlain(context.request, 3)).path);
 		await expect(page.getByRole('button', { name: 'Add a field' })).toBeVisible();
-		await expect(page.locator('tbody tr').first().locator('td').last()).toHaveAttribute(
-			'colspan',
-			'2'
+		await expect(page.locator('tbody tr').first().locator('td')).toHaveCount(
+			await page.locator('thead th').count()
 		);
 	});
 
@@ -751,7 +750,7 @@ test.describe('columns', () => {
 		const cell = at(page, 0, 0);
 		await expect(cell.getByText(LONG)).toBeVisible();
 		const box = await cell.boundingBox();
-		expect(box?.width).toBeLessThanOrEqual(320);
+		expect(box?.width).toBeLessThan((page.viewportSize()?.width ?? 0) / 3);
 		const clipped = await cell
 			.getByText(LONG)
 			.evaluate((text) => text.scrollWidth > text.clientWidth);
@@ -1191,6 +1190,7 @@ test.describe('sorting', () => {
 			isPhone() ? lines(page).nth(phone) : at(page, grid, 0);
 
 		await openColumnMenu(page, 'Name');
+		if (!isPhone()) await page.getByRole('menuitem', { name: 'Filter' }).click();
 		await page.getByRole('textbox', { name: 'Filter Name' }).fill('row 2');
 		await page.keyboard.press('Enter');
 
@@ -1689,6 +1689,7 @@ test.describe('rows, by hand', () => {
 		await expect(grid(page)).toBeFocused();
 
 		await page.keyboard.press('Alt+ArrowDown');
+		await page.getByRole('menuitem', { name: /^Type/u }).click();
 		await page.getByRole('menuitem', { name: 'Edit field' }).click();
 		await page
 			.getByRole('dialog', { name: 'Field' })

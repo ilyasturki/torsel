@@ -583,13 +583,13 @@ test.describe('the type picker', () => {
 
 		await columnMenu(page, 'Mood', 'Edit field');
 		const sheet = page.getByRole('dialog', { name: 'Field', exact: true });
-		const type = sheet.getByRole('combobox', { name: 'Field type' });
+		const type = sheet.getByRole('combobox', { name: 'Type' });
 		await type.focus();
 		await page.keyboard.type('ratin');
 		await expect(page.getByRole('option')).toHaveText(['Rating']);
 		await page.keyboard.press('Enter');
 		await expect(type).toHaveValue('Rating');
-		await sheet.getByRole('button', { name: 'Save' }).click();
+		await sheet.getByRole('button', { name: 'Close' }).click();
 
 		await expect.poll(() => fieldData(page, 'Mood')).toMatchObject({ type: 'rating' });
 		await page.keyboard.press('Escape');

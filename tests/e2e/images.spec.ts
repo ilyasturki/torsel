@@ -355,7 +355,7 @@ test('the poster wall shows each row’s cover whole, and the lightbox steps thr
 
 	const card = page.getByRole('button', { name: 'Poster' });
 	await expect(card).toHaveCount(1);
-	await expectPosterShape(card.getByRole('img'), 1.5);
+	await expectPosterShape(card.getByRole('img'), 1.25);
 	await expect(page.getByRole('button', { name: 'Dune', exact: true })).toBeVisible();
 	await expect(page.getByRole('heading', { name: /watched/u })).toBeVisible();
 

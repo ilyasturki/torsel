@@ -229,7 +229,7 @@ test('a long grouped grid of tall rows edits and selects the row under the point
 	await page.mouse.down();
 	await page.mouse.move(to.x + 10, to.y + to.height / 2, { steps: 8 });
 	await page.mouse.up();
-	await expect(page.getByText(/^Count\s*4$/u).first()).toBeVisible();
+	await expect(page.getByText(/^Cells\s*4$/u).first()).toBeVisible();
 	await expect(page.getByText(/^Sum\s*558$/u).first()).toBeVisible();
 
 	await page.keyboard.press('ControlOrMeta+Home');

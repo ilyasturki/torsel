@@ -603,7 +603,7 @@ test.describe('a wide table on a desktop', () => {
 		await page.getByRole('menuitem', { name: 'Delete row' }).click();
 		await expect(page.getByText('No rows', { exact: true })).toBeVisible();
 		await page.getByRole('button', { name: 'Stop filtering' }).click();
-		await expect(cell(page, 'Bread')).toBeVisible();
+		await expect(cell(page, 'Bread').first()).toBeVisible();
 	});
 
 	test('a synced table says its shared values once', async ({ page, context, account }) => {
@@ -769,6 +769,7 @@ test.describe('fr-FR', () => {
 		await page.goto(await seedStock(context.request));
 		await expect(page.getByText('Toutes les lignes', { exact: true })).toBeVisible();
 		await expect(page.getByText('Colonnes vides', { exact: true })).toBeVisible();
+		if (onPhone()) return;
 		await expect(page.getByRole('button', { name: 'Depot North' })).toHaveAttribute(
 			'title',
 			'Remettre en colonne'

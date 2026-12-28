@@ -225,11 +225,11 @@ test.describe('the first table', () => {
 		if (phone) {
 			await columnMenu(page, 'Code', 'Edit field');
 			const code = page.getByRole('dialog', { name: 'Field', exact: true });
-			await pick(code.getByRole('combobox', { name: 'Field type' }), 'Number');
-			await code.getByRole('button', { name: 'Save' }).click();
+			await pick(code.getByRole('combobox', { name: 'Type' }), 'Number');
+			await code.getByRole('button', { name: 'Close' }).click();
 			await columnMenu(page, 'Code', 'Edit field');
-			await pick(code.getByRole('combobox', { name: 'Field type' }), 'Text');
-			await code.getByRole('button', { name: 'Save' }).click();
+			await pick(code.getByRole('combobox', { name: 'Type' }), 'Text');
+			await code.getByRole('button', { name: 'Close' }).click();
 		} else {
 			await header(page, 'Code').getByRole('button').click();
 			await page.getByRole('menuitem', { name: /^Type/u }).click();
@@ -243,11 +243,11 @@ test.describe('the first table', () => {
 			await page.getByRole('menuitem', { name: /^Type/u }).click();
 		}
 		const sheet = page.getByRole('dialog', { name: 'Field', exact: true });
-		if (phone) await pick(sheet.getByRole('combobox', { name: 'Field type' }), 'Choice…');
+		if (phone) await pick(sheet.getByRole('combobox', { name: 'Type' }), 'Choice…');
 		else await page.getByRole('menuitem', { name: 'Choice', exact: true }).click();
 		await sheet.getByRole('textbox', { name: 'Add a choice' }).fill('Novel');
 		await sheet.getByRole('textbox', { name: 'Add a choice' }).press('Enter');
-		await sheet.getByRole('button', { name: 'Save' }).click();
+		await sheet.getByRole('button', { name: 'Close' }).click();
 		await expect(sheet).toHaveCount(0);
 
 		await newRowButton(page).click();
@@ -283,7 +283,7 @@ test.describe('the first table', () => {
 
 		const width = page.viewportSize()?.width ?? 0;
 		expect(await page.evaluate(() => document.scrollingElement?.scrollWidth)).toBe(width);
-		await expect(page.getByRole('button', { name: 'Add a field' })).toBeInViewport();
+		await expect(page.locator('thead').getByRole('button', { name: 'Add a field' })).toBeInViewport();
 
 		const [first, added] = await Promise.all([
 			header(page, 'Date').boundingBox(),
@@ -657,15 +657,15 @@ test.describe('fields and views', () => {
 		await page.goto(path);
 		await expect(cell(page, 'Bench')).toBeVisible();
 
-		await openColumnMenu(page, 'Exercise');
-		await page.getByRole('textbox', { name: 'Filter Exercise' }).fill('squ');
-		await page.keyboard.press('Enter');
+		await columnMenu(page, 'Exercise', 'Filter');
+		const rules = page.getByRole('dialog', { name: 'Filter and sort' });
+		await rules.getByRole('button', { name: 'Squat', exact: true }).click();
 		await expect(cell(page, 'Bench')).toHaveCount(0);
 		await closeSheets(page);
 
 		await expect(
 			page.getByRole('banner').getByRole('button', { name: /^Exercise/u })
-		).toContainText('squ');
+		).toContainText('Squat');
 		await page.getByRole('button', { name: 'Stop filtering' }).click();
 		await expect(cell(page, 'Bench')).toBeVisible();
 	});
@@ -1093,7 +1093,7 @@ test.describe('the audit’s core jobs, at or below their old count, two dearer 
 		await openAddField(page);
 		await columnNameBox(page).fill('RPE');
 		await page.keyboard.press('Enter');
-		await expect(header(page, 'RPE').or(page.getByRole('status'))).toContainText('RPE');
+		await expect(header(page, 'RPE').or(page.getByRole('status')).first()).toContainText('RPE');
 		// A phone's add is in the table's menu, one tap before it.
 		expect(await taps()).toBe(onPhone() ? 2 : 1);
 
@@ -1258,6 +1258,8 @@ test.describe('a boot the server does not answer', () => {
 		await page.goto('/app');
 		await nameFirstTable(page, 'Weigh-ins');
 		await expect(page.getByRole('heading', { name: 'Weigh-ins', exact: true })).toBeVisible();
+		await expect(columnNameBox(page)).toBeFocused();
+		await page.keyboard.press('Escape');
 		await expect(page.getByRole('status')).toHaveCount(0);
 
 		await page.goto('/app');

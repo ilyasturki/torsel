@@ -263,6 +263,7 @@ test('a column totals the shown rows from its menu, and the totals row takes it 
 	if (isPhone()) await page.keyboard.press('Escape');
 
 	await openColumnMenu(page, 'Exercise');
+	if (!isPhone()) await page.getByRole('menuitem', { name: 'Filter' }).click();
 	await page.getByRole('textbox', { name: 'Filter Exercise' }).fill('bench');
 	await page.keyboard.press('Enter');
 	await expect(total).toHaveText(/165/u);

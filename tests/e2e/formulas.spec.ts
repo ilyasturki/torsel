@@ -169,6 +169,7 @@ test.describe('formulas through links', () => {
 		await open(page, paths.sets);
 
 		await page.getByRole('columnheader').filter({ hasText: 'Muscle' }).getByRole('button').click();
+		await page.getByRole('menuitem', { name: /^Type/u }).click();
 		await page
 			.getByRole('menuitem', { name: 'Edit field', exact: true })
 			.or(page.getByRole('dialog').getByRole('button', { name: 'Edit field', exact: true }))
