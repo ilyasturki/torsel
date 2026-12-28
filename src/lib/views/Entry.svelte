@@ -550,13 +550,18 @@
 		return open ?? nextLine(plan);
 	});
 
-	// A log of sets: the keys are what is being done, and the numbers are what it measures.
-	const sets = $derived(source !== undefined || plan !== null || counter !== undefined);
-
 	const keeps = $derived.by(() => {
 		void app.version;
 		return view.config.keep ?? repeatsRows(app.ws, tableId, view.config);
 	});
+
+	// Only its keys tell what a row is about.
+	const nameless = $derived(title === undefined && keys.length > 0);
+
+	// A log of sets: the keys are what is being done, and the numbers are what it measures.
+	const sets = $derived(
+		source !== undefined || plan !== null || counter !== undefined || (keeps && nameless)
+	);
 
 	// The exercise under way, read from today's rows so that leaving the screen does not lose it.
 	const current = $derived.by((): Rec | undefined => {
@@ -1367,7 +1372,10 @@
 		}
 		picking = null;
 
-		added = sets ? Object.fromEntries(keys.map((field) => [field.id, row[field.id] ?? null])) : {};
+		added =
+			sets || nameless
+				? Object.fromEntries(keys.map((field) => [field.id, row[field.id] ?? null]))
+				: {};
 		const date = dateField === undefined ? undefined : edits[dateField.id];
 		// A day picked by hand stays for the next set of that session.
 		edits = sets && dateField !== undefined && date !== undefined ? { [dateField.id]: date } : {};

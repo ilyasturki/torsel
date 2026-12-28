@@ -139,3 +139,57 @@ test('a second tap on the lift being logged keeps it', async ({ page, context })
 	await expect(chip(page, 'Bench')).toHaveAttribute('aria-pressed', 'true');
 	await expect(add(page)).toBeEnabled();
 });
+
+for (const [name, days] of [
+	['with days of sets behind it', ['2026-01-05', '2026-01-07', '2026-01-09']],
+	['still new', []]
+] as const) {
+	test(`a log with no set number, ${name}, keeps the lift from set to set`, async ({
+		page,
+		context
+	}) => {
+		const log = await seed(context.request, (ws, commit) => {
+			const base = createBase(ws, 'Gym');
+			commit(base.changes);
+			const made = createTable(
+				ws,
+				base.id,
+				'Log',
+				[
+					{ name: 'Date', type: 'date' },
+					{ name: 'Lift', type: 'choice', choices: choices(['Bench', 'Squat']) },
+					{ name: 'Kg', type: 'number' },
+					{ name: 'Reps', type: 'number' }
+				],
+				() => defaultViews(names.en)
+			);
+			commit(made.changes);
+			const [date, lift, kg, reps] = made.fieldIds;
+			commit(
+				insertRows(
+					ws,
+					made.id,
+					days.flatMap((day) =>
+						[5, 3, 1].map((times) => ({ [date]: day, [lift]: 'Bench', [kg]: 60, [reps]: times }))
+					)
+				).changes
+			);
+			const entry = ws.views(made.id).find((view) => view.type === 'entry')!;
+			return { path: tablePath(made.id, entry.id), rows: tablePath(made.id) };
+		});
+
+		await page.goto(log.path);
+		await press(chip(page, 'Squat'));
+		for (const kg of ['101', '102', '103']) {
+			await box(page, 'Kg').fill(kg);
+			await box(page, 'Reps').fill('4');
+			await press(add(page));
+			await expect(chip(page, 'Squat')).toHaveAttribute('aria-pressed', 'true');
+		}
+		await page.goto(log.rows);
+		const rows = (onPhone() ? page.locator('[data-row]') : page.getByRole('row')).filter({
+			hasText: /10[123]/u
+		});
+		await expect(rows).toHaveText([/Squat/u, /Squat/u, /Squat/u]);
+	});
+}
