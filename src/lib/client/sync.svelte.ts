@@ -266,7 +266,7 @@ async function rounds(taken: TakenBack): Promise<void> {
 			.map(({ base }) => base.id)
 			.filter((base) => !named.includes(base));
 
-		if (!first && sendable().length === 0 && found.length === 0) {
+		if (sendable().length === 0 && found.length === 0) {
 			break;
 		}
 		first = false;
