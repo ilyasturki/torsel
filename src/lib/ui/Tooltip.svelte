@@ -2,6 +2,8 @@
 	import { Tooltip } from 'bits-ui';
 	import type { Snippet } from 'svelte';
 
+	import { touch } from './media.svelte.ts';
+
 	let {
 		text,
 		shortcut,
@@ -20,7 +22,8 @@
 	} = $props();
 </script>
 
-<Tooltip.Root bind:open {disabled}>
+<!-- Under a finger only focus handed back would open it, and nothing then closes it. -->
+<Tooltip.Root bind:open disabled={disabled || touch.current}>
 	<Tooltip.Trigger>
 		{#snippet child({ props })}
 			{@render children(props)}
