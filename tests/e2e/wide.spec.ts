@@ -526,7 +526,8 @@ test.describe('a wide table on a desktop', () => {
 		await cell(page, 'Apple').click();
 		await cell(page, 'Plum').click({ modifiers: ['Shift'] });
 		await cell(page, 'Plum').click({ button: 'right' });
-		await page.getByRole('menuitem', { name: 'Compare 2 rows' }).click();
+		await page.getByRole('menuitem', { name: 'Tick 2 rows' }).click();
+		await page.getByRole('button', { name: 'Compare', exact: true }).click();
 		await expect(line(page, 'Name')).toHaveText([/Apple/u, /Plum/u]);
 		await expect(line(page, 'Count')).toHaveText(['3', '8']);
 		await expect(line(page, 'Photo')).toHaveCount(1);
