@@ -3,10 +3,10 @@
 	import { page } from '$app/state';
 
 	import { app } from '#lib/client/app.svelte.ts';
-	import { DEFAULT_SERVER, apiBase } from '#lib/client/api.ts';
+	import { apiBase } from '#lib/client/api.ts';
 	import { checkAvailability } from '#lib/client/assistant.svelte.ts';
-	import type { ConnectedApp, PublicToken } from '#lib/client/auth.ts';
-	import { authConfig, listConnectedApps, listTokens, setLinkMode } from '#lib/client/auth.ts';
+	import type { ConnectedApp } from '#lib/client/auth.ts';
+	import { authConfig, listConnectedApps, setLinkMode } from '#lib/client/auth.ts';
 	import { refusedOffline } from '#lib/client/events.ts';
 	import { SETTINGS } from '#lib/client/nav.ts';
 	import { reach } from '#lib/client/reach.ts';
@@ -36,9 +36,7 @@
 	let changingServer = $state(false);
 	let erasing = $state(false);
 	let tab = $state<AppTab | null>(null);
-	let tokens = $state<PublicToken[]>([]);
 	let apps = $state<ConnectedApp[]>([]);
-	let oauth = $state(false);
 	let reachable = $state<boolean>();
 	let savingLinks = $state(false);
 	let linksProblem = $state('');
@@ -75,12 +73,10 @@
 	$effect(() => {
 		if (!me.account) return;
 		return reach(
-			() => Promise.all([listTokens(), listConnectedApps(), authConfig()]),
-			([all, granted, config]) => {
+			() => Promise.all([listConnectedApps(), authConfig()]),
+			([granted, config]) => {
 				offline = false;
-				tokens = all.filter((token) => token.kind === 'api');
 				apps = granted;
-				oauth = config.oauth;
 				reachable = config.reachable ?? false;
 				void app.setMeta(REACHABLE, reachable);
 			},
@@ -117,9 +113,6 @@
 	const connected = $derived(
 		[...new Set(apps.map(tabOf))].flatMap((id) => (id === 'other' ? [] : [APP_NAMES[id]]))
 	);
-
-	// A former address hands out the new one: it is the one that will go on answering.
-	const server = $derived(sync.movedTo ?? base ?? DEFAULT_SERVER);
 </script>
 
 <div class="flex flex-col">
@@ -232,14 +225,5 @@
 />
 
 {#if email !== undefined}
-	<AppsSheet
-		bind:tab
-		bind:tokens
-		bind:apps
-		{server}
-		docs="{base ?? DEFAULT_SERVER}/docs/api"
-		{oauth}
-		reachable={reachable !== false}
-		unreached={needsServer ? unreached : null}
-	/>
+	<AppsSheet bind:tab bind:apps reachable={reachable !== false} />
 {/if}

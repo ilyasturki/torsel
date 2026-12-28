@@ -66,8 +66,7 @@
 	import { shell } from '#lib/client/shell.svelte.ts';
 	import { shell as shellWords } from '#lib/i18n/shell.ts';
 	import { formatLocale } from '#lib/i18n/runtime.ts';
-	import { APP_NAMES, type AppTab } from '#lib/views/AppsSheet.svelte';
-	import AskApps from '#lib/views/AskApps.svelte';
+	import AppsSheet, { APP_NAMES, type AppTab } from '#lib/views/AppsSheet.svelte';
 	import Brand from '#lib/ui/Brand.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import ContextRows from '#lib/ui/ContextMenu.svelte';
@@ -1143,4 +1142,4 @@
 	{/if}
 </aside>
 
-<AskApps bind:tab={appTab} />
+<AppsSheet bind:tab={appTab} />

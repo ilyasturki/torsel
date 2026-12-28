@@ -24,8 +24,10 @@
 </script>
 
 <script lang="ts">
+	import { DEFAULT_SERVER, apiBase } from '#lib/client/api.ts';
 	import type { PublicToken } from '#lib/client/auth.ts';
 	import {
+		authConfig,
 		createToken,
 		disconnectApp,
 		listConnectedApps,
@@ -34,7 +36,10 @@
 	} from '#lib/client/auth.ts';
 	import { refusedOffline } from '#lib/client/events.ts';
 	import { formatDate } from '#lib/client/format.ts';
+	import { reach } from '#lib/client/reach.ts';
+	import { sync } from '#lib/client/sync.svelte.ts';
 	import { showToast } from '#lib/client/toast.svelte.ts';
+	import { common } from '#lib/i18n/common.ts';
 	import Rich from '#lib/i18n/Rich.svelte';
 	import { settings as words } from '#lib/i18n/settings.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -47,28 +52,20 @@
 
 	let {
 		tab = $bindable(),
-		tokens = $bindable(),
-		apps = $bindable(),
-		server,
-		docs,
-		oauth,
-		reachable,
-		unreached
+		apps = $bindable([]),
+		reachable = true
 	}: {
 		/** The one shown; null while the sheet is closed. */
 		tab: AppTab | null;
-		tokens: PublicToken[];
-		apps: ConnectedApp[];
-		/** The address an app is given. */
-		server: string;
-		docs: string;
-		oauth: boolean;
+		apps?: ConnectedApp[];
 		/** False leaves only what works without a public address. */
-		reachable: boolean;
-		/** Why the server can't be asked, if it can't. */
-		unreached: string | null;
+		reachable?: boolean;
 	} = $props();
 
+	let tokens = $state<PublicToken[]>([]);
+	let oauth = $state(false);
+	let offline = $state(false);
+	const opened = $derived(tab !== null);
 	let label = $state('');
 	let access = $state<PublicToken['access']>('write');
 	let lifetime = $state('never');
@@ -80,6 +77,9 @@
 	const shown = $derived(reachable ? tab : tab === null ? null : 'other');
 	const connected = $derived(apps.filter((app) => !reachable || tabOf(app) === shown));
 
+	const base = $derived(opened ? (apiBase() ?? DEFAULT_SERVER) : '');
+	// A former address hands out the new one: it is the one that will go on answering.
+	const server = $derived(sync.movedTo ?? base);
 	const mcpUrl = $derived(`${server}/api/mcp`);
 	const apiUrl = $derived(`${server}/api/v1`);
 	const addCommand = $derived(`claude mcp add --transport http torsel ${mcpUrl}`);
@@ -117,6 +117,23 @@
 			app.access,
 			app.lastUsedAt === null ? null : day(app.lastUsedAt)
 		);
+
+	$effect(() => {
+		if (!opened) return;
+		return reach(
+			() => Promise.all([listTokens(), listConnectedApps(), authConfig()]),
+			([all, granted, config]) => {
+				offline = false;
+				tokens = all.filter((token) => token.kind === 'api');
+				apps = granted;
+				oauth = config.oauth;
+			},
+			(lost) => {
+				offline = lost;
+			},
+			'sign_in'
+		);
+	});
 
 	async function copy(text: string): Promise<void> {
 		await navigator.clipboard.writeText(text);
@@ -226,7 +243,7 @@
 {/snippet}
 
 <Dialog
-	bind:open={() => tab !== null, (opened) => !opened && (tab = null)}
+	bind:open={() => opened, (next) => !next && (tab = null)}
 	title={reachable ? words.apps : words.tokens}
 	readFirst
 	wide
@@ -248,9 +265,8 @@
 		<!-- One height for every tab, so picking one moves nothing. -->
 		<div class="flex min-h-100 flex-col gap-3 sm:min-h-72">
 			{#if shown === 'claude'}
-				{#if connected.length > 0}
-					{@render appRows()}
-				{:else}
+				{@render appRows()}
+				{#if connected.length === 0}
 					{#if !wide.current}<p>{words.onPhone}</p>{/if}
 					{@render steps(words.claudeSteps)}
 					<p class="text-sm text-ink-3">{words.claudeFree}</p>
@@ -282,8 +298,10 @@
 					{@render copyable(mcpUrl)}
 				{/if}
 				<h3 class="font-semibold">{words.scriptTokens}</h3>
-				{#if unreached !== null}
-					<p class="text-ink-3">{unreached}</p>
+				{#if offline}
+					<p class="text-ink-3">
+						{sync.status === 'error' ? words.serverUnreachable : common.offline}
+					</p>
 				{:else}
 					{#if minted}
 						<div class="flex flex-col gap-2">
@@ -336,7 +354,7 @@
 					{:else}
 						<div class="flex flex-wrap items-center gap-2">
 							<Button onclick={() => (minting = true)}>{words.createToken}</Button>
-							<Button variant="ghost" href={docs}>
+							<Button variant="ghost" href="{base}/docs/api">
 								{words.apiDocs}<Icon name="open" class="size-4" />
 							</Button>
 						</div>
