@@ -53,7 +53,7 @@ let
 
     outputHashMode = "recursive";
     outputHashAlgo = "sha256";
-    outputHash = "sha256-6yF3sBzcI/azfjKMyFg6KXzSil8y6+ynl/OJmyA79qo=";
+    outputHash = "sha256-GF43E3xma+RvzK4rgTf8JrRmLD3QrZ0+vmuuTy3EEYo=";
   };
 in
 stdenv.mkDerivation {
