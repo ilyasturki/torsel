@@ -1033,7 +1033,7 @@ test('numbers not added wait for their day while another shows its own session',
 	await expect(box(page, 'Kg')).toHaveValue('50');
 	await page.reload();
 	await expect(box(page, 'Kg')).toHaveValue('50');
-	await press(button(page, /^[A-Z][a-z]{2} \d+$/u).first());
+	await press(button(page, /^[A-Z][a-z]{2} \d+(, \d{4})?$/u).first());
 	await pickDay(page, new Date().toISOString().slice(0, 10), press);
 	await expect(option(page, /^Curl/u)).toHaveAttribute('aria-expanded', 'true');
 	await expect(box(page, 'Kg')).toHaveValue('16');

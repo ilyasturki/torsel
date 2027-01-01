@@ -589,14 +589,14 @@ test('entry hints the last row done for the picked key, past rows planned and le
 	await squat.click();
 	await expect(kg).toHaveAttribute('placeholder', '102.5');
 	await expect(reps).toHaveAttribute('placeholder', '5');
-	await expect(page.getByRole('button', { name: 'Oct 22: 102.5 × 5' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Oct 22, 2026: 102.5 × 5' })).toBeVisible();
 
 	await reps.fill('6');
 	await page.getByRole('button', { name: 'Bench', exact: true }).click();
 	await expect(kg).toHaveAttribute('placeholder', '70');
 	await expect(reps, 'what was typed stays').toHaveValue('6');
 
-	await page.getByRole('button', { name: 'Oct 21: 70 × 8' }).click();
+	await page.getByRole('button', { name: 'Oct 21, 2026: 70 × 8' }).click();
 	await expect(page.getByRole('dialog').getByLabel('Kg', { exact: true })).toHaveValue('70');
 });
 

@@ -27,7 +27,11 @@ function seedWeighIns(request: APIRequestContext, money = true) {
 		);
 		commit(table.changes);
 		const [kg, date, , price] = table.fieldIds;
-		const row = { [kg]: 90.7, [date]: '2026-10-24', ...(money ? { [price]: 10 } : {}) };
+		const row = {
+			[kg]: 90.7,
+			[date]: `${new Date().getFullYear()}-10-24`,
+			...(money ? { [price]: 10 } : {})
+		};
 		commit(insertRows(ws, table.id, [row]).changes);
 		return {
 			grid: tablePath(table.id, table.viewIds[0]),

@@ -356,7 +356,7 @@ test('a past day’s row is corrected from the list beside the form', async ({ p
 	await page.goto(seeded.path);
 	await press(button(page, /^Garden/u));
 	const past = page.getByRole('group', { name: 'Last time' });
-	await past.getByRole('button', { name: /^Jan 5 Weed.*2 30$/u }).click();
+	await past.getByRole('button', { name: /^Jan 5, 2026 Weed.*2 30$/u }).click();
 	await expect(box(page, 'Minutes')).toHaveValue('30');
 	await box(page, 'Minutes').fill('25');
 	await expect

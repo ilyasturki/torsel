@@ -313,7 +313,7 @@ test('the home shows the last weigh-in and its unit, and a date where there is n
 				{ name: 'Rating', type: 'rating' }
 			],
 			[
-				['Old one', daysAgo(5), 9, 3],
+				['Old one', daysAgo(Math.min(5, new Date().getDate() - 1)), 9, 3],
 				['New one', daysAgo(0), 12, null]
 			]
 		);

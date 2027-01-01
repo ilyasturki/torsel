@@ -127,6 +127,7 @@ test('the keyboard stays down until a field is tapped', async ({ page, account }
 });
 
 test('a named date stays inside its card', async ({ page, context, account: _account }) => {
+	const nextYear = new Date().getFullYear() + 1;
 	const { table, view } = await seed(context.request, (ws, commit) => {
 		const base = createBase(ws, 'Home');
 		commit(base.changes);
@@ -143,7 +144,9 @@ test('a named date stays inside its card', async ({ page, context, account: _acc
 		);
 		commit(plants.changes);
 		const [name, photo, due] = plants.fieldIds;
-		commit(insertRows(ws, plants.id, [{ [name]: 'TEST monstera', [due]: '2027-01-12' }]).changes);
+		commit(
+			insertRows(ws, plants.id, [{ [name]: 'TEST monstera', [due]: `${nextYear}-01-12` }]).changes
+		);
 		const cards = createView(ws, plants.id, {
 			name: 'TEST cards',
 			type: 'list',
@@ -158,7 +161,7 @@ test('a named date stays inside its card', async ({ page, context, account: _acc
 	await page.screenshot({ path: test.info().outputPath('cards.png') });
 	const cover = await page.getByRole('button', { name: 'Untitled' }).first().boundingBox();
 	const date = await page
-		.getByText(/Jan 12, 2027|12 Jan 2027/u)
+		.getByText(new RegExp(`Jan 12, ${nextYear}|12 Jan ${nextYear}`, 'u'))
 		.first()
 		.boundingBox();
 	expect(date!.x + date!.width).toBeLessThanOrEqual(cover!.x + cover!.width + 0.5);
