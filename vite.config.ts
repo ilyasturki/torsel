@@ -38,6 +38,10 @@ export default defineConfig({
 			process.env.BUILD_VERSION || revision() || pkg.version
 		)
 	},
+	build: {
+		// The CSP refuses a font inlined as a `data:` URL.
+		assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined)
+	},
 	optimizeDeps: {
 		exclude: ['@sqlite.org/sqlite-wasm']
 	},

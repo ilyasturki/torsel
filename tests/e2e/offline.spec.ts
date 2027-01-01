@@ -109,7 +109,7 @@ test.describe('in a build', () => {
 		expect(reloaded?.headers()['content-security-policy']).toContain('nonce-');
 		await expect(cell(page, 'Squat')).toBeVisible();
 		expect(
-			await page.evaluate(() => document.fonts.check('16px "Funnel Sans Variable"')),
+			await page.evaluate(() => document.fonts.check('16px "Funnel Sans Variable"', 'Squat')),
 			'the font came from the cache'
 		).toBe(true);
 
