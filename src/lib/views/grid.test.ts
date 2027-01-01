@@ -548,10 +548,11 @@ describe('the rows a grid shows', () => {
 describe('the totals row', () => {
 	it('totals the shown rows as each column reads', () => {
 		const { ws, commit, tableId, note, kg, day, done } = fixture();
+		const year = new Date().getFullYear();
 		commit(
 			insertRows(ws, tableId, [
-				{ [note.id]: 'a', [kg.id]: 80, [day.id]: '2026-10-28', [done.id]: true },
-				{ [note.id]: 'b', [kg.id]: 70.5, [day.id]: '2026-10-26' },
+				{ [note.id]: 'a', [kg.id]: 80, [day.id]: `${year}-10-28`, [done.id]: true },
+				{ [note.id]: 'b', [kg.id]: 70.5, [day.id]: `${year}-10-26` },
 				{ [note.id]: '', [kg.id]: null, [done.id]: true },
 				{ [note.id]: 'd', [kg.id]: 30, [done.id]: false }
 			]).changes
