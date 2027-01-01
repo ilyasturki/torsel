@@ -58,7 +58,7 @@ describe('normalizeImage', { timeout: 60_000 }, () => {
 			) {}
 		} as unknown as typeof ImageData;
 		const wasm = fileURLToPath(import.meta.resolve('@jsquash/png/codec/pkg/squoosh_png_bg.wasm'));
-		await initPng(await WebAssembly.compile(readFileSync(wasm)));
+		await initPng({ module: await WebAssembly.compile(readFileSync(wasm)) });
 	});
 
 	it('brings a large photo down to 2048 px on its longest side', async () => {

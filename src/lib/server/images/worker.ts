@@ -24,11 +24,7 @@ globalThis.ImageData ??= class {
 	) {}
 } as unknown as typeof ImageData;
 
-// Without `locateFile`, Emscripten's glue resolves its `.wasm` against this worker's `data:` address, and throws.
-const embedded = (bytes: Buffer<ArrayBuffer>) => ({
-	wasmBinary: new Uint8Array(bytes).buffer,
-	locateFile: (file: string) => file
-});
+const compiled = (bytes: Buffer<ArrayBuffer>) => ({ module: new WebAssembly.Module(bytes) });
 
 function chunkHead(name: string, size: number): Buffer {
 	const head = Buffer.alloc(8);
@@ -54,19 +50,19 @@ function still(bytes: Buffer): Buffer {
 async function decode(type: ImageJob['type'], bytes: Buffer): Promise<ImageData> {
 	const data = new Uint8Array(bytes).buffer;
 	if (type === 'image/jpeg') {
-		await initJpegDecoder(embedded(codecs.jpegDecoder));
+		await initJpegDecoder(compiled(codecs.jpegDecoder));
 		return decodeJpeg(data);
 	}
 	if (type === 'image/png') {
-		await initPngDecoder(new WebAssembly.Module(codecs.png));
+		await initPngDecoder(compiled(codecs.png));
 		return decodePng(data);
 	}
 	if (type === 'image/webp') {
-		await initWebp(embedded(codecs.webpDecoder));
+		await initWebp(compiled(codecs.webpDecoder));
 		return decodeWebp(new Uint8Array(still(bytes)).buffer);
 	}
 	if (type === 'image/avif') {
-		await initAvif(embedded(codecs.avifDecoder));
+		await initAvif(compiled(codecs.avifDecoder));
 		const decoded = await decodeAvif(data);
 		if (decoded === null) throw new Error('not an AVIF');
 		return decoded;
@@ -110,7 +106,7 @@ function upright(image: ImageData, orientation: number): ImageData {
 async function scaled(image: ImageData, side: number): Promise<ImageData> {
 	const scale = side / Math.max(image.width, image.height);
 	if (scale >= 1) return image;
-	await initResize(new WebAssembly.Module(codecs.resize));
+	await initResize(compiled(codecs.resize));
 	return resize(image, {
 		// As a canvas scales, and several times faster.
 		linearRGB: false,
@@ -150,11 +146,11 @@ async function run(job: ImageJob): Promise<Extract<ImageReply, { ok: true }>> {
 		(job.type === 'image/png' || (job.type !== 'image/jpeg' && translucent(image)));
 	let out: ArrayBuffer;
 	if (png) {
-		await initPngEncoder(new WebAssembly.Module(codecs.png));
+		await initPngEncoder(compiled(codecs.png));
 		out = await encodePng(image);
 	} else {
 		onWhite(image);
-		await initJpegEncoder(embedded(codecs.jpegEncoder));
+		await initJpegEncoder(compiled(codecs.jpegEncoder));
 		out = await encodeJpeg(image, { quality: 85 });
 	}
 	return {
